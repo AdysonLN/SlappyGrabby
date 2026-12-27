@@ -50,6 +50,7 @@ internal static class Program {
         var source = Path.Combine(Here, "..", "..", "source");
         var writeSettings = args is ["settings"];
         Headless.Load(args.Length > 0 && !writeSettings ? args[0] : Path.Combine(source, "bin", "Debug", "GrabbySlappy.dll"));
+        if(args is [_, "skin", var cases]) { Hover.RaceSpots(cases, Check); return failed; }
         if(writeSettings) { SettingsNames.Run(Here, source, true, Check); return failed; }
         var now = Collect(source);
         Check("every setting gone for by its name is there", now["names"].Where(n => n.Value == Contract.NoSuch).Select(n => n.Key).ToArray(), $"{now["names"].Count} names");
@@ -74,6 +75,10 @@ internal static class Program {
         Gone.Run(Check);
         Unheld.Run(Check);
         Hover.Run(Check);
+        ReadAgain.Run(Check);
+        ReadFails.Run(Check);
+        ModelLocked.Run(Check);
+        ShaftKept.Run(Check);
         OwnActor.Run(Check);
         ActorsOwn.Run(Check);
         SettingsNames.Run(Here, source, false, Check);

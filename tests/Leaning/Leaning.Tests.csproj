@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-	<!-- A body leant till its mouth is on a spot, and the legs for it (source/Leaning.cs, LegSolver.cs): the built dll outside the game
+	<!-- A body leant till its mouth is on a spot, and the legs for it (source/Leaning.cs, KissLegs.cs): the built dll outside the game
 	     (tests/Contracts/Headless.cs), on people made up here. dotnet run, after a Debug build of source. No game. -->
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>

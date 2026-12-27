@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 // the game's.
 /// <param name="leans">Whose hands lie on what.</param>
 /// <param name="sways">Seconds, the same on every screen: everyone's sway goes by it.</param>
-internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remotes, Dictionary<(nint Who, int Side), LeanHand> leans, Tipsiness tipsiness, Crouching crouching, PassedOut passedOut, Scene scene, Overlay overlay, StandingBody.Around around, Func<double> sways) {
+internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remotes, Leans leans, Tipsiness tipsiness, Crouching crouching, PassedOut passedOut, Scene scene, Overlay overlay, StandingBody.Around around, Func<double> sways) {
     /// <summary>What it asks about somebody and doesn't know itself: who else has hold of them, what their hands and legs are at.</summary>
     internal sealed class Around {
         /// <summary>Who you are now: in GPose, who you pose as.</summary>
@@ -61,6 +61,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         public readonly RpTipsyWalk Walk = new();
         public float Lids;
         public float Low;                                  // (the hips let down so far, for legs that wouldn't reach: eased)
+        public ReachState Pins;                            // (which way the knees last bent, even through a straight leg)
         public bool Leant;                                 // (gone up to something a hand's on, leant to it: SurfaceBody.cs)
         public bool Leg0;                                  // (the legs' pose has been ours: put back as it was once more)
     }
@@ -101,7 +102,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
     internal void PoseBeforeHands() {
         LeanBodiesRead();
         // (someone leaning on something: as a drunk is posed, with no drink in it)
-        foreach(var (who, body) in leanBodies) if(!swaying.ContainsKey(who) && (body.On || body.Stays || around.Pair(who) is { } pair && (pair.Standing.Stance != null || pair.Standing.Legs != null) || leans.ContainsKey((who, 0)) || leans.ContainsKey((who, 1)))) swaying[who] = new() { Weight = body.On ? 1 : 0 };
+        foreach(var (who, body) in leanBodies) if(!swaying.ContainsKey(who) && (body.On || body.Stays || around.Pair(who) is { } pair && (pair.Standing.Stance != null || pair.Standing.Legs != null) || leans.At(who, 0) != null || leans.At(who, 1) != null)) swaying[who] = new() { Weight = body.On ? 1 : 0 };
         if(swaying.Count == 0) return;
         foreach(var (who, t) in swaying) {
             if(!Presence.Has(who) || PassedOut.Is(who)) { t.Weight = t.Top = 0; continue; }
@@ -165,12 +166,13 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
     private struct OneLeg {
         public int Thigh, Knee, Ankle;
         public Vector3 HipAt, KneeAt, FootAt;
+        public Vector3 Stood;
+        public Quaternion Step;
         public Quaternion FootTurn;
-        public Vector3 To, KneeWay;                        // (the foot's; which way the knee goes, crouched - none: as it's bent)
-        public float Toes;                                 // (on the knees: the foot back along the floor)
+        public FootTarget Pin;
         public Quaternion Heel;                            // (up over its ball)
-        public readonly float Upper => Vector3.Distance(HipAt, KneeAt);
-        public readonly float Lower => Vector3.Distance(KneeAt, FootAt);
+        public readonly float Length => Vector3.Distance(HipAt, KneeAt) + Vector3.Distance(KneeAt, FootAt);
+        public readonly FootTarget? Target(float weight) => weight > 0 || Heel != Quaternion.Identity ? Pin : null;
     }
     /// <summary>A body while it's posed.</summary>
     private unsafe ref struct OneBody {
@@ -190,10 +192,9 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         public Quaternion Faces;
 
         /// <summary>A leg as it's been put by hand (LegHandle.cs).</summary>
-        public readonly LegPose Put(int side) => Leant?.Legs[side] ?? LegPose.None;
-        /// <summary>How the foot's turned where it stands.</summary>
-        public readonly Quaternion Heads(int side) => Leant == null ? Quaternion.Identity : LeanStance.Between(default, Leant.Feet[side].At, W).Turn;
-        public readonly Vector3 Planted(int side) => Leant == null ? Legs[side].FootAt : LeanStance.Between(default, Leant.Feet[side].At, W).Out(Legs[side].FootAt, Leant.Base.Pivot, Unit) + Vector3.UnitY * (Leant.Feet[side].Lift * Unit * W);
+        public readonly PlacedLeg Put(int side) => Leant?.Legs[side] ?? default;
+        // LeanStep already eases each step. Fading the whole approach in with a drink would slide the planted foot.
+        public readonly float StepWeight => Leant is { Stays: true } && W > 0 ? 1 : W;
     }
 
     /// <param name="legs">The hips and the legs too.</param>
@@ -221,20 +222,11 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
 
         // the hips, and all that's on them
         b.Leant = legs && t.Leant ? leanBodies.GetValueOrDefault(who) : null;
-        (b.Lean, b.Stands) = b.Leant == null ? default : (default(LeanBend).Toward(b.Leant.Bend, b.W), LeanStance.Between(default, b.Leant.Stands, b.W));
+        (b.Lean, b.Stands) = b.Leant == null ? default : (default(LeanBend).Toward(b.Leant.Bend, b.W), LeanStance.Between(default, b.Leant.Stands, b.StepWeight));
         b.Faces = b.Stands.Turn;
-        if(legs) TurnBone(b, b.Hara, Quaternion.Normalize(b.Faces * LeanPart(b.Lean, 0) * Turned(sway.Pelvis, t.Walk.HipShare * b.W) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, t.Walk.Yaw * b.W) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, t.Walk.Drop * b.W)));
-        var toModel = Quaternion.Inverse(b.RootTurn);
-        var by = sway.Hips * (b.Unit * (t.Walk.HipShare * b.W)) + Vector3.Transform(t.Walk.Hips, toModel) * (b.W / b.Scale) + Vector3.Transform(LeanHips(b.Lean, b.Unit), b.Faces) + (b.Leant == null ? Vector3.Zero : b.Stands.Out(b.Hips, b.Leant.Base.Pivot, b.Unit) - b.Hips);
-        FeetTo(b, t.Walk, toModel, by);
-        if(legs && t.Has.Wired > 0 && b.Leant == null) HeelsUp(b, t, wired);
-        by.Y -= LetDown(b, t, by);
-        if(legs) MoveSubtree(b.Body, b.Pose, b.Hara, by, touched);
+        if(legs) LegsToPins(b, t, sway, wired);
+        else (t.Pins, t.Low) = (default, 0);
         BackUp(b, t, sway);
-        // the legs, to where the feet are
-        if(legs) LegsToPins(b, t.Walk.Yaw);
-        // (the toes flat again under it)
-        for(var side = 0; side < 2; side++) if(both[side].Heel != Quaternion.Identity && BoneIndex(b.Body, b.Pose, Jittery.BallOfFoot[side]) is >= 0 and var ball) TurnBone(b, ball, Quaternion.Inverse(both[side].Heel));
         // (not over a kiss or a carry: the arms are where those want them by now)
         if(t.Has.Wired > 0 && !TipsyLater(who)) Jittery.Arms(b.Body, b.Pose, wired, now, b.V * (1 - .7f * b.Held), touched);
         if(touched.Count > 0) around.Posed(who, b.Body, b.Pose, b.Count, before, touched);
@@ -306,49 +298,116 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         return sway;
     }
 
-    /// <summary>Where the feet go: where they stand - but for a drunk's step - and as they've been put by hand.</summary>
-    private unsafe void FeetTo(in OneBody b, RpTipsyWalk walk, Quaternion toModel, Vector3 by) {
-        Span<Vector3> to = stackalloc Vector3[2], kneeWay = stackalloc Vector3[2];
-        Span<float> toes = stackalloc float[2];
-        toes.Clear();
-        kneeWay.Clear();
-        for(var side = 0; side < 2; side++) to[side] = b.Planted(side) + Vector3.Transform(b.Put(side).Foot + Vector3.UnitY * b.Put(side).Rises, b.Faces) * (b.Unit * b.W) + (Vector3.Transform(walk.Feet[side].Off, toModel) + Vector3.UnitY * walk.Feet[side].Lift) * (b.W / b.Scale);
-        // (crouched: the knees' way; on them, the shins back along the floor)
-        if(b.Lean.Down > 0 || b.Lean.Kneel > 0) {
-            Span<Vector3> joints = stackalloc Vector3[2];
-            var there = true;
-            for(var side = 0; side < 2; side++) { there &= Read(b.Pose, b.Legs[side].Thigh, out var hip, out _); joints[side] = hip + by; }
-            if(there) LeanMath.LeanLegs(b.Lean, b.Faces, b.Unit, -around.HeelsLift(b.Who), joints, to, toes, kneeWay, b.Legs[0].Upper, b.Legs[0].Lower);
+    // Work in the actor's model space. The root offered to APE carries the hips where the
+    // step, the lean and the sway together want them. The pins stay outside that transform.
+    private unsafe void LegsToPins(in OneBody b, Swaying t, in RpTipsy.Sway sway, in RpCaffeine.Jitters wired) {
+        var walk = t.Walk;
+        var turn = Quaternion.Normalize(b.Faces * LeanBend.Turn(b.Lean.Pelvis) * Turned(sway.Pelvis, walk.HipShare * b.W)
+            * Quaternion.CreateFromAxisAngle(Vector3.UnitY, walk.Yaw * b.W) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, walk.Drop * b.W));
+        var toModel = Quaternion.Inverse(b.RootTurn);
+        var hips = b.Leant == null ? b.Hips : b.Stands.Out(b.Hips, b.Leant.Base.Pivot, b.Unit);
+        hips += sway.Hips * (b.Unit * (walk.HipShare * b.W)) + Vector3.Transform(walk.Hips, toModel) * (b.W / b.Scale)
+            + Vector3.Transform(b.Lean.Hips * b.Unit, b.Faces);
+        for(var side = 0; side < 2; side++) Pin(b, side, t, wired, toModel);
+        // Seated, only the restless heel has a target. Leave the seat and the other leg alone.
+        var low = b.W > 0 ? LetDown(b, t.Low, ref hips, turn) : 0;
+        hips.Y -= low;
+
+        var reach = StanceReach.Read(b.Body, b.Pose, ref legModel);
+        // Keep the drop visible to APE. It turns the knees towards the toes as the squat deepens.
+        var drop = MathF.Max(0, b.Lean.Down);
+        var root = new MotionTransform(hips + Vector3.UnitY * (drop * b.Unit) - Vector3.Transform(b.Hips, turn), turn, Vector3.One);
+        var frame = reach.Frame(root, b.Unit, b.Legs[0].Target(b.W), b.Legs[1].Target(b.W));
+        Span<ReachMove> moves = stackalloc ReachMove[ApeReach.MaxMoves];
+        ReachResult result;
+        if(b.Lean.Kneel > 0) {
+            // As the wheel has them: as wide as they sit low, the hips level over both knees.
+            var floor = -around.HeelsLift(b.Who);
+            var sit = Stances.SitAt(hips.Y - b.Hips.Y + (b.Legs[0].HipAt.Y + b.Legs[1].HipAt.Y) / 2, floor, b.Unit,
+                Vector3.Distance(b.Legs[0].HipAt, b.Legs[0].KneeAt), Vector3.Distance(b.Legs[1].HipAt, b.Legs[1].KneeAt));
+            result = ApeReach.Kneel(frame, new(floor, sit, Drop: MathF.Min(Crouching.SquatDrop, drop), Transfer: b.Lean.Kneel, HipY: hips.Y,
+                KneeWidth: Stances.KneeWidth(sit, 0), LevelHips: Stances.LevelHips), moves, t.Pins);
+        } else result = ApeReach.PlaceHips(frame, hips, moves, t.Pins);
+        if(!result.Found) return;
+
+        // The moves are in the axes before the root turn. Hips includes the first move's way, not its turn.
+        moves[0] = moves[0] with { Translation = default };
+        reach.Put(moves[(moves[0].Rotation == Quaternion.Identity ? 1 : 0)..result.MoveCount], touched);
+        TurnBone(b, b.Hara, turn);
+        MoveSubtree(b.Body, b.Pose, b.Hara, result.Hips - b.Hips, touched);
+        for(var side = 0; side < 2; side++) {
+            ref readonly var leg = ref b.Legs[side];
+            if(b.Leant is { } body) body.Feet[side].Handle = (leg.Stood, leg.Step, leg.Pin.Swing);
+            var heel = leg.Heel;
+            if(heel != Quaternion.Identity && BoneIndex(b.Body, b.Pose, Jittery.BallOfFoot[side]) is >= 0 and var ball)
+                TurnBone(b, ball, Quaternion.Inverse(heel));
         }
-        for(var side = 0; side < 2; side++) (b.Legs[side].To, b.Legs[side].KneeWay, b.Legs[side].Toes, b.Legs[side].Heel) = (to[side], kneeWay[side], toes[side], Quaternion.Identity);
+        (t.Pins, t.Low) = (result.Next, low);
     }
 
-    /// <summary>A heel that won't stay down.</summary>
-    private static unsafe void HeelsUp(in OneBody b, Swaying t, in RpCaffeine.Jitters wired) {
+    private static unsafe void Pin(in OneBody b, int side, Swaying t, in RpCaffeine.Jitters wired, Quaternion toModel) {
+        ref var leg = ref b.Legs[side];
+        var at = leg.FootAt;
+        var turn = leg.FootTurn;
+        var walk = t.Walk.Feet[side];
+        var off = (Vector3.Transform(walk.Off, toModel) + Vector3.UnitY * walk.Lift) * (b.W / b.Scale);
+        leg.Heel = Quaternion.Identity;
+        if(b.Leant is { } body) {
+            var foot = body.Feet[side];
+            var step = LeanStance.Between(default, foot.At, b.StepWeight);
+            at = step.Out(at, body.Base.Pivot, b.Unit) + Vector3.UnitY * (foot.Lift * b.Unit * b.StepWeight);
+            (leg.Stood, leg.Step) = (at + off, step.Turn);
+            leg.Pin = b.Put(side).Target(leg.Stood, turn, leg.Step, b.Unit, b.W);
+            return;
+        }
+        if(t.Has.Wired > 0) {
+            // Caffeine raises just one heel. The ball stays where the animation has it, seated too.
+            leg.Stood = at + off;
+            var much = (side == 0 ? wired.Heels.X : wired.Heels.Y) * MathF.Max(b.W, SmoothStep(t.Sat)) * t.Stands;
+            leg.Heel = Jittery.HeelUp(b.Body, b.Pose, side, leg.HipAt, leg.KneeAt, at, b.Unit, much, out var up);
+            at += up;
+            turn = leg.Heel * turn;
+        }
+        leg.Pin = new(at + off, Quaternion.Normalize(turn));
+    }
+
+    /// <summary>Ease the extra give in the legs. APE keeps both feet down while the hips catch up.</summary>
+    private static float LetDown(in OneBody b, float was, ref Vector3 hips, Quaternion turn) {
+        var down = 0f;
+        var limit = MathF.Max(0, LeanGive(b.Put(0).Any || b.Put(1).Any) - b.Lean.Give) * b.Unit;
+        // Allow for landing before the foot comes down. Keeping half the stride in
+        // reserve leaves a little bend in both knees as the feet trade the weight.
+        var feet = b.Leant?.Feet;
+        if(feet != null && feet[0].Done >= 1 && feet[1].Done >= 1) feet = null;
+        var size = b.Unit * b.StepWeight;
+        var halfStrideSquared = feet == null ? 0 : Vector2.DistanceSquared(feet[0].At.Step, feet[1].At.Step) * (.25f * size * size);
         for(var side = 0; side < 2; side++) {
             ref var leg = ref b.Legs[side];
-            leg.Heel = Jittery.HeelUp(b.Body, b.Pose, side, leg.KneeAt, leg.FootAt, b.Unit, (side == 0 ? wired.Heels.X : wired.Heels.Y) * MathF.Max(b.W, SmoothStep(t.Sat)) * t.Stands, out var up);
-            leg.To += up;
+            var hip = hips + Vector3.Transform(leg.HipAt - b.Hips, turn);
+            // Leave room for the heel to come down. Otherwise the sway can use up
+            // the first part of the tap with the knee still locked straight.
+            var line = (leg.Heel == Quaternion.Identity ? leg.Pin.At : leg.Stood) - hip;
+            var length = leg.Length;
+            var most = b.Leant != null ? length : MathF.Max(length * .995f, Vector3.Distance(leg.HipAt, leg.FootAt));
+            var flat = line.X * line.X + line.Z * line.Z;
+            // Beyond the lowest permitted height stop a drag, or let the hips catch up
+            // with a planted foot. Keep the floor height in either case.
+            var high = MathF.Max(0, -line.Y - limit);
+            if(b.Leant != null && flat > 0 && flat + high * high > length * length) {
+                var part = MathF.Sqrt(MathF.Max(0, length * length - high * high) / flat);
+                var past = new Vector3(line.X, 0, line.Z) * (1 - part);
+                if(b.Put(side).Foot != default) leg.Pin = leg.Pin with { At = leg.Pin.At - past };
+                else hips += past;
+            }
+            var lift = feet == null ? 0 : feet[side].Lift * size;
+            down = MathF.Max(down, -line.Y + lift - MathF.Sqrt(MathF.Max(0, most * most - flat - halfStrideSquared)));
         }
-    }
-
-    /// <summary>The feet never further than the legs give: how far the hips are down for it.</summary>
-    private static unsafe float LetDown(in OneBody b, Swaying t, Vector3 by) {
-        var (down, unit) = (0f, b.Unit);
-        foreach(ref var leg in b.Legs) {
-            var all = leg.Upper + leg.Lower;
-            if(!Read(b.Pose, leg.Thigh, out var hip, out _)) continue;
-            hip += by;
-            var flat = leg.To - hip; var level = new Vector2(flat.X, flat.Z).Length();
-            var was = Vector3.Distance(leg.HipAt, leg.FootAt);
-            var most = MathF.Max(all * .995f, was);
-            if(flat.Length() > most && level < most) down = MathF.Max(down, -flat.Y - MathF.Sqrt(most * most - level * level));
-        }
-        // (soon, not in one go: with every step the hips dropped and popped up again, the head with them)
-        down = Math.Clamp(down, 0, (b.Put(0).Any || b.Put(1).Any ? .22f : .07f) * unit);
-        t.Low += (down - t.Low) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * (down > t.Low ? 20 : 10)));
-        if(b.Leant == null && t.Low <= down + .002f * unit || MathF.Abs(t.Low - down) < 1e-4f * unit) t.Low = down;
-        return t.Low;
+        down = MathF.Min(down, limit);
+        // The stride already eases in. Lagging behind it would lock the knee just before touchdown.
+        if(feet != null && down > was) return down;
+        var low = float.Lerp(was, down, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * (down > was ? 20 : 10)));
+        if(b.Leant == null && low <= down + .002f * b.Unit || MathF.Abs(low - down) < 1e-4f * b.Unit) return down;
+        return MathF.Min(low, limit);
     }
 
     /// <summary>Up the back: each a bit more, the head last and most.</summary>
@@ -359,11 +418,11 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         var back = b.Back;
         Quaternion Faced(Quaternion q) => Quaternion.Normalize(faces * q * Quaternion.Inverse(faces));
         Read(b.Pose, back[3], out var neckAt, out var neckTurn);
-        TurnBone(b, back[0], Faced(LeanPart(lean, 1) * Turned(sway.Waist, top)));
-        TurnBone(b, back[1], Faced(LeanPart(lean, 2) * Turned(sway.Chest, top * .5f)));
-        TurnBone(b, back[2], Faced(LeanPart(lean, 3) * Turned(sway.Chest, top * .5f)));
+        TurnBone(b, back[0], Faced(LeanBend.Turn(lean.Waist) * Turned(sway.Waist, top)));
+        TurnBone(b, back[1], Faced(LeanBend.Turn(lean.Chest) * Turned(sway.Chest, top * .5f)));
+        TurnBone(b, back[2], Faced(LeanBend.Turn(lean.Top) * Turned(sway.Chest, top * .5f)));
         // (leant over, the head comes up again: looking where it was)
-        var up = LeanHead(lean);
+        var up = Quaternion.Slerp(Quaternion.Identity, LeanBend.Turn(lean.Head), .5f);
         // (something at the mouth: the head where it was, the neck gives a little)
         if(b.Held > 0 && Read(b.Pose, back[3], out var neckIs, out var neckTurned)) {
             RotateSubtree(b.Body, b.Pose, back[3], neckIs, Quaternion.Slerp(Quaternion.Identity, Quaternion.Normalize(neckTurn * Quaternion.Inverse(neckTurned)), b.Held), touched);
@@ -371,41 +430,5 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         }
         TurnBone(b, back[3], Faced(up * Turned(sway.Neck, nod)));
         TurnBone(b, back[4], Faced(up * Turned(sway.Head, nod)));
-    }
-
-    // The sway, the step and LetDown have moved the hips together. Keep them there, even when
-    // somebody has dragged a foot farther than their leg goes.
-    private unsafe void LegsToPins(in OneBody b, float yaw) {
-        var reach = StanceReach.Read(b.Body, b.Pose, ref legModel);
-        var frame = reach.Frame(MotionTransform.Identity, b.Unit);
-        if(!frame.Valid) return;
-        var left = Pin(b, 0, yaw, frame.Model[b.Legs[0].Thigh].Position);
-        var right = Pin(b, 1, yaw, frame.Model[b.Legs[1].Thigh].Position);
-        if(left == null && right == null) return;
-        frame = reach.Frame(MotionTransform.Identity, b.Unit, left, right);
-        Span<ReachMove> moves = stackalloc ReachMove[ApeReach.LegMoves];
-        var result = ApeReach.Squat(frame, 0, false, moves);
-        if(result.Found) reach.Put(moves[..result.MoveCount], touched);
-    }
-
-    private static FootTarget? Pin(in OneBody b, int side, float yaw, Vector3 hip) {
-        ref readonly var leg = ref b.Legs[side];
-        // Sat down, only one heel taps. Giving the resting leg a pole turns its knee too.
-        if(b.W == 0 && hip == leg.HipAt && leg.Heel == Quaternion.Identity) return null;
-        var put = b.Put(side);
-        var line = leg.To - hip;
-        var far = Math.Clamp(line.Length(), MathF.Abs(leg.Upper - leg.Lower) + .004f, (leg.Upper + leg.Lower) * .9995f);
-        var along = SafeNormal(line, -Vector3.UnitY);
-        // (the knee the way it's bent already; a straight one ahead)
-        var wasLine = SafeNormal(leg.FootAt - leg.HipAt, -Vector3.UnitY);
-        var out_ = leg.KneeAt - leg.HipAt; out_ -= wasLine * Vector3.Dot(out_, wasLine);
-        out_ += Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw * b.W)) * (.012f * b.Unit);
-        // (over its foot, between that and the hips' way)
-        if(b.Leant != null) out_ = Vector3.Transform(out_, Quaternion.Slerp(b.Heads(side), b.Faces, .5f));
-        // (straight down that's no way at all: out over the toes)
-        if(leg.KneeWay != Vector3.Zero) out_ = Vector3.Lerp(SafeNormal(out_, leg.KneeWay), leg.KneeWay, SmoothStep(Math.Clamp(MathF.Max(b.Lean.Down / .12f, b.Lean.Kneel), 0, 1)));
-        out_ = SafeNormal(out_ - along * Vector3.Dot(out_, along), Vector3.Transform(Vector3.UnitZ, b.Faces));
-        var turn = Quaternion.Normalize(leg.Heel * b.Heads(side) * Quaternion.Slerp(Quaternion.Identity, put.Turns, b.W) * LeanX(leg.Toes) * leg.FootTurn);
-        return new(hip + along * far, turn, out_, put.Knee * b.W);
     }
 }

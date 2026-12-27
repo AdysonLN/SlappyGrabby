@@ -16,11 +16,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
     private StandingBody standing => bodyNow();
 
     // A hand on a surface (6.4n).
-    internal delegate (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward)? ArmForLean(nint who, int side, in RpArmView arm);
-    internal delegate (RpGripped Hold, Vector3 Spot, Vector3 Wrist, Vector3 Fingers, Vector3 Palm, bool Anew) AimForLean(nint who, int side,
-        LeanHand lean, RpHandForm form, float length, float handLength, (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward) body, Vector3? drawnOff);
-    internal sealed record Surfaces(Func<bool> Any, Func<nint, int, LeanHand?> On, Action<HashSet<nint>> Owners, Action<nint, int> Forget, Action Reached,
-        ArmForLean Arm, Func<float, RpHandForm, float, bool> RoundReady, AimForLean Aim, Func<nint, int, float, Vector3, Vector3, Vector3, float, Vector3> Elbow);
+    internal sealed record Surfaces(Leans Leans, LeanPoses Poses, LeanView View, Func<nint, int, Body, PoseView, Vector3, Vector3, Vector3> Elbow);
 
     internal delegate bool TransformNow(nint actor, Body body, string name, out Vector3 at, out Quaternion turn, out Vector3 scale);
     internal sealed record Others(Func<nint, int, bool> Stowed, Func<RpItem, Vector3> DraggedBy, Func<nint, int, bool> PhoneIn, Action<nint, int> CarryPhone,
@@ -139,10 +135,10 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(rpArms.Count == 0) return;
         using var lent = Spare.List(rpArms, out var now);
         foreach(var (key, arm) in now)
-            if(arm.Weight <= 0 && surfaces.On(key.Who, key.Side) == null && props.Held(key.Who, key.Side) == null && RpHelped(key.Who, key.Side, true) == null) rpArms.Remove(key);
+            if(arm.Weight <= 0 && surfaces.Leans.At(key.Who, key.Side) == null && props.Held(key.Who, key.Side) == null && RpHelped(key.Who, key.Side, true) == null) rpArms.Remove(key);
     }
 
-    internal bool RpArmsAny => rpArms.Count > 0 || surfaces.Any();
+    internal bool RpArmsAny => rpArms.Count > 0 || surfaces.Leans.Any;
 
     /// <summary>How far up that hand is with what it has, 0 to 1. Null: it isn't one of these.</summary>
     internal float? RpArmWeight(nint who, int side) => rpArms.TryGetValue((who, side), out var arm) ? arm.Weight : null;
@@ -153,7 +149,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
 
     internal void RpArmOwners(HashSet<nint> owners) {
         foreach(var key in rpArms.Keys) owners.Add(key.Who);
-        surfaces.Owners(owners);
+        surfaces.Leans.Owners(owners);
     }
 
     /// <summary>Something went wrong with one's props: their arms are the game's again.</summary>
@@ -161,7 +157,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         for(var side = 0; side < 2; side++) {
             // (made ready to be posed already: not left straight out to the side)
             if(rpArms.TryGetValue((who, side), out var arm)) try { RpArmBack(who, arm); } catch(Exception) { }
-            surfaces.Forget(who, side);
+            surfaces.Leans.Forget(who, side);
         }
     }
 
@@ -176,7 +172,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         // (a hand over what stands there: down to it with them)
         foreach(var to in scene.Reaches) {
             standing.Reaches((nint)to.Actor, RpSide(to.Side), to.Wrist);
-            if(SelfActor()?.Address == (nint)to.Actor) surfaces.Reached();
+            if(SelfActor()?.Address == (nint)to.Actor) surfaces.View.LeanReached();
         }
         using var lent3 = Spare.List(rpArms, out var now3);
         foreach(var (key, arm) in now3) try {
@@ -192,7 +188,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(stowed && item!.P.Busy) scene.Break(item.P.Id);
         // (round a flame, whatever's its own; else its own; else on what's in the other)
         var helps = RpHelped(key.Who, key.Side, item == null);
-        var lean = item == null && helps == null ? surfaces.On(key.Who, key.Side) : null;
+        var lean = item == null && helps == null ? surfaces.Leans.At(key.Who, key.Side) : null;
         var unseen = sight.Unseen(key.Who);
         var past = item == null && helps == null && lean == null && !unseen ? follows(key.Who, key.Side) : null;
         return new(item, helps, lean, past, stowed, unseen);
@@ -214,7 +210,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(ready && !unseen && wish.HasProp) RpAim(key.Who, key.Side, arm, item, helps);
         else if(past is { } follow) RpThrowPast(arm, key.Who, key.Side, follow);
         // (round a bar: how, still being worked out)
-        if(lean is { Thick: > 0 } round && arm.Form is { } theirHand && !surfaces.RoundReady(round.Thick, theirHand, arm.HandLength * arm.WorldScale)) { if(arm.Weight <= 0) RpArmBack(key.Who, arm); return; }
+        if(lean is { Thick: > 0 } round && arm.Form is { } theirHand && !surfaces.Poses.LeanRoundReady(round.Thick, theirHand, arm.HandLength * arm.WorldScale)) { if(arm.Weight <= 0) RpArmBack(key.Who, arm); return; }
         if(!unseen && lean != null) RpLean(key.Who, key.Side, arm, lean);
         // (what's shaken, what's at the lips: right where that has it. Not seen: from where it's to be, when they are again)
         arm.Exact = item is { P: { Busy: true, AtLips: true } or { Wind: > 0 } } && helps == null;
@@ -286,7 +282,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
             var held = props.Held(who, side);
             if(!rpArms.TryGetValue((who, side), out var arm)) {
                 arm = new RpArm();
-                if(held != null || !posing || RpHelped(who, side, true) != null || surfaces.On(who, side) != null) rpArms[(who, side)] = arm;
+                if(held != null || !posing || RpHelped(who, side, true) != null || surfaces.Leans.At(who, side) != null) rpArms[(who, side)] = arm;
             }
             arm.Has = held != null;
             // (a hand doing something else - a sign, a grab, the phone: the prop stays in it, the arm's theirs)
@@ -814,7 +810,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
 
     /// <summary>The hand on a surface, or coming off it as they turn away.</summary>
     private void RpLean(nint who, int side, RpArm arm, LeanHand lean) {
-        if(arm.Form is not { } form || surfaces.Arm(who, side, arm.View) is not { } b) return;
+        if(arm.Form is not { } form || LeanPoses.LeanArm(who, side, arm.View) is not { } b) return;
         (arm.ShoulderWorld, arm.FrameWorld, arm.Carried) = (b.Shoulder, b.Frame, null);
         if(!lean.Going) lean.ForgetLift();
         if(lean.Going && lean.Shown && arm.Hold != null && arm.Type.StartsWith("lean", StringComparison.Ordinal)) {
@@ -827,7 +823,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
 
         Vector3? off = arm.HandFrame >= renderFrame - 2 && arm.DrawnOff.Length() is > .0005f and < .06f
             ? Vector3.Transform(arm.DrawnOff, RpFrame(arm.Fingers, arm.Palm)) : null;
-        var (hold, spot, wrist, f, n, anew) = surfaces.Aim(who, side, lean, form, arm.Length, arm.HandLength, b, off);
+        var (hold, spot, wrist, f, n, anew) = surfaces.Poses.LeanAim(who, side, lean, form, arm.Length, arm.HandLength, b, off);
         var type = lean.Thick > 0 ? "lean round" : "lean";
         // (put somewhere anew while it still comes off where it was: over there from here, too)
         if(arm.Type != type || anew && arm.Weight > .05f) {
@@ -911,7 +907,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(Read(pose, upper, out var lifted, out _)) shoulder = lifted;
         var pole = goes is { } bends ? bends.Elbow : Vector3.Transform(new Vector3(outward * .6f, -1, -.18f), arm.Heading);
         if(!arm.Type.StartsWith("lean", StringComparison.Ordinal)) pole = RpElbowOut(arm, shoulder, spot, pole);
-        else if(item == null) pole = surfaces.Elbow(who, side, arm.Length, shoulder, spot, pole, outward);
+        else if(item == null) pole = surfaces.Elbow(who, side, body, pose, spot, pole);
         // (thrown: it goes as fast as the throw has it, not as an elbow's let go by itself)
         if(arm.Throwing) arm.Put.Reset();
         var swung = handPoser.PlaceArm(body, pose, side, spot, fingersWay, palmWay, pole, item != null ? RpEditOf(item).Swing : 0, arm.Put, touched);

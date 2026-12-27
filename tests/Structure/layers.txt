@@ -38,11 +38,12 @@
   ILogGate
   Instead
   IpcGates
+  IpcObjects
   JsonNumbers
   KeyList
+  KissShape
   LastJob
   LeftWhy
-  LegSolver
   Logging
   LogLine
   LookKeys
@@ -111,6 +112,7 @@
   CarryPair
   DpsLink
   DpsLinks
+  ExternalTiming
   Fact
   Kisses
   KissLink
@@ -159,20 +161,19 @@
   GhostVertex
   GrabMath
   GrabRules
+  HandDemo
   HandleLens
   HandleScreen
   HandPoint
   HandPreviewMeshes
   HandPreviewRequest
   HandPreviewResult
-  HandSeat
   HiddenHead
   IOverlayFrame
   KeptSkin
   LegsDrawn
   LineUpBones
   LipRest
-  MdlReader
   Measured
   MeasuredBodies
   MeasuredBone
@@ -182,7 +183,6 @@
   MeasuredRests
   MeasuredTie
   MeasuredTold
-  ModelShelf
   MouthPlace
   NativeGhostFrame
   NativeGhostGeometry
@@ -204,7 +204,6 @@
   PosePart
   PourFrame
   PoseView
-  RaceDeformer
   RestBone
   RestPrint
   ReverbSet
@@ -212,6 +211,7 @@
   RpHandForm
   ScreenMood
   ShaftBones
+  ShaftCurve
   ShaftPath
   ShaftRoute
   ShaftsDrawn
@@ -222,6 +222,9 @@
   SkinLibrary
   SkinMoves
   SkinNow
+  SkinPicker
+  SkinPoints
+  SkinRaces
   SkinVertex
   SkinWorld
   SmokeFrame
@@ -239,9 +242,7 @@
   StandInBones
   StandInFrame
   SurfaceHit
-  SurfaceMesh
   SurfaceSeen
-  SurfaceSource
   SurfaceWish
   TailFit
   TailFits
@@ -250,16 +251,10 @@
   TouchArea
   Unseen
   WornLooks
-  WornModel
   Written
   WrittenOn
 3 Body, not yet:
-  Bodies.cs
   JointLimits.cs
-  LooseChains.cs
-  SkinPoints.cs
-  SkinSurfaceGame.cs
-  SkinTrack.cs
 4 Features:
   Access
   Acting
@@ -269,9 +264,11 @@
   ActorGlamourer
   ActorLook
   ActorLooks
+  ActorOne
   ActorPenumbra
   ActorPlugin
   ActorPose
+  Actors
   ActorSettings
   AnimationSync
   AnimBy
@@ -299,7 +296,6 @@
   BodyProjection
   BodyRoom
   BoxedGlass
-  BreastGrips
   BreastShape
   Cages
   CameraHold
@@ -328,6 +324,7 @@
   Dangles
   DpsActors
   DpsBender
+  DpsFingers
   DpsRates
   DpsRecording
   DpsSession
@@ -395,6 +392,7 @@
   FluidLooks
   FluidPick
   FluidTypes
+  Following
   FxKey
   GhostRun
   GlassIce
@@ -403,8 +401,12 @@
   GrabTits
   GripRow
   GposeActions
+  GposeHandPoser
+  GposeLinks
+  GposeSession
   Grabbing
   GrabCircles
+  GrabMesh
   Grips
   GripState
   GripTables
@@ -413,20 +415,27 @@
   HairFile
   HairStrands
   Hand
+  HandDps
+  HandFrame
+  HandGrabs
+  HandGrips
   HandHold
+  HandInHand
   HandleGhost
   HandLife
+  HandModes
+  HandOverlay
   HandPlace
   HandPlaceArm
+  HandPlans
   HandPoser
   HandPreview
   HandPreviewPlan
+  HandReach
   HandRelease
   HandSet
   HandSolve
   HandSpot
-  HandWay
-  HandWayChoice
   HeadWatch
   HeartArt
   HeldFaces
@@ -434,6 +443,7 @@
   HeldPlayers
   HeldStandIns
   HeldThings
+  HoldHandsKey
   HoldPoseData
   HoldPoses
   Holds
@@ -470,10 +480,25 @@
   KissBones
   Kissing
   Knots
+  LeadInfo
   Leading
   Lean
+  LeanAgain
+  LeanFingers
+  LeanFrame
+  LeanHand
+  LeanHandles
   Leaning
   LeanMath
+  LeanPicker
+  LeanPlans
+  LeanPoses
+  LeanPreview
+  Leans
+  LeanSaid
+  LeanSpot
+  LeanSpots
+  LeanView
   LeashArms
   Leashes
   LeashLine
@@ -484,10 +509,15 @@
   LeashYanks
   LedAnimation
   LedOne
+  LegHandles
+  LegPose
+  LetGoOfAll
   LineUps
   Lips
+  LiveHands
   LiveLook
   LookMaterials
+  LooseChains
   LooseGrip
   LooseLooks
   McdfLook
@@ -515,6 +545,7 @@
   OwnPoint
   OwnToys
   PairEmotes
+  PairHand
   PairHolds
   PairRoster
   PairSounds
@@ -551,9 +582,11 @@
   PlainModels
   Plaps
   Playing
+  PluginLinks
   Posable
   Pose
   PosedDps
+  PoseExport
   PoseFile
   PoseRecorder
   PourState
@@ -623,6 +656,7 @@
   RemoteToyModels
   RemoteToySide
   Request
+  RestingHands
   RpCaffeine
   RpEditSeen
   RpFlow
@@ -662,15 +696,25 @@
   ShotPiece
   Shots
   SignArm
+  SignEditData
+  SignEdits
+  SignEditTarget
   SignExpression
   Signs
   SignSelection
   SignTables
   SignText
   SkeletonFinder
+  SkinDots
+  SkinLanding
+  SkinSpotPicker
+  SlapArm
+  SlapBack
   SlapImpacts
+  SlapKind
   SlapQueue
   SlapRun
+  SlapSwing
   Slosh
   SmokeAir
   SmokeFit
@@ -679,6 +723,7 @@
   SoundFx
   Sounds
   SpotShifts
+  Springs
   Stances
   StandardMovement
   StandardWhy
@@ -690,10 +735,13 @@
   StrapWay
   StringPhysics
   Strings
+  StrokeFollow
+  StrokeSettings
   SurfaceLook
   SurfaceSpots
   Sweeps
   SweptSpots
+  TailDrag
   Tally
   TestCopy
   TestToy
@@ -709,6 +757,8 @@
   TopHold
   TorsoShape
   Tossed
+  TouchPreset
+  TouchPresets
   TowelCloth
   TowelHold
   TowelOn
@@ -739,6 +789,7 @@
   TumbleShapes
   TumbleWords
   Tumbling
+  Undressing
   Use
   Voices
   VoiceTakes
@@ -751,42 +802,23 @@
   WatchPeople
   WatchPoses
   WeaponFollow
+  Wearables
   WornFace
   WornIdle
   Wrecks
 4 Features, not yet:
-  Actors.cs
   ArmAnswers.cs
   Doings.cs
-  DpsRestHands.cs
   FaceFacts.cs
-  FollowNatural.cs
   Forward/Names.cs
   Forward/Perf.cs
   Forward/PropModels.cs
-  GPose.cs
-  GposeActions.cs
-  GposeScene.cs
-  GposeStance.cs
-  HandDemo.cs
-  HandDps.cs
-  HandDpsEdit.cs
-  HandHolding.cs
-  Hands.cs
-  HoldHandsKey.cs
   IdleFace.cs
   Interaction.cs
   LeadSwap.cs
   LeadWalk.cs
-  LeanAgain.cs
-  Leash.cs
-  LeashNipple.cs
-  LeashPets.cs
   LeashSkins.cs
-  LeashSpot.cs
-  LegHandle.cs
   PairEmotes.cs
-  PairMove.cs
   PartialUndress.cs
   Phone.cs
   PhoneBack.cs
@@ -806,17 +838,11 @@
   RpMore.cs
   RpPhone.cs
   SelfieStick.cs
-  SignEdit.cs
-  SlapBack.cs
-  SlapSwing.cs
-  StrokeFollow.cs
   SurfaceHands.cs
-  TailDrag.cs
-  TouchPresets.cs
-  Undress.cs
   WalkWithPair.cs
   Watchers.cs
 5 Edges:
+  ActorsPanel
   ArmSync
   BodyView
   BubbleArt
@@ -835,27 +861,42 @@
   DpsConfigWindow
   DpsDevFluids
   DpsDevWindow
+  DpsDropdowns
   DpsFrame
+  DpsPages
   DpsPick
+  DpsPosePage
   DpsPresets
   DpsProfiles
   DpsReset
+  DpsShaftPage
   DpsSoundRows
+  DpsSpotPage
   DpsSync
   DpsWindow
   FaceCaptureWindow
+  FaceRows
   FightWindow
+  GposeActors
+  GposeStyles
+  GposeWindow
+  HandDemoWindow
+  HandDpsEdit
   HiddenNamePlates
+  HoldHandsWindow
   HolePresets
   HoleSeeThrough
   HonorificPage
+  Ipc
   IpcFields
+  IpcSettingsChanges
   JiggleSync
   KissControls
   KnownCodes
   NearbyPairs
   NoteStyle
   OnlineCount
+  OptionsWindow
   PairAudioUi
   PairList
   PairListView
@@ -878,13 +919,16 @@
   PropWords
   KnotRows
   LeashCommands
+  LeashMouse
   Look
   PluginTip
   RemoteToyWindow
   ServerInfoBar
   ServerLink
+  SettingsConnection
   ShaftTipPick
   SharpFonts
+  SignHandles
   SignsWindow
   SoundOptions
   StateIn
@@ -908,6 +952,9 @@
   ToySettings
   Toggles
   UiTidy
+  UndressControls
+  UndressPage
+  WalkSync
   WindowScale
   Zoom
   ZoomDrag
@@ -915,27 +962,14 @@
 5 Edges, not yet:
   Commands.cs
   DevWindow.cs
-  DpsSearch.cs
-  HoldHandsWindow.cs
   IntroWindow.cs
-  Ipc.cs
-  IpcAlign.cs
-  IpcFields.cs
-  IpcGpose.cs
-  IpcLive.cs
-  OptionsWindow.cs
   PhoneBarParts.cs
-  PluginLinks.cs
   QuickBar.cs
   QuickBarCatalog.cs
   QuickBarTypes.cs
   QuickBarWindow.cs
   RemoteHands.cs
   RpWindow.cs
-  SettingsBrowser.cs
-  SettingsCatalog.cs
-  SettingsControls.cs
-  SettingsOverview.cs
   SettingsWindow.cs
   StatsWindow.cs
   TuningWindow.cs
@@ -977,11 +1011,9 @@ plain data, read once from a file or a model and then only asked:
   HoldPoseData.HoldHand
   HoldPoseData.HoldKind
   McdfLook
-  MdlReader.MeshData
   PoseFile
   PropRig
   SkinVertex
-  SurfaceSource
   ZoneDef
 plain data, what is known of a skeleton, a body or a skin (docs/refactor/architecture.md, rule 15):
   Body
@@ -1004,6 +1036,7 @@ plain data, what is known of a skeleton, a body or a skin (docs/refactor/archite
   TailFit
 plain data, handed from one to another:
   ActorLook
+  ActorOne
   AnimSide
   BodyRoom
   CarryFit
@@ -1025,6 +1058,7 @@ plain data, handed from one to another:
   KeptPoint
   KeptStrand
   KissStance
+  LeadInfo
   LeashLine
   LedOne
   MeasuredNeeds
@@ -1037,6 +1071,9 @@ plain data, handed from one to another:
   Press
   PropBubble
   ShotPiece
+  SkinCloud.PickState
+  SkinCloud.SurfaceLanding
+  SkinCloud.SurfacePick
   StrandPoint
   StrapWay
   ToyHeld
@@ -1051,4 +1088,5 @@ plain data, kept by the one class it stands in, which nobody else sees:
   Leading.Retake
   Shafts.SoftState
   StandIns.StandIn
+  TailDrag.TailDragOne
   ToyRemote.RemoteSession

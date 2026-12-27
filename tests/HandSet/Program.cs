@@ -365,6 +365,18 @@ internal static unsafe class Program {
             Shaft(side, "Penis", dir, ("Test", true), ("Stroking", true), ("Weight", 1f), ("GripFrom", from),
                 ("ThumbToBase", flip), ("GripPointWorld", World(point)));
 
+        // Actor Hands poses both as local, but only your hand gets a measured arm.
+        h.Setting("MeasuredSpots", true);
+        var mine = Shaft(0, "Penis", -Vector3.UnitZ, ("Stroking", true));
+        var theirs = Shaft(0, "Penis", -Vector3.UnitZ, ("Stroking", true));
+        Pose(mine, 0);
+        var acting = Headless.New("Acting", ("Hands", new object?[] { theirs, null }), ("Actor", people[1]));
+        h["inBoneUpdate"] = true;
+        h.Call("handPoser.ApplyActorHands", people[1].Address, acting, new List<nint>(), false);
+        h["inBoneUpdate"] = false;
+        Check("while your grip waits for a measured body the actor's hand sets off at once",
+            Headless.HandValue(mine, "GraspWaited") is > 0f && Headless.HandValue(theirs, "GraspWaited") is 0f && Headless.HandValue(theirs, "Weight") is > 0f);
+
         var (full, part, rightWay) = (0, 0, true);
         var atLimit = 0;
         var keptFull = true;
@@ -399,6 +411,22 @@ internal static unsafe class Program {
             rightWay && full > 0 && part > 0, (rightWay, full, part));
         Check("a full grip near the limit keeps its room through a sway under two degrees", atLimit > 0 && keptFull, atLimit);
         var point = new Vector3(.12f, 1.03f, .22f);
+        // The measured arm searches for the chosen grip while the plain palm is still turning to it.
+        var aim = Headless.Kind("IGraspAim")!.GetMethod("Facing")!;
+        Vector3 Facing() => (Vector3)aim.Invoke(h.Get("handPoser"), [0])!;
+        foreach(var from in new[] { 1, 2 }) {
+            var grip = Grip(0, -Vector3.UnitZ, from, point, flip: from == 2);
+            h.Call("handPoser.PrepareGrip", grip);
+            Pose(grip, 0);
+            Rest();
+            Headless.Set(grip, "GripAroundKnown", false);
+            Facing();
+            var wanted = (Vector3)Headless.HandValue(grip, "GripLastPalm")!;
+            Headless.Set(grip, "GripAround", (float)Headless.HandValue(grip, "GripAround")! + MathF.PI / 4);
+            var chosen = Facing();
+            var eased = (Vector3)Headless.HandValue(grip, "GripLastPalm")!;
+            Check($"grip {from}: easing keeps the same search", Vector3.Dot(chosen, wanted) > .9999f && Vector3.Dot(chosen, eased) < .95f);
+        }
         var one = Grip(0, -Vector3.UnitZ, 1, point);
         var start = Pose(one, 0);
         Headless.Set(one, "ThumbToBase", true);
@@ -476,7 +504,7 @@ internal static unsafe class Program {
             var rest = collar * new Quaternion(r.X, r.Y, r.Z, r.W);
             bool Away(float past, int frames = 1) {
                 Turn(upper, rest * Quaternion.CreateFromAxisAngle(axis, (edge + past) * MathF.PI / 180));
-                for(var i = 0; i < frames; i++) h.Call("KeepOrLetGo", solve);
+                for(var i = 0; i < frames; i++) h.Call("handReach.KeepOrLetGo", solve);
                 return (bool)Headless.HandValue(hold, "Away")!;
             }
             Check($"{kind}, shoulder {side} about {axis}: let go past 15° for over .3 s, back inside 5°",
@@ -749,10 +777,12 @@ internal static unsafe class Program {
 
     // ---- the skin round a hand
 
+    private delegate float FingerGap(in Ape.Posing.HandPatch patch, Vector3 at);
+
     /// <summary>The nearest skin found by its boxes is the nearest there is.</summary>
     private static void Skins() {
         var contact = Activator.CreateInstance(Headless.Kind("Contact")!, true)!;
-        var gap = contact.GetType().GetMethod("Gap")!.CreateDelegate<Func<Vector3, float>>(contact);
+        var prepare = contact.GetType().GetMethod("Patch")!.CreateDelegate<Func<Ape.Posing.HandPatch>>(contact);
         var skin = Patch(0, 0.02f, 0.06f);
         const float Trust = 0.04f;
         float Slow(Vector3 p) {
@@ -762,15 +792,27 @@ internal static unsafe class Program {
         }
         var random = new Random(4);
         var asked = Enumerable.Range(0, 2000).Select(_ => skin[random.Next(skin.Count)]).Select(s => s.At + new Vector3(random.NextSingle() - 0.5f, random.NextSingle() - 0.5f, random.NextSingle() - 0.5f) * 0.05f).ToList();
-        float Off() => asked.Max(p => MathF.Abs(gap(p) - Slow(p)));
+        float Off() {
+            var patch = prepare();
+            var worst = 0f;
+            foreach(var p in asked) worst = MathF.Max(worst, MathF.Abs(patch.Gap(p) - Slow(p)));
+            return worst;
+        }
         Fill(contact, Hold(0, "Skin"), skin);
         Check("a point's distance from the skin: by all of its points", Off() < 1e-4f, Off());
-        // (one point far off: too many boxes for the flat table, so by the keyed ones)
         Fill(contact, Hold(0, "Skin"), skin.Append((new Vector3(900, 900, 900), Vector3.UnitZ)));
         Check("...the same with a point miles away among them", Off() < 1e-4f, Off());
-        Check("nowhere near the skin: off it", gap(new Vector3(5, 5, 5)) > Trust);
+        Check("nowhere near the skin: off it", prepare().Gap(new Vector3(5, 5, 5)) > Trust);
         Fill(contact, Hold(0, "Skin"), []);
-        Check("no skin at all: off it", gap(skin[0].At) > Trust);
+        Check("no skin at all: off it", prepare().Gap(skin[0].At) > Trust);
+
+        var gap = contact.GetType().GetMethod("FingerGap")!.CreateDelegate<FingerGap>(contact);
+        var tip = new Vector3(0, 0, -.125f);
+        var clear = gap(prepare(), tip);
+        Fill(contact, Hold(0, "Skin"), [(tip + Vector3.UnitX * .06f, Vector3.UnitX)]);
+        var measured = gap(prepare(), tip);
+        Check("six centimetres to a skin point keeps its own rounding when a finger can't reach",
+            clear == Vector3.Distance(tip, tip - Vector3.UnitZ * .06f) && measured == .06f && measured != clear, (clear, measured));
     }
 
     /// <summary>What a hand touches is its own: not the other hand's, not the ghost's, not that of the hold before.</summary>
@@ -926,7 +968,7 @@ internal static unsafe class Program {
             h.Call("BoneUpdate");
             h["lastDt"] = h["lastDtReal"] = 1 / 60f;
             h["inBoneUpdate"] = true;
-            string[] Now() => [.. new[] { "handPoser", "skinNow", "placedHands", "strokeLinks", "crouching", "grips", "dpsSounds", "openHoles", "measuredSpots", "testToy" }.Select(n => All(h.Get(n)!)), All(Statics("MeasuredBodies")), All(set), All(h.Call("HandBody", people[0].Address)!), Bytes()];
+            string[] Now() => [.. new[] { "handPoser", "skinNow", "placedHands", "strokeFollow.strokeLinks", "crouching", "grips", "dpsSounds", "openHoles", "measuredSpots", "testToy" }.Select(n => All(h.Get(n)!)), All(Statics("MeasuredBodies")), All(set), All(h.Call("HandBody", people[0].Address)!), Bytes()];
             h.Call("handPoser.ApplyHandSet", people[0].Address, set, true, new List<nint>(), false, false, false);
             var (before, ghosts) = (Now(), All(h.Get("ghostPoser")!));
             worked &= GhostBeside(true, frame);

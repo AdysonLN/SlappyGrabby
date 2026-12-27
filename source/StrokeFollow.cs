@@ -4,7 +4,9 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
+internal sealed class StrokeFollow(Scene scene, CumAim cumAim, Oral oral, Shafts shafts, SkinNow skinNow, StrokeFollow.ShaftNow StrokeShaftNow) {
+    internal delegate bool ShaftNow(nint actor, int chain, float grip, out Vector3 at, out Vector3 dir, out int used);
+
     // Capture the actual wrist after the hand solver has fitted the fingers.
     // The local contact includes the user's grip angle, radius and nudges.
     internal readonly record struct StrokeLink(HandHold Hold, nint Holder, int Side, nint Shaft, int Chain, float T,
@@ -18,13 +20,16 @@ public sealed partial class Plugin {
         }
     }
 
-    internal readonly List<StrokeLink> strokeLinks = new();
+    private readonly List<StrokeLink> strokeLinks = new();
     private readonly HashSet<nint> strokeLifted = new();
     private readonly HashSet<nint> strokeAdjusted = new();
 
+    internal void Add(StrokeLink link) => strokeLinks.Add(link);
+    internal void Clear() => strokeLinks.Clear();
+
     // Fit one rotation around the base to the hand(s). A grip near the base
     // has little leverage. Longitudinal travel remains the stroke's own.
-    internal struct StrokeLift {
+    private struct StrokeLift {
         private float torque, leverage;
         public void Add(Vector3 axis, Vector3 radius, Vector3 offset, float weight) {
             var tangent = Vector3.Cross(axis, radius);
@@ -48,7 +53,7 @@ public sealed partial class Plugin {
 
     // Only the owner's own grip leads the lean. A partner's arm follows the
     // result, and a shaft already constrained by a target keeps that target.
-    private unsafe void LiftHeldShafts() {
+    internal unsafe void LiftHeldShafts(Climaxes climaxes) {
         var climaxMoved = climaxes.Touched();
         if(climaxMoved.Count == 0 || strokeLinks.Count == 0 || PenisZone < 0 ||
            ZoneDef.All[PenisZone].Chains is not { } chains) return;
@@ -100,7 +105,7 @@ public sealed partial class Plugin {
 
     // Read the same point on the live curve after both the lean and pulse.
     // Solve the remaining error with the elbow, preserving the hand's curl.
-    private unsafe void FollowStrokeGrips() {
+    internal unsafe void FollowStrokeGrips(Climaxes climaxes) {
         var climaxMoved = climaxes.Touched();
         if(climaxMoved.Count == 0) return;
         strokeAdjusted.Clear();
@@ -137,7 +142,7 @@ public sealed partial class Plugin {
             // Preserve its original base and recognise the corrected result.
             var upper = BoneIndex(body, pose, limb.Upper);
             if(upper >= 0) foreach(var index in Subtree(body, pose, upper)) {
-                if(!HandsPosed(actor, index) || !body.Last.TryGetValue(index, out var write) || !write.Valid ||
+                if(!scene.Posed.Has(actor, index) || !body.Last.TryGetValue(index, out var write) || !write.Valid ||
                    !PeekModel(pose, index, out var result)) continue;
                 write.Result = result;
                 body.Last[index] = write;

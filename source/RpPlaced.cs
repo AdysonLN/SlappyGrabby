@@ -92,7 +92,7 @@ internal sealed partial class PropDoings {
     internal int RpHandFor(nint me, Vector3 at) {
         var best = -1;
         var near = float.MaxValue;
-        bool Rests(int side) => surfaces.On(me, side) is { Going: false };
+        bool Rests(int side) => surfaces.Leans.Rests(me, side);
         for(var side = 0; side < 2; side++) {
             if(!FreeHand(me, side) || Rests(side) && !Rests(1 - side) && FreeHand(me, 1 - side)) continue;
             var from = propHands.RpArmOf(me, side) is { } arm && arm.Length > .01f && Root(me, out var rootAt, out var rootTurn, out var rootScale) ? rootAt + Vector3.Transform(arm.Shoulder * rootScale, rootTurn)
@@ -163,7 +163,7 @@ internal sealed class PlacedProps(Props props, Func<long> lifted, Func<long, boo
 
 internal sealed partial class PropHandles(Settings config, Props props, PlacedProps placedProps, PropGhost propGhost, PropModels propModels,
     PropDoings propDoings, PropOwners propOwners, PropFaces propFaces, MouseOwner mouseOwner, SurfaceLook surfaceLook, TipsyScreen tipsyScreen,
-    PropHands propHands, HandleGhost handleGhost, HandleScreen handleScreen, Grabbing grabbing, PropOffers propOffers, Overlay overlay, Action Save, Func<long> leanLooks,
+    PropHands propHands, HandleGhost handleGhost, HandleScreen handleScreen, Grabbing grabbing, PropOffers propOffers, Overlay overlay, Action Save, LeanView leanView,
     Func<RpItem, nint, int, (string Name, Action Does)?> RpPlacedFirst, Action<RpItem, nint> RpPlacedMore,
     Action<PropScene, RpItem, Vector2, Vector3> RpSlideStand, Func<Prop, bool> RpTumbles, Action<RpItem, Vector3, Vector3> RpLift,
     Action<Vector3, Vector3, Vector2> RpLiftStep, Func<nint, Prop, bool, bool> RpThrowAim) {
@@ -217,7 +217,7 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
     }
 
     /// <summary>(Drawing) the one the mouse is on.</summary>
-    private void RpPlacedHover(bool grabPressed) {
+    private void RpPlacedHover() {
         if(props.Scene is not { } scene || placedProps.IsPlacing || !config.Enabled || GameGui.GameUiHidden || SelfActor() is not { } me || Conditions[ConditionFlag.InCombat] || !placedProps.AnyPlaced ||
            !Root(me.Address, out var rootAt, out _, out _) || !CameraPosition(out var camera)) { RpPlacedNone(); return; }
         // (a window of its own for its menu: nothing to see of it, nothing to click)
@@ -240,7 +240,7 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
             propFaces.Heads.LookAt(me.Address, slid.P.PutAt, .25f);
             return;
         }
-        if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || grabPressed && rpPressed == 0 || !GameGui.ScreenToWorld(mouse, out var seen, 30f)) { RpPlacedNone(); return; }
+        if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || grabbing.GrabPressed && rpPressed == 0 || !GameGui.ScreenToWorld(mouse, out var seen, 30f)) { RpPlacedNone(); return; }
         var way = SafeNormal(seen - camera, Vector3.UnitZ);
         if(UnderMouse(rootAt, camera, way) is not { } here || RpBehindWall(camera, here.P.Grip.At)) { if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) RpPlacedNone(); return; }
         rpPlacedOn = here.P.Id;

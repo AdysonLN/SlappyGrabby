@@ -24,9 +24,7 @@ internal sealed partial class Arms {
     }
 }
 
-internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner mouseOwner, HandleScreen handleScreen, HandleGhost handleGhost,
-    FreeArms freeArms, ActorSettings actorSettings, Dictionary<string, RemotePlayer>.ValueCollection pairs,
-    Func<float> uiScale, Func<int, string> comboLabel, Grabbing.ShowTip showTip) {
+internal sealed partial class Grabbing {
     internal delegate void ShowTip(string title, string detail, params (string Label, string Key)[] actions);
 
     private readonly ElbowPulls elbowPulls = new();
@@ -131,7 +129,7 @@ internal static partial class GhostSkins {
         (bone.StartsWith("j_ude_", StringComparison.Ordinal) || bone.StartsWith("n_hhiji", StringComparison.Ordinal) || bone.StartsWith("iv_nitoukin", StringComparison.Ordinal));
     internal static bool ElbowBone(string bone) => ElbowBone(bone, "l") || ElbowBone(bone, "r");
 
-    internal static GhostHandMesh? CollectGhostElbow(SkinCloud cloud, MdlReader.MeshData mesh, int side, Func<string, RaceDeformer.Affine>? reshape) {
+    internal static GhostHandMesh? CollectGhostElbow(SkinCloud cloud, SkinMesh mesh, int side, bool reshape) {
         var s = SideName[side];
         if(!cloud.Rest.TryGetValue($"j_ude_a_{s}", out var shoulder) || !cloud.Rest.TryGetValue($"j_ude_b_{s}", out var elbow) || !cloud.Rest.TryGetValue($"j_te_{s}", out var wrist)) return null;
         Vector3 up = shoulder.At - elbow.At, down = wrist.At - elbow.At;

@@ -93,7 +93,7 @@ internal sealed partial class PropExchanges {
 // what's put down (a count, RpPlaced.cs); a smoke burns once its owner's screen says so; a glass is as full as its owner has it.
 internal sealed partial class PropSharing(Settings config, IPropConsent consent, Props props, PropHands propHands, PropDoings propDoings, PropWaits propWaits,
     PropOwners owners, Scene activity, Faces faces, Companions companions, Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent,
-    Func<nint, string> NameOf, Func<nint, IEnumerable<int>> RpHandsBy, Func<string, string> RpSmokeOf) {
+    Func<nint, string> NameOf, Leans leans, Func<string, string> RpSmokeOf) {
     internal const float RpNearThem = 3.4f;                 // (metres between two of you: further off nothing's offered)
 
     internal string RpFirstName(nint who) => NameOf(who).Split(' ')[0];
@@ -234,7 +234,7 @@ internal sealed partial class PropSharing {
         propDoings.Say(string.Empty);
         if(SelfActor() is not { } me) return;
         if(propDoings.RpHeldAs(me.Address, q => q.Rig.Kind == "lighter" && (!q.Busy || props.Scene?.Burning(q.Id) == true) || PropDoings.RpBurnsNow(q), out var flame)) { propDoings.RpDo(flame, Use.LightFor, smoke.P.Id); return; }
-        foreach(var side in RpHandsBy(me.Address)) {
+        foreach(var side in leans.HandsBy(me.Address)) {
             if(!propDoings.FreeHand(me.Address, side)) continue;
             if(propDoings.Equip(me.Address, side, "rp_lighter", 0) is not { } lent) return;
             lent.Lent = true;

@@ -455,7 +455,6 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
     /// <summary>The hands' last arms let go: they'd keep the bodies they were on.</summary>
     private void DropArmHands() {
         armHands[0] = armHands[1] = null;
-        graspHands[0] = graspHands[1] = null;
         armTrunk.For = null;
     }
 
@@ -476,7 +475,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
             armMaking = Background.Run("arm bodies", stopping => {
                 try {
                     var scene = new ArmScene(mine, who, who == me ? null : theirs);
-                    _ = scene.Surface;   // (made here, not in the bone update)
+                    scene.Surface.Rebind([new(0, 0, 1), new(0, 0, 2), new(0, 0, BodyData.Shaft)]);   // (room for both arms and the shaft before the bone update)
                     scene.MakeLean();
                     try { if(who == me && !armWarm) WarmArm(scene, stopping); } catch(Exception ex) { Log.Warning(ex, "[arm] couldn't warm up"); }
                     armScenes[who] = scene;
@@ -599,7 +598,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         return new() {
             Hung = hung, Mesh = mesh, Rig = rig, Main = main, Others = others, Data = body, Spine = new(body),
             Rigs = [new(body, true), new(body, false)], Rest = rest, Model = (Matrix4x4[])rest.Clone(),
-            Own = new Placed[main], Change = new Quaternion[main],
+            Own = new Placed[main], Change = new Quaternion[main], Put = new Placed[main], Now = new Placed[main], Drawn = new Placed[main],
         };
     }
 

@@ -133,7 +133,7 @@ internal sealed partial class PropDoings {
     private void RpLight(RpItem item) {
         if(props.Scene is not { } scene || SelfActor() is not { } me) return;
         for(var side = 1; side >= 0; side--) if(props.Has(me.Address, side) is { } had && had != item && RpLighterReady(had)) { RpDo(item, Use.LightUp, had.P.Id); return; }
-        foreach(var side in surfaces.HandsBy(me.Address)) {
+        foreach(var side in surfaces.Leans.HandsBy(me.Address)) {
             if(!FreeHand(me.Address, side)) continue;
             if(Equip(me.Address, side, "rp_lighter", 0) is not { } lent) return;
             lent.Lent = true;
@@ -943,12 +943,12 @@ internal sealed partial class PropHandles {
         rpEditDirty = true;
     }
 
-    internal void Draw(bool aiming, bool grabPressed, bool windowOpen, long rpGrabPlaceAt) {
-        if(aiming || propOffers.RpTheirsHover(placedProps.IsPlacing || placedProps.IsSliding, grabPressed, windowOpen)) RpPlacedNone(); else RpPlacedHover(grabPressed);
+    internal void Draw(bool aiming, bool windowOpen, long rpGrabPlaceAt) {
+        if(aiming || propOffers.RpTheirsHover(placedProps.IsPlacing || placedProps.IsSliding, grabbing.GrabPressed, windowOpen)) RpPlacedNone(); else RpPlacedHover();
         if(rpEditDirty && mouseOwner.Dragging is not (MouseOwner.Kind.PropHand or MouseOwner.Kind.Elbow)) { rpEditDirty = false; Save(); }
         // (being put down: from the bubble too, the window shut)
         if(placedProps.IsPlacing && !GameGui.GameUiHidden && SelfActor() is { } placer) { mouseOwner.End(MouseOwner.Kind.PropHand); RpPlaceClick(placer.Address); return; }
-        if(!placedProps.IsPlacing && !placedProps.IsSliding && Environment.TickCount64 - leanLooks() > 200) surfaceLook.Drop();
+        if(!placedProps.IsPlacing && !placedProps.IsSliding && Environment.TickCount64 - leanView.LastLook > 200) surfaceLook.Drop();
         if(!windowOpen || GameGui.GameUiHidden || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) {
             mouseOwner.End(MouseOwner.Kind.PropHand);
             placedProps.StopPlacing();
@@ -1007,7 +1007,7 @@ internal sealed partial class PropHandles {
             ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse)) {
             ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             hovered = ImGui.IsItemHovered();
-            if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, ImGui.IsMouseDown(ImGuiMouseButton.Right))) mine = true;
+            if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, right: !ImGui.IsMouseClicked(ImGuiMouseButton.Left))) mine = true;
             held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
                 mouseOwner.BlockGrab();

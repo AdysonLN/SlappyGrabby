@@ -189,7 +189,7 @@ internal static unsafe partial class Program {
         foreach(var (name, posture, wheel) in new (string, ReachPosture, float)[] {
             ("tiptoe", new(Rise: .055f), 0), ("squat", new(Drop: .28f), 0), ("upright kneel", new(Sit: 0, KneeAhead: .12f), 0),
             ("full sit", new(Sit: 68 * MathF.PI / 180, KneeAhead: .12f), 0),
-            ("wheel squat", default, 1f), ("wheel sit", new(Sit: 0), 1.4f)
+            ("wheel squat", default, 1f), ("wheel sit", new(Sit: 0), 1.4f), ("wheel to the knees and back up", new(Sit: 0), WheelCourse)
         }) {
             var errors = new LegErrors();
             foreach(var recording in LegRecordings(recordings, Console.Error)) {
@@ -206,13 +206,31 @@ internal static unsafe partial class Program {
         return failed == 0 ? 0 : 1;
     }
 
+    // Down to the knees and back up as somebody turns the wheel, a notch every four frames.
+    private const float WheelCourse = -1f;
+    private static (List<float> Levels, int Up) Course(int each = 4) {
+        var turn = Headless.Kind("Crouching")!.GetMethod("Wheel", Headless.Any)!;
+        var levels = new List<float>();
+        var level = 0f;
+        void Turn(float by, int frames) {
+            level = (float)turn.Invoke(null, [level, by])!;
+            levels.AddRange(Enumerable.Repeat(level, frames));
+        }
+        while(level < 1.149f) Turn(.05f, each);
+        levels.AddRange(Enumerable.Repeat(level, 2 * KneelFrames));
+        var up = levels.Count;
+        while(level > .001f) Turn(-.05f, each);
+        levels.AddRange(Enumerable.Repeat(0f, 2 * KneelFrames));
+        return (levels, up);
+    }
+
     private sealed class LegErrors {
-        internal readonly List<float> Hips = [], Knees = [];
+        internal readonly List<float> Hips = [], Knees = [], Upper = [];
         internal float Slip, Floor, Jump, OldJump;
         internal readonly List<Vector3> NewHips = [], OldHips = [], NewKnees = [], OldKnees = [], NewSpread = [], OldSpread = [];
         internal string Where = "";
 
-        private static string MiddleAndWorst(List<float> mm) {
+        internal static string MiddleAndWorst(List<float> mm) {
             mm.Sort();
             return $"{(mm[(mm.Count - 1) / 2] + mm[mm.Count / 2]) / 2:F2} / {mm[^1]:F2}";
         }
@@ -221,6 +239,8 @@ internal static unsafe partial class Program {
             Console.WriteLine($"{name}, median / worst mm, hips {MiddleAndWorst(Hips)}, knees {MiddleAndWorst(Knees)}, foot {Slip:F2}, floor {Floor:F2}, step {Jump:F2} {Where}");
             static Vector3 Mean(List<Vector3> all) => 1000 * all.Aggregate(Vector3.Zero, (a, b) => a + b) / Math.Max(1, all.Count);
             Console.WriteLine($"    settled, from the animation (right, up, ahead): hips new {Mean(NewHips):F0} old {Mean(OldHips):F0}, knees new {Mean(NewKnees):F0} old {Mean(OldKnees):F0}; left knee from the right one new {Mean(NewSpread):F0} old {Mean(OldSpread):F0}; old's worst step of these three {OldJump:F1}");
+            static string Most(List<Vector3> all) => FormattableString.Invariant($"{1000 * all.Max(v => MathF.Abs(v.X)):F0} mm across and {1000 * all.Max(v => MathF.Abs(v.Z)):F0} ahead");
+            Console.WriteLine($"    settled, one knee from the other at most {Most(NewSpread)}, was {Most(OldSpread)}; chest and head from the old, median / worst {MiddleAndWorst(Upper)}");
             Check(name, Slip <= 1 && Floor <= 2 && Jump <= 40, "foot, knee or step outside tolerance");
         }
     }
@@ -249,15 +269,17 @@ internal static unsafe partial class Program {
         var slot = actor.SlotOf("in");
         h.Call("stances.Take", Me.Address);
         h.Put("stances.legStandDrop", Me.Address, 0f);
-        var legs = wheel > 0 ? Headless.Kind("Crouching")!.GetMethod("Legs", Headless.Any)!.Invoke(null, [wheel])! :
-            Headless.New("KissLegs", ("Ok", true), ("Kneel", posture.Sit.HasValue), ("Drop", posture.Drop - posture.Rise),
-                ("Sit", posture.Sit ?? 0f), ("KneeZ", posture.KneeAhead));
-        var aim = Headless.New("Stances+LegAim", ("Asked", true), ("W", 1f), ("Posture", legs));
+        object Legs(float level) => Headless.Kind("Crouching")!.GetMethod("Legs", Headless.Any)!.Invoke(null, [level])!;
+        object Aim(object legs) => Headless.New("Stances+LegAim", ("Asked", true), ("W", 1f), ("Posture", legs));
+        var aim = Aim(wheel > 0 ? Legs(wheel) : Headless.New("KissLegs", ("Ok", true), ("Kneel", posture.Sit.HasValue), ("Drop", posture.Drop - posture.Rise),
+                ("Sit", posture.Sit ?? 0f), ("KneeZ", posture.KneeAhead)));
+        var (levels, up) = wheel == WheelCourse ? Course() : default;
         // A short recording goes back and forth so the knees have time to settle without a jump at the join.
         int end = actor.Loaded - 1;
         if(end < 1) throw new InvalidDataException("no movement to compare");
-        var frames = Math.Max(actor.Loaded, posture.Sit.HasValue ? KneelFrames + 1 : 60);
-        var settledFrom = Math.Max(frames * 2 / 3, posture.Sit.HasValue ? KneelFrames : 0);
+        var frames = levels?.Count ?? Math.Max(actor.Loaded, posture.Sit.HasValue ? KneelFrames + 1 : 60);
+        var settledFrom = levels != null ? up - 20 : Math.Max(frames * 2 / 3, posture.Sit.HasValue ? KneelFrames : 0);
+        var settledTo = levels != null ? up : frames;
         for(int tick = 0; tick < frames; tick++) {
             int i = end - Math.Abs(end - tick % (2 * end));
             var record = actor.Record(i);
@@ -266,16 +288,24 @@ internal static unsafe partial class Program {
             for(int j = 0; j < bones.Length; j++) pose->ModelPose.Data[j] = Recorded(record.Bone(slot, j));
             touched.Clear();
             h["renderFrame"] = tick + 1;
-            if(!(bool)h.Call("stances.KissLegsApply", Me.Address, body, pointer, bones.Length, unit, aim, touched, null)! || touched.Count == 0)
+            var level = levels?[tick] ?? 0f;
+            if(levels != null) {
+                Crouch(level);
+                aim = level > .001f ? Aim(Legs(level)) : Headless.New("Stances+LegAim");
+            }
+            // (up again: nothing left to do)
+            var posed = (bool)h.Call("stances.KissLegsApply", Me.Address, body, pointer, bones.Length, unit, aim, touched, null)! && touched.Count > 0;
+            if(!posed && !(tick > up && levels != null && level == 0f))
                 throw new InvalidDataException($"{name} frame {i}, no stance");
             write?.Write(i);
             if(read != null && read.ReadInt32() != i) throw new InvalidDataException("different frames");
-            var transfer = read != null && posture.Sit.HasValue ? StanceValue(Me.Address, "Transfer") : 0f;
+            var transfer = read != null && posture.Sit.HasValue && h.Call("scene.Stances.Of", Me.Address) != null ? StanceValue(Me.Address, "Transfer") : 0f;
+            var settled = tick >= settledFrom && tick < settledTo;
             for(var j = 0; j < watch.Length; j++) {
                 var at = root.Apply(Position(pose->ModelPose[indices[j]]));
                 if(!float.IsFinite(at.LengthSquared())) throw new InvalidDataException($"{name} frame {i}, {watch[j]}");
                 if(write != null) {
-                    if(j < 3) { write.Write(at.X); write.Write(at.Y); write.Write(at.Z); }
+                    if(j < 3 || watch[j] is "j_sebo_c" or "j_kao") { write.Write(at.X); write.Write(at.Y); write.Write(at.Z); }
                     continue;
                 }
                 var animated = root.Apply(record.Bone(slot, indices[j]).T);
@@ -283,23 +313,27 @@ internal static unsafe partial class Program {
                     var was = new Vector3(read!.ReadSingle(), read.ReadSingle(), read.ReadSingle());
                     (j == 0 ? errors.Hips : errors.Knees).Add(1000 * Vector3.Distance(at, was));
                     var back = Quaternion.Inverse(root.R);
-                    if(tick >= settledFrom) {
+                    if(settled) {
                         (j == 0 ? errors.NewHips : errors.NewKnees).Add(Vector3.Transform(at - animated, back));
                         (j == 0 ? errors.OldHips : errors.OldKnees).Add(Vector3.Transform(was - animated, back));
                     }
                     if(tick > 0) errors.OldJump = MathF.Max(errors.OldJump, 1000 * (Vector3.Distance(was, oldLast[j]) - Vector3.Distance(animated, idle[j])));
                     oldLast[j] = was;
-                    if(j == 2 && tick >= settledFrom) {
+                    if(j == 2 && settled) {
                         errors.NewSpread.Add(Vector3.Transform(last[1] - at, back));
                         errors.OldSpread.Add(Vector3.Transform(oldLast[1] - was, back));
                     }
+                }
+                else if(watch[j] is "j_sebo_c" or "j_kao") {
+                    var was = new Vector3(read!.ReadSingle(), read.ReadSingle(), read.ReadSingle());
+                    if(settled) errors.Upper.Add(1000 * Vector3.Distance(at, was));
                 }
                 if(transfer <= .5f && (j is 5 or 6 || j is 3 or 4 && posture.Rise == 0))
                     errors.Slip = MathF.Max(errors.Slip, 1000 * Vector3.Distance(at, animated));
                 if(transfer >= .5f && j is 1 or 2)
                     errors.Floor = MathF.Max(errors.Floor, 1000 * MathF.Abs(at.Y - root.T.Y - .055f * unit * root.S.Y));
                 var extra = 1000 * (Vector3.Distance(at, last[j]) - Vector3.Distance(animated, idle[j]));
-                if(tick > 0 && extra > errors.Jump) { errors.Jump = extra; errors.Where = $"{watch[j]} frame {i}"; }
+                if(tick > 0 && extra > errors.Jump) { errors.Jump = extra; errors.Where = $"{watch[j]} frame {i}, {tick - up} after the turn"; }
                 (last[j], idle[j]) = (at, animated);
             }
         }

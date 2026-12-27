@@ -59,7 +59,7 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Know where a point of somebody's skin is now | `skinNow.SkinPointNow(...)`, for a bone of it `SkinBoneNow`. If you posed them after somebody may have asked: `skinNow.Forget(actor)`. See 5.16 | the bones yourself, or a place kept from before |
 | Know if somebody's clothes or body changed | compare `Worn(actor)` with what it was; null: not looked at yet | going over their models yourself |
 | Keep something made from a skin | drop it on `SkinDropped`, or compare the skin's `Read` | a list in the library |
-| Read a character's model | `ReadModel(file, masks)`, off the game's thread. Change nothing in what you get | `MdlReader.Read` on the file |
+| Read what a character wears | `RequestSkin`, then `Skin(actor)?.Outfit`: see 5.99. A single file: `OpenModel(ModelReader, file)`, off the game's thread. Change nothing in what you get | a reader of your own |
 | Have a skeleton's bones at rest | `Skeletons.Of(pose).Rest`, by index | `RestTransform` for every bone by name |
 | Know who is in a DPS, stroked, kissing, licking or carried | a question to `scene.Dps`, `.Strokes`, `.Kisses`, `.Mouths` or `.Carries`: see 5.17 | a loop of your own, or a field that keeps one of them |
 | Know how far down somebody is crouched, or put them there | `crouching.Level(who)`, `crouching.Set(who, level)`: see 5.27 | a level of your own; `ActorOne.Crouch`, which isn't it in GPose |
@@ -97,7 +97,7 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Take it away | stop asking: it goes 0.3 s later. At once in the next tick: `looseModels.LooseDrop`. Not to be seen from now on: `HideNow(owner, slot)` | `CleanupRender` and `Dtor` |
 | Make a light, take it away | `ownObjects.MakeLight`, `ownObjects.LetGoOfLight`; ask `OwnObjects.LightThere` before each write to it | `Light.Create`, or a look at its memory to see if it's still one |
 | Show a stand-in, fade it, put it somewhere | `StandInFor(holder, slot, look, at, size, fade, out var stand)`, then its bones by `StandInBones`: see 5.8 | `IsVisible = true`, `SetTransparency`, its skeleton's root read by yourself |
-| Ask Penumbra for a character's files | `ModPaths` / `AskOnFrame` | a call per file on the game's thread |
+| Ask Penumbra for a character's files | `Skin(actor)?.Input` has them. Which collection draws somebody: `SkinDraw.Collection()`. New questions go into `ModPaths` | a call per file on the game's thread |
 | Know that Penumbra, Glamourer or Customize+ has started again, so what we made in it is gone | `PluginStarts`: see 5.10 | a subscription and a flag of your own |
 | Put a look on an actor of yours, or take it off | `actorLooks.Put`, `actorLooks.Off`: see 5.19 | a call to Penumbra, Glamourer or Customize+ of your own |
 | Work something out off the game's thread | `Background.Run(name, stopping => ...)`: see 5.14 | `Task.Run`, `ContinueWith`, a thread of your own |
@@ -492,7 +492,7 @@ What a liquid is drawn with goes one way since `e207ed9a` to `4621796f` (offline
 | `Unfollow(actor)` | One of ours is let go of (a led copy) |
 | `BoneUpdate()` | Begins a new one. Only `OnRender` calls it, and only while the world is steady |
 
-- **What runs before the step `hands` asks `FollowedLast`.** Nobody has said anything yet by then. Today these are the springs (`StepAndApply`), which drop a body that nobody follows and nothing pulls, and the pose record.
+- **What runs before the step `hands` asks `FollowedLast`.** Nobody has said anything yet by then. Today these are the springs (`Springs.Step`), which drop a body that nobody follows and nothing pulls, and the pose record.
 - `FluidRecordPre` follows the liquids' people at the very end, so the joints' limits and the finger watch don't have them.
 - `RecordPre`, `UpdateDelta` and `CancelAfterUs` are static in `SkinNow.cs`: they work on the body's record, which is there once whoever asks. `DeltaDue` is still in `Plugin` (`Frame.cs`). Planned: stage 4.
 
@@ -515,10 +515,10 @@ What a liquid is drawn with goes one way since `e207ed9a` to `4621796f` (offline
 |---|---|---|
 | `Spare` | `Spare.cs` | Lends lists, sets, maps and arrays for one block, per thread. Never for something that leaves the block: a field, a return value, a closure, a task. What `Spare.Same(was, now)` returns (`dpsHeld`, `toyTargetsNow` and others) is shared: don't change it |
 | `FirstTouch` | `FirstTouch.cs`, `WeaponFollow.cs` (`417fd82`) | Notes a body's weapons when its `Pose` is first asked for in the bone update. A step that moves a body before asking `Pose` must call `FirstTouch.Of` first |
-| `ModPaths` | `ModPaths.cs` (`37b54c2`) | Asks Penumbra for all files at once, by collection, off the game's thread. Only if that can't say: by character, on the game's thread. `PartialUndress.cs` still asks file by file |
+| `ModPaths` | `ModPaths.cs` (`37b54c2`, `6eeb5883`), its calls in `ActorPlugins.cs` | Asks Penumbra for the drawn character's files, all at once on the tick, one character a tick. What that doesn't say is asked by collection, off the game's thread: see 5.99 |
 | `PluginStarts` | `PluginStarts.cs` (`0d2df80`, `0d0e7af`) | Another plugin started again. Penumbra says so itself (`Penumbra.Initialized`); for Glamourer and Customize+ Dalamud does (`ActivePluginsChanged`). It is told on any thread and asked in `DrawFrame`'s list. `Penumbra()`, `Glamourer()` and `Customize()` each answer yes **once a start**, so each has one asker: the first the step `leash actors` (`UpdateStandIns` in `Frame.cs`), the other two `actors kept` (`UpdateActors`). What else has to be made again goes there, beside `actorLooks.PenumbraStarted` and `LinksAgain`, or `actorLooks.OthersStarted`; a second asker would take the answer from the first. `Unlisten` is the row `penumbra listener` in `Stops`, for all three |
 | `FilesAhead`, `AskedAhead<T>` | `FilesAhead.cs` | A queue for background file work, one after another: two never at the same file. It runs on `Background` (`31648b4`). `Later` is dropped when unloading begins, `Surely` is written all the same. `Plugin` has one, which writes the stats and the known codes too (`79e2dc5`); `SettingsStore` has its own, so that settings don't wait behind a leash's texture. The class was upstream before |
-| `ModelShelf`, `WornLooks` | same names (`bab2e9a`, `e8afe73`) | Models just read, and what people wear: see 5.16. No game in them |
+| `WornLooks` | `WornLooks.cs` (`e8afe73`, `e856ecfc`) | What people wear, and who is looked at when: see 5.16 and 5.99. No game in it |
 | `WrittenFiles` | `WrittenFiles.cs` (`a7eb5a9`, `96d56b6`) | Files the game loads are there whole or not at all |
 | `PackFolder` | `PackFolder.cs` (`9029b76`, `f7bae56`) | The unpacked props |
 | `Retry`, `Retries<T>`, `ReadAgain<T>` | `Retry.cs` | Something that failed rests and is tried again |
@@ -527,7 +527,7 @@ What a liquid is drawn with goes one way since `e207ed9a` to `4621796f` (offline
 | `StateOut`, `StateText`, `StateList` | `StateOut.cs`, `StateText.cs` (`ac00ed40`, `48c69c13`) | Your state put together and sent: see 5.11. `text.Number(v)` writes a number as pairs are told it, `StateList` a list that isn't there while it is empty. No game in them |
 | `StandardMovement` | `StandardMovement.cs` | The only switch between legacy and standard movement. Reasons: `StandardWhy`. `LegacyWasOnOf` remembers what to put back |
 | `SharedClimax`, `FightSparring` | same names | Rules without the game in them, tested offline |
-| `SlapQueue` | `SlapQueue.cs` (`0773371`) | Which click's slap goes when: each hand waits for its own last one, one click waits per hand. What may be slapped is asked in `Interaction.cs`: `GrabAllowed`, `SlapAllowed`, `SlapStillMeant`. Which of your own arms the mouse goes through: `ArmsNotThere`, for both ways of picking |
+| `SlapQueue` | `SlapQueue.cs` (`0773371`) | Which click's slap goes when: each hand waits for its own last one, one click waits per hand. What may be slapped is asked in `Grabbing.cs`: `SlapAllowed`, `SlapStillMeant` (and `GrabAllowed` in `Interaction.cs`). Which of your own arms the mouse goes through: `ArmsNotThere`, for both ways of picking |
 | `CharacterStatus`, `StatusLine` | same names (`42e9fb2`) | A status over a name: see 5.12 |
 | `DrawnBone`, `LegsDrawn`, `ShaftsDrawn`, `SoftSpacing`, `SweptSpots` | same names | Geometry without the game in it. For a shaft's joints as drawn, ask `ShaftJoints` |
 | `PoseRecorder`, `PoseFile` | `PoseRecord.cs`, `PoseFile.cs` | Pose recordings |
@@ -622,7 +622,7 @@ A static class without the game in it, because half of its callers are static. I
 
 What follows for whoever uses it:
 
-- **Unloading waits on the game's thread, and no frame is drawn meanwhile.** Whatever waits for that thread (`RunOnFrameworkThread`) or for a frame (reading a picture off the card) waits with the token, `WaitAsync(Background.Stopping)`, or it holds the unload up for the whole 5 s. A photo's file did until `9528fe0`; Dalamud writes it once we are gone. A job queued for the game's thread may still come up after we have gone: it asks `Stopping` first and then touches nothing (`AskOnFrame`).
+- **Unloading waits on the game's thread, and no frame is drawn meanwhile.** Whatever waits for that thread (`RunOnFrameworkThread`) or for a frame (reading a picture off the card) waits with the token, `WaitAsync(Background.Stopping)`, or it holds the unload up for the whole 5 s. A photo's file did until `9528fe0`; Dalamud writes it once we are gone. A job queued for the game's thread may still come up after we have gone: it asks `Stopping` first and then touches nothing. Skins queue none: the tick looks whether a worker is through (5.99).
 - **A long piece of work looks at the token now and then.** An actor's look, a skin's models, APE's warm-up, the undressing's lookup and the skeleton finder do. Building an arm's body and unpacking the props don't, once begun: unloading waits for them.
 - **A reader asks `IsCompletedSuccessfully`** before `Result`. A cancelled task isn't an error and isn't logged.
 - The name goes into the log and the support log: words of ours, nobody's name.
@@ -685,14 +685,13 @@ Suites `tests/SkinKeeper` and `tests/SkinSurface`. Commits `37bf362`, `0194564`,
 | Class | File | What it does |
 |---|---|---|
 | `SkinLibrary` | `SkinLibrary.cs` | Who has which skin, what they wear, when one is read |
-| | `SkinReading.cs` | The models read into points, off the game's thread, and which Penumbra collection they come from |
+| | `SkinReading.cs` | The outfit opened and read into points, off the game's thread: 5.99 |
 | | `SkinSurfaces.cs` | The skin as a surface, for the few who need it |
 | | `SkinBaseHands.cs` | A race's bare hands, for the ghost of somebody whose hands aren't in what they wear |
 | `CreatureSkins` (`creatures`) | `CreatureSkins.cs` | A minion's skin |
 | `SkinCloud`, `SkinVertex`, `HandPoint` | `SkinCloud.cs` | One skin as read |
 | `SkinNow` (`skinNow`), `SkinMoves` | `SkinNow.cs` | Where each bone and point of a skin is in this frame. An object `Plugin` makes; three methods are static |
 | `SkinKeeper<T>` | `SkinKeeper.cs` | How long a skin is there and whose turn it is. No game in it |
-| `ModelShelf` | `ModelShelf.cs` | Models just read. No game in it |
 | `WornLooks` | `WornLooks.cs` | Who is looked at when. No game in it |
 | `MeasuredBodies` | `MeasuredBodies.cs`, `MeasuredParts.cs`, `MeasuredWhat.cs` | Bodies as APE measures them, where each part is now, the types |
 | `PenisMeasure` | `PenisMeasure.cs` | How thick a shaft is, from the models |
@@ -706,22 +705,23 @@ All but `SkinNow` are static and named without a prefix. What they need of the p
 | `SkinBeingRead(actor)` | Read right now, or waiting for a turn |
 | `Worn(actor)` | What they're drawn with, as a text to compare. Null: not looked at yet, ask again |
 | `RequestSurface(actor)` | The surface wanted. Then `Skin(actor)?.Surface` |
-| `ReadModel(file, masks)` | A model from the shelf, shared: don't change it |
+| `OpenModel(ModelReader, file)` | One model file, opened by APE and shared: don't change it. Off the game's thread |
+| `SkinPrepared` | A skin is about to be given out: what goes with it is made ready (`skinNow`, `ghostSkin`) |
 | `SkinDropped` | A skin has been let go of. `Plugin`'s constructor drops what was made from it: the shaft's tip (`dpsBender.ForgetTip`), where the ring and the clamps lie (`toysOnBodies.ForgetSkin`), `hairSets` |
 | `ForgetSkin(who)` | A copy of ours is taken away: somebody else is at its address next |
 
 How it goes:
 
 - **Two skins are read at once.** You and whoever your hands hold or a hug waits for come first (`HeldBy`), then the one asked for last. Whoever waits and isn't asked for again within 10 s is forgotten. Somebody whom you ask for **once** and then wait for has to count as held meanwhile, as `HugWaitsFor` does, or a crowd that is asked for in every frame goes first. Surfaces, minions and the bodies' measuring don't count among the two.
-- **How long one is there:** until nobody has asked for it in two minutes and its person has gone or is over 15 m off. In other clothes, or gone by `Presence`, it isn't given out from that moment and is kept 10 s more, 16 of them at most, under who it was and what was worn: back within that time, they have it without a reading. While `Presence.Acts` is off, nobody counts as gone: then it's other clothes that do that, or somebody else at the address, which is seen when their skin is asked for (`be1f2b0`). That goes by `Presence.Number`; the same person with another number, after a change of zone, keeps theirs, and the number 0 counts as no other. A minion's skin doesn't go by the number: another minion at the address can have the last one's for about a second. What is known of somebody's tail (`tailKnown`) goes when their skin is let go of (`65404e9`).
-- **What was read of a skin never changes once it is `Done`**: its points, bones, rest pose, patches and ghost meshes. Whoever still reads one that was let go of, a ghost made beside the frame, may go on to its end. Some things are still added to it, each worked out from the reading when first asked for (`RestUndo`, `Slots`, `GenitalBone`, `TailFit`, `PalmDepth`, `WristPoint`), and three come and go: its `Surface` with the points' `Surf`, the mouse's and a landing's own arrays (`PickScratch`, `SurfacePickScratch`, `SurfaceLandScratch`), and when it was asked for and by which one at the address (`CheckedAt`, `Number`).
+- **How long one is there:** until nobody has asked for it in two minutes and its person has gone or is over 15 m off. Over 256 MB together, those nobody has asked for in 30 s go too, near or not, the longest first; yours and whoever's your hands are on stay (`40e5f0a0`). One is 5 to 30 MB in a mod's clothes, 2 to 4 in the game's own. In other clothes, or gone by `Presence`, it isn't given out from that moment and is kept 10 s more, 16 of them at most, under who it was and what was worn: back within that time, they have it without a reading. While `Presence.Acts` is off, nobody counts as gone: then it's other clothes that do that, or somebody else at the address, which is seen when their skin is asked for (`be1f2b0`). That goes by `Presence.Number`; the same person with another number, after a change of zone, keeps theirs, and the number 0 counts as no other. A minion's skin doesn't go by the number: another minion at the address can have the last one's for about a second. What is known of somebody's tail (`tailKnown`) goes when their skin is let go of (`65404e9`).
+- **What was read of a skin never changes once it is `Done`**: its points, bones, rest pose and patches. Whoever still reads one that was let go of, a ghost made beside the frame, may go on to its end. Some things are still added to it, each worked out from the reading when first asked for (`RestUndo`, `Slots`, `GenitalBone`, `TailFit`, `PalmDepth`, `WristPoint`), and some come and go: its surface with all that belongs to it (`Built`), the ghost's meshes (`Ghosts`), both swapped in whole, the mouse's own arrays (`PickScratch`), and when it was asked for and by which one at the address (`CheckedAt`, `Number`).
 - **Where a skin is now isn't on it.** `SkinNow` (`SkinNow.cs`, `skinNow` in `Plugin`) keeps that by who has it: each bone is read once a frame, by whoever asks first (`SkinPointNow`, `SkinBoneNow`). Whoever poses a body after that calls `skinNow.Forget(actor)`, or `Forget(actor, side)` for one arm; without it, whatever asks later in the frame gets the place from before. The ghost puts back what it read with `Keep` and `PutBack`. A climax that moves somebody after a kiss notes it on the body (`Body.ClimaxPosedFrame`). Commits `4c3d484` to `9c25944`, the move is `c7c3eb3`. Not tried in the game.
   - `Forget` covers every skin kept for somebody, up to four, so also the one from before they changed clothes that a hand is still on. Until then only the skin they have now was read again.
   - Ask it on the frame's own thread only: what it keeps has no lock.
   - It still asks two statics of `Plugin`: `OnBoneThread` and `ArmOrHandSide`. Planned: 4.7. `Keep` and `PutBack` go when the ghost has a `SkinNow` of its own. Planned: 4.4.
-- **A model is read and parsed once** for the points, the surface and `PenisMeasure`. It stays on the shelf until the surface is made or for 10 s, 64 at most. `RpMouth`, `HairFall`, `PartialUndress` and the bare hands still read their files themselves.
-- **What somebody wears is looked at** once in half a second for each, two people in a frame. Past that you get what was last seen, or null if somebody else is at the address since.
-- **The collection.** `GetCollectionForObject` names a saved assignment even if a temporary collection draws that character. For somebody with a saved one, what stands in for the hands' models is asked by character, on the game's thread.
+- **An outfit is opened once** for all who want something of it (5.99). Only toys, minions and a mouth without a skin open single files, with the same reader. `HairFall` reads the hair's physics file itself.
+- **What somebody wears is looked at** once in half a second for each, two people in a frame; a copy for a reading counts as a look. Past that you get what was last seen, or null if somebody else is at the address since.
+- **The collection** is the one that draws somebody, a temporary one too (`SkinDraw.Collection()`). `GetCollectionForObject` names a saved assignment even then. What stands in for the hands' models is asked by character, on the tick.
 
 Still `Plugin`'s: picking and landing on skin points (`SkinPoints.cs`, `SkinSurfaceGame.cs`), `SkinTrack.cs`, both planned for stage 4, and who is measured because of a leash, a hold or a shot (`MeasuredTied`, `MeasuredShotAt` in `Plugin.cs`, planned: 6.5). What a DPS, a plug and the tip make of a measured body: [5.28](#528-mouths-holes-and-what-goes-by-a-measured-body).
 
@@ -734,7 +734,7 @@ Suite `tests/Scene`. Commits `b2e9b68` to `68e74d5`. Not tried in the game.
 | Fact | Class | One of them | Its maker |
 |---|---|---|---|
 | `scene.Dps` | `DpsLinks` (`DpsLinks.cs`) | `DpsLink`: from, on, which spot, the hole; on the butthole; a posed hand said to finger | `UpdateDps` (`Dps.cs`) |
-| `scene.Strokes` | `Strokes` (`SceneFacts.cs`) | `Stroke`: a hand stroking or fingering, a pair's too whose DPS this game wasn't told | `UpdateHandDps` (`HandDps.cs`) |
+| `scene.Strokes` | `Strokes` (`SceneFacts.cs`) | `Stroke`: a hand stroking or fingering, a pair's too whose DPS this game wasn't told | `HandDps` (`HandDps.cs`) |
 | `scene.Kisses` | `Kisses` (same) | `KissLink` | `UpdateKiss` (`Kiss.cs`) |
 | `scene.Mouths` | `Mouths` (same) | `OralLink`: a mouth that bobs or licks. One told to keep still isn't in it | `UpdateOral` (`Oral.cs`) |
 | `scene.Carries` | `Carries` (same) | `CarryPair` | `UpdateCarry` (`Frame.cs`), out of `Carrying` and `CarryPoser` |
@@ -743,7 +743,7 @@ Suite `tests/Scene`. Commits `b2e9b68` to `68e74d5`. Not tried in the game.
 - **One maker for each.** `Publish` is open to all of `Plugin`, and no test holds this.
 - **When it is made hasn't changed.** Whoever runs before a maker in a frame has the last frame's fact, and somebody in it can have gone since: `ObjectAlive` before you read them. Keep none past the frame. The one exception is `dpsBeforeGpose`, which takes a DPS along into GPose.
 - **Ask a question** instead of looking through it: `Has`, `HasOther`, `Between`, `With`, `Gives`, `Takes`, `Into`, `Anal`, `Finger` for a DPS, `Fingers`, `Fingered`, `OnSelf`, `By`, `Lips`, `Moves` and others for the rest. A question that is missing goes on the fact's class, with the plain loop it stands for in `tests/Scene`. A `foreach` is right where you do something for each.
-- **`scene.Stances` and `scene.Posed` aren't published.** They look into `kissStances` and `handsPosedNow` at the moment you ask, because both change while the bones are posed. What `Stances.Of` returns is to be read only (its type is `PosedLegs`). The first is written by the class `Stances` alone; who takes a stance over asks it, `HandOver` or `Take`. The second is still written from the dictionary: `Hands`, `HandPlaceArm` and `Phone`.
+- **`scene.Stances` and `scene.Posed` aren't published.** They look into `kissStances` and `handsPosedNow` at the moment you ask, because both change while the bones are posed. What `Stances.Of` returns is to be read only (its type is `PosedLegs`). The first is written by the class `Stances` alone; who takes a stance over asks it, `HandOver` or `Take`. The second is written through `HandFrame` (5.100): `HandPoser`, `PlacedHands` and the phone claim their bones there.
 - **Turned off or logged out**, the row `scene` in `Stops` empties all five, and `dpsBeforeGpose`. `Stances` and `Posed` are their makers' to empty. For the first that's the row `kneels` (`KissStancesLetGo`): logged out they are over at once, turned off nobody is held down any more, and what is left once the bones aren't posed (half a second later) is over too (`KissStancesOver`, called in `BonesBefore`). A crouch by the wheel is the row `crouch wheel`: your level and those kept in GPose go.
 
 Who has been posed as carrying or carried in this frame is in it too, set by `CarryPoser`: `CarryMoved(who)` for the carried one, `Carrier(who)` for the other, `InCarryPose(who)` for either.
@@ -793,7 +793,7 @@ Suites `tests/PluginStarts`, `tests/FirstUse`, `tests/Gone`. Commits `a5d220c` (
 - **`actorAnimations.Copy`** and **`Free`** lock and let go, `Keep` holds it there each frame.
 - **Penumbra tells `ActorAnimations` of each file loaded, on any thread.** That method reads only `you` and `listened`, each put in place whole, and two concurrent collections. The row `animation listener` in `Stops` ends it.
 - **What another plugin throws is logged once** (`ActorPlugin.Failed`), then again only after that plugin has started again. Before, some of it was logged each time and some never.
-- Both are handed the list `actors` itself, to read. The list, making an actor and the drawer are still `Plugin`'s (`Actors.cs`), and so is the type `ActorOne`, which holds the look and six fields only `ActorAnimations` writes. Planned: 6.7.
+- Both are handed the list `actors` itself, to read. The list and making an actor are `Actors`' (5.96). `ActorOne` holds the look and six fields only `ActorAnimations` writes.
 
 Leash stand-ins and props have their own calls to Penumbra (`StandInLooks.cs`, `PenumbraCalls.cs`).
 
@@ -830,7 +830,7 @@ Small things that nearly every feature uses. They were static members or fields 
 | `FrameTime` | `clock`, `random`, `lastDt`, `lastDtReal` |
 | `DpsReset` | The reset buttons of the DPS settings |
 
-- **The time is set only by `FrameTime.Next()`**, which `StepAndApply` calls once a bone update. **The screen comes in only by `Unseen.Screen()`**, which `FrameStart` calls once a frame.
+- **The time is set only by `FrameTime.Next()`**, which `Springs.Step` calls once a bone update. **The screen comes in only by `Unseen.Screen()`**, which `FrameStart` calls once a frame.
 - `Unseen` still asks two statics of others: `SelfActor` (`Plugin`) and `renderFrame` (`Skeletons`).
 - **A reset button is handed the settings it is for:** `ResetIcon(config, ...)` for the ones shown, yours or an actor's, `ResetIcon(mainConfig, ...)` for what is only ever yours. `DpsSectionIsDefault` and `DpsSectionReset` take the ones shown, and yours or null (`MineToo`); with null, what is yours alone is left out.
 - Who is left alone because of what they are (`LalaGuard` and its like) is still asked in `Bodies.cs`. Planned: U3.
@@ -996,7 +996,7 @@ All in `RpSurface.cs`. `SurfaceLook` asks `Overlay` for a look at the scene's de
 - **`SpotFor` each frame while something is being put down or slid, then `Drop`.** With Shift, or while looking rests after a failure (`Rests`), it goes by the game's collision instead.
 - **A look is gone through once**, for one prop: the same look for the same prop gives the same spot. Its places are copied into one array that is kept.
 - **"Not on someone" counts for 100 ms and for 1 cm round**: people walk, and a look wavers by a few mm with the mouse at rest. Before, it was asked each frame, with a list of all bones of everybody within 4 m.
-- The leaning hands (`SurfaceHands.cs`) share the look: they ask `HowFar` and `Rests`, and tell what they saw with `Saw`. Planned: 6.4n.
+- The leaning hands (`SurfaceHands.cs`, 5.103) share the look: they ask `HowFar` and `Rests`, and tell what they saw with `Saw`.
 - Each frame still makes one `SurfaceWish`, which is handed to the graphics hook.
 
 ### 5.31 Lining up, how fast a DPS goes, a scene lined up
@@ -1047,7 +1047,7 @@ Suite `tests/Leaning`. Commits `157ef818` (the test, before), `d47ecf54` (move),
 |---|---|---|
 | `Leaning` | `Leaning.cs` | Back, neck and head bent until somebody's mouth is on a spot: a kiss, a lick, a bob, a pair emote. Where their lips are, steady from frame to frame |
 | `Lean` | `Leaning.cs` | What is asked of one lean, as one value: the spot, which way the skin faces, how far into it, whether the legs help, a lick's nod and sway |
-| `LegSolver`, static | `LegSolver.cs` | The legs for a spot, seen from the side: standing, on tiptoes, on the knees. Only numbers in and out. By name alone |
+| `KissShape`, static | `KissLegs.cs` | `KissLegs`, how somebody's legs are for a spot, and the numbers the stance and the lean share: a knee's height above the floor, how far up on tiptoes, a lick's joint angles. By name alone. Which legs reach is APE's to say: "How the legs are worked out" |
 
 - **All that a lean goes by is in `Lean`.** Eight fields used to be set before the call and put back after it. A new wish is a new part of it, never a field.
 - **Asked**: `To(who, lean)`, `Mouth(who, out world)`, `LipsOf`, `LipsBase`, `LipsMeasured`, `LipsNow` (only this frame's), `Miss` (what was wrong with the last one). Told: `Forget(who)` when somebody has a new body.
@@ -1078,7 +1078,7 @@ Suites `tests/Fluids` (`VoiceCases.cs`, on the built plugin) and `tests/Sound` (
 - **`Tally` counts, others write.** `WriteCounts` in `Interaction.cs` takes all that waits. While a DPS goes on that is every half minute, and the half minute starts anew with every writing, whatever caused it.
 - What sounds are in is still in `Sounds` (5.15): whose are heard, how loud, from where.
 - `Voices` and `Plaps` ask `ActorSettings` (5.63), and read what a pair sent from `RemotePlayer`, which is in their own layer since `842d23c3`.
-- Still in `Plugin`: the strokes a minute (`moanStrokeRates`) and whose fingers are really in (`HandDps.cs`; planned: 6.5o). Who is coming is `Climaxes`' (5.86).
+- The strokes a minute come from `HandDps` (`StrokeRate`), whose fingers are really in from `scene.Strokes.FingersIn`. Who is coming is `Climaxes`' (5.86).
 
 ### 5.35 IpcGates: what other plugins can call
 
@@ -1156,7 +1156,7 @@ Suite `tests/PassedOut`. Commits `eebcaabb` (the test, before), `43943868`, `cd6
 
 - **`PassedOut.Is(who)` and `PassedOut.Me`** are static and may be asked on any thread: both are read from one object that is never changed, only replaced. `LalaGuard` asks them, `LalaOnly` doesn't, so an arm isn't placed otherwise because somebody passes out.
 - **`Clear` empties that too.** It runs when the plugin is turned off, at a logout, at unloading and when the step fails; else hands, kisses and DPS stay refused.
-- **What ends as you go down** is a list, `EndsPassedOut` in `Watchers.cs`, beside `LetGoOfEverything`. Each row is guarded by itself and logs `[out] ... couldn't be ended`. Something new that goes on with you gets a row there. Planned: 4.6 and 6.6 put their own methods in.
+- **What ends as you go down** is a list, `EndsPassedOut` in `Watchers.cs`, apart from who lets go when everything is let go of (`LetGoOfAll`: `letGo.Add` in `Plugin`'s constructor, in the order it runs). Each row is guarded by itself and logs `[out] ... couldn't be ended`. Something new that goes on with you gets a row there. Planned: 4.6 and 6.6 put their own methods in.
 - **The body is posed with its own scratch,** no longer the kiss's.
 - **Keys:** a movement key is kept from the game while you're out, unless Alt, Ctrl or Shift is held; Space always is (`Stops`). `WalkDetour` stops the walking either way. The fight has its own rule (`FightKeysTick`).
 - For what draws a face, a swaying body or the screen: `Lids(who)` (null: not out), `Wave(who)`, `Screen`. Planned: 6.4g asks them.
@@ -1557,7 +1557,7 @@ Steps 6.3d and 6.3e. Commits `30f2b7e2` to `114fae90`. Suites: `Movement`, `Plai
 
 `Walker` (`Walker.cs`, `WalkJumps.cs`, `ClickMove.cs`), `walker`: the hook on the game's movement input, steering, jumps after a pair, walking to a click, the camera in first person, walk or run, legacy movement off and back.
 
-- **It gets one `WalkOrder` a frame:** where to, which way to face, the pace, since when, and whether a leash or being carried holds you. `UpdateWalkWithPair` (`WalkWithPair.cs`) works it out. Nobody else writes into the walking.
+- **It gets one `WalkOrder` a frame:** where to, which way to face, the pace, since when, and whether a leash or being carried holds you. `Following.Tick` (`WalkWithPair.cs`) works it out. Nobody else writes into the walking.
 - **`Stop` ends an order, `End` is for turning off:** it also forgets a jump that was planned.
 - `WalkDetour` is the list of what happens to one input: read it, a leash or being carried holds you, your keys, the game's `/follow` stopped, then steering. Its order matters: your own key ends following before anything is steered.
 - The fields that say you are held are `volatile`, since nobody has watched which thread the game asks its movement on. `Presence.OnThread` is there to find out.
@@ -1745,7 +1745,7 @@ Step 7.3a. Commits `0734e535` to `5f812799`. Suites: `ToyStrokes` (a made-up key
 
 - **Ask `keys.Down(combo)`,** which minds typing and the switch for shortcuts, and `keys.Typing` and `keys.Capturing` for the rest. `PanicKeyDown` is for the toys' stop, which works while others don't.
 - **A new shortcut is a row in `KeyList`.** Numbers are never used again: they name a shortcut between two windows.
-- **Only the seven command keys remember what was held** while you typed. The others that act once at a press still fire when typing ends with the key held ([fixes.md](fixes.md#sound-settings-prompts)).
+- **A key that acts once at a press is asked by `keys.Pressed(KeyList.X)`,** every frame and from one place (`671934f6`). Held since you typed, since it was set, or since shortcuts were off counts as used up until it comes up. A key that acts while it is held asks `keys.Down`.
 
 ### 5.77 KeptFluidSync: liquids that stay, with pairs
 
@@ -1873,7 +1873,7 @@ Step 6.8d. Commits `1126f9df` to `f03ad5b1`. Suites: `Signs`, `SettingsStore`, `
 
 ### 5.85 LeashRopes and LeashArms
 
-Step 6.3l. Commits `cdce4cfe` and `3f548819`. Suites: `Gone`, `StopAll`, `FrameSteps`. Nothing tests the rope's sums; they were compared by reading. Not tried in the game.
+Step 6.3l. Commits `cdce4cfe` and `3f548819`. Suites: `Gone`, `StopAll`, `FrameSteps`, and `Ropes` for the rope's sums, written after the step; at the step they were compared by reading. Not tried in the game.
 
 - `LeashRopes` (`leashRopes`; `Leash.cs`, `PhoneCarry.cs`) lays each leash and balloon string out, lets it hang, keeps it off bodies and the ground and writes its bones. Its steps are `ApplyLeashes` in the bone update and `TieLeashes` after the phones, for a hand the phone has moved.
 - `LeashArms` (`leashArms`; same files) has the arms that go with one: fists, bends towards a pull, cuffs, arms carrying one. **Does a leash have that arm?** `ArmBusy(who, side)`; closer: `Fist(who, side)`, `Cuffed(who)`, `Carrying(who)`.
@@ -1915,8 +1915,13 @@ APE works out how somebody squats, kneels or goes up on their toes. `Stances` (`
 - **A posture is kept as long as it nearly reaches.** Contact is lost at a wider distance than it is gained at, so an idle's sway changes nothing. A new one goes over standing only when the old one can't get there.
 - **Start from the bones as the game posed them**: `StanceReach.StartBone`. A paused pose still has our last frame in it; read from there, a body sinks a little more each frame.
 - **Between two ways of being down** (a kiss to the wheel, the wheel to tiptoe) it eases from what was shown. No joint may go more than 40 mm in a frame at 60 fps beyond what the animation does; `legs` checks it.
-- **Known:** upright on the knees they are up to 37 cm apart on an idle with the weight on one leg (19 before). APE is getting an input for it.
-- What is left of `LegSolver` is asked by a kiss that is shared between two. Planned: L12 to L15.
+- **The knees are given a distance** (`Stances.KneeWidth`): .185 across upright, .265 sat back on the heels, straight between by the sit, twice its spread for a lick (size one). It follows from the posture alone, so a kept posture keeps it.
+- **On the knees the hips come level** (`Stances.LevelHips`, APE's `KneelTarget.LevelHips`), as both knees take the weight, and the back turns the other way so that the chest stays upright. On an idle with the weight on one leg one knee landed up to 235 mm ahead of the other, upright; now 12 mm at most on ten recorded idles. Chest and head sit up to 31 mm from where they were.
+- **`HipsLevel` keeps that turn** for the moments a kneel can't be worked out: running off, a stride that lifts a foot too high, a reach the wheel takes over before the knees are down. There `PlaceHips` only puts the hips somewhere, and they'd tilt back in one frame. With a hand on something, or drunk, `StandingBody.LegsToPins` has the same knees' distance and level hips.
+- **The wheel up from the knees:** first both soles down, then the hips rise, over the same 1.35 s as down. Both at once had the feet catching up with hips that were leaving, at up to 49 mm a frame on the recorded idles. Now it's 36 at most, on the way down.
+- **A hand put on something while down** takes the wheel's stance over from where it is (`LeanTakesLegs`). The knees come up, the feet step to it, and it kneels again there. Onto the knees only from the deep squat (`Crouching.SquatDrop`), at any height they are to have there: from anywhere else `Kneel` begins at another height than the one shown. The feet get 1.35 s to come back under the hips, as on the wheel. `Swaying` holds joints to 40 mm and the hips' turn to 2 degrees a frame, from five heights, onto a table, off it and up.
+- **Out of GPose** the legs go back onto you in the bone update in which the copy is gone (`GposeSession.StanceMovesRun`), not when the windows are next gone through: by then they had been let go of.
+- **A kiss shared between two** is worked out by APE as well. `Kissing.KissShare` looks for where the two mouths meet: each spot is tried on a copy of both poses (`Stances.KissTrial`), and the least strain on the two together is taken. The posture found goes to each one's stance as `Lean.Shared`. The side-on solver, `LegSolver`, is gone (`32af2a5e`, `4488e421`).
 
 To compare two builds on recorded idles, one recording a run:
 
@@ -1939,8 +1944,307 @@ Step 6.5m. Commits `8e844d13` to `55184ace`. Suites: `DpsBend`, `Contracts`, `Fr
 
 - **Each frame** `UpdateBreastHands` (`Frame.cs`) runs the three one after another: the key adds its squeeze to what the hands have done.
 - **A delayed climax is kept for each one it is for.** Two at once both come, and a second press adds nothing.
-- `BreastGrips` is what they still ask of `Plugin`'s hands. It goes once grabbing (4.6) is a class.
 - `Climaxes` asks `Tits`; `Tits` asks whether somebody is coming through a function, `GrabTits` is asked for its state by one. As classes they would need each other.
+
+### 5.89 Grabbing: the mouse, circles, the preview, slaps
+
+Step 4.6. Commits `8bb65382` to `07d4aad2`. Suites: `SlapQueue`, `HandleScreen`, `ElbowDrag`, `OverlayGate`, `LeanPreview`, `FrameSteps`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Grabbing` (`grabbing`) | `Grabbing.cs`, `ElbowHandle.cs`, `HoldElbow.cs` | The press, the hand buttons, the overlay while the grab key is held, the drag, the slaps that wait, the elbow taken by the mouse |
+| `GrabCircles` | `GrabCircles.cs` | What can be taken hold of, and where its circle is |
+| `GrabMesh` (`grabMesh`) | `GrabMesh.cs` | The skin under the mouse, kept for a moment, and a hand slid along it |
+| `SlapImpacts` | `SlapImpacts.cs` | A slap as it lands: spring, flesh, sound, ring |
+| `GrabMath` | `GrabMath.cs` | Strength, directions, which zone belongs with which. No state |
+| `MouseOwner` (`mouseOwner`) | `MouseOwner.cs` | Which handle has the mouse. One at a time, or one drag for each hand's button |
+| `HandPreview` (`handPreview`), `HandPreviewPlan`, `HandPreviewMeshes` | `HandPreview*.cs` | The ghost of a hand before you click |
+| `HandleGhost` (`handleGhost`) | `HandleGhost.cs` | A hand that lights up as its handle |
+| `FreeArms` (`freeArms`) | `FreeElbow.cs` | An idle arm swung by its elbow |
+
+- **One handle has the mouse.** A new handle takes it from `mouseOwner` and lets go there; it keeps no "am I dragging" of its own. The button let go ends the drag even if the handle isn't drawn any more. A handle under the mouse stops a grab behind it with `BlockGrab`.
+- **The hands' buttons have a drag each** (`TryTakeByHand`): one hand slides along something while the other button takes an elbow. Two of a kind at once there are none.
+- **A drag begun by a hand's button ends in one place** (`MouseOwner.LetGo`), and `HandLetGo` says so whatever ended it. `LeanReleased` listens: a hand that slid along something comes off.
+- **Nobody outside changes the press.** `grabbing.PressedPart` says what is held; `ForgetGrabPress` ends it without the pull springing back.
+- **`Grabbing` has the actor's press as well as yours**, one of the two put by (`SwapPress`). What a pull hangs on asks `MouseOn` or `MousePulls`: those look at both.
+- **The preview plans with the same code as a click** (`HandPreviewPlan`, `HandPoser`), on skin of its own.
+- Its meshes go round: three of each, a new one only when a reader still has all of them (`HandPreviewMeshes`).
+- **Functions still handed in** ask for skin under the mouse (until 4.7) and leaning hands (6.4n). They go when those are classes.
+
+### 5.90 A hand round a shaft, measured
+
+Step A15b. Commits `cf2fbf0f` to `f989e756`. Suites: `Contracts` (`ArmAnew`), `HandSet`, `HandDps`, `Grips`. Not tried in the game.
+
+A hand that closes round something measured is held by APE's `ArmGrasp`; `HandGrasp.cs` gives it the tube and the body.
+
+- **APE draws it all the way**: out, on, over to another grip, back. The plain arm is posed below it, for as long as nothing is measured.
+- **A grasp that is lost goes over to the plain arm, eased, and stays there** for the rest of the hold. It doesn't switch to and fro.
+- **A grip that ends up inside a body is replaced** (`Regrip`). A pair is told the new one in the same words as before; an older plugin understands them.
+- Fingers over or under the shaft are chosen before the palm is turned (`TubeToward`), so a stroke keeps them.
+- `HandDps` and sounds ask if the fingers touch, not if the arm is on its way.
+
+### 5.91 Springs, hair, ears and tails
+
+Step 6.5k. Commits `021dd4c6` to `9dfbd9f1`. Suites: `SlapQueue` (springs held and let go), `Skeleton`, `Swaying`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Springs` (`springs`) | `Bodies.cs` | Every part that swings: found with `Of(body, zone)`, moved on once a bone update with `Step` |
+| `BoneSpring` | `Bodies.cs` | One of them |
+| `LooseChains` (`looseChains`) | `LooseChains.cs` | Hair, ears and tails: which bones, where a hand holds them, how far they bend towards it |
+
+- **A spring is told what happens to it**, its fields can't be set: `Grab` (pressed together), `Pull` (where to), `Hold` (both), `BendFrom` (which way is out), `Squeeze`, `LetGo`.
+- **A spring nobody holds any more is let go by `Springs.Step`**, which looks each time who still has a hand on it: yours, a pair's, or the mouse. Whoever takes a hand away needn't think of it.
+- Springs are physics, not posing: they stay here. What a hand or arm does is APE's.
+
+### 5.92 Leaning on tables and walls, drunk and on caffeine
+
+Steps L16 and L17. Commits `cf4c3ff5` to `25a1d961`. Suites: `Swaying` (with `surfaces`, on recorded idles), `LegsDrawn`, `LeanPreview`. Not tried in the game.
+
+- **One solve for the preview and for the body.** `SurfaceBody.cs` gives APE the planted feet, where the hands lie, the sway and the turn of the hips together. What the ghost shows is what you get.
+- **`StandingBody` keeps each body's step, legs and feet** over the frames. `LeanStep` says when a foot goes. Legs are solved once a frame, from the hips as they are after sway and turn.
+- A knee leaves the floor only once the feet carry the weight. Long strides take longer than short ones.
+- No joint goes more than 40 mm a frame at 60 fps beyond the animation; `surfaces` checks ten cases on each recording.
+
+To compare two builds, one recording a run:
+
+```
+Swaying.Tests.exe surfaces-before <old GrabbySlappy.dll> <recording> <new file>
+Swaying.Tests.exe surfaces <recording> <the same file>
+```
+
+### 5.93 Holding hands, following, dragging by the tail
+
+Steps 6.9b, 6.3j and 7.3h. Commits `4dbb256e` to `ce76a2b8`. Suites: `Movement`, `PassedOut`, `Gone`, `StopAll`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `HandInHand` (`handInHand`) | `HandHolding.cs` | Who holds hands with whom, and how the hands lie |
+| `HoldHandsKey` (`holdHandsKey`) | `HoldHandsKey.cs` | The key and the command: with whom, and whether it is on |
+| `Following` (`following`) | `WalkWithPair.cs`, `FollowNatural.cs`, `LeadSwap.cs` | You walk after a pair or are led by one; `Tick` decides once a frame |
+| `WalkSync` (`walkSync`) | `WalkWithPair.cs` | What of it pairs are told, and what they say |
+| `TailDrag` (`tailDrag`) | `TailDrag.cs` | Somebody pulled along by the tail |
+
+`Leading` stays the one place that knows who leads whom (5.83).
+
+### 5.94 A sign's hands moved by hand
+
+Step 6.8e. Commits `d32c46ea`, `a5e6a738`. File `SignEdit.cs`. `SignEdits` keeps the changes, for you and for somebody in your shot, and saves them once the drag is over. `SignHandles` draws the handles and takes the drag. Whose sign it is goes in as a `SignEditTarget`; neither looks for "the one being edited" itself.
+
+### 5.95 A hand that strokes: HandDps
+
+Step 6.5o. Commits `7a3230a2` to `d0caebf7`. Suites: `HandDps`, `ToyStrokes`, `Grips`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `HandDps` | `HandDps.cs` | The strokes of every hand: begun, moved on, ended |
+| `DpsFingers` (`dpsFingers`) | `HandDps.cs` | Answers about somebody's body: whose fingers are in, at what |
+| `HandDpsEdit` (`handDpsEdit`) | `HandDpsEdit.cs` | The handles for it |
+
+- **A hand's pickup and its movement are one phase, hand after hand.** The second hand follows the first one's phase of this frame, so the two loops can't be merged or swapped.
+- Voices and the DPS window read the same `scene.Strokes`. `FingersIn` is true only when the fingers have arrived.
+
+### 5.96 Actors and GPose
+
+Steps 6.7d and 6.7e. Commits `70db2660` to `2e1c12f0`. Suites: `OwnObjects`, `PoseCompare`, `Gone`, `HandSet`, `Presence`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Actors` (`ownActors`) | `Actors.cs` | Your spawned actors: the list, whose turn it is, making and sending away |
+| `ActorsPanel` | `ActorsPanel.cs` | Their drawer. It changes nothing itself, it calls `Actors`, `Crouching`, `PosedDps` |
+| `GposeSession` (`gposeSession`) | `GPose.cs` | Going into GPose and out: who becomes whom, what is carried over, scenes |
+| `GposeWindow` | `GPose.cs` | The window |
+| `PoseExport` | `GPose.cs` | Writes a pose file, off the frame |
+
+- **All four ways an actor can go end in one place** (`Actors`): its hands first, then its grab and the swing of its elbow. The next one at the same address inherits nothing.
+- **Hands, leashes and DPS carry themselves over** into GPose and back (`Holds.IntoGpose`, `OutOfGpose`); `GposeSession` only says when.
+- Who is whose copy is asked of `Presence` and kept for one phase of a frame.
+
+### 5.97 The leash by mouse, and undressing
+
+Steps 6.3m and 6.1i. Commits `6c1ca250` to `d2c6f0bc`. Suites: `Gone`, `HandleScreen`, `Camera`, `Contracts`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `LeashMouse` (`leashMouse`) | `Leash.cs` | Every click, drag and wheel turn on a leash. One button history, sampled each frame even if somebody else has the mouse |
+| `SkinSpotPicker` | `LeashSpot.cs` | The nearest spot of skin under the mouse. Clips, clamps and minions give it their own reach and depth |
+| `Undressing` (`undressing`) | `Undress.cs` | Which piece is which, what was taken off, putting it back |
+| `UndressControls` (`undressControls`) | `Undress.cs` | The key, a pair asking, your yes or no |
+
+### 5.98 Two who kiss
+
+Steps L12 and L13. Commits `8be528cf` to `28a34a6e`, `0a32f752`. Suite `Leaning` (`SharedKiss`, on recorded idles). Not tried in the game.
+
+- **Where two mouths meet is worked out for both at once** by APE, with both chosen stances kept. The lips end 2 to 5 mm apart, at every height that was tried from 0.6 to 1.6.
+- `Stances` (`KissLegs.cs`) holds each body's posture over the frames; `KissShape` has the sums that are only about a kiss. `LegSolver` is gone.
+- **Knees on the floor keep a set width:** 185 mm upright, 265 mm sitting on the heels, times your size. The hips are level over them, also on an idle with the weight on one leg (5.87).
+
+### 5.99 Skins: one reading for everybody
+
+Steps M9 to M16. Commits `e731d48b` to `4b3df3e5`. Suites: `SkinKeeper`, `SkinSurface`, `Contracts`, `Gone`, `ToysOnBodies`, `HandSet`, `FrameSteps`. Not tried in the game.
+
+What somebody wears is opened once, by APE's reader. Points, surface, ghost, mouth, the body view, partial undressing, the shaft's thickness and the bodies' measuring all take it from there. `MdlReader` and `ModelShelf` are gone. Who has a skin and for how long is in [5.16](#516-skins-and-measured-bodies).
+
+| Class | File | What |
+|---|---|---|
+| `SkinLibrary` | `SkinLibrary.cs`, `SkinReading.cs`, `SkinSurfaces.cs`, `SkinBaseHands.cs` | Takes the wishes, reads, gives out. `ModelReader` is the one reader, `OpenModel` opens a single file with it |
+| `SkinLibrary.CrowdOutfits` (`Outfits`) | `SkinLibrary.cs` | Lends the same outfit to the measuring and to `PenisMeasure` |
+| `SkinLibrary.Inspector` | `SkinReading.cs` | The body view's picture. Works with measurements off |
+| `SkinDraw` | `SkinReading.cs` | One drawn character: who, where in the list, which draw. `Current()` says whether it still is that one |
+| `WornLooks`, `WornLooks.Generation`, `WornLooks.Files` | `WornLooks.cs` | Who is looked at when; one draw of somebody; the files it was read from |
+| `ModPaths` | `ModPaths.cs`, its calls in `ActorPlugins.cs` | Which game path each drawn file stands for, and which collection draws somebody, a temporary one too |
+| `SkinCloud`, `SkinCloud.BuiltSurface` | `SkinCloud.cs` | What was read; its surface with the point map and the arrays for picking and landing |
+| `SkinRaces` | `RaceDeformer.cs` | The game's own steps from race to race. Only for pairs and saved spots |
+
+**How a skin comes about:**
+
+1. `RequestSkin` and `RequestSurface` only note a wish. The step `tidy skins` takes the wishes, once a UI frame.
+2. The drawn character is copied there.
+3. Once the draw is 100 ms old, the step `skin paths` asks Penumbra what the files are, for one person a tick.
+4. A worker opens the outfit, another piece of work makes the points.
+5. The next `tidy skins` gives it out, if the person, the draw, the collection and the files are still the same. If not, it is thrown away and read again.
+
+**When it goes wrong:** a draw whose reading threw isn't read again for 15 s, nor measured; a ghost's hands have a rest of their own, the skin stays (`aab04d2e`). If a model couldn't be opened though its file is there, the skin is in use without it and the same draw is read again after 4 s, three times at most (`bdfab530`). `WornLooks.Generation` keeps both, so a redraw starts anew.
+
+**Threads:**
+
+- **`Skin(actor)` can be asked on any thread.** It is null while there is none, while it is being read, and from the moment their draw is seen to have changed.
+- **Wishes, looks and giving out are for the game's thread only.** `WornLooks` has no lock.
+- **A worker never calls the game and never waits for its thread.** All it may ask of Penumbra is `ModPaths.ResolvePaths`, by collection. Calls about a character stay on the tick.
+- **What a worker has made is read only once its task is through,** by the tick (`Resolve`) and the UI frame (`Publish`), never the other way round.
+- **A skin given out doesn't change.** Two things are swapped in whole: `Built`, the surface, and `Ghosts`, the ghost's meshes. Take each once and go on with what you took: the next look may find another one or none.
+- The arrays in `BuiltSurface` and `PickScratch` are made ahead and belong to the frame. No worker uses them.
+
+**Rules:**
+
+- **Keep or send a spot at rest by `WireRest`, never by `Rest`.** APE shapes the skin as the game draws it, the old sums didn't quite. Saved spots and pairs on older versions still go by the old place. `ToWire` and `FromWire` turn one into the other, `RestNear(..., wire)` looks for the nearest point by either.
+- **Something kept from a skin** is made on `SkinPrepared` and dropped on `SkinDropped`. The bone update then finds its arrays ready.
+- **Compare `Worn(actor)` only with another `Worn(actor)`.** Once the outfit has been read it tells what is in it, so the same clothes after a redraw get the same skin back without a reading.
+- **Which collection draws somebody** is asked with `SkinDraw.Collection()`. `GetCollectionForObject` names the one assigned, also while a temporary one draws them. Only partial undressing needs both.
+- **A model file can supply several pieces.** Go by the slot, not by the file's name: each slot has its own hidden parts.
+- **A hold keeps the skin it was clicked on** (`Spot.ClickedCloud`), also once there's another. For the spot on today's skin take the nearest point to the clicked one's `Rest` and `RestNormal` (`Arms.SkinNearest`), as `ArmTold` and `PointUnder` (`PartialUndress.cs`) do.
+
+How far each kept point moved with the new shaping, measured on 36 recorded outfits (`tests/Contracts`, `skin <folder>`): on 31 no point by more than 1 mm, on the other five at most 3.1 mm.
+
+### 5.100 The hands
+
+Step 6.9a, and `Interaction.cs` split. Commits `44d24d9d` to `6c6ec2e4`. Suites: `HandSet`, `HandDps`, `SlapQueue`, `Grips`, `Contracts`, `FrameSteps`, `StopAll`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `HandModes` (`handModes`) | `Hands.cs` | The hand lock and the up and down mirror, with their keys |
+| `HandPlans` (`handPlans`) | `Hands.cs` | Which hand takes what, and whether it reaches. Begins nothing itself |
+| `HandGrips` (`handGrips`) | `Hands.cs` | How a hold begins and where its part is in this frame |
+| `HandGrabs` (`handGrabs`) | `Hands.cs` | Begins a grab with your hands, a test hold, ends one from the window |
+| `LiveHands` (`liveHands`) | `Hands.cs` | Poses everybody's hands in the bone update, or puts them off until after a kiss |
+| `HandReach` (`handReach`) | `Hands.cs` | Lets go of what is out of reach and takes it again |
+| `HandFrame` (`handFrame`) | `Hands.cs` | Which bones the hands posed in this frame. The phone and the other arms start from there |
+| `HandOverlay` (`handOverlay`) | `Hands.cs` | What the debug drawing shows |
+| `SlapSwing` | `SlapSwing.cs` | One slap: its times and the arm's way |
+| `SlapBack` (`slapBack`) | `SlapBack.cs` | A locked hand that slaps goes back to where it was |
+| `RestingHands` (`restingHands`) | `DpsRestHands.cs` | Free hands resting on the other one in a DPS |
+| `StrokeFollow` (`strokeFollow`) | `StrokeFollow.cs` | A held shaft lifted with the hand, and the hand after it |
+| `HandDemo` (`handDemo`) | `HandDemo.cs` | `/slappy hand demo` |
+
+`Interaction.cs` had seven classes that have a file each now, moved as they were:
+
+| Class | File | What |
+|---|---|---|
+| `Grabbing` (`grabbing`) | `Grabbing.cs`, with parts in `ElbowHandle.cs`, `FreeElbow.cs`, `HoldElbow.cs` | Clicks, drags, slaps |
+| `Press`, `Target` | `Press.cs`, `Target.cs` | One button held down; what is under the mouse |
+| `GrabCircles` | `GrabCircles.cs` | The circles to grab by |
+| `GrabMesh` | `GrabMesh.cs` | Grabbing by the skin, and sliding along it |
+| `SlapImpacts` | `SlapImpacts.cs` | What a slap does as it lands |
+| `GrabMath` | `GrabMath.cs` | Sums about a grab |
+
+`Interaction.cs` keeps what is `Plugin`'s own: whether anything may be grabbed (`GrabAllowed`), in a duty or not, the keys, the counts. `BreastGrips` is gone: `Tits`, `GrabTits` and hand holding take `HandGrips` and `HandGrabs`.
+
+- **The ghost and the real grab are planned by the same method,** `HandPlans.TryPlanHands`. What the ghost shows is what the click does. A new condition goes in there, not beside it.
+- **The hand lock is changed through `HandModes` only.** `ToggleLock` is the key and the status bar, `Unlock` lets everything go, `SetLock` is for GPose, which lets go of nothing. A press in combat counts as used up: the key has to come up first.
+- **Bones the hands posed are claimed with `handFrame.Claim`.** Whoever poses later in the frame begins with `StartAfterHands` and ends with `RememberAfterHands`, or the hands' pose is taken for the game's.
+- **Hands put off until after a kiss are for this frame only.** The step before the hands clears them (`ForgetWaiting`), also while the hands rest after an error.
+- **`SlapSwing` moves its own time on,** nobody else sets it. `UntilHit` says how long until it lands.
+- The notes that say that hands are locked or mirrored: [5.82](#582-statusnotes-and-serverinfobar).
+
+### 5.101 The settings window
+
+Step 7.3i. Commits `d3d23607` to `ef88438c`. Suites: `Contracts` (settings and their names), `SettingsStore`, `ModOptions`, `PluginStarts`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `OptionsWindow` | `OptionsWindow.cs`, `SettingsBrowser.cs`, `SettingsCatalog.cs`, `PluginLinks.cs` | The window: the list of settings, the search, what one row looks like |
+| `DpsPages`, `DpsDropdowns` | `OptionsWindow.cs` | The DPS sections, one method each, and which of them is open. The window for a hand's DPS shares the second |
+| `DpsShaftPage`, `DpsSpotPage`, `DpsPosePage` | `OptionsWindow.cs` | The editors for the shaft, the spots and GPose |
+| `UndressPage`, `Wearables` | `OptionsWindow.cs` | Undressing; what clothes there are, also for warming up and for cages |
+| `FaceRows` | `OptionsWindow.cs` | The rows for faces |
+| `DpsProfiles`, `HoleSeeThrough` | `DpsWindows.cs` | Whose DPS settings are edited; seeing through to a hole meanwhile |
+| `PluginLinks` (`pluginLinks`) | `PluginLinks.cs` | Which other plugins are there |
+
+- **No page knows `Plugin`.** Each is handed what it shows and changes.
+- **A new DPS section** is a method in `DpsPages` and a row in its table (`DpsSections`), with its number, its title and what resets it. The numbers stay as they are: the catalogue goes by them.
+- Setting a key and drawing it are still `SettingsWindow`'s.
+
+### 5.102 LetGoOfAll
+
+Step 6.3n, `9bff8fb6`. Suite: `StopAll`, which holds the order. Not tried in the game.
+
+`LetGoOfAll` (`letGo`, `LetGoOfAll.cs`) is what the let go key, `/slappy stop`, Stop All, switching off and logging out run. It has the key, the count that pairs are told, and the two seconds in which you walk with nobody.
+
+- **Something new that goes on with you gets a `letGo.Add` line** in `Plugin`'s constructor, at its place in the order, and a line in `tests/StopAll/order.txt`.
+- One that fails is logged and doesn't keep the others from letting go, nor pairs from being told.
+
+### 5.103 Hands on tables and walls
+
+Step 6.4n. Commits `912ceb4f` to `f69ef1fb`. Suites: `LeanPreview`, `Leaning`, `Swaying`, `LegsDrawn`, `SurfaceLook`, `SlapQueue`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Leans` (`leans`) | `SurfaceHands.cs` | Which hands rest on something, yours, an actor's and pairs', and what of it is sent |
+| `LeanHand` | `SurfaceHands.cs` | One resting hand. It alone changes its state: held, sliding, let go of |
+| `LeanPicker` (`leanPicker`) | `SurfaceHands.cs` | What the mouse points at, and the click that puts a hand there |
+| `LeanPlans` | `SurfaceHands.cs` | Whether and how a hand gets there, tried beside the frame |
+| `LeanPoses` | `SurfaceHands.cs` | The hand's shape on a table, a wall or a rail |
+| `LeanView`, `LeanPreview`, `LeanHandles` | `SurfaceHands.cs` | What the depth picture shows; the ghost; the handles to turn and move it by |
+| `LeanFrame` | `SurfaceHands.cs` | The step `leans and tipsy`: slides, lets go of what is out of reach |
+| `LeanAgain` | `LeanAgain.cs` | A leaning hand that goes to a cup, a lighter or a slap and comes back |
+| `LegHandles`, `LegPose` | `LegHandle.cs` | The handles for feet and knees |
+
+- **`Leans` knows no pickers, plans or windows.** They ask it, and tell it through its methods. What ends the mouse's drag is `MouseOwner.HandLetGo`.
+- **A hand is slid for the one whose hand it is.** `LeanFrame` asks who the drag belongs to, which can be an actor. An actor's hand stays where it was put when the button comes up.
+- **The bends of the fingers on a sampled surface** (`LeanFingers`) and the elbow clear of a table's edge (`LeanElbow`) are still worked out here. They go to APE.
+
+### 5.104 What other plugins ask for
+
+Step 7.2b. Commits `7eadae92` to `1b410163`. Suites: `Contracts` (names, signatures, answers), `FrameSteps`, `LineUps`. Not tried in the game.
+
+`Ipc` (`ipc`) translates and nothing else: it checks arguments, calls an owner and packs the answer. The gates themselves are `IpcGates`' ([5.35](#535-ipcgates-what-other-plugins-can-call)).
+
+| Class | File | What |
+|---|---|---|
+| `Ipc` | `Ipc.cs`, `IpcFields.cs`, `IpcGpose.cs`, `IpcAlign.cs`, `IpcLive.cs` | Registers the gates; the fields other plugins can read and set; tells them of changes once a tick (`ipc changes`) |
+| `GposeLinks` | `GposeLinks.cs` | Everything between two actors in GPose as one list: DPS, carrying, held hands, leashes |
+| `GposeActors` | `GposeActors.cs` | An actor's settings, measured spots, climax and crouch |
+| `ExternalTiming` | `ExternalTiming.cs` | Whether another plugin sets the time or poses a pair. `AnimationSync` and `PosedDps` ask it |
+| `Consents`, `DpsCommands`, `DpsFrame`, a part each | `DpsLive.cs` | A DPS another plugin starts live: the question, the start and end, each frame |
+| `SceneAligns`, `ClimaxHearts`, a part each | `SceneAlignPoints.cs`, `HeartRequests.cs` | Points measured for lining up; the heart pressed from outside |
+
+- **A new gate** is a line in `Ipc` and a method on the owner. The owner knows nothing of JSON, names or versions, and what it does is what the windows do.
+- **A change is told by `IpcSettingsChanges.Touch`,** which is all that others know of the IPC.
+
+### 5.105 Picking on the skin, and landing on it
+
+Step 4.7, and the solvers' lane S4. Commits `4bbc07be` to `211bc1b6`. Suites: `SkinSurface` (APE's own checks, run from here too), `SkinKeeper`, `HandSet`, `HandDps`, `Skeleton`, `Replay`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `SkinPicker` (`skinPicker`) | `SkinPoints.cs`, `SkinSurfaceGame.cs` | What part of whom is under the mouse, on the points or on the surface |
+| `SkinLanding`, one for the real hands, one for the ghost | `SkinTrack.cs`, `SkinSurfaceGame.cs` | Where on the skin a hand comes down, slides to and how deep the palm sits |
+| `SkinPoints`, static | `SkinPoints.cs` | Where a skin's points are in this frame |
+| `SkinDots` (`skinDots`) | `SkinPoints.cs` | The debug drawing |
+
+- **The surface itself is APE's:** `Ape.Skin.SurfaceMesh` and what goes with it. The copies `SkinSurface.cs` and `HandWay.cs` are gone (992 and 142 lines). Something the surface can't do yet is added in APE.
+- **A palm's measured depth** is kept by skin and by the setting `FlipPalm`.
+- `tests/run.ps1` runs APE's offline checks beside ours, by the names `Ape.<group>`.
 
 ## 6. The arms now
 
@@ -1953,11 +2257,11 @@ Every arm is worked out by the submodule `Ape`. All that calls it is the class `
 
 - If a placed arm isn't sound (`ArmSound`), the arm stays as animated (`ArmAsAnimated`).
 - `BendArm`, `ReachArm`, `ReachInPlane` and `ReachLimb` bend a limb to a spot, with APE's maths.
-- No arm is worked out by hand any more. The last, `TitsHandBy` in `Tits.cs`, asks `ReachArm` since `e5a45faf`. `LeanElbow` and `PhoneArmSolver` only say where an elbow would be. Legs and backs are still bent by sums of ours: `KissLegs.cs`, `RpTipsyBody.cs`, `Kiss.cs`.
+- No arm is worked out by hand any more. The last, `TitsHandBy` in `Tits.cs`, asks `ReachArm` since `e5a45faf`. `LeanElbow` and `PhoneArmSolver` only say where an elbow would be. Backs are still bent by sums of ours: `RpTipsyBody.cs`, `Kiss.cs`.
 - **What `Arms` is handed:** `SkinNow`, and `ArmNeeds`, five questions about somebody: `Free` (nothing else poses that arm), `MayLean`, `Kissing`, `Holding`, `Riding`. It knows no `Plugin`. The answers are in `ArmAnswers.cs`, a part of `Plugin`, with whose bodies are to be got ready (`UpdateArmBody`) and which hold may go by its grasp (`GraspFor`). Something new that poses an arm is added to `ArmFree` there. Planned: steps 4.4 to 4.6 take that file apart.
 - **Its state is private.** What an arm keeps from frame to frame is told, not set: `PutArm.Afresh()`, `Reset()`, `ArmRise.To(at)`, `ToldArm.On(cloud, vertex)`, `arms.ArmLegsTook()`, `UseMoreArmExamples(on)`.
 - `ArmBody`, what is prepared of a body for APE, goes by its `Rig`: another skeleton at the same address gets one of its own (`e5a2e855`).
-- **Still in `Plugin`:** `PlaceArm` by the fingers' and the palm's way, and `PalmNormal`, for the setting `FlipPalm` (`Hands.cs`). `metDrag`, a drag that met an arm (`Interaction.cs`; planned: 4.6). `Arms` names `HandHold` (5.62), which is of a higher layer.
+- **In `HandPoser`:** `PlaceArm` by the fingers' and the palm's way, and `PalmNormal`, for the setting `FlipPalm` (`HandPoser.cs`). `Arms` names `HandHold` (5.62), which is of a higher layer.
 - In `ApplyHandSet` and its parts `hands` is the set being posed, which hides the field of that name. Code there that means your own hands says `this.hands`. The hover's preview was handed the ghost's by that for a while (`c6d273a9`); no suite sees it.
 
 **A placed arm goes round bodies** (steps A4 to A14 of the arm's plan; `c1f8161e` to `83d8e798`; suites `HandSet`, `ArmReach`, `ElbowDrag`; not tried in the game).
@@ -1981,7 +2285,7 @@ What a placed arm doesn't do, and why there is only this one: [decisions.md, 2.1
 | `AimPalm` | Where the palm goes, by the kind of hold | - |
 | `SwingAndTurn` | The hand's turn eased. Or APE works out the whole arm: measured skin, the grasp | That did it |
 | `PlaceShoulder`, `SolveArm` | The collarbone, then the arm | No arm to it: it stays as animated |
-| `BendFingers` | The fingers, then `KeepOrLetGo` (out of reach, turned away) and `NoteHand` (log and test views) | - |
+| `BendFingers` | The fingers, then `HandReach.KeepOrLetGo` (out of reach, turned away) and `HandOverlay.NoteHand` (log and test views) | - |
 | `FinishHand` | Blended in or out, a slap swung, Customize+ undone; the ghost's hand taken down | - |
 | `LeaveBody` | Once a set: what was posed is noted | - |
 
@@ -2293,7 +2597,7 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `Hands.cs`: `fingerThickness`, `fingerDelta`, `wrapHold` | `solve.FingerThick`; `solve.HandDelta`, which it was a copy of; the argument of `WrapFingers` (`485a5b03`, `0bc1d773`) |
 | `SkinPoints.cs`: `contactOn`, `contactAt`, `contactNormal`, `contactVersion`, the `contactGrid...` and `contactBox...` fields | Inside `Contact`, `solve.Contact` (`6f0d68aa`, `f862c1ba`) |
 | `WalkWithPair.cs`: the calls of `GposeTick`, `HoldPoseTick`, `SlapBackTick` and three more in `UpdateWalkWithPair` | Steps of their own in `UiOn`, `Frame.cs` (`9f80e9f`) |
-| `SkinPoints.cs`: `skins`, `skinUpgrades`, `TidySkins`, `RequestSkin`, `Signature`, `ModelFiles`, `ReadSkin`, `LoadSkin`, `CollectionOf`, `AskOnFrame` | `SkinLibrary` (`SkinLibrary.cs`, `SkinReading.cs`), who has one inside `SkinKeeper`. `skins.TryGetValue(a, out var c) && c.Done` is `Skin(a) is { } c` |
+| `SkinPoints.cs`: `skins`, `skinUpgrades`, `TidySkins`, `RequestSkin`, `Signature`, `ModelFiles`, `ReadSkin`, `LoadSkin`, `CollectionOf`, `AskOnFrame` | `SkinLibrary` (`SkinLibrary.cs`, `SkinReading.cs`), who has one inside `SkinKeeper`. `CollectionOf` is `SkinDraw.Collection()`, `AskOnFrame` is gone: the step `skin paths` asks. `skins.TryGetValue(a, out var c) && c.Done` is `Skin(a) is { } c` |
 | `Plugin.SkinCloud`, `Plugin.SkinVertex`, `Plugin.HandPoint` | Types of their own, `SkinCloud.cs` |
 | `SkinCloud`: `FrameStamp`, `FrameMats`, `FrameOk` | Inside `SkinNow`, by who has the skin (`fc933f1`). `Array.Fill(cloud.FrameStamp, -1)` is `skinNow.Forget(actor)` |
 | `SkinCloud.ClimaxPosedFrame` | `Body.ClimaxPosedFrame` (`5b7ee13`) |
@@ -2324,7 +2628,18 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `DpsSpeed.cs`: `dpsSpeedOwn`, `dpsSpeedWhose`, `dpsSpeedSeq`, `dpsSpeedSeen`, `dpsSpeedInGroup`; `AnimSync.cs`: `animPacing` | Inside `DpsSpeeds`, `dpsSpeeds`. Asked by `OwnSpeed`, `Paces` (`127d128a`) |
 | `Dps.cs`: `DpsGraceSeconds` | `DpsLinks.GraceSeconds` (`127d128a`) |
 | `SceneAlign.cs`: `ScenePlace`, `scenePlaces`, `sceneAlignAsked`, `sceneAlignDone` | Inside `SceneAligns`, `sceneAligns` (`0353b9b8`) |
-| `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmPreview.cs`, `HandGrasp.cs`: `armBodies`, `armScenes`, `armHands`, `armTrunk`, `toldPeople`, `armLooks`, `graspHands`, `metArms` and the rest | Inside `Arms`, `arms` (`5b08e684`): 6. `metDrag` is in `Interaction.cs` |
+| `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmPreview.cs`, `HandGrasp.cs`: `armBodies`, `armScenes`, `armHands`, `armTrunk`, `toldPeople`, `armLooks`, `graspHands`, `metArms` and the rest | Inside `Arms`, `arms` (`5b08e684`): 6. `metDrag` is in `GrabMesh.cs` |
+| `MdlReader`, `ModelShelf`, `ReadModel` | APE's reader, `ModelReader`, `OpenModel` (`4b3df3e5`): 5.99 |
+| `RaceDeformer` | `SkinRaces`, in the same file (`4b3df3e5`) |
+| `SkinVertex.Surf`, `SurfacePickScratch`, `SurfaceLandScratch` | In `SkinCloud.Built`: `PointToSurface`, `Pick`, `Landing` (`bb9687a1`) |
+| `Hands.cs`: `handLock`, `upDownMirror`, `UpdateHandLock`, `Unlock`, `ReleaseHands` | `HandModes` (`665fb29f`): 5.100 |
+| `Hands.cs`: `TryPlanHands`, `HandFor`, `HandForTheirs`, `HandReaches`; `NewPlannedHold`, `StartGrip`, `RefreshHold`, `TargetFor`; `TryStartHands`, `TestHold`, `EndHandFromUi` | `HandPlans`; `HandGrips`; `HandGrabs` (`1f782589`) |
+| `Hands.cs`: `ApplyHands`, `RefreshHands`, `HandsDetail`, `HandsAfterKiss`; `KeepOrLetGo`; `NoteHand`, `DrawHandDebug`; `handsPosedNow`, `StartAfterHands`, `RememberAfterHands` | `LiveHands`; `HandReach`; `HandOverlay`; `HandFrame` (`6e957484`) |
+| `Interaction.cs`: `Target`, `Press`, `Grabbing`, `GrabCircles`, `GrabMesh`, `GrabMath`, `SlapImpacts` | A file each, of that name (`297072df`) |
+| `BreastGrips` | `HandGrips` and `HandGrabs` themselves (`0f7982cd`) |
+| `LetGoOfEverything`, `letGoCount`, `letGoWas`, `letGoUntil` | `LetGoOfAll`: `Now(why)`, `Count`, `JustNow` (`9bff8fb6`): 5.102 |
+| `ShaftGrip.BendWorld`, `StartBend`, `LastBend` | Gone: nothing ever set the first (`6146efe1`) |
+| `OptionsWindow` inside `Plugin`, `DrawDroolPick`, the DPS pages | Classes of their own (`d3d23607` to `ef88438c`): 5.101 |
 | `Body.PreSkeleton` | `Body.PreRig` (`e5a2e855`) |
 | `RemoteToyProps.cs`: `remoteToyRests`, `toyShakes`, `toyRandom`, `ownToyWritten`, `toyStandInsAsked`, `ringSkins`, `toyNippleRest`, `vibeSoundNext`, `toyTrembleAt` and the rest | Inside `ToysOnBodies`, `toysOnBodies` (`ce1c7b68`): 5.32 |
 | `Bodies.cs`: `outCold`, `outColdMe`; `RpPassOut.cs`: `PassedOut(who)`, `OutNow` | `PassedOut.Is(who)`, `PassedOut.Me` (`43943868`): 5.39 |
@@ -2348,6 +2663,7 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `EmoteRecord.cs`, `FaceRecord.cs`, `SnapWatch.cs`, `JitterWatch.cs`, `HeadWatch.cs`, `FloorDebug.cs`, `TestClone.cs`: their fields | Inside the classes of 5.53 (`472fefe4`, `2ed35907`) |
 | `CharacterSignState`, `ReadCharacterSign`, `ReadPoint`, `SignEditRead`, `SignEditClamp`, `SignEditKept` | `SignText` (`722efae4`) |
 | `Ipc.cs`: `ipcVersion`, `ipcIsEnabled`, `ipcDpsIsOn` and the other gates; `IpcGpose.cs`: `ipcGposeOff` | Inside `IpcGates`, `ipcGates` (`59338f06`): 5.35 |
+| `IpcGpose.cs`: `TimingIsTheirs`, `PosedByIpc`, `SpeedByIpc`, `dpsPoseByIpc`; `ipcSettingsTouched`; `dpsLiveAsks` | `ExternalTiming`; `IpcSettingsChanges`; `Consents` (`595e2930`, `3daeed89`, `1d3a1eac`): 5.104 |
 | `IpcFields.cs`: `IpcField<T>`, `IpcSchema`, `IpcValues`, `IpcRead` and the rest that needs no feature | The static class `IpcFields`, in the same file (`1d6ea4a4`) |
 | `handsOwn`, `gposeHands`, `parkedHands`, `handDps` in `Plugin` | `holds.Own`, `.Others`, `.Parked`, `.Dps` (`31e97cf6`): 5.62 |
 | `handsScoped`, `selfScoped` | `Acting` (`1e4f0460`): 5.62 |

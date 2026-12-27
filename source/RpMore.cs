@@ -27,7 +27,7 @@ internal sealed partial class PropDoings {
     private bool RpWith(RpItem one, Use use, string lends, Func<Prop, bool> right) {
         if(SelfActor() is not { } me || props.Scene == null) return false;
         if(RpHeldAs(me.Address, p => p.Id != one.P.Id && right(p), out var had)) { RpDo(one, use, had.P.Id); return true; }
-        foreach(var side in surfaces.HandsBy(me.Address)) {
+        foreach(var side in surfaces.Leans.HandsBy(me.Address)) {
             if(!FreeHand(me.Address, side)) continue;
             if(Equip(me.Address, side, lends, 0) is not { } lent) return false;
             lent.Lent = true;

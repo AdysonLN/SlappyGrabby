@@ -29,6 +29,7 @@ internal sealed partial class Arms {
         private readonly float[] n = numbers;
         public bool IsNone => n.Length == 0;
         public Vector3 Spot => new(n[0], n[1], n[2]);                // on the held one's skin, at rest
+        internal Vector3 DrawnSpot => Cloud != null && Vertex >= 0 ? Cloud.Vertices[Vertex].FromWire(Spot) : Spot;
         public Vector3 Wrist => new(n[3], n[4], n[5]);               // from there, metres
         public Quaternion Hand => Quaternion.Normalize(new(n[6], n[7], n[8], n[9]));
         public float Swing => n[10];
@@ -105,7 +106,7 @@ internal sealed partial class Arms {
     }
 
     private sealed class ToldSide(ArmRig rig) : ArmMoves(rig) {
-        public readonly GraspTube Tube = new(MeasuredRingsMost + 2);   // (a told grasp's shaft, as measured here: HandGrasp.cs)
+        public ToldGrip? Grasp { get; private set; }
         public HandHold? Hold;
         public ToldArm? Told;          // what it goes by...
         public float Left;             // ...the seconds it takes there still...
@@ -113,15 +114,19 @@ internal sealed partial class Arms {
         public Quaternion Hand;
         public float Swing, Raise, Forward;
         public Grip Fingers;
-        public GraspSetting? Eased;    // a told grasp's choices as far as they've got here (HandGrasp.cs)
         public SolvedArm? Arm;         // the arm to show: the last one that was good, on its way back
         public float OffFor;           // seconds none could be made of what's told
         public bool Off;               // it's no arm here: they stand further apart, say
         public bool Came, Ahead;       // an arm was told of last frame; ...and it came while their body was on its way to a lean: it's for that body as it'll be then
         public int Frame = -10;
+
+        public void PrepareGrasp(HandHold hold) {
+            if(Grasp is not { } grip || grip.Missed) Grasp = new(hold, Rig);
+            else if(grip.Hold != hold) grip.Take(hold);
+        }
     }
 
-    private readonly Dictionary<nint, ToldPerson> toldPeople = ByAddress.Map<ToldPerson>();   // (the bone update's)
+    private readonly Dictionary<nint, ToldPerson> toldPeople = ByAddress.Map<ToldPerson>();
     private const float ToldWithin = 0.004f, ToldHandWithin = 3f, ToldArmWithin = 4f, ToldFingerWithin = 8f;   // told anew past these: metres, degrees
     private const float ToldOffFor = 0.4f;   // seconds an arm that can't be made here of what's told waits before it goes back
     private const float ToldTakes = 0.15f, ToldJump = 0.12f;   // seconds to what's just been told: a bit longer than till it's told again, so it doesn't stop in between; metres it goes over, not along the skin
@@ -168,6 +173,7 @@ internal sealed partial class Arms {
             }
         }
         if(vertex < 0) return last ?? ToldArm.None;
+        rest = cloud.Vertices[vertex].ToWire(rest);
         if(!(rest.Length() < 5) || !(Vector3.Distance(wrist, there) < 0.5f)) return ToldArm.None;
         var still = Quaternion.Conjugate(lies);
         var told = ToldArm.Of(rest, Vector3.Transform(wrist - there, still), Quaternion.Normalize(still * hand), arm.Swing, arm.Raise, arm.Forward, arm.Grip);
@@ -214,22 +220,22 @@ internal sealed partial class Arms {
     private unsafe bool SkinAt(Body body, hkaPose* pose, SkinCloud cloud, ToldArm told, Vector3 scale, out Vector3 at, out Quaternion lies) {
         (at, lies) = (default, Quaternion.Identity);
         if(told.Vertex < 0 || told.Vertex >= cloud.Vertices.Count || !SkinMove(body, pose, cloud, cloud.Vertices[told.Vertex], out var move)) return false;
-        at = Vector3.Transform(told.Spot, move) * scale;
+        at = Vector3.Transform(told.DrawnSpot, move) * scale;
         lies = RigidTurn(move);
         return true;
     }
 
     /// <summary>The skin point nearest a spot at rest, facing about that way: the other thigh is as near between two. None so
     /// near: the nearest there is.</summary>
-    internal static int SkinNearest(SkinCloud cloud, Vector3 rest, Vector3 facing) {
+    internal static int SkinNearest(SkinCloud cloud, Vector3 rest, Vector3 facing, bool wire = false) {
         var (best, off) = (-1, float.MaxValue);
-        foreach(var i in RestNear(cloud, rest)) {
+        foreach(var i in RestNear(cloud, rest, wire)) {
             var v = cloud.Vertices[i];
-            var d = Vector3.DistanceSquared(v.Rest, rest);
+            var d = Vector3.DistanceSquared(v.RestAt(wire), rest);
             if(d < off && Vector3.Dot(v.RestNormal, facing) > 0.2f) (best, off) = (i, d);
         }
         if(best >= 0) return best;
-        for(var i = 0; i < cloud.Vertices.Count; i++) if(Vector3.DistanceSquared(cloud.Vertices[i].Rest, rest) is var d && d < off) (best, off) = (i, d);
+        for(var i = 0; i < cloud.Vertices.Count; i++) if(Vector3.DistanceSquared(cloud.Vertices[i].RestAt(wire), rest) is var d && d < off) (best, off) = (i, d);
         return best;
     }
 
@@ -249,11 +255,15 @@ internal sealed partial class Arms {
         return goes;
     }
 
-    /// <summary>Someone's bones for the arms they tell of: made in the background, null till then.</summary>
-    private unsafe (ArmBody Body, ToldSide[] Sides)? ToldBody(nint actor, hkaPose* pose, out ToldPerson person) {
+    /// <summary>UI, before the bone update asks for either arm. A new skeleton needs its own ways there and back.</summary>
+    internal unsafe void PrepareTold(nint actor, Holds.Slots hands) {
+        static bool Told(HandHold? hand) => hand?.Arm.Told != null || hand?.Arm.GraspTold != null;
+        if(!Told(hands[0]) && !Told(hands[1])) return;
+        var pose = Pose(actor, out _);
+        if(pose == null) return;
         var main = pose->Skeleton->Bones.Length;
         var rig = Skeletons.Of(pose);
-        if(!toldPeople.TryGetValue(actor, out person!) || person.Rig != rig) {
+        if(!toldPeople.TryGetValue(actor, out var person) || person.Rig != rig) {
             foreach(var (who, was) in toldPeople) if(was.Frame < renderFrame - ToldKeep) toldPeople.Remove(who);
             BonesOf(pose, main, out var names, out var parents);
             var bones = new Bone[main];
@@ -264,8 +274,15 @@ internal sealed partial class Arms {
             toldPeople[actor] = person = new() { Rig = rig, Making = MakeToldBody(bones, rig) };
         }
         person.Frame = renderFrame;
-        return person.Making.IsCompletedSuccessfully ? person.Making.Result : null;
+        if(!person.Making.IsCompletedSuccessfully) return;
+        for(var side = 0; side < 2; side++) {
+            if(hands[side] is not { Arm.GraspTold: not null } hold) continue;
+            person.Making.Result.Sides[side].PrepareGrasp(hold);
+        }
     }
+
+    private unsafe ToldPerson? ToldBody(nint actor, hkaPose* pose) =>
+        pose != null && toldPeople.TryGetValue(actor, out var person) && person.Rig == FindRig(pose->Skeleton, make: false) ? person : null;
 
     private static Task<(ArmBody Body, ToldSide[] Sides)> MakeToldBody(Bone[] bones, Rig rig) => Background.Run("told arm's body", _ => {
         var data = new BodyData(bones, [], [], [], []);
@@ -273,6 +290,7 @@ internal sealed partial class Arms {
         var body = new ArmBody {
             Rig = rig, Main = bones.Length, Others = [], Hung = [], Data = data, Rigs = rigs, Spine = new(data),
             Rest = Array.ConvertAll(bones, b => b.Reference), Model = Array.ConvertAll(bones, b => b.Reference), Own = new Placed[bones.Length], Change = new Quaternion[bones.Length],
+            Put = new Placed[bones.Length], Now = new Placed[bones.Length], Drawn = new Placed[bones.Length],
         };
         return (body, new ToldSide[] { new(rigs[0]), new(rigs[1]) });
     });
@@ -283,17 +301,18 @@ internal sealed partial class Arms {
     /// </summary>
     internal unsafe bool PoseToldArm(HandHold hold, int side, nint actor, Body body, hkaPose* pose, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale,
         Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
-        var ready = ToldBody(actor, pose, out var person);
+        var person = ToldBody(actor, pose);
         var skin = SkinOf(hold.Actor, out var cloud, out var theirBody, out var theirPose);
-        if(ready is not var (made, sides) || !skin && hold.Arm.NewArm == null) {
-            if(person.Making.IsFaulted || (hold.Arm.ToldWaited += dt) > ToldWait) {
-                if(person.Making.IsFaulted) _ = person.Making.Exception;
+        if(person == null || !person.Making.IsCompletedSuccessfully || !skin && hold.Arm.NewArm == null) {
+            if(person?.Making.IsFaulted == true || (hold.Arm.ToldWaited += dt) > ToldWait) {
+                if(person?.Making.IsFaulted == true) _ = person.Making.Exception;
                 hold.Arm.NewArm = false;
                 return false;
             }
             (hold.Weight, hold.Away, hold.Arm.AwayWhy) = (0, true, "their arm isn't ready to be shown");
             return true;
         }
+        var (made, sides) = person.Making.Result;
         var fresh = hold.Arm.NewArm != true;
         hold.Arm.NewArm = true;
         hold.Arm.HasWantedHand = false;
@@ -339,7 +358,7 @@ internal sealed partial class Arms {
             var undo = Quaternion.Inverse(rootTurn);
             var to = Quaternion.Normalize(undo * theirTurn);
             var shift = Vector3.Transform(theirAt - rootAt, undo);
-            if(told.Cloud != cloud) told.On(cloud, SkinNearest(cloud, told.Spot, new ArmTold(default, told.Hand, 0, 0, 0, default).Outward(rig)));
+            if(told.Cloud != cloud) told.On(cloud, SkinNearest(cloud, told.Spot, new ArmTold(default, told.Hand, 0, 0, 0, default).Outward(rig), wire: true));
             if(SkinAt(theirBody, theirPose, cloud, told, theirScale, out var spot, out var lies)) {
                 // another arm, or shown again: gone to at once, as on their screen (Aim) - or over to it, not through them. On its way still, from where it comes to a stand on that
                 var news = arm.Told != told;
@@ -414,11 +433,15 @@ internal sealed partial class Arms {
         return true;
     }
 
+    private bool RoomForToldWay() {
+        if(toldWays.Frame != renderFrame) toldWays = (renderFrame, 0);
+        return toldWays.Count++ < ToldWaysMost;
+    }
+
     /// <summary>The way of a told arm, looked for in one go. False: enough of them this frame, a later one then.</summary>
     private bool ToldWay(ArmPath way, in ArmFrame frame, Matrix4x4[] model, in Matrix4x4 metres, in SolvedArm to) {
         if(way.Found) return true;
-        if(toldWays.Frame != renderFrame) toldWays = (renderFrame, 0);
-        if(toldWays.Count++ >= ToldWaysMost) return false;
+        if(!RoomForToldWay()) return false;
         for(var n = 0; n < 20 && !way.Find(frame, model, metres, to); n++) { }
         way.Take(frame, model, metres, to);
         return true;

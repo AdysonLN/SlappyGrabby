@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 
 // A prop being put down: a ghost of it - the hand previews' own - where the mouse is, as it'll stand or lie there. On anything
 // flat: a wall or a table's edge goes to what's under it. The wheel turns it, a click puts it down, a right-click doesn't.
-internal sealed class PropGhost(Settings config, PropPack propPack, GhostPicture ghosts, Overlay overlay, SurfaceLook surfaceLook, Func<long> leanLooks) {
+internal sealed class PropGhost(Settings config, PropPack propPack, GhostPicture ghosts, Overlay overlay, SurfaceLook surfaceLook, LeanView leanView) {
     private readonly Dictionary<(string Type, bool Open), GhostKept.Shape> rpGhosts = new();
     private long rpGhostSince;
 
@@ -19,7 +19,7 @@ internal sealed class PropGhost(Settings config, PropPack propPack, GhostPicture
         rpGhostSince = 0;
         overlay.Hide(OverlayLayer.Prop);
         // (not while a hand's looking for something to take hold of: this comes by every frame with the window shut)
-        if(Environment.TickCount64 - leanLooks() > 200) surfaceLook.Drop();
+        if(Environment.TickCount64 - leanView.LastLook > 200) surfaceLook.Drop();
     }
 
     /// <summary>A prop's own shape as a ghost's - as it is shut and full, one bone to it.</summary>

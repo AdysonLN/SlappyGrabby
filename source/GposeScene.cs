@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Game.ClientState.Objects.Types;
 
 namespace GrabbySlappy;
 
@@ -11,20 +10,20 @@ namespace GrabbySlappy;
 // themselves, as they stand; an actor of yours: itself - it's there as it was). Nothing's ended for it: what you have with
 // a pair is left as it is for them, and goes on when you come out. A scene with your own actors comes back out as GPose
 // left it.
-public sealed partial class Plugin {
+internal sealed partial class GposeSession {
     private DpsLinks dpsBeforeGpose = DpsLinks.None;
     private (nint From, nint On, int Which)[] gposeSceneIn = Array.Empty<(nint, nint, int)>();   // (what was going, going in)
     private float gposeSceneFor;                                                               // (s left to find everyone in it there)
     private readonly List<(nint Giver, nint Receiver, int Hole)> gposeSceneLast = new();        // (GPose's list, as it was last there)
     private nint gposeSelfLast;                                                                // (...and who you were in it)
 
-    private IGameObject? GposeSelfCopy() => actorSettings.GposeSelfCopy();
+    internal void RememberDpsBeforeGpose(DpsLinks links) => dpsBeforeGpose = links;
 
     private void GposeSceneEnter() {
         var real = Objects.LocalPlayer?.Address ?? 0;
         // (yours, and your actors': not what other pairs near you have with each other)
         var going = new List<(nint, nint, int)>();
-        foreach(var d in dpsBeforeGpose) if(d.Has(real) || IsActor(d.From) || IsActor(d.On)) going.Add((d.From, d.On, d.Which));
+        foreach(var d in dpsBeforeGpose) if(d.Has(real) || ownActors.Is(d.From) || ownActors.Is(d.On)) going.Add((d.From, d.On, d.Which));
         gposeSceneIn = going.Distinct().ToArray();
         gposeSceneFor = gposeSceneIn.Length > 0 ? 4f : 0f;
         gposeSceneLast.Clear();
@@ -38,7 +37,7 @@ public sealed partial class Plugin {
             return;
         }
         // (as it is there now: what comes back out with you)
-        if(GposeSelfCopy() is not { } me) return;
+        if(actorSettings.GposeSelfCopy() is not { } me) return;
         gposeSelfLast = me.Address;
         gposeSceneLast.Clear();
         gposeSceneLast.AddRange(posedDps.All);
@@ -47,12 +46,12 @@ public sealed partial class Plugin {
     /// <summary>True: done - everyone in it found there (or, the last try, whoever was).</summary>
     private bool GposeSceneTake(bool last) {
         var real = Objects.LocalPlayer?.Address ?? 0;
-        if(GposeSelfCopy() is not { } me) return false;   // (your own actor turns up a moment after going in)
+        if(actorSettings.GposeSelfCopy() is not { } me) return false;   // (your own actor turns up a moment after going in)
         var waited = 4f - gposeSceneFor;
         var missing = false;
         nint There(nint who) {
             if(who == real) return me.Address;
-            if(IsActor(who)) return ObjectAlive(who) ? who : 0;
+            if(ownActors.Is(who)) return ObjectAlive(who) ? who : 0;
             var pair = companions.PairOfCopy(who) is var r and not 0 ? r : who;
             var copy = GposeCopyOf(pair);
             if(copy != 0 && copy != pair && copy != me.Address) return copy;
@@ -75,7 +74,7 @@ public sealed partial class Plugin {
         posedDps.Enter(there);
         animationSync.ReleaseTimedByIpc();   // (another plugin has the timing already: these too)
         // (a mouth or a hand that was on the butthole: on it still - not round the front)
-        foreach(var one in behind) if(posedDps.Contains(one)) dpsPoseKinds[one] = 2;
+        foreach(var one in behind) posedDps.MarkAnal(one);
         Log.Event("gpose", $"{there.Count} of {gposeSceneIn.Length} DPS going taken into GPose");
         return true;
     }
@@ -89,7 +88,7 @@ public sealed partial class Plugin {
             var from = giver == gposeSelfLast ? real : giver;
             var on = receiver == gposeSelfLast ? real : receiver;
             // (between you and your actors only - and not what's yours with one already, started by hand: that goes on by itself)
-            if(from == 0 || on == 0 || !(from == real || IsActor(from)) || !(on == real || IsActor(on)) || !ObjectAlive(from) || !ObjectAlive(on)) continue;
+            if(from == 0 || on == 0 || !(from == real || ownActors.Is(from)) || !(on == real || ownActors.Is(on)) || !ObjectAlive(from) || !ObjectAlive(on)) continue;
             if(dps.CanSwitchDps(from, on, hole) || back.Contains((from, on, hole))) continue;
             back.Add((from, on, hole));
         }
