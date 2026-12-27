@@ -56,6 +56,9 @@ internal record struct FaceFacts {
     public bool Selfie { get; set; }
 
     public readonly bool InDps => Giving || Taking;
+
+    /// <summary>What's so of this one, to be written in.</summary>
+    internal static ref FaceFacts Of(Dictionary<nint, FaceFacts> facts, nint who) => ref CollectionsMarshal.GetValueRefOrAddDefault(facts, who, out _);
 }
 
 /// <summary>What everybody's face goes by, found out in one place, once a frame.</summary>
@@ -74,19 +77,17 @@ internal sealed class FaceReasons(Settings config, Scene scene, ActorSettings ac
             FaceRoles(facts);
             // (their toys buzzing on a remote: the taking face - RemoteToy.cs)
             using(var read = toyRemote.ReadRuns()) foreach(var run in read.Runs) if(run.Active && run.Receiver != 0) {
-                ref var f = ref FactsOf(facts, run.Receiver);
+                ref var f = ref FaceFacts.Of(facts, run.Receiver);
                 f.Buzzed |= !f.InDps;
                 f.Taking = true;
             }
             idle.MayWear(facts);
         }
-        foreach(var (who, _) in faces) FactsOf(facts, who);
-        if(picking is { } pick) FactsOf(facts, pick.Actor);
+        foreach(var (who, _) in faces) FaceFacts.Of(facts, who);
+        if(picking is { } pick) FaceFacts.Of(facts, pick.Actor);
         foreach(var who in facts.Keys) FillFacts(who, ref CollectionsMarshal.GetValueRefOrNullRef(facts, who));
         faces.Step(facts, picking);
     }
-
-    internal static ref FaceFacts FactsOf(Dictionary<nint, FaceFacts> facts, nint who) => ref CollectionsMarshal.GetValueRefOrAddDefault(facts, who, out _);
 
     /// <summary>Who gives and who takes, whatever it is.</summary>
     private void FaceRoles(Dictionary<nint, FaceFacts> facts) {
@@ -111,7 +112,7 @@ internal sealed class FaceReasons(Settings config, Scene scene, ActorSettings ac
 
         void Role(nint who, bool giver, bool mouth = false) {
             if(who == 0) return;
-            ref var f = ref FactsOf(facts, who);
+            ref var f = ref FaceFacts.Of(facts, who);
             if(giver) f.Giving = true; else f.Taking = true;
             f.Mouth |= mouth;
         }

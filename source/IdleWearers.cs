@@ -10,14 +10,14 @@ internal sealed class IdleWearers(Settings config, Scene scene, ActorSettings ac
     Dictionary<string, RemotePlayer> remotes, Func<nint, RemotePlayer?> RemoteFor, Func<bool> phoneUp) {
     /// <summary>Everyone who might have an idle face on.</summary>
     internal void MayWear(Dictionary<nint, FaceFacts> facts) {
-        if(SelfActor() is { } me) FaceReasons.FactsOf(facts, me.Address).MayDemo = !SelfLalafell && !DrawnLalafell(me.Address);
+        if(SelfActor() is { } me) FaceFacts.Of(facts, me.Address).MayDemo = !SelfLalafell && !DrawnLalafell(me.Address);
         if(pairEmotes.CurrentDuo?.Preview is { } preview && pairEmotes.PreviewActorReady(preview.Actor)) Look(preview.Actor.Address);
         foreach(var remote in remotes.Values) Look(remote.Owner);
         foreach(var one in phoneCrowd.Looking) if(one.Given) Look(one.Who);
         if(props.Scene is { } said) foreach(var cue in said.Faces) Look((nint)cue.Actor);
         foreach(var who in tipsiness.Everyone) Look(who);
 
-        void Look(nint who) { if(who != 0) FaceReasons.FactsOf(facts, who); }
+        void Look(nint who) { if(who != 0) FaceFacts.Of(facts, who); }
     }
 
     /// <summary>The idle face this actor wears now, if any: yours, or a pair's as they sent it.</summary>
