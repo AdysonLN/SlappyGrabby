@@ -231,11 +231,22 @@ public sealed partial class Plugin {
         public override void PreDraw() => ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
         public override void PostDraw() => ImGui.PopStyleColor();
         private readonly Plugin plugin;
+        private readonly CumGroup cumGroup;
+        private readonly Jets jets;
+        private readonly FluidPick fluidPick;
+        private readonly Drips drips;
+        private readonly KeptFluid keptFluid;
         private string itemFind = string.Empty, dyeFind = string.Empty;
         private const int MostShown = 250;
 
-        public OptionsWindow(Plugin plugin) : base("Slappy & Grabby - Settings###GrabbySlappyOptions") {
+        public OptionsWindow(Plugin plugin, CumGroup cumGroup, Jets jets, FluidPick fluidPick, Drips drips, KeptFluid keptFluid)
+            : base("Slappy & Grabby - Settings###GrabbySlappyOptions") {
             this.plugin = plugin;
+            this.cumGroup = cumGroup;
+            this.jets = jets;
+            this.fluidPick = fluidPick;
+            this.drips = drips;
+            this.keptFluid = keptFluid;
             Size = new Vector2(1040, 620);
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(360, 240), MaximumSize = new Vector2(4000, 4000) };
@@ -391,12 +402,12 @@ public sealed partial class Plugin {
                 if(ToolButton("Stop",FontAwesomeIcon.Stop,stopWidth,Look.Coral)) plugin.dpsCommands.DpsStopAll();
                 if(ImGui.IsItemHovered()) PluginTip.Text("End all your DPS interactions. You can also use /slappy stop.");
                 ImGui.SameLine();
-                if(ToolButton("Group with target",FontAwesomeIcon.Users,groupWidth,PageColour(Page.DPS))) plugin.cumGroup.Toggle();
+                if(ToolButton("Group with target",FontAwesomeIcon.Users,groupWidth,PageColour(Page.DPS))) cumGroup.Toggle();
                 if(ImGui.IsItemHovered()) PluginTip.Text("Toggle your target in the climax group. No active DPS is required.");
-                if(plugin.cumGroup.Added > 0) {
-                    if(ToolButton("Clear group",FontAwesomeIcon.Times,12*Em,Secondary)) plugin.cumGroup.Clear();
+                if(cumGroup.Added > 0) {
+                    if(ToolButton("Clear group",FontAwesomeIcon.Times,12*Em,Secondary)) cumGroup.Clear();
                     ImGui.SameLine();
-                    ImGui.TextDisabled($"{plugin.cumGroup.Added} added");
+                    ImGui.TextDisabled($"{cumGroup.Added} added");
                 }
             }
             GroupHeading("Presets", Page.DPS);
@@ -642,10 +653,10 @@ public sealed partial class Plugin {
                 if(!config.ClimaxUi) ImGui.EndDisabled();
                 ImGui.Unindent();
             }
-            if(DpsSection(config, 18, "Liquids###dpsliquids", plugin.jets.JetsBusy, isNew: true)) {
+            if(DpsSection(config, 18, "Liquids###dpsliquids", jets.JetsBusy, isNew: true)) {
                 ImGui.Indent();
                 // (where the milk comes out - clicked on a nipple, the other mirrored)
-                if(ImGui.Button(plugin.fluidPick.Picking == 2 ? "Picking... (Esc: cancel)##liqnipple" : "Pick nipple spot##liqnipple")) plugin.fluidPick.PickFluid(2, config);
+                if(ImGui.Button(fluidPick.Picking == 2 ? "Picking... (Esc: cancel)##liqnipple" : "Pick nipple spot##liqnipple")) fluidPick.PickFluid(2, config);
                 if(ImGui.IsItemHovered()) PluginTip.Show(null, "The same spot applies to both sides. Defaults to the breast tips.", ("Select a nipple", "LMB"));
                 if(config.MilkSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##liqnipple")) { config.MilkSpotSet = false; changed = true; } }
                 ImGui.SetNextItemWidth(160 * Scale);
@@ -662,7 +673,7 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) PluginTip.Text("Coming makes your breasts squirt milk - and the heart gets a Shoot milk button beside Cum / Squirt\n(those two on their own don't bring milk).");
                 changed |= ResetIcon(config, nameof(Settings.LactateOnClimax));
                 // (where squirting and the drips come out - clicked on your pussy)
-                if(ImGui.Button(plugin.fluidPick.Picking == 1 ? "Picking... (Esc: cancel)##liqpussy" : "Pick pussy liquid spot##liqpussy")) plugin.fluidPick.PickFluid(1, config);
+                if(ImGui.Button(fluidPick.Picking == 1 ? "Picking... (Esc: cancel)##liqpussy" : "Pick pussy liquid spot##liqpussy")) fluidPick.PickFluid(1, config);
                 if(ImGui.IsItemHovered()) PluginTip.Show(null, "Defaults to the vaginal opening in Configure Holes.", ("Select origin on body", "LMB"));
                 if(config.SquirtSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##liqpussy")) { config.SquirtSpotSet = false; changed = true; } }
                 ImGui.SetNextItemWidth(160 * Scale);
@@ -675,11 +686,11 @@ public sealed partial class Plugin {
                 changed |= UiToggle("Pussy squirt climax##squirtclimax", ref config.SquirtOnClimax);
                 if(ImGui.IsItemHovered()) PluginTip.Text("With a pussy: coming makes you squirt - a stream, or bursting round what's in it.");
                 changed |= ResetIcon(config, nameof(Settings.SquirtOnClimax));
-                ImGui.TextDisabled(plugin.EditingAnActor && !plugin.fluidPick.FluidYours(config) ? "This actor's - only on your screen." : "Your pairs see them within 8 m of you.");
-                plugin.fluidPick.DrawFluidSpots(config);
+                ImGui.TextDisabled(plugin.EditingAnActor && !fluidPick.FluidYours(config) ? "This actor's - only on your screen." : "Your pairs see them within 8 m of you.");
+                fluidPick.DrawFluidSpots(config);
                 ImGui.Unindent();
             }
-            if(DpsSection(config, 12, "Cum###dpscum", plugin.drips.DripTestBusy || plugin.climaxes.ClimaxOn || takingLow || givingLow || givingHand || plugin.dps.GivingIn(2) || titsBusy)) {   // (lit: your holes used, yours stroked or sucked - not while you stroke or suck someone)
+            if(DpsSection(config, 12, "Cum###dpscum", drips.DripTestBusy || plugin.climaxes.ClimaxOn || takingLow || givingLow || givingHand || plugin.dps.GivingIn(2) || titsBusy)) {   // (lit: your holes used, yours stroked or sucked - not while you stroke or suck someone)
                 ImGui.Indent();
                 changed |= CumSettings(config);
                 ImGui.Unindent();
@@ -837,8 +848,8 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) PluginTip.Text("Landing on or by an eye shuts that eye.");
             changed |= ResetIcon(config, nameof(Settings.CumEyeClose));
             ImGui.SameLine();
-            ImGui.BeginDisabled(plugin.keptFluid.Count == 0);
-            if(ImGui.Button("Clean up##cum")) plugin.keptFluid.AskCleanAll();
+            ImGui.BeginDisabled(keptFluid.Count == 0);
+            if(ImGui.Button("Clean up##cum")) keptFluid.AskCleanAll();
             ImGui.EndDisabled();
             ImGui.EndDisabled();
             return changed;

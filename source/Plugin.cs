@@ -197,9 +197,9 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Jets jets;
     private readonly FluidPick fluidPick;
     private readonly Drool drool;
-    internal readonly KeptFluid keptFluid;
+    private readonly KeptFluid keptFluid;
     private readonly KeptFluidSync keptFluidSync;
-    internal readonly Puddles puddles;
+    private readonly Puddles puddles;
     private readonly Sweeps sweeps;
     internal readonly LineUps lineUps;
     private readonly SceneAligns sceneAligns;
@@ -504,9 +504,9 @@ public sealed partial class Plugin : IDalamudPlugin {
             (ref Settings.EmotePolicy policy, float width) => optionsWindow!.EmoteSwitch(ref policy, width, true),
             (ref Settings.EmotePolicy policy, float width) => optionsWindow!.AnimSwitch(ref policy, width));
         windows.AddWindow(pairPermissions = new PairPermissionsWindow(mainConfig, pairRoster, pairList, pairSounds, consents, pairMenu, () => serverLink!, Save));
-        optionsWindow = new OptionsWindow(this);
+        optionsWindow = new OptionsWindow(this, cumGroup, jets, fluidPick, drips, keptFluid);
         windows.AddWindow(optionsWindow);
-        devWindow = new DevWindow(this);
+        devWindow = new DevWindow(this, puddles);
         devWindows.AddWindow(devWindow);
         tuningWindow = new TuningWindow(this);
         windows.AddWindow(tuningWindow);
@@ -557,7 +557,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(cageWindow);
         dangleWindow = new DangleWindow(this, () => config);
         windows.AddWindow(dangleWindow);
-        idleFaceWindow = new IdleFaceWindow(this);
+        idleFaceWindow = new IdleFaceWindow(this, drool, fluidPick);
         windows.AddWindow(idleFaceWindow);
         phonePoses = new PhonePoseBar(mainConfig, phoneFaces, wornFace, heldFaces, lists, droolSpots, idleFaceWindow, kind => ResetSignEdit(kind, phone: true), Save);
         signsWindow = new SignsWindow(this);
