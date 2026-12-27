@@ -655,7 +655,7 @@ internal static class ToyRemoteSync {
 
 public sealed partial class Plugin {
     private bool TakeOutRemotePhone() {
-        if(phoneUp || leashCarry) return false;
+        if(phoneUp || leashes.Carrying) return false;
         propDoings.PhoneMakeRoom();
         phoneUp = true;
         phoneCam = 2;
@@ -672,10 +672,10 @@ public sealed partial class Plugin {
             Opening = (nint who, int which, out Vector3 entry, out Vector3 way, out Vector3 mid, out Vector3 inside) =>
                 holeSpots.World(who, which, holeSpots.For(who, which) is { Set: true } set ? set : DpsDefault(which), out entry, out way, out mid, out inside),
             Taken = toyRemote.SpotTaken, Filled = openHoles.Note, Plug = leashPoints.PlugPoint,
-            PenisMode = PenisModeOf, Shaft = (nint who, out List<Vector3> line, out float radius) => toyPosing.ShaftLineWorld(who, out line, out radius), UsualRadius = () => config.PenisRadius,
+            PenisMode = penisModes.PenisModeOf, Shaft = (nint who, out List<Vector3> line, out float radius) => toyPosing.ShaftLineWorld(who, out line, out radius), UsualRadius = () => config.PenisRadius,
             ShaftRing = (nint who, out Vector3 centre, out Vector3 way) => ShaftRing(who, out centre, out way, MyTune, measured: false),
             NippleAt = (nint who, Vector3 rest, int side, out Vector3 point, out Vector3 outWay, float outBy) => leashPoints.NippleSpotNow(who, rest, side, out point, out outWay, outBy),
-            Nipple = leashPoints.NipplePoint, Size = LeashBodyScale,
+            Nipple = leashPoints.NipplePoint, Size = leashes.LeashBodyScale,
         },
         new() {
             Of = LeashActorOf, Want = WantLeashActor, Show = ShowStandIn, Loose = () => propModels.Loose,

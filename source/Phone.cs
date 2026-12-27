@@ -75,7 +75,7 @@ public sealed partial class Plugin {
     internal void PhoneCommand() {
         if(phoneUp) { PutPhoneAway(); return; }
         if(Objects.LocalPlayer == null) return;
-        if(leashCarry) ToggleLeash(null);   // (both hands were on the carried leash)
+        if(leashes.Carrying) leashCommands.ToggleLeash(null);   // (both hands were on the carried leash)
         // (into the hand that's free: one hand holding someone - the other one; both - either, and that one lets go)
         bool leftBusy = HandBusy(0), rightBusy = HandBusy(1);
         if(leftBusy != rightBusy) config.PhoneRightHand = leftBusy;
@@ -220,7 +220,7 @@ public sealed partial class Plugin {
         var scale = MathF.Max(rootScale.Y, 0.01f);
         var wanted = phoneOffset;
         var me = (GameObjectStruct*)self.Address;
-        var still = selfVelocity.Length() < 0.4f;
+        var still = leading.OwnVelocity.Length() < 0.4f;
         if(phoneCam != phoneCamWas) {
             phoneCamWas = phoneCam;
             phoneCamChangedAt = DateTime.UtcNow;
@@ -1563,7 +1563,7 @@ public sealed partial class Plugin {
         if(keys.Binds(PhotoKey.Space)) return false;   // (a key of yours already)
         return true;
     }
-    private bool PhotoKeyMayKeep() => SelfSwim() == 0 && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InFlight];
+    private bool PhotoKeyMayKeep() => ledAnimation.SelfSwim() == 0 && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InFlight];
 
     /// <summary>Where the shot is on the screen ("Me": all of it).</summary>
     private (Vector2 Min, Vector2 Max) PhoneShotOnScreen() => phoneShape.OnScreen(phoneCam is not (0 or 1));

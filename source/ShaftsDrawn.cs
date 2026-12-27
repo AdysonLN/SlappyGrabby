@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-/// <summary>How a shaft is drawn against how we leave it: how many times as long each of its stretches is, and how far off its base. Customize+ changes
+/// <summary>How a shaft is drawn against how we leave it: how many times as long each stretch is, and how far each bone moves. Customize+ changes
 /// the bones after us, so in the bone update a shaft made longer still has its model's length: what's kept off the legs, and where a hand holds it, was
 /// worked out for that one (#113). Measured each frame for whoever's was asked for, and taken for the next frame: it's the same change whatever the pose.
 /// No game in here: tests/ShaftsDrawn.</summary>
@@ -19,22 +19,27 @@ internal sealed class ShaftsDrawn {
         internal readonly int Chain;
         internal readonly object Rig;
         internal bool Asked;
-        private readonly Vector3[] left;
-        private Quaternion leftTurn;
-        private bool isLeft, measured;
-        private Vector3 off;                     // (its base: so far off, in that bone's own space)
+        private readonly Vector3[] left, offsets;
+        private readonly Quaternion[] leftTurns;
+        private bool isLeft, measured, movedApart;
 
         internal Shaft(nint actor, int chain, object rig, int joints) {
             (Actor, Chain, Rig, left, Longer) = (actor, chain, rig, new Vector3[joints], new float[joints - 1]);
+            leftTurns = new Quaternion[joints];
+            offsets = new Vector3[joints];
             Array.Fill(Longer, 1f);
         }
 
         internal int Joints => left.Length;
 
-        /// <summary>Its joints as posed now, made those it'll be drawn with (<paramref name="turn"/>: its first bone's).</summary>
-        internal void AsDrawn(Span<Vector3> joints, Quaternion turn) {
+        /// <summary>Where a hand finds the joints. On a bend, an offset turns with its own bone.</summary>
+        internal void AsDrawn(Span<Vector3> joints, ReadOnlySpan<Quaternion> turns) {
+            if(movedApart) {
+                for(var k = 0; k < joints.Length; k++) joints[k] += Vector3.Transform(offsets[k], turns[k]);
+                return;
+            }
             var from = joints[0];
-            joints[0] += Vector3.Transform(off, turn);
+            joints[0] += Vector3.Transform(offsets[0], turns[0]);
             for(var k = 1; k < joints.Length; k++) {
                 var stretch = joints[k] - from;
                 from = joints[k];
@@ -43,9 +48,9 @@ internal sealed class ShaftsDrawn {
         }
 
         /// <summary>(The bone update's end) its joints as we leave them.</summary>
-        internal void Leave(ReadOnlySpan<Vector3> joints, Quaternion turn) {
+        internal void Leave(ReadOnlySpan<Vector3> joints, ReadOnlySpan<Quaternion> turns) {
             joints.CopyTo(left);
-            leftTurn = turn;
+            turns.CopyTo(leftTurns);
             isLeft = true;
         }
 
@@ -55,14 +60,23 @@ internal sealed class ShaftsDrawn {
             isLeft = false;
             foreach(var at in joints) if(!float.IsFinite(at.X + at.Y + at.Z)) return;
             var share = measured ? Ease : 1f;
+            var sideways = false;
+            var sane = true;
             for(var k = 0; k < Longer.Length; k++) {
                 var was = Vector3.Distance(left[k], left[k + 1]);
                 var now = Vector3.Distance(joints[k], joints[k + 1]) / was;
-                if(!(was > 1e-4f) || !float.IsFinite(now)) continue;
+                if(!(was > 1e-4f) || !float.IsFinite(now)) { sane = false; continue; }
                 Longer[k] += (Math.Clamp(now, Least, Most) - Longer[k]) * share;
+                // (a scale alone keeps each stretch pointing the way it was posed)
+                sane &= now is >= Least and <= Most;
+                sideways |= Vector3.Distance(joints[k + 1] - joints[k], (left[k + 1] - left[k]) * now) > 1e-5f;
             }
-            var by = Vector3.Transform(joints[0] - left[0], Quaternion.Conjugate(leftTurn));
-            if(by.Length() <= FarthestOff) off += (by - off) * share;
+            for(var k = 0; k < left.Length; k++) {
+                var by = Vector3.Transform(joints[k] - left[k], Quaternion.Conjugate(leftTurns[k]));
+                if(by.Length() <= FarthestOff) offsets[k] += (by - offsets[k]) * share;
+                else sane = false;
+            }
+            movedApart = sideways && sane;
             measured = true;
         }
 

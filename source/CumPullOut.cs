@@ -49,7 +49,7 @@ internal sealed class PullOutRope(Settings mainConfig, ActorSettings whose, Hole
         // in - it's pulled out while the pair carries on)
         Span<nint> inNow = stackalloc nint[] { 0, 0 };
         foreach(var (from, on, which, hole) in scene.Dps) {
-            if(on != me || from == me || !Presence.Has(from) || which is not (0 or 1) || DpsHand(which)) continue;   // (the list's the last frame's: gone since)
+            if(on != me || from == me || !Presence.Has(from) || which is not (0 or 1) || DpsLink.Hand(which)) continue;   // (the list's the last frame's: gone since)
             if(!holeSpots.World(me, which, hole, out var opening, out var way) || !penisTipWorld(from, true, out var tip, out _, bare: true)) continue;
             var depth = Vector3.Dot(tip - opening, SafeNormal(way, Vector3.UnitY));
             var off = Vector3.Distance(tip, opening);

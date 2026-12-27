@@ -9,7 +9,9 @@ namespace GrabbySlappy;
 // while it's going. Moved by whoever's hand or mouth it is - or by the one it's on: asked of the owner's plugin, which
 // goes by it and shows it to everyone, as it does its speeds all along (so both see the same, like the DPS speed).
 // The speeds in the settings are where each starts: a new one begins from them again.
-public sealed partial class Plugin {
+internal sealed class DpsRates(Scene scene, ActorSettings settings, TestToy testToy, Dictionary<string, RemotePlayer> remotes,
+    DpsSession.People people, Func<nint, bool> localOne, Func<int, Settings, HandStroke> handStrokeOf) {
+    private Settings config => settings.Yours();
     internal const int RateLeftHand = 0, RateRightHand = 1, RateBob = 2, RateLick = 3;
     internal static readonly (float Min, float Max)[] RateRange = { (10f, 240f), (10f, 240f), (10f, 120f), (10f, 150f) };
 
@@ -19,7 +21,7 @@ public sealed partial class Plugin {
 
     private float RateSetting(int kind, Settings config) {
         var (min, max) = RateRange[kind];
-        var set = kind switch { RateBob => config.OralBobSpeed, RateLick => config.OralLickSpeed, _ => HandStrokeOf(kind, config).Speed };
+        var set = kind switch { RateBob => config.OralBobSpeed, RateLick => config.OralLickSpeed, _ => handStrokeOf(kind, config).Speed };
         return float.IsFinite(set) ? Math.Clamp(set, min, max) : min;
     }
 
@@ -42,7 +44,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Your mouth's settings as they go now: the speeds as changed in the row.</summary>
-    private (bool Bob, float BobSpeed, float BobFrom, float BobTo, bool Lick, float LickSpeed, float LickLength, bool Tongue, float LickVolume) OralMine(Settings config) {
+    internal (bool Bob, float BobSpeed, float BobFrom, float BobTo, bool Lick, float LickSpeed, float LickLength, bool Tongue, float LickVolume) OralMine(Settings config) {
         var o = Oral.SettingsOf(config);
         o.BobSpeed = RateNow(RateBob, config);
         o.LickSpeed = RateNow(RateLick, config);
@@ -51,31 +53,31 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- asked of someone else's
 
-    internal sealed class RateWish { public float Value; public int N; public double At; }
+    private sealed class RateWish { public float Value; public int N; public double At; }
     // (what you've asked of whose: their hand, their mouth - kept while that one's going with you)
     private readonly Dictionary<(string To, int Kind), RateWish> rateWishes = new();
     private int rateWishCount;
     private readonly Dictionary<(string Uid, int Kind), int> rateWishSeen = new();   // (theirs of yours: the last taken on)
     private volatile string rateWishText = string.Empty;
 
-    internal static bool RateFits(int kind, int which) => kind switch { RateLeftHand => which == DpsLeftHand, RateRightHand => which == DpsRightHand, _ => which == 2 };
+    private static bool RateFits(int kind, int which) => kind switch { RateLeftHand => which == DpsLeftHand, RateRightHand => which == DpsRightHand, _ => which == 2 };
 
     /// <summary>(The row) whose it is: yours to set (your hand, your mouth - your copy's mouth goes by yours).</summary>
     internal bool RateMine(nint owner, int kind) {
         var me = SelfActor()?.Address ?? 0;
-        return owner != 0 && (owner == me || (LocalOne(owner) && kind >= RateBob));
+        return owner != 0 && (owner == me || (localOne(owner) && kind >= RateBob));
     }
 
     /// <summary>(The row) a slider for it: yours - or a pair's whose plugin takes it.</summary>
-    internal bool RateSlides(nint owner, int kind) => !Client.IsGPosing && (RateMine(owner, kind) || RemoteFor(owner) is { Speed.RatesTaken: true });
+    internal bool RateSlides(nint owner, int kind) => !Client.IsGPosing && (RateMine(owner, kind) || people.RemoteFor(owner) is { Speed.RatesTaken: true });
 
     /// <summary>(The row) how fast it goes: yours - or theirs as they show it (just moved by you: what you asked, till
     /// theirs has caught up).</summary>
     internal float RateShown(nint owner, int kind) {
         if(RateMine(owner, kind)) return RateNow(kind, config);
-        if(IdentOf(owner) is { Length: > 0 } ident && rateWishes.TryGetValue((ident, kind), out var wish) && clock.Elapsed.TotalSeconds - wish.At < 1.5) return wish.Value;
-        if(kind <= RateRightHand) return RemoteFor(owner)?.Hands[kind] is { Stroking: true } held ? held.Grip.StrokeSpeed : float.NaN;
-        return StyleFor(owner)?.Mouth.Oral is { } oral ? (kind == RateBob ? oral.BobSpeed : oral.LickSpeed) : float.NaN;
+        if(people.IdentOf(owner) is { Length: > 0 } ident && rateWishes.TryGetValue((ident, kind), out var wish) && clock.Elapsed.TotalSeconds - wish.At < 1.5) return wish.Value;
+        if(kind <= RateRightHand) return people.RemoteFor(owner)?.Hands[kind] is { Stroking: true } held ? held.Grip.StrokeSpeed : float.NaN;
+        return settings.StyleOf(owner)?.Mouth.Oral is { } oral ? (kind == RateBob ? oral.BobSpeed : oral.LickSpeed) : float.NaN;
     }
 
     /// <summary>(The row's slider moved) yours: set - theirs: asked of them.</summary>
@@ -84,7 +86,7 @@ public sealed partial class Plugin {
         var (min, max) = RateRange[kind];
         value = Math.Clamp(MathF.Round(value), min, max);
         if(RateMine(owner, kind)) { RateSet(kind, value); return; }
-        if(IdentOf(owner) is not { Length: > 0 } ident) return;
+        if(people.IdentOf(owner) is not { Length: > 0 } ident) return;
         if(rateWishes.Count > 16) rateWishes.Clear();
         rateWishes[(ident, kind)] = new RateWish { Value = value, N = ++rateWishCount, At = clock.Elapsed.TotalSeconds };
         RateWishesChanged();
@@ -94,7 +96,7 @@ public sealed partial class Plugin {
     /// slider shows theirs again; a speed they already took stays theirs - there's nothing to tell them to undo it).</summary>
     internal void RateReset(nint owner, int kind) {
         if(RateMine(owner, kind)) { rateLive[kind] = float.NaN; return; }
-        if(IdentOf(owner) is { Length: > 0 } ident && rateWishes.Remove((ident, kind))) RateWishesChanged();
+        if(people.IdentOf(owner) is { Length: > 0 } ident && rateWishes.Remove((ident, kind))) RateWishesChanged();
     }
 
     private void RateWishesChanged() {
@@ -109,7 +111,7 @@ public sealed partial class Plugin {
     }
 
     // ("rk": this plugin takes what's asked of it - an older one doesn't: no slider for theirs)
-    private string RateState() => !config.DpsOn || SelfLalafell ? string.Empty : ",\"rk\":1" + rateWishText;
+    internal string RateState() => !config.DpsOn || SelfLalafell ? string.Empty : ",\"rk\":1" + rateWishText;
 
     internal static void ReceiveRates(RemotePlayer remote, JsonElement d) {
         remote.Speed.RatesTaken = d.TryGetProperty("rk", out var rk) && rk.ValueKind == JsonValueKind.Number;
@@ -128,12 +130,12 @@ public sealed partial class Plugin {
 
     /// <summary>(Every frame, UI) yours back to as set once it's over; what you asked dropped once that one's over; what
     /// the one it's on asked of yours taken on.</summary>
-    private void UpdateRates() {
+    internal void UpdateRates() {
         var me = SelfActor()?.Address ?? 0;
         var used = new bool[4];
         foreach(var (from, on, which, _) in scene.Dps) {
-            if(on == me && DpsHand(which)) used[which == DpsLeftHand ? RateLeftHand : RateRightHand] = true;
-            if(which == 2 && (on == me || LocalOne(on))) used[RateBob] = used[RateLick] = true;
+            if(on == me && DpsLink.Hand(which)) used[which == DpsLeftHand ? RateLeftHand : RateRightHand] = true;
+            if(which == 2 && (on == me || localOne(on))) used[RateBob] = used[RateLick] = true;
         }
         if(testToy.InHands) used[RateLeftHand] = used[RateRightHand] = true;
         for(var kind = 0; kind < 4; kind++) if(!used[kind] && !float.IsNaN(rateLive[kind])) rateLive[kind] = float.NaN;
@@ -142,13 +144,13 @@ public sealed partial class Plugin {
             List<(string, int)>? over = null;
             foreach(var key in rateWishes.Keys) {
                 var going = false;
-                foreach(var (from, on, which, _) in scene.Dps) if(from == me && on != me && RateFits(key.Kind, which) && IdentOf(on) == key.To) { going = true; break; }
+                foreach(var (from, on, which, _) in scene.Dps) if(from == me && on != me && RateFits(key.Kind, which) && people.IdentOf(on) == key.To) { going = true; break; }
                 if(!going) (over ??= new()).Add(key);
             }
             if(over != null) { foreach(var key in over) rateWishes.Remove(key); RateWishesChanged(); }
         }
         // (asked of you - by the one your hand, your mouth is on: taken on, each change once)
-        var mine = me != 0 ? MyIdent() : string.Empty;
+        var mine = me != 0 ? Presence.MyIdent() : string.Empty;
         HashSet<(string, int)>? heard = null;
         if(mine.Length > 0 && config.Enabled && !SelfLalafell)
             foreach(var remote in remotes.Values) {

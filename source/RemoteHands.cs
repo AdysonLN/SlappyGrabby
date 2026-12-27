@@ -523,7 +523,7 @@ public sealed partial class Plugin {
         new("hair", text => { if(config.HairOff) text.Append(",\"nh\":1"); }),   // (your hair: not to be grabbed)
         new("grabs turn you", text => { if(!config.GrabTwist) text.Append(",\"gtw\":0"); }),   // ("gtw": "gt" is Grab Tits' too - sent after this, it was the one read)
         new("lean", () => arms.ArmLeanState(hands)),
-        new("held hands' place", HoldNudgeState),
+        new("held hands' place", leading.HoldNudgeState),
         new("chain swap", HoldChainState),
         new("pair emote", pairEmotes.DuoPacket),
         new("status", characterStatus.State),
@@ -535,11 +535,11 @@ public sealed partial class Plugin {
         }),
         new("ways of holding hands", holdPoses.State),
         new("lead", LeadState),
-        new("claims", text => text.Append(",\"lc\":").Append(claimCount)),
+        new("claims", text => text.Append(",\"lc\":").Append(leading.ClaimCount)),
         new("hands' consent", HandConsentState),
         new("leashes' consent", consents.LeashConsentState),
         new("letting go", text => text.Append(",\"lg\":").Append(letGoCount)),
-        new("leash carried", text => { if(leashCarry) text.Append(",\"lo\":1,\"lks\":\"").Append(leashCarrySkin).Append('"'); }),
+        new("leash carried", text => { if(leashes.Carrying) text.Append(",\"lo\":1,\"lks\":\"").Append(leashes.CarrySkin).Append('"'); }),
         new("own spot", SelfSpotState),
         new("phone", PhoneState),
         new("sign", SignState),
@@ -551,10 +551,10 @@ public sealed partial class Plugin {
         new("undressing", UndressState),
         new("hug", hugging.State),
         new("fight", fight.FightState),
-        new("DPS", DpsState),
+        new("DPS", text => dpsSync.State(text, config)),
         new("remote toy", text => ToyRemoteSync.Write(text, toyRemote, config, consents)),
         new("toybox", toybox.State),
-        new("props", (text, without) => text.Append(RpState(without))),
+        new("props", (text, without) => text.Append(propWords.RpState(without))),
         new("tipsiness", () => tipsiness.State()),
         new("passing out", passedOut.State),
         new("leans", LeanState),
@@ -564,22 +564,22 @@ public sealed partial class Plugin {
         new("react", text => JiggleSync.ReactState(text, config), StateOut.Looks),
         new("plaps", text => Plaps.State(text, config), StateOut.Looks),
         new("knot", () => Knots.KnotState(config)),
-        new("tip", text => TipState(text, config), StateOut.Looks),
+        new("tip", text => ShaftTips.TipState(text, config), StateOut.Looks),
         new("cage", cages.CageState),
         new("moans", () => Voices.State(config)),
         new("faces", () => FaceMoodState(config)),
         new("idle face", () => IdleFaceState(mainConfig, phoneUp, heldFaces.Mine != 0)),
         new("DPS speed", () => dpsSpeeds.State(config)),
-        new("rates", RateState),
+        new("rates", dpsRates.RateState),
         new("climax", ClimaxSyncState),
         new("cum style", text => FluidLooks.State(text, config), StateOut.Looks),
-        new("penis mode", PenisModeState),
-        new("soft", text => PenisSoftState(text, config)),
-        new("soft spacing", SoftSpacingState),
+        new("penis mode", penisModes.PenisModeState),
+        new("soft", text => shafts.PenisSoftState(text, config)),
+        new("soft spacing", shafts.SoftSpacingState),
         new("lips", () => KissControls.LipsState(config), StateOut.Looks),
         new("cleaning", CleanSyncState),
         new("cum kept", keptFluidSync.KeptSyncSaysState),
-    ], json => serverLink.Send(json), StateStamp, keptFluidSync.KeptSyncState, RpTellSome);
+    ], json => serverLink.Send(json), StateStamp, keptFluidSync.KeptSyncState, propWords.RpTellSome);
 
     /// <summary>The moment it's sent, for whoever plays along with it.</summary>
     private string StateStamp() => (pairEmotes.CurrentDuo is { Preview: null } && config.Enabled ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty) + animationSync.AnimStamp();
@@ -647,10 +647,10 @@ public sealed partial class Plugin {
     /// <summary>The leashes you hold, and how they sit.</summary>
     private void LeashesState(StringBuilder text, int without) {
         var looks = without < StateOut.Looks;
-        if(leashLines.Count > 0) {
+        if(leashes.Count > 0) {
             text.Append(",\"ll\":[");
             var firstLine = true;
-            foreach(var line in leashLines) {
+            foreach(var line in leashes.Mine) {
                 var to = Objects.LocalPlayer is { } me && line.Actor == me.Address ? "self" : IsCompanion(line.Actor) && line.MinionRest != null ? "mself" : IdentOf(line.Actor);
                 if(to.Length == 0) continue;   // (an NPC: nobody else sees them on it)
                 if(!firstLine) text.Append(',');
@@ -683,8 +683,8 @@ public sealed partial class Plugin {
             var tuned = !(Same(tune.NippleOut, DefaultTune.NippleOut) && Same(tune.CrotchOut, DefaultTune.CrotchOut) && Same(tune.CrotchDown, DefaultTune.CrotchDown)
                           && Same(tune.RingAlong, DefaultTune.RingAlong) && Same(tune.RingSize, DefaultTune.RingSize) && Same(tune.MinionOut, DefaultTune.MinionOut) && Same(tune.Size, DefaultTune.Size));
             if(tuned && looks) text.Append(FormattableString.Invariant($",\"lt\":[{tune.NippleOut:0.####},{tune.CrotchOut:0.####},{tune.CrotchDown:0.####},{tune.RingAlong:0.####},{tune.RingSize:0.###},{tune.MinionOut:0.####},{tune.Size:0.###}]"));
-            if(yankCount > 0 && yankTo != 0 && IdentOf(yankTo) is { Length: > 0 } yanked)
-                text.Append(",\"yk\":").Append(yankCount).Append(",\"ykt\":\"").Append(yanked).Append('"');
+            if(leashYanks.LastYank is { Count: > 0, Target: not 0 } yank && IdentOf(yank.Target) is { Length: > 0 } yanked)
+                text.Append(",\"yk\":").Append(yank.Count).Append(",\"ykt\":\"").Append(yanked).Append('"');
         }
     }
 
@@ -726,7 +726,7 @@ public sealed partial class Plugin {
     private void ReceiveState(string uid, nint owner, JsonElement root) {
         if(uid.Length == 0 || !root.TryGetProperty("d", out var d) || d.ValueKind != JsonValueKind.Object) return;
         if(!d.TryGetProperty("h", out var list) || list.ValueKind != JsonValueKind.Array) return;
-        if(serverLink.NotePairSession(uid, Int(d, "ses", 0))) rpToldTo.Remove(uid);   // (their new session needs the props again too)
+        if(serverLink.NotePairSession(uid, Int(d, "ses", 0))) propWords.NewSession(uid);   // (their new session needs the props again too)
         if(remotes.TryGetValue(uid, out var previous) && previous.BoundActor != 0 && previous.BoundActor != owner)
             DropRemote(uid);
         var back = !remotes.TryGetValue(uid, out var remote);
@@ -762,27 +762,27 @@ public sealed partial class Plugin {
         new("react", JiggleSync.ReceiveReact),
         new("plaps", Plaps.Receive),
         new("knot", Knots.ReceiveKnot),
-        new("tip", ReceiveTip),
+        new("tip", ShaftTips.ReceiveTip),
         new("cage", Cages.ReceiveCage),
         new("moans", Voices.Receive),
         new("faces", ReceiveFaceMood),
         new("idle face", ReceiveIdleFace),
         new("status", static (r, d) => r.Status = StatusLine.Known(Int(d, "stl", 0))),
         new("DPS speed", DpsSpeeds.Receive),
-        new("rates", ReceiveRates),
+        new("rates", DpsRates.ReceiveRates),
         new("climax", ReceiveClimaxSync),
         new("cum style", FluidLooks.Receive),
-        new("penis mode", ReceivePenisMode),
-        new("soft", ReceivePenisSoft),
+        new("penis mode", PenisModes.ReceivePenisMode),
+        new("soft", Shafts.ReceivePenisSoft),
         new("lips", KissControls.ReceiveLips),
         new("cleaning", ReceiveCleanSync),
         new("cum kept", keptFluidSync.ReceiveKeptSync),
         new("undressing", ReceiveUndress),
         new("hug", hugging.ReceiveHug),
-        new("DPS", ReceiveDps),
+        new("DPS", DpsSync.Receive),
         new("remote toy", toyRemote.ReceiveRemoteToy),
         new("toybox", Toybox.ReceiveToybox),
-        new("props", ReceiveRpProps),
+        new("props", PropWords.ReceiveRpProps),
         new("tipsiness", Tipsiness.Receive),
         new("passing out", passedOut.Receive),
         new("standing", static (r, d) => r.Standing.Stood = ReadStood(d)),
@@ -882,11 +882,11 @@ public sealed partial class Plugin {
         }
         if(d.TryGetProperty("ll", out var ll) && ll.ValueKind == JsonValueKind.Array)
             foreach(var l in ll.EnumerateArray()) {
-                if(l.ValueKind != JsonValueKind.Object || leashes.Count >= LeashesPerHand * 2) continue;
+                if(l.ValueKind != JsonValueKind.Object || leashes.Count >= Leashes.PerHand * 2) continue;
                 var to = Str(l, "to");
                 if(to.Length == 0) continue;
                 leashes.Add(new WantedLeash {
-                    To = to, Side = Math.Clamp(Int(l, "s", 1), 0, 1), Slot = Math.Clamp(Int(l, "n", 0), 0, LeashesPerHand - 1), Skin = KnownSkin(Str(l, "k")),
+                    To = to, Side = Math.Clamp(Int(l, "s", 1), 0, 1), Slot = Math.Clamp(Int(l, "n", 0), 0, Leashes.PerHand - 1), Skin = KnownSkin(Str(l, "k")),
                     CuffFront = Int(l, "cf", 0) == 1, Balloon = Int(l, "bl", 0) == 1, Crotch = Int(l, "cr", 0) == 1, Ok = Int(l, "ok", 0) == 1, Nipple = Spot(l, "np"), Minion = Spot(l, "ms"),
                     NippleOut = l.TryGetProperty("no", out var no) && no.NumSingle(out var noValue) && float.IsFinite(noValue) ? Math.Clamp(noValue, -0.03f, 0.06f) : 0f,
                     Spot = Spot(l, "sp"),
@@ -915,7 +915,7 @@ public sealed partial class Plugin {
            remote.Leashes.WantedLeashes.Any(w => w.To == yankTo && (yankTo == yankMine ? consents.IAcceptLeash(remote.Uid, w) : consents.LeashTakenBy(yankedHere, w, remote.Uid))) &&
            (DateTime.UtcNow - remote.Leashes.YankedAt).TotalSeconds >= 0.35) {   // (as often as your own clicks can - not a stream of them)
             remote.Leashes.YankedAt = DateTime.UtcNow;
-            TriggerYank(remote.Owner, yankedHere);
+            leashYanks.TriggerYank(remote.Owner, yankedHere);
         }
         remote.Leashes.YankCount = theirYanks;
     }
@@ -926,7 +926,7 @@ public sealed partial class Plugin {
             foreach(var w in remote.Leashes.WantedLeashes)
                 if(w.To == mine && consents.IAcceptLeash(remote.Uid, w)) {
                     var real = companions.PairOfCopy(remote.Owner) is var lr and not 0 ? lr : remote.Owner;
-                    if(IHoldHandOf(real)) { ReleaseHandsOn(remote.Owner); Log.Event("leash", $"{APair(remote.Uid)} put you on their leash - your hand lets go"); }
+                    if(leading.IHoldHandOf(real)) { ReleaseHandsOn(remote.Owner); Log.Event("leash", $"{APair(remote.Uid)} put you on their leash - your hand lets go"); }
                     if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }
                 }
     }
@@ -941,10 +941,10 @@ public sealed partial class Plugin {
                 var real = companions.PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
                 if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }
                 // (on your leash: they slipped off it)
-                foreach(var line in leashLines.ToList())
+                foreach(var line in leashes.Mine.ToList())
                     if(RemoteFor(line.Actor) == remote) {
                         Say($"[Slappy & Grabby] {NameOf(line.Actor)} let go of everything - off your leash.");
-                        TakeLeashOff(line, quiet: true);
+                        leashes.TakeOff(line, quiet: true);
                     }
                 Log.Event("let go", $"{APair(remote.Uid)} let go of everything - your hands on them let go");
             }
@@ -1114,7 +1114,7 @@ public sealed partial class Plugin {
                     if(w.Finger) {
                         hold.Finger = true;
                         hold.Grip.FingerWhich = w.FingerAnal ? 1 : 0;
-                        hold.Grip.FingerHole = DpsHoleFor(target, hold.Grip.FingerWhich);
+                        hold.Grip.FingerHole = holeSpots.For(target, hold.Grip.FingerWhich);
                         RefreshHold(hold);
                     }
                     remote.Hands.Take(side, hold);
@@ -1222,7 +1222,7 @@ public sealed partial class Plugin {
     /// <summary>You're asking this pair: your hand on theirs, or your hold hands key on them.</summary>
     private bool IAskHands(RemotePlayer remote) {
         if(remote.Owner == 0) return false;
-        if(IHoldHandOf(remote.Owner)) return true;
+        if(leading.IHoldHandOf(remote.Owner)) return true;
         return holdHandsDown && holdHandsWith != 0 && RemoteFor(holdHandsWith) == remote;
     }
 
@@ -1321,7 +1321,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
             // (they've just said no, and your hand's on theirs again: off again)
-            if(remote.Consent.DeniesMe && IHoldHandOf(remote.Owner)) {
+            if(remote.Consent.DeniesMe && leading.IHoldHandOf(remote.Owner)) {
                 ReleaseHandsOn(remote.Owner);
                 // (the key still held: not taken again and again, and told once)
                 if(RemoteFor(holdHandsWith) == remote) { holdHandsMode.On = false; holdHandsWith = 0; }
@@ -1329,7 +1329,7 @@ public sealed partial class Plugin {
                 handNoSaidAt = clock.Elapsed.TotalSeconds;
             }
             var theirsOnMine = HoldsMyHandOnly(remote, self.Address);   // (a hand - their leash on you is asked about on its own: LeashConsent.cs)
-            consents.TrackHands(remote.Uid, theirsOnMine || IHoldHandOf(remote.Owner), theirsOnMine || remote.Consent.AsksHands, now, ref asking);
+            consents.TrackHands(remote.Uid, theirsOnMine || leading.IHoldHandOf(remote.Owner), theirsOnMine || remote.Consent.AsksHands, now, ref asking);
         }
         consents.DrawHandsPrompt(asking);
     }
@@ -1361,7 +1361,7 @@ public sealed partial class Plugin {
         if(TailDragAgreed(remote)) return true;                 // (dragged by the tail: said yes to as carrying is - TailDrag.cs)
         if(remote.Owner == 0 || Objects.LocalPlayer is not { } self) return false;
         foreach(var line in remote.Leashes.LeashLines) if(line.Actor == self.Address) return true;   // (only there once you accepted)
-        foreach(var line in leashLines) if(RemoteFor(line.Actor) == remote && consents.LeashAcceptedBy(line)) return true;
+        foreach(var line in leashes.Mine) if(RemoteFor(line.Actor) == remote && consents.LeashAcceptedBy(line)) return true;
         return false;
     }
 

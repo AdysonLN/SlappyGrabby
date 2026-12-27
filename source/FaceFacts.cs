@@ -89,10 +89,10 @@ public sealed partial class Plugin {
     /// <summary>Who gives and who takes, whatever it is.</summary>
     private void FaceRoles(Dictionary<nint, FaceFacts> facts) {
         foreach(var (from, on, which, _) in scene.Dps) {
-            if(!DpsHand(which)) Role(on, false, which == 2);   // (a hand's owner: no face for it)
+            if(!DpsLink.Hand(which)) Role(on, false, which == 2);   // (a hand's owner: no face for it)
             // (a hand on a pussy: she's the one taking it - whether or not the fingers are in her yet)
             // (...or fingering the butthole, whatever's in front)
-            Role(from, !(DpsHand(which) && (scene.Dps.Anal(from, on, which) || Fingered(from) == true)));
+            Role(from, !(DpsLink.Hand(which) && (scene.Dps.Anal(from, on, which) || Fingered(from) == true)));
         }
         // (strokes this game wasn't told the DPS of - a pair on themselves: their face too; fingered: hers is the taking face)
         foreach(var (from, _, _, finger) in scene.Strokes) Role(from, !finger);
@@ -235,7 +235,7 @@ public sealed partial class Plugin {
             // (an emote on top - the upper body's, an expression's: not just idling)
             for(var slot = 1; slot < ids.Length; slot++) if(ids[slot] != 0) return false;
             if(sitting || ids[0] == 0) return true;
-            var key = TimelineKey(ids[0]);
+            var key = ledAnimation.TimelineKey(ids[0]);
             return key.Length == 0 || key.Contains("idle", StringComparison.OrdinalIgnoreCase) || key.Contains("pose", StringComparison.OrdinalIgnoreCase);
         } catch(Exception) { return false; }
     }

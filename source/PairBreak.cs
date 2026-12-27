@@ -8,8 +8,8 @@ namespace GrabbySlappy;
 // A synced pair you lead by the hand who gets stuck (a wall, a ledge, lag) while you walk on: past a few metres from
 // where they should be, your hand lets go on your screen too - the copy goes, you see where they really are. Walk back to
 // them and the same hand takes the same hand again (for a couple of minutes, unless that hand takes something else).
-public sealed partial class Plugin {
-    internal sealed class Retake {
+internal sealed partial class Leading {
+    private sealed class Retake {
         public nint Real;
         public string Ident = string.Empty;
         public readonly List<(int Side, int Zone)> Holds = new();
@@ -22,7 +22,7 @@ public sealed partial class Plugin {
     /// <summary>Every frame: a pair you lead too far from where they should be (for a moment) - let go of them.</summary>
     private unsafe void BreakIfStuck(float dt) {
         if(Objects.LocalPlayer is not { } self) return;
-        List<nint>? broken = null;
+        using var lent = Spare.List(out List<nint> broken);
         // (just taken their hand again: a moment for them to get going before it can count as stuck again)
         var grace = (DateTime.UtcNow - retookAt).TotalSeconds < RetakeGrace;
         foreach(var (who, l) in led) {
@@ -30,29 +30,24 @@ public sealed partial class Plugin {
             if(grace) { l.StuckFor = 0; continue; }
             if(!IHoldHandOf(who) && !l.ByTail) { l.StuckFor = 0; continue; }   // (it's their hand holding yours: theirs to let go of - dragged by the tail: yours)
             var real = companions.PairOfCopy(who) is var original and not 0 ? original : who;
-            if(!IsPair(real) || !companions.PairStillHere(who)) continue;
+            if(!people.IsPair(real) || !companions.PairStillHere(who)) continue;
             // (a held real one: where the server has them - where they're drawn is ours)
             // (the game's own idea of a held one creeps along from where we put them - what they say is where they are)
             var realAt = heldPlayers.TrueSpot(real) ?? (Vector3)((GameObjectStruct*)real)->Position;
             var off = l.At - realAt;
             off.Y = 0;
             if(off.Length() > StuckFar) l.StuckFor += dt; else l.StuckFor = 0;
-            if(l.StuckFor > StuckFor) (broken ??= new()).Add(who);
+            if(l.StuckFor > StuckFor) broken.Add(who);
         }
-        if(broken == null) return;
         foreach(var who in broken) {
             var real = companions.PairOfCopy(who) is var original and not 0 ? original : who;
-            var retake = new Retake { Real = real, Ident = IdentOf(real), At = DateTime.UtcNow };
+            var retake = new Retake { Real = real, Ident = people.IdentOf(real), At = DateTime.UtcNow };
             foreach(var h in hands)
                 if(h is { Releasing: false } && h.Actor == who && (ZoneDef.All[h.Zone].Kind == ZoneKind.Hand || (ZoneDef.All[h.Zone].Kind == ZoneKind.Tail && h.TailDrag))) {
                     retake.Holds.Add((h.Side, h.Zone));   // (dragged by the tail: that hand lets go of it too - TailDrag.cs)
                     h.LetGo(HandRelease.HandsParted);
                 }
-            if(led.TryGetValue(who, out var l)) l.Releasing = true;
-            // (just let go - not taken again by itself when you come back: the hold hands key does that, if you want;
-            // and that key, if it's on toggle with them, goes off)
-            retakes.RemoveAll(r => r.Real == real);
-            if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }
+            LetGo(who, real);
             companions.CloneSay($"the one you lead got stuck {StuckFar:0.#} m+ behind - let go");
         }
     }
@@ -65,12 +60,10 @@ public sealed partial class Plugin {
             if((DateTime.UtcNow - r.At).TotalSeconds > RetakeFor) { retakes.RemoveAt(i); continue; }
             // (still them: the same player, found again by who they are if they moved in memory)
             var real = r.Ident.Length > 0 && byIdent.TryGetValue(r.Ident, out var found) ? found : r.Real;
-            var present = false;
-            foreach(var o in Objects) if(o.Address == real) { present = true; break; }
-            if(!present) continue;
+            if(Presence.At(real) is null) continue;
             // (already holding hands again - taken by hand, the hold hands key, or their hand on yours: nothing to take back,
             // or it'd be both hands)
-            if(IHoldHandOf(real) || (RemoteFor(real) is { } remote && HoldsMyHand(remote, self.Address))) { retakes.RemoveAt(i); continue; }
+            if(IHoldHandOf(real) || (people.RemoteFor(real) is { } remote && HoldsMyHand(remote, self.Address))) { retakes.RemoveAt(i); continue; }
             // (one of those hands took something else meanwhile: no taking theirs back)
             var busy = false;
             foreach(var (side, _) in r.Holds) if(hands[side] is { Releasing: false } other && other.Actor != real) busy = true;
@@ -83,7 +76,7 @@ public sealed partial class Plugin {
                 if(hands[side] is { Releasing: false }) continue;
                 var hold = HandHold.TakeHand(side, real, theirAt, zone);
                 hands.Take(side, hold);
-                StartGrip(hold, hold.Part.SurfaceWorld);
+                grip.StartGrip(hold, hold.Part.SurfaceWorld);
             }
             retakes.RemoveAt(i);
             retookAt = DateTime.UtcNow;

@@ -447,10 +447,10 @@ internal static class BuiltPlugin {
         });
 
         Case("the one on your leash gone: it's back in your hands, the same leash", h => {
-            h.Put("leashLines", Headless.New("LeashLine", ("Actor", Ours), ("Skin", "gold")), Headless.New("LeashLine", ("Actor", Theirs), ("Skin", "silver")));
-            h["leashCarrySkin"] = "classic";
-            h.Call("LeashesOffGone", (Predicate<nint>)(who => who == Ours));
-            return Count(h, "leashLines") == 1 && (bool)h.Get("leashCarry")! && (string)h.Get("leashCarrySkin")! == "gold";
+            h.Put("leashLines|leashes.leashLines", Headless.New("LeashLine", ("Actor", Ours), ("Skin", "gold")), Headless.New("LeashLine", ("Actor", Theirs), ("Skin", "silver")));
+            h["leashCarrySkin|leashes.leashCarrySkin"] = "classic";
+            h.Call("LeashesOffGone|leashes.LeashesOffGone", (Predicate<nint>)(who => who == Ours));
+            return Count(h, "leashLines|leashes.leashLines") == 1 && (bool)h.Get("leashCarry|leashes.leashCarry")! && (string)h.Get("leashCarrySkin|leashes.leashCarrySkin")! == "gold";
         });
 
         // ---- the phone's light, in a made-up world

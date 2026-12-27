@@ -1025,7 +1025,7 @@ public sealed partial class Plugin {
         if(side is < 0 or > 1 || hands[side] is not { } hold) return;
         var me = SelfActor()?.Address ?? 0;
         var which = side == 0 ? DpsLeftHand : DpsRightHand;
-        foreach(var (from, on, w, _) in scene.Dps) if(on == me && w == which) DpsEnd(from, on, w);
+        foreach(var (from, on, w, _) in scene.Dps) if(on == me && w == which) dpsCommands.DpsEnd(from, on, w);
         if(testToy.Held(hold.Actor)) testToy.Drop(side);
         holds.ForgetParked(side);
         hold.LetGo(HandRelease.GrabEnded);
@@ -1071,7 +1071,7 @@ public sealed partial class Plugin {
             }
             // (fingering her: her pussy's spot - as she has it set up now - nothing of a shaft)
             if(hold.Finger) {
-                hold.Grip.FingerHole = DpsHoleFor(hold.Actor, hold.Grip.FingerWhich);
+                hold.Grip.FingerHole = holeSpots.For(hold.Actor, hold.Grip.FingerWhich);
                 if(FingerSpot(hold.Actor, hold.Grip.FingerHole, out var pussyAt, out var pussyIn, out var pussyUp, hold.Grip.FingerWhich)) {
                     hold.Part.SurfaceWorld = pussyAt;
                     hold.Part.OutwardWorld = -pussyIn;
@@ -1101,7 +1101,7 @@ public sealed partial class Plugin {
                 if(MathF.Abs(hold.Grip.GripGoal - hold.Grip.GripT) < 0.002f) { hold.Grip.GripT = hold.Grip.GripGoal; hold.Grip.GripGoal = float.NaN; }
                 hold.Grip.StartT = hold.Grip.GripT;
             }
-            if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Penis) { GripFromPose(hold); SlapShaftSide(hold); PatFrame(hold); }
+            if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Penis) { GripFromPose(hold); SlapShaftSide(hold); patHands.PatFrame(hold); }
             else if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair) LooseGripFromPose(hold);
             if(config.SnapToSkin) { RequestSkin(hold.Actor); RequestSurface(hold.Actor); }
         }
@@ -1476,7 +1476,7 @@ public sealed partial class Plugin {
                     var lateral = Vector2.Dot(flat, new Vector2(ahead.Y, -ahead.X));   // (+: your left)
                     // (let go: taken again only once they're well over on that hand's side - not right at the edge)
                     var acrossMost = TailAcrossYou - (hold.Away ? TailAcrossBack : 0f);
-                    if((side == 0 ? lateral > -acrossMost : lateral < acrossMost) || (local && tailLedNow.Contains(hold.Actor))) turnedAway = 0;
+                    if((side == 0 ? lateral > -acrossMost : lateral < acrossMost) || (local && leading.ByTail(hold.Actor))) turnedAway = 0;
                 }
             }
             if(def.Kind == ZoneKind.Hand && hold.Joined.MeetOnBody) turnedAway = 0;
@@ -1616,7 +1616,7 @@ public sealed partial class Plugin {
 
     /// <summary>Test mode: the arm, the target and the palm's facing drawn over the game.</summary>
     private void DrawHandDebug() {
-        DrawLeadDebug();
+        leading.DrawLeadDebug();
         DrawLeashSpots();
         if(!config.HandDebug) return;
         var draw = ImGui.GetForegroundDrawList();

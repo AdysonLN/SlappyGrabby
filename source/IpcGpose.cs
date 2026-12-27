@@ -21,7 +21,7 @@ public sealed partial class Plugin {
         ipcGates.Add<int, List<string>>("Gpose.Kinds", action => IpcActionOk(action) ? IpcKinds(GposeActions.PoseActions[action].Type).ToList() : new List<string>(), new List<string>(), anyThread: true);
         ipcGates.Add<int, string>("Gpose.Link.OptionsSchema", action => IpcSchema(IpcActionOk(action) ? IpcLinkFields(GposeActions.PoseActions[action].Type) : IpcNoFields), "[]", anyThread: true);
         ipcGates.Add("Gpose.Actor.SettingsSchema", () => IpcSchema(IpcProfileFields), "[]", anyThread: true);
-        ipcGates.AddList("Gpose.Presets", () => (mainConfig.DpsPresets ?? new List<DpsPreset>()).Select(p => p.Name).ToList(), anyThread: true);
+        ipcGates.AddList("Gpose.Presets", () => dpsPresets.All.Select(p => p.Name).ToList(), anyThread: true);
 
         ipcGates.AddList("Gpose.Links", IpcLinks);
         ipcGates.Add<int, int, int, int, int>("Gpose.Link.Add", IpcLinkAdd, IpcInvalid);
@@ -46,24 +46,15 @@ public sealed partial class Plugin {
 
         ipcGates.Add<string, bool>("Gpose.Preset.Load", name => {
             // (GPose's settings kept apart from yours by now: a preset loaded there is GPose's only)
-            if(!IpcGposeReady || !actorSettings.HasSnapshot || IpcPreset(name) is not (var at and >= 0) || mainConfig.DpsPresets?[at] is not { } preset) return false;
-            // (into yours - not whoever's settings the window happens to show)
-            DpsPresetLoad(preset, mainConfig);
-            dpsPresetPicked = at;
-            dpsPresetName = preset.Name;
-            return true;
+            return IpcGposeReady && actorSettings.HasSnapshot && dpsPresets.Apply(name);
         }, false);
         ipcGates.Add<string, bool>("Gpose.Preset.Save", name => {
             var trimmed = name?.Trim() ?? string.Empty;
             if(!IpcGposeReady || trimmed.Length is 0 or > 64) return false;
-            DpsPresetSaveAs(trimmed, mainConfig);
+            dpsPresets.Save(trimmed, mainConfig);
             return true;
         }, false);
-        ipcGates.Add<string, bool>("Gpose.Preset.Delete", name => {
-            if(!IpcGposeReady || IpcPreset(name) is not (var at and >= 0)) return false;
-            DpsPresetRemove(at);
-            return true;
-        }, false);
+        ipcGates.Add<string, bool>("Gpose.Preset.Delete", name => IpcGposeReady && dpsPresets.Remove(name), false);
 
         ipcGates.AddAction<bool>("Gpose.ExternalTiming", on => { externalTiming = on; animationSync.ReleaseTimedByIpc(); });
         ipcChanged = IpcGates.Event("Gpose.Changed");
@@ -78,15 +69,13 @@ public sealed partial class Plugin {
     private bool IpcGposeReady => Client.IsGPosing && config.Enabled;
 
     /// <summary>That GPose actor - one the DPS tab offers (0: not).</summary>
-    private nint IpcGposeActor(int index) => Client.IsGPosing && IpcActorAt(index) is var actor and not 0 && DpsPoseActors().Any(a => a.Address == actor) ? actor : 0;
+    private nint IpcGposeActor(int index) => Client.IsGPosing && IpcActorAt(index) is var actor and not 0 && dpsActors.DpsPoseActors().Any(a => a.Address == actor) ? actor : 0;
     private nint IpcActorToChange(int index) => IpcGposeReady ? IpcGposeActor(index) : 0;
 
     internal static bool IpcActionOk(int action) => action >= 0 && action < GposeActions.PoseActions.Length;
 
     /// <summary>The ways an action can be done, picked as it's added (none: only the one).</summary>
     internal static string[] IpcKinds(int type) => type switch { 2 => CarryData.CarryOrderNames, 3 => HoldPoses.SceneHoldNames, 4 => IpcLeashLooks, _ => Array.Empty<string>() };
-
-    private int IpcPreset(string? name) => name == null || mainConfig.DpsPresets == null ? -1 : mainConfig.DpsPresets.FindIndex(p => p.Name == name.Trim());
 
     // ---------------------------------------------------------------- the links
 
@@ -106,10 +95,10 @@ public sealed partial class Plugin {
             link.Action = Array.FindIndex(GposeActions.PoseActions, a => a.Type == type && a.Hole == hole && a.Kind == kind);
             if(link.Action >= 0) links.Add(link);
         }
-        foreach(var one in dpsPose) {
+        foreach(var one in posedDps.All) {
             var (giver, receiver, hole) = one;
             // (a hand, a rimjob: the list has the one it's done to first)
-            if(DpsHand(hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 1, hole == DpsLeftHand ? 0 : 1, dpsPoseKinds.GetValueOrDefault(one));
+            if(DpsLink.Hand(hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 1, hole == DpsLeftHand ? 0 : 1, dpsPoseKinds.GetValueOrDefault(one));
             else if(DpsPoseRim(giver, receiver, hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 6);
             else Add(new IpcLink { Doer = giver, Other = receiver, Dps = one }, 0, hole);
         }
@@ -117,7 +106,7 @@ public sealed partial class Plugin {
         // (a hand just asked for: there already - it's taken at the next bone update)
         foreach(var (giver, receiver) in GposeHandHolds().Select(h => (h.Giver, h.Receiver)).Concat(gposeHandAsks).Distinct().ToList())
             Add(new IpcLink { Doer = giver, Other = receiver, Kind = holdPoses.SceneHoldPick(giver, receiver) }, 3);
-        foreach(var (holder, line) in poseLeashes) Add(new IpcLink { Doer = holder, Other = line.Actor, Line = line, Kind = line.Balloon ? 0 : IpcLeashLookOf(line) }, line.Balloon ? 5 : 4);
+        foreach(var (holder, line) in leashes.Posed) Add(new IpcLink { Doer = holder, Other = line.Actor, Line = line, Kind = line.Balloon ? 0 : IpcLeashLookOf(line) }, line.Balloon ? 5 : 4);
         return links;
     }
 
@@ -152,10 +141,10 @@ public sealed partial class Plugin {
             case 0 or 1 or 6:
                 var pair = act.Type == 0 ? (doer, other, act.Hole) : (other, doer, act.Type == 6 ? 2 : act.Hole == 0 ? DpsLeftHand : DpsRightHand);
                 dpsPoseKinds.Remove(pair);   // (the same two the other way, a rimjob for a mouth: not still that)
-                if(act.Type == 0) DpsPoseAdd(doer, other, act.Hole);
+                if(act.Type == 0) posedDps.Add(doer, other, act.Hole);
                 else if(act.Type == 1) DpsPoseAddHand(doer, other, act.Hole, act.Kind);
                 else DpsPoseAddRim(doer, other);
-                full = dpsPose.Count >= 16;
+                full = posedDps.All.Count >= 16;
                 break;
             case 2:
                 carrying.SceneCarryAdd(doer, other, kind);
@@ -167,8 +156,8 @@ public sealed partial class Plugin {
                 break;
             case 4 or 5:
                 GposeLeashAdd(doer, other, act.Type == 5);
-                foreach(var (holder, line) in poseLeashes) if(act.Type == 4 && holder == doer && line.Actor == other) line.Skin = IpcLeashLook(line.Skin, kind);
-                full = poseLeashes.Count >= 12;
+                foreach(var (holder, line) in leashes.Posed) if(act.Type == 4 && holder == doer && line.Actor == other) Leashes.SetPoseLook(line, IpcLeashLook(line.Skin, kind));
+                full = leashes.PoseFull;
                 break;
         }
         return IpcFind(doer, other, action) != null ? IpcOk : full ? IpcFull : IpcRuleRefused;
@@ -189,7 +178,7 @@ public sealed partial class Plugin {
 
     private void IpcLinkEnd(IpcLink link) {
         switch(link.Type) {
-            case 0 or 1 or 6: dpsPose.Remove(link.Dps); break;
+            case 0 or 1 or 6: posedDps.Remove(link.Dps); break;
             case 2: carrying.SceneCarryRemove(link.Doer, link.Other); break;
             case 3:
                 // (asked for and not taken yet: not taken)
@@ -305,7 +294,7 @@ public sealed partial class Plugin {
             w.WriteBoolean("hasPenis", offered && GposeActorHasPenis(actor));
             // (every spot's somewhere, as it comes: these are the ones set up on this body)
             w.WriteStartArray("holes");
-            if(offered) for(var i = 0; i < 3; i++) if(IpcHoleSetUp(DpsHoleFor(actor, i), i)) w.WriteStringValue(DpsNames[i]);
+            if(offered) for(var i = 0; i < 3; i++) if(IpcHoleSetUp(holeSpots.For(actor, i), i)) w.WriteStringValue(DpsNames[i]);
             w.WriteEndArray();
             w.WriteNumber("crouch", offered ? MathF.Round(crouching.Level(actor), 3) : 0f);
             w.WriteBoolean("canCrouch", offered && config.Enabled && !Seated(actor));
@@ -348,7 +337,7 @@ public sealed partial class Plugin {
     private bool TimingIsTheirs => externalTiming && Client.IsGPosing;
 
     /// <summary>In a DPS posed in GPose, the timing the other plugin's: how fast and from where it plays isn't ours.</summary>
-    private bool PoseTimedByIpc(nint actor) => TimingIsTheirs && dpsPose.Any(p => p.Giver == actor || p.Receiver == actor);
+    private bool PoseTimedByIpc(nint actor) => TimingIsTheirs && posedDps.All.Any(p => p.Giver == actor || p.Receiver == actor);
 
     /// <summary>In a DPS the other plugin posed itself, whoever has the timing.</summary>
     private bool PosedByIpc(nint actor) => dpsPoseByIpc.Any(k => k.Giver == actor || k.Receiver == actor);
@@ -410,7 +399,7 @@ public sealed partial class Plugin {
         }
         Of(mainConfig);
         foreach(var (actor, own) in actorSettings.Profiles) { hash.Add(actor); Of(own); }
-        foreach(var preset in mainConfig.DpsPresets ?? new List<DpsPreset>()) { hash.Add(preset.Name); hash.Add(preset.Settings); hash.Add(preset.Pairs.Count); }
+        foreach(var preset in dpsPresets.All) { hash.Add(preset.Name); hash.Add(preset.Settings); hash.Add(preset.Pairs.Count); }
         return hash.ToHashCode();
     }
 }

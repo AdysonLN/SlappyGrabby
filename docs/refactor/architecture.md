@@ -812,8 +812,8 @@ Somebody's real character walks with you on your screen: the game's own placing 
 | `using(heldPlayers.Placing())` | For as long as it lasts it is us who place and turn them. The step `lead` runs in it |
 | `TidyHeld`, `HoldHeldFacing` | Steps: whoever is gone or no longer led is let go of; the held ones are turned back before drawing |
 
-- **`heldLock` is still there.** The game ought to call both functions on its own thread, and `Presence.OnThread` logs when it doesn't. It has logged nothing, but nobody was held in any session with a log, so that shows nothing yet. Planned: gone with 6.3i, after a look in the game.
-- Who is led, and who decides to hold, is still `Plugin`'s (`LeadWalk.cs`, `WalkWithPair.cs`, `Watchers.cs`). Planned: 6.3i.
+- **`heldLock` is still there.** The game ought to call both functions on its own thread, and `Presence.OnThread` logs when it doesn't. It has logged nothing, but nobody was held in any session with a log, so that shows nothing yet. Planned: gone after a look in the game.
+- Who is led, and who decides to hold, is `Leading`'s: [5.83](#583-leading-and-leashes).
 
 ### 5.21 What everybody borrows
 
@@ -1013,12 +1013,12 @@ Suite `tests/LineUps`. Commits `c4bc2d4d` (the test, before), `b6f3d6fd` (move),
 | `DrawnNow`, `LineUpBones`, static | A file each | Somebody's model, animations and bones as drawn; the bones two are lined up by. In the body's layer, by name alone |
 
 - **Settings are handed in** with each call (`Update`, `Begin`, `Ask`, `Restore`), none is kept. `DpsSpeeds.Update` sets the speed back to 100% as a DPS starts or ends and says so; the frame's step saves.
-- **What a line-up does to others is three functions** (`LineUps.Actions`): `Begin` and `MakeWay` are `Dps.cs`'s, `HardAtOnce` is the shaft's (`PenisSoft.cs`). Planned: 6.5n, 6.5l.
+- **What a line-up does to others is three functions** (`LineUps.Actions`): `Begin` and `MakeWay` are `Dps.cs`'s, `HardAtOnce` is the shaft's (`Shafts`): [5.81](#581-dps-and-shafts).
 - **Told to `LineUps`**: `Begin`, `Cancel`, `Switched` when a DPS goes on in another spot, `Put` for the window's nudge, `ResetOffset`, `ForgetWatch`. Asked: `Going`, `GoingFor`, `Partner`, `Has`, `Placed`, `NudgeReady`.
 - **Another plugin takes the timing**: `animationSync.ReleaseTimedByIpc` (`AnimSync.cs`) has the line-ups, the speeds and the climax sequence each let go of their own, at once.
 - **The speed is given back in one method**, `DpsSpeeds.Restore`: turned off (a step of the frame), logged out and unloaded (rows of `Stops`), in the order they had.
 - `LineUps.Render` and `SceneAligns.Render` run first in the bone update, on bones that nothing of ours has moved yet. What they saw is taken over in the next `Update`.
-- In the align drawer (`DpsWindows.cs`) the branch for GPose can't be reached: `posing` is always false there, as before the step. So `SceneAligns.NudgeFor`, `NudgeOf` and `Nudge` are never called. Planned: 6.5q decides.
+- In the align drawer (`DpsWindows.cs`) the branch for GPose can't be reached: `posing` is always false there, as before the step. So `SceneAligns.NudgeFor`, `NudgeOf` and `Nudge` are never called. Step 6.5q left it so.
 
 ### 5.32 The toy remote's toys on bodies
 
@@ -1391,7 +1391,7 @@ Suites `tests/Contracts` (`Gone.cs`, `Looks.cs`, `Unheld.cs`), `tests/PropModels
 - **Asked every frame it's wanted:** `Want`, then `Of`. Most ask `propModels` instead, which chooses between a loose model and a stand-in (5.36).
 - `StandInLooks` knows no stand-in. Which looks are drawn now, and to draw one's again, is handed with the question.
 - When a look was last wanted is kept only once Penumbra has it. A colour given up while its files were written left a note for good before.
-- What Penumbra's start sets off is `UpdateStandIns` in `Frame.cs`. Which look a leash has is still the leash's (`Leash.cs`; planned: 6.3k).
+- What Penumbra's start sets off is `UpdateStandIns` in `Frame.cs`. Which look a leash has is said by `Leashes.LookOf` (5.83).
 
 ### 5.55 Leash points, a minion's skin
 
@@ -1576,9 +1576,9 @@ Step 6.3h. Commits `42dc8998` to `e6e70543`. Suites that ask it: `OwnObjects`, `
 | `HiddenNamePlates`, `TargetCircle` | `TargetCircle.cs` | The hidden one's name plate, circle and arrow not shown |
 
 - **A copy's record stays inside.** Others ask `IsCopy`, `HasCopy`, `CopyOf`, `RealOf`, `PairOfCopy`, `PairCopyOf`.
-- **It knows nothing of leading.** `Companions.Callbacks` tells `LeadWalk.cs` that a copy has taken over, has arrived or is gone; that is where hands, leash and place are passed on. Both sides' order is as before: the real one is let go of, the copy led, then what held the real one moves over.
+- **It knows nothing of leading.** `Companions.Callbacks` tells `Leading` (5.83) that a copy has taken over, has arrived or is gone; that is where hands, leash and place are passed on. Both sides' order is as before: the real one is let go of, the copy led, then what held the real one moves over.
 - A balloon let go of keeps its copy until it has floated off.
-- Who is led and how is still `Plugin`'s (planned: 6.3i, 6.3j).
+- Who is led and how is `Leading`'s (5.83). Following a pair is still `Plugin`'s (planned: 6.3j).
 
 ### 5.68 The toybox
 
@@ -1769,6 +1769,92 @@ Steps 6.1g and 6.1j. Commits `bc87d824` to `19175b2a`. Suites: `Sparring`, `Toys
 - **From outside:** `fight.On`, `.Active` (also while down or leaving), `.Down`. Its fields are private.
 - `ToysOnBodies` (5.32) is lent the runs of `ToyRemote`; a run is used again only once its last reader has let go of it.
 - Models of items read for the remote: the 64 used last are kept.
+
+### 5.79 Kissing, Hugging and Oral
+
+Steps 6.6f and 6.6g. Commits `67affc4d` to `d285d138`, and `d495e6ea`. Suites: `Leaning`, `PassedOut`, `Crouching`, `Contracts` (`ActorsOwn`), `FrameSteps`, `StopAll`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `KissControls` (`kissControls`) | `Kiss.cs` | Who you kiss and how it starts and ends: the button, the key, the timed kiss, picking lips, the words to and from pairs |
+| `Lips` | `Kiss.cs` | One kisser's target, tilt and lock. You have one (`kissControls.Mine`), each actor in GPose has their own |
+| `Kissing` (`kissing`) | `Kiss.cs` | The pose: where two pairs of lips meet, and how far each has gone there |
+| `KissBones` (`kissBones`) | `Kiss.cs` | Which bones a kiss, a lean or a leg has changed, for what hangs from them |
+| `Hugging` (`hugging`) | `Hug.cs` | Who you hug, and the asking. The two grips are a hold's: `Holds`, in the same file |
+| `Oral` (`oral`) | `Oral.cs` | Bobbing and licking: who on whom, the pace, the pose |
+
+- **From outside:** `kissing.InPose(who)`, `.Weight(who)`, `.TakesLegs(who)`; `hugging.Target`; `oral.SetOf(who)`, `.LickOf(who)`, `.OnPussy(from, on)`, `.PosedOn(who)`. Their tables are private.
+- **`oral.Apply(...)` is handed what it needs of the frame** (the sequence's pace, stances, the shaft bender, mouth sounds), so it doesn't have to be made after them.
+- **An actor's settings for a mouth come from `ActorSettings`,** also before their style is there.
+
+### 5.80 Props: whose they are, what is said, what is handed over
+
+Steps 6.4k, 6.4t, 6.4u and 6.4v. Commits `f65739ed` to `13dcd75d`. Suites: `Props`, `PropTake`, `PropModels`, `PropFaces`, `Contracts`, `FrameSteps`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `PropOwners` (`propOwners`) | `RpSync.cs`, `RpPlaced.cs`, `RpSharing.cs`, `RpMore.cs` | Whose a prop is, and who may change it |
+| `PropWords` (`propWords`) | `RpSync.cs`, `RpTold.cs`, `RpMore.cs` | The text of a prop, written and read |
+| `PropMessages` (`propMessages`) | `RpSync.cs`, `RpTold.cs` | What was sent and heard last, and what is sent again |
+| `PropSharing` (`propSharing`) | `RpSharing.cs`, `RpFeed.cs` | What may be handed over, lit, poured, fed or caught now, and what is under way |
+| `PropOffers` (`propOffers`) | `RpSharing.cs`, `RpFeed.cs` | The buttons for it |
+| `FlameDrag` | `RpSharing.cs` | A flame dragged to somebody's cigarette |
+| `HeldThings` (`heldThings`) | `RpBookHold.cs`, `RpGymHold.cs`, `RpPurseHold.cs`, `RpPistol.cs`, `RpShoulder.cs` | How a held or worn prop is drawn, and what swings on it |
+| `PlainModels`, `PlainLooks`, `PropBench` | `RpBaking.cs`, `RpPropTest.cs`, `RpPropCount.cs` | Models baked plain, their names, and the developer's test props |
+
+- **What is kept for one prop goes when the prop goes:** through `Props.Gone`. A number is never used again.
+- **Whether a pair may do something is asked of `Consents`** (5.72), through `PropSharing`.
+- **The skin around a hand or a worn prop is measured once** for all that needs it (`RpClear.cs`).
+
+### 5.81 DPS and shafts
+
+Steps 6.5l, 6.5n and 6.5q. Commits `2da12a1a` to `67116fa7`. Suites: `DpsBend`, `HandDps`, `HandSet`, `LineUps`, `ShaftsDrawn`, `SoftSpacing`, `Contracts`, `StopAll`, `Gone`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `DpsSession` (`dps`) | `Dps.cs` | Who is in a DPS with whom, live: starting, asking, switching, stopping |
+| `PosedDps` (`posedDps`) | `Dps.cs` | The same for actors in GPose |
+| `DpsCommands`, `DpsFrame` | `Dps.cs` | The commands, and the frame's step that puts both lists together for `scene.Dps` |
+| `DpsPick`, `DpsSync`, `DpsRates`, `DpsRecording` | `DpsPick.cs`, `DpsSync.cs`, `DpsRates.cs`, `DpsRecording.cs` | Clicking a spot and its markers; the words to and from pairs; the paces two people share; recording |
+| `Shafts` (`shafts`) | `PenisSoft.cs`, `PenisSoftEve.cs`, `PenisPat.cs`, `SoftLog.cs` | Soft and hard: the simulation, the pose, where a shaft was drawn |
+| `PenisModes` (`penisModes`), `ShaftTips`, `MeasuredTips`, `ShaftTipPick` | `PenisMode.cs`, `TipDrawn.cs`, `TipSync.cs`, `MeasuredTips.cs`, `PenisTipPick.cs` | Which shaft somebody has, if any; where it ends |
+| `PatHands` (`patHands`) | `PenisPat.cs` | Hands that tap a shaft |
+| `DpsWindow`, `DpsConfigWindow`, `DpsProfiles`, `DpsPresets`, `HolePresets`, `HoleSeeThrough` | `DpsWindows.cs`, `DpsPresets.cs`, `HolePresets.cs` | The windows, what is saved from them, a body made see-through while a spot is set |
+| `BodyView`, `BodyAims`, `BodyProjection` | `BodyView.cs` | The drawn body in the window: the window, the spots, the measuring |
+
+- **Is somebody in one?** `dps.With(who)`, `dps.Has(who, hole, bottom)`, or for everybody drawn `scene.Dps` (5.17). The lists themselves are private.
+- **A shaft's length, thickness and place are asked of `Shafts`.** Nobody else reads the simulation.
+- **A bent shaft is measured joint by joint, sideways too** (`ShaftsDrawn`), so a hand stays on it when Customize+ moves single bones.
+- **The bone hook's own thread is known by `Skeletons.inBoneUpdate`.**
+
+### 5.82 StatusNotes and ServerInfoBar
+
+Step 7.3f. Commits `b4690238` and `08e83f59`. Suites: `FrameSteps`, `StopAll`. Not tried in the game.
+
+- `StatusNotes` (`statusNotes`) shows that hands are locked or mirrored: on the screen, as a toast, in the server info bar. Each is one `ModeNote` with what it says, whether it is wanted and what a click does. Another mode is another entry.
+- `ServerInfoBar` (`serverInfoBar`) is the count of pairs near you.
+- `NoteStyle` holds the measures that the phone's note uses too.
+
+### 5.83 Leading and leashes
+
+Steps 6.3i and 6.3k. Commits `f0222efa` to `383ca8fd`. Suites: `Contracts`, `FrameSteps`, `Gone`, `StopAll`, `PassedOut`, `OwnObjects`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Leading` (`leading`) | `LeadWalk.cs`, with parts in `HandHolding.cs`, `LeadSwap.cs`, `WalkWithPair.cs`, `Watchers.cs`, `MountRelease.cs`, `PairBreak.cs`, `HoldHandsWindow.cs` | Who walks with you, by the hand, the tail or a leash, and where they stand |
+| `LedAnimation` (`ledAnimation`) | `LeadWalk.cs` | How somebody walks, runs, swims and stands while led; what you are playing yourself |
+| `DrawOffset` | `DrawOffset.cs` | An offset between where somebody is and where they are drawn, for the led ones too |
+| `PairHolds` | `LeadSwap.cs` | Who of a pair holds whom, read from what they send. No state |
+| `Leashes` (`leashes`) | `Leash.cs`, `LeashGPose.cs`, `Balloon.cs` | Your leashes, GPose's, the one carried, and which look each has |
+| `Balloons` (`balloons`) | `Balloon.cs` | Floating, and which hand a balloon's string is in |
+| `LeashCommands` (`leashCommands`) | `Leash.cs`, `Balloon.cs`, `LeashWindow.cs` | Commands, clipping on, the windows |
+| `LeashYanks`, `LeashReach` | `Leash.cs` | A pull on a leash; the hand that reaches out to clip one on |
+
+- **Is somebody led?** `leading.IsLed(who)` for that very character, `leading.Leads(who)` for their copy too. Where: `leading.SpotOf(who)`. By the tail: `ByTail(who)`. The list itself is private.
+- **To change how one walks:** `YankStep`, `TurnLedTo`, `ForgetLed`, `LetGoLed`, `SetCopyLift`. Nothing else writes to it.
+- **`UpdateLead` calls its parts one after another:** ground, your own movement, who is gone, who is held, then for each a spot by tail, leash or hand, spacing, and who ends. Something new that leads people is an entry of the walking list (`AddWalkHolds` and its like), not a list more to read in there.
+- **All leashes for drawing come from `Leashes.LeashesOf`,** yours, pairs' and GPose's, once a frame. The look, the length and the bend of one are asked with `LookOf`.
+- **Still in `Plugin`:** the ropes and what draws them (planned: 6.3l), clicking a spot for a clip (6.3m), GPose's own actions (6.7e), following a pair (6.3j).
 
 ## 6. The arms now
 
@@ -2207,6 +2293,17 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `CumKeepSync.cs` in `Plugin`; `RemotePlayer.Liquids.KeptIn` | `KeptFluidSync`: 5.77 |
 | `Fight.cs`, `FightPose.cs`, `FightRound.cs`, `FightDraw.cs` in `Plugin`: `fightOn`, `fightMe`, `FightActive` | `Fight`: 5.78 |
 | `RemoteToy.cs` in `Plugin`: `remoteToyFelt`, `toyRuns`, `UpdateRemoteToys`, `remoteToySides` | `ToyRemote`, `RemoteToyWindow`: 5.78 |
+| `Kiss.cs` in `Plugin`: `kissMode`, `kissTarget`, `kissTilt`, `kissWeight`, `kissDone`, `kissTimedOn` | `KissControls`, `Lips`, `Kissing`, `KissBones`: 5.79 |
+| `Hug.cs` in `Plugin`: `hugOn`, `hugPending` | `Hugging`; the two grips in `Holds`: 5.79 |
+| `Oral.cs` in `Plugin`: `OralSetOf`, `OralLickOf`, `OralOnPussy`, `oralRuns`, `oralLegs`, `ApplyOral` | `Oral`: `SetOf`, `LickOf`, `OnPussy`, `Apply`: 5.79 |
+| `RpSync.cs`, `RpTold.cs`, `RpSharing.cs`, `RpFeed.cs`, `RpPlaced.cs` in `Plugin` | `PropOwners`, `PropWords`, `PropMessages`, `PropSharing`, `PropOffers`, `FlameDrag`: 5.80 |
+| `RpBaking.cs`, `RpPropTest.cs`, `RpPropCount.cs` in `Plugin` | `PlainModels`, `PlainLooks`, `PropBench`: 5.80 |
+| `Dps.cs` in `Plugin`: `myDps`, `dpsHeld`; `DpsHoleWorld`, `DpsHoleFor` | `DpsSession`, `PosedDps`, `DpsCommands`, `DpsFrame`: 5.81; `holeSpots.World`, `holeSpots.For` |
+| `LeadWalk.cs`, `LeadSwap.cs`, `MountRelease.cs`, `PairBreak.cs`, `Watchers.cs` in `Plugin`: `led`, `idled`, `selfVelocity`, `tailLedNow` | `Leading`, `LedAnimation`, `DrawOffset`: 5.83 |
+| `Leash.cs`, `LeashGPose.cs`, `Balloon.cs` in `Plugin`: `leashLines`, `leashCarry`, `poseLeashes` | `Leashes`, `Balloons`, `LeashCommands`, `LeashYanks`, `LeashReach`: 5.83 |
+| `PenisSoft.cs`, `PenisMode.cs`, `PenisPat.cs`, `TipDrawn.cs` in `Plugin`: `softStates`, `PenisModeOf`, `inBoneUpdate` | `Shafts`, `PenisModes`, `PatHands`, `ShaftTips`, `Skeletons.inBoneUpdate`: 5.81 |
+| `DpsWindows.cs`, `HolePresets.cs`, `BodyView.cs` in `Plugin` | `DpsWindow`, `DpsConfigWindow`, `DpsProfiles`, `HolePresets`, `HoleSeeThrough`, `BodyView`: 5.81 |
+| `StatusNotes.cs`, `ServerInfoBar.cs` in `Plugin` | The classes of those names, and `NoteStyle`: 5.82 |
 
 ### Caches now on Rig
 

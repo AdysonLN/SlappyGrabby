@@ -32,7 +32,7 @@ public sealed partial class Plugin {
         var speed = PropScene.TossTo(held.P, scene.TossFrom(me.Address, hand), to);
         Vector3 R(Vector3 v) => new(MathF.Round(v.X, 2), MathF.Round(v.Y, 2), MathF.Round(v.Z, 2));   // (as pairs are told)
         if(!scene.Toss(me.Address, held.P.Id, R(speed), R(spin), Math.Clamp(config.RpTossStays, 1, 60))) { propDoings.Say(scene.Reason); return false; }
-        held.Said++;
+        propDoings.Began(held);
         if(rpPlacing == held.P.Id) { rpPlacing = 0; DropRpGhost(); }
         return true;
     }
@@ -50,7 +50,7 @@ public sealed partial class Plugin {
             var p = item.P;
             if(!PropScene.BurnsDown(p)) continue;
             p.Told = item.From.Length > 0;
-            p.Lasts = p.Told ? item.Tells.Lasts : config.RpBurnsFor;
+            p.Lasts = p.Told ? propMessages.Tells(item.P.Id).Lasts : config.RpBurnsFor;
             if(p.Told || !PropScene.BurntOut(p) || p.Fly != null) { if(!p.Told) rpBurntAt.Remove(p.Id); continue; }
             // (all the way down: thrown away by itself, if that's wanted - out of the lips first, if there's a hand for it)
             if(!config.RpTossSpent || p.Busy || item.Going || p.On != null) continue;
@@ -104,7 +104,7 @@ public sealed partial class Plugin {
         else if(p is { Placed: true, Fly: { } fly }) { var q = fly.Ends.Turn; add('j', All(q.X, q.Y, q.Z, q.W)); }
     }
 
-    private static float[]? RpTossRead(string v) {
+    internal static float[]? RpTossRead(string v) {
         var all = v.Split(':');
         if(all.Length is not (4 or 7)) return null;
         var to = new float[all.Length];
@@ -113,12 +113,12 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A pair's, that's lying where they've tossed it. False: put down as ever.</summary>
-    private static bool RpTossLies(PropScene scene, Prop p, Vector3 at, float[]? said) {
+    internal static bool RpTossLies(PropScene scene, Prop p, Vector3 at, float[]? said) {
         if(said is not { Length: 4 } q || !PropScene.BurnsDown(p)) return false;
         scene.TossEnds(p.Id, at, Quaternion.Normalize(new(q[0], q[1], q[2], q[3])));
         return true;
     }
-    private static bool RpTossBegins(PropScene scene, Prop p, float[]? said) =>
+    internal static bool RpTossBegins(PropScene scene, Prop p, float[]? said) =>
         said is { Length: 7 } v && scene.Toss(p.Owner, p.Id, new(v[0], v[1], v[2]), new(v[3], v[4], v[5]), v[6], true);
 
     /// <summary>(The window, under a burning one) how long, what then.</summary>

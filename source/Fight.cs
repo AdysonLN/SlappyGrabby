@@ -62,7 +62,7 @@ internal static class FightRules {
 }
 
 internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyForTests, Companions companions, Carrying carrying,
-    IReadOnlyList<MyDps> myDps, LineUps lineUps, HandPoser handPoser, SoundEngine sounds, Sounds soundPlayer,
+    DpsSession dps, LineUps lineUps, HandPoser handPoser, SoundEngine sounds, Sounds soundPlayer,
     Dictionary<string, RemotePlayer> remotes, Fight.FightPeople people, Fight.FightActions actions) {
     internal sealed record FightPeople(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, string> NameOf,
         CarryPairUid PairUidHere, Func<nint, string?> ActorLabelOf, Func<nint, bool> LocalOne);
@@ -245,7 +245,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
     private bool CarriedOrInDps(nint who) {
         if(carrying.CarryTarget(who, includeAsking: true)) return true;
         if(scene.Carries.Has(who)) return true;
-        foreach(var m in myDps) if(m.Target == who) return true;
+        if(dps.With(who)) return true;
         if(scene.Dps.Has(who)) return true;
         return lineUps.Going && lineUps.Partner == who;
     }

@@ -243,7 +243,8 @@ public sealed partial class Plugin {
         }
 
         private static float Scale => UiScale;
-        internal bool collapseSpots = true;
+        private bool collapseSpots = true;
+        internal void CollapseSpots() => collapseSpots = true;
         public override void OnOpen() {
             told = SupportSettings.Of(plugin.mainConfig);
             collapseSpots = true;
@@ -357,7 +358,7 @@ public sealed partial class Plugin {
             ImGui.Spacing();
             if(SelfLalafell) {
                 // (none of it for a Lalafell: nothing to set up, nothing shown)
-                plugin.dpsPicking = -1;
+                plugin.dpsPick.Cancel();
                 plugin.testToy.Drop();
                 ImGui.TextDisabled("The dynamic penetration system isn't available to Lalafell.");
                 return false;
@@ -380,14 +381,14 @@ public sealed partial class Plugin {
                         if(n == 0 || n % columns != 0) ImGui.SameLine();
                         ImGui.SetCursorPosX(left + lead + (n % columns) * (cell + gap));
                         var i = DpsGoOrder[n];
-                        if(ImGui.Button(SpotNames[i],new Vector2(cell,row))) plugin.DpsCommand(i,role == 1);
+                        if(ImGui.Button(SpotNames[i],new Vector2(cell,row))) plugin.dpsCommands.DpsCommand(i,role == 1);
                     }
                     ImGui.PopID();
                 }
                 ImGui.TextWrapped("Select a pair first. They receive a request unless they already allow DPS.");
                 var stopWidth = 6 * Em;
                 var groupWidth = available - gap - stopWidth;
-                if(ToolButton("Stop",FontAwesomeIcon.Stop,stopWidth,Look.Coral)) plugin.DpsStopAll();
+                if(ToolButton("Stop",FontAwesomeIcon.Stop,stopWidth,Look.Coral)) plugin.dpsCommands.DpsStopAll();
                 if(ImGui.IsItemHovered()) PluginTip.Text("End all your DPS interactions. You can also use /slappy stop.");
                 ImGui.SameLine();
                 if(ToolButton("Group with target",FontAwesomeIcon.Users,groupWidth,PageColour(Page.DPS))) plugin.cumGroup.Toggle();
@@ -399,7 +400,7 @@ public sealed partial class Plugin {
                 }
             }
             GroupHeading("Presets", Page.DPS);
-            changed |= plugin.DpsPresetsBar(Scale,(available - gap - PresetSaveWidth) / Scale);
+            changed |= plugin.dpsPresets.Draw(Scale, (available - gap - PresetSaveWidth) / Scale);
             DpsPose();
             return changed;
         }
@@ -413,13 +414,13 @@ public sealed partial class Plugin {
             if(dpsResetDone) { dpsResetDone = false; changed = true; }
             // (lit while they're in use: something in your pussy or butthole - or yours in someone's)
             var takingLow = TakingIn(0) || TakingIn(1);
-            var givingLow = plugin.GivingIn(0) || plugin.GivingIn(1);
-            var givingHand = plugin.GivingIn(DpsLeftHand) || plugin.GivingIn(DpsRightHand);
-            var titsBusy = plugin.GivingIn(DpsTits);   // (yours between someone's breasts)   // (yours in a hand - someone's, or your own)
+            var givingLow = plugin.dps.GivingIn(0) || plugin.dps.GivingIn(1);
+            var givingHand = plugin.dps.GivingIn(DpsLeftHand) || plugin.dps.GivingIn(DpsRightHand);
+            var titsBusy = plugin.dps.GivingIn(DpsTits);   // (yours between someone's breasts)   // (yours in a hand - someone's, or your own)
             // (what's going on with you now - which sounds are in use: their names lit)
             var handNow = givingHand || TakingIn(DpsLeftHand) || TakingIn(DpsRightHand);
             var titsNow = titsBusy || TakingIn(DpsTits);
-            var mouthNow = TakingIn(2) || plugin.GivingIn(2) || plugin.oral.LickingNow();
+            var mouthNow = TakingIn(2) || plugin.dps.GivingIn(2) || plugin.oral.LickingNow();
             var anyNow = takingLow || givingLow || handNow || titsNow || mouthNow;
             if(DpsSection(config, 17, "Sounds###dpssounds", anyNow || plugin.ClimaxOn || plugin.SequenceOn, isNew: true)) {
                 ImGui.Indent();
@@ -610,7 +611,7 @@ public sealed partial class Plugin {
             // (the butthole, the pussy: they open round it - each lit while something's in it)
             changed |= HoleHeader(config, 6, "Anus###dpsbutthole", 1, ref config.ButtholeOpens, ref config.ButtholeStrength, ref config.ButtholeGapes);
             changed |= HoleHeader(config, 7, "Pussy###dpspussy", 0, ref config.PussyOpens, ref config.PussyStrength, ref config.PussyGapes);
-            if(DpsSection(config, 8, "Facial expressions###dpsfaces", takingLow || givingLow || plugin.GivingIn(2) || givingHand || titsBusy, isNew: true)) {
+            if(DpsSection(config, 8, "Facial expressions###dpsfaces", takingLow || givingLow || plugin.dps.GivingIn(2) || givingHand || titsBusy, isNew: true)) {
                 ImGui.Indent();
                 changed |= plugin.DrawFaces(config);
                 ImGui.Unindent();
@@ -678,7 +679,7 @@ public sealed partial class Plugin {
                 plugin.fluidPick.DrawFluidSpots(config);
                 ImGui.Unindent();
             }
-            if(DpsSection(config, 12, "Cum###dpscum", plugin.drips.DripTestBusy || plugin.ClimaxOn || takingLow || givingLow || givingHand || plugin.GivingIn(2) || titsBusy)) {   // (lit: your holes used, yours stroked or sucked - not while you stroke or suck someone)
+            if(DpsSection(config, 12, "Cum###dpscum", plugin.drips.DripTestBusy || plugin.ClimaxOn || takingLow || givingLow || givingHand || plugin.dps.GivingIn(2) || titsBusy)) {   // (lit: your holes used, yours stroked or sucked - not while you stroke or suck someone)
                 ImGui.Indent();
                 changed |= CumSettings(config);
                 ImGui.Unindent();
@@ -889,8 +890,8 @@ public sealed partial class Plugin {
             // (which one you wear - read off your body, looked at again now: only its opening shown)
             // (an actor's settings shown: its body's, not yours)
             var theirs = plugin.EditingAnActor;
-            var whose = theirs ? plugin.HoleActor : SelfActor()?.Address ?? 0;
-            var mode = whose != 0 ? plugin.PenisModeOf(whose) : PenisNone;
+            var whose = theirs ? plugin.dpsProfiles.HoleActor : SelfActor()?.Address ?? 0;
+            var mode = whose != 0 ? plugin.penisModes.PenisModeOf(whose) : PenisNone;
             if(whose != 0) RequestSkin(whose);
             ImGui.TextUnformatted(theirs
                 ? mode switch { PenisErect => "It has an erect penis on.", PenisFlaccid => "It has a flaccid penis on.", _ => "No penis on it - taking it, it won't shoot." }
@@ -932,7 +933,7 @@ public sealed partial class Plugin {
                     changed |= UiToggle("Keep Customize+ spacing (experimental)##penissofttransfer", ref config.PenisSoftTransfer);
                     if(ImGui.IsItemHovered()) PluginTip.Text("If your Customize+ profile moves the bones of your penis, it keeps that shape as it goes soft. Your pairs see it too.");
                     changed |= ResetIcon(config, nameof(Settings.PenisSoftTransfer));
-                    if(config.PenisSoftTransfer) ImGui.TextWrapped(plugin.SoftSpacingSaid);
+                    if(config.PenisSoftTransfer) ImGui.TextWrapped(plugin.shafts.SoftSpacingSaid);
                 }
                 ImGui.TreePop();
                 }
@@ -957,13 +958,12 @@ public sealed partial class Plugin {
             ImGui.TreePop();
             }
             if(!ImGui.TreeNode(mode == PenisFlaccid ? "Tip opening (flaccid)###penistip" : "Tip opening (erect)###penistip")) return changed;
-            plugin.penisSettingsSeenAt = Environment.TickCount64;   // (its marker: only while this is open)
+            plugin.shaftTipPick.SettingsShown();   // (its marker: only while this is open)
             // (the very end: clicked on your model - where drips come out)
             var tipSet = mode == PenisFlaccid ? config.PenisTipSetF : config.PenisTipSet;
             // (an actor's settings shown: picked on the actor, into its own)
-            if(ImGui.Button(plugin.penisTipPicking ? (theirs ? "Click the tip on the actor...##picktip" : "Click the tip on your character...##picktip") : tipSet ? "Pick the tip again##picktip" : "Pick the tip##picktip")) {
-                plugin.penisTipPicking = !plugin.penisTipPicking;
-                plugin.penisTipFor = theirs ? plugin.HoleActor : 0;
+            if(ImGui.Button(plugin.shaftTipPick.Picking ? (theirs ? "Click the tip on the actor...##picktip" : "Click the tip on your character...##picktip") : tipSet ? "Pick the tip again##picktip" : "Pick the tip##picktip")) {
+                plugin.shaftTipPick.Toggle(theirs ? plugin.dpsProfiles.HoleActor : 0);
             }
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "Select the tip to set the drip origin (blue dot).", (theirs ? "Pick on actor" : "Pick on your character", "LMB"));
             ImGui.SameLine();
@@ -1066,7 +1066,7 @@ public sealed partial class Plugin {
         /// canal, or in its mouth: it's moved from there (MeasuredSpots) - so what the slider doesn't move stays where it is.</summary>
         private bool SpotSlider(string label, ref float value, float least, float most, string format, DpsHole hole, int which) {
             var moved = ImGui.SliderFloat(label, ref value, least, most, format);
-            if(ImGui.IsItemActivated()) spotHeld = (plugin.measuredSpots.At(plugin.HoleActor, which, hole), plugin.measuredSpots.Inner(plugin.HoleActor, which, hole));
+            if(ImGui.IsItemActivated()) spotHeld = (plugin.measuredSpots.At(plugin.dpsProfiles.HoleActor, which, hole), plugin.measuredSpots.Inner(plugin.dpsProfiles.HoleActor, which, hole));
             return moved;
         }
 
@@ -1081,7 +1081,7 @@ public sealed partial class Plugin {
             ImGui.Spacing();
             if(SelfLalafell) {
                 // (none of it for a Lalafell: nothing to set up, nothing shown)
-                plugin.dpsPicking = -1;
+                plugin.dpsPick.Cancel();
                 plugin.testToy.Drop();
                 ImGui.TextDisabled("The dynamic penetration system isn't available to Lalafell.");
                 return false;
@@ -1102,12 +1102,12 @@ public sealed partial class Plugin {
                 var spotOpen = ImGui.CollapsingHeader($"{name}###dpshole{i}");
                 if(lit) ImGui.PopStyleColor(2);
                 if(!spotOpen) continue;
-                plugin.dpsShowMask |= 1 << i;   // (open: its points are shown on you)
+                plugin.dpsPick.Show(i);   // (open: its points are shown on you)
                 var hole = HoleIn(config, i);
                 ImGui.Indent();
-                var picking = plugin.dpsPicking == i;
+                var picking = plugin.dpsPick.Picking(i);
                 if(ImGui.Button(picking ? $"Click it on you... (Esc)###dpsset{i}" : $"Click where it is###dpsset{i}", new Vector2(190 * Scale, 0)))
-                { plugin.dpsPicking = picking ? -1 : i; plugin.dpsPickActor = plugin.HoleActor; plugin.dpsPickSettings = config; }
+                    plugin.dpsPick.Toggle(i, plugin.dpsProfiles.HoleActor, config);
                 if(ImGui.IsItemHovered()) PluginTip.Show(null, $"Set the starting position of {DpsNames[i]}.", (Client.IsGPosing || plugin.EditingAnActor ? "Pick on actor" : "Pick on your character", "LMB"));
                 ImGui.SameLine();
                 if(ImGui.Button($"Clear##dpsclear{i}")) { config.DpsHoles![i] = DpsDefault(i); hole = config.DpsHoles[i]; changed = true; }
@@ -1132,7 +1132,7 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(width);
                 var along = hole.MidAlong * 100;
                 if(SpotSlider($"How far to the end##dpsmid{i}", ref along, 5f, 95f, "%.0f%%", hole, i)) { hole.Mid = spotHeld.Inner.Mid; hole.MidAlong = along / 100; changed = true; }
-                var (off, by) = plugin.measuredSpots.Inner(plugin.HoleActor, i, hole);
+                var (off, by) = plugin.measuredSpots.Inner(plugin.dpsProfiles.HoleActor, i, hole);
                 off *= 100; by *= 100;
                 ImGui.SetNextItemWidth(width);
                 if(SpotSlider($"Left / right##dpsmid{i}", ref off.X, -15f, 15f, "%.1f cm", hole, i)) { hole.Mid = spotHeld.Inner.Mid with { X = off.X / 100 }; changed = true; }
@@ -1158,9 +1158,9 @@ public sealed partial class Plugin {
         /// <summary>GPose: givers and receivers picked by hand - any number of givers on a receiver, a giver a receiver too.</summary>
         internal void DpsPose() {
             if(!Client.IsGPosing) { ImGui.TextDisabled("In GPose, who gives and who receives is picked here."); return; }
-            var actors = plugin.DpsPoseActors();
+            var actors = plugin.dpsActors.DpsPoseActors();
             // (a DPS brought in with someone who has no actor here is listed all the same)
-            if(actors.Count < 2 && plugin.dpsPose.Count == 0) { ImGui.TextDisabled("Two characters are needed in GPose."); return; }
+            if(actors.Count < 2 && plugin.posedDps.All.Count == 0) { ImGui.TextDisabled("Two characters are needed in GPose."); return; }
             string NameOfActor(nint a) { foreach(var (address, name) in actors) if(address == a) return name; return "..."; }
             // (as the rest of the DPS window: rounded, the tiles' colours)
             Look.DpsComboStyle(true);
@@ -1193,7 +1193,7 @@ public sealed partial class Plugin {
                     look = ImGui.Button($"{Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.Eye)}##eye{label}");
                 } finally { if(!known) ImGui.EndDisabled(); }
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Target them in GPose.");
-                if(look && known) plugin.DpsPoseTarget(picked);
+                if(look && known) plugin.dpsActors.DpsPoseTarget(picked);
                 ImGui.SameLine();
                 ImGui.SetNextItemWidth(190 * Scale);
                 if(!ImGui.BeginCombo(label, NameOfActor(picked))) return;
@@ -1204,7 +1204,7 @@ public sealed partial class Plugin {
             // (Stop all: to the right of who gives and receives)
             ImGui.SameLine();
             // (what's posed here - not what you have going with a pair out of GPose: that's kept, and goes on after)
-            if(Look.DpsPill("dpsposestop", "Stop all", new Vector2(ImGui.CalcTextSize("Stop all").X + 20 * Scale, ImGui.GetFrameHeight()), Look.Stop)) { plugin.dpsPose.Clear(); plugin.testToy.Drop(); }
+            if(Look.DpsPill("dpsposestop", "Stop all", new Vector2(ImGui.CalcTextSize("Stop all").X + 20 * Scale, ImGui.GetFrameHeight()), Look.Stop)) { plugin.posedDps.Clear(); plugin.testToy.Drop(); }
             if(ImGui.IsItemHovered()) PluginTip.Text("Ends every one going on here.");
             Pick("Receiver##dpspose", ref poseReceiver);
             // (what the giver does with the receiver: a DPS - or one of the other things two of them do)
@@ -1223,7 +1223,7 @@ public sealed partial class Plugin {
             if(!ok) ImGui.BeginDisabled();
             if(ImGui.Button("Add##dpspose", new Vector2(90 * Scale, 0))) {
                 switch(action.Type) {
-                    case 0: plugin.DpsPoseAdd(poseGiver, poseReceiver, action.Hole); break;                      // (the giver's, into the receiver's spot)
+                    case 0: plugin.posedDps.Add(poseGiver, poseReceiver, action.Hole); break;                      // (the giver's, into the receiver's spot)
                     case 1: plugin.DpsPoseAddHand(poseGiver, poseReceiver, action.Hole, action.Kind); break;      // (the giver's hand, on the receiver)
                     case 2: plugin.carrying.SceneCarryAdd(poseGiver, poseReceiver); break;
                     case 3: plugin.GposeHandHold(poseGiver, poseReceiver); break;
@@ -1235,7 +1235,7 @@ public sealed partial class Plugin {
             if(!ok) ImGui.EndDisabled();
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("DPS: the giver's goes into the receiver's spot - a hand: the giver's hand on the receiver.\nOther: the giver carries the receiver, holds their hand, has them on a leash or as a balloon.\nEach one going is in the rows at the top - ended there, and for a carry or a hand held, which way.");
             ImGui.SameLine();
-            if(ImGui.Button("Clear all##dpspose")) plugin.dpsPose.Clear();
+            if(ImGui.Button("Clear all##dpspose")) plugin.posedDps.Clear();
             // (added with it on: the giver's put there - turned as the receiver faces, its shaft's bone on the spot's)
             // (the switch, as out of GPose)
             ImGui.SameLine();
@@ -1252,7 +1252,7 @@ public sealed partial class Plugin {
         }
 
         /// <summary>One of your spots in use: something of a pair's in it - or the test prop at it.</summary>
-        private bool TakingIn(int which) => plugin.ReceivingIn(which) || (plugin.testToy.On && plugin.testToy.Shown == which);
+        private bool TakingIn(int which) => plugin.dps.ReceivingIn(which) || (plugin.testToy.On && plugin.testToy.Shown == which);
 
         private int propEditSpot;   // (whose offset the test prop's sliders show)
 
@@ -1314,12 +1314,12 @@ public sealed partial class Plugin {
         internal bool DpsSoundsBody(Settings config) {
             var changed = false;
             var takingLow = TakingIn(0) || TakingIn(1);
-            var givingLow = plugin.GivingIn(0) || plugin.GivingIn(1);
-            var givingHand = plugin.GivingIn(DpsLeftHand) || plugin.GivingIn(DpsRightHand);
-            var titsBusy = plugin.GivingIn(DpsTits);
+            var givingLow = plugin.dps.GivingIn(0) || plugin.dps.GivingIn(1);
+            var givingHand = plugin.dps.GivingIn(DpsLeftHand) || plugin.dps.GivingIn(DpsRightHand);
+            var titsBusy = plugin.dps.GivingIn(DpsTits);
             var handNow = givingHand || TakingIn(DpsLeftHand) || TakingIn(DpsRightHand);
             var titsNow = titsBusy || TakingIn(DpsTits);
-            var mouthNow = TakingIn(2) || plugin.GivingIn(2) || plugin.oral.LickingNow();
+            var mouthNow = TakingIn(2) || plugin.dps.GivingIn(2) || plugin.oral.LickingNow();
             var anyNow = takingLow || givingLow || handNow || titsNow || mouthNow;
             changed |= plugin.soundRows.Own(config, Scale, handNow, titsNow, takingLow || givingLow, plugin.ClimaxOn || plugin.SequenceOn, plugin.SequenceOn || plugin.SoloSeqOn, plugin.FingeringAnyNow());
             // (the impacts, moans and mouth sounds: each its own dropdown in here)

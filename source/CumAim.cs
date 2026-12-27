@@ -199,7 +199,7 @@ internal sealed class CumAim(Scene scene, KeptOwners keptOwners, CumAim.Needs ne
             try {
                 if(!Presence.Has(shooter) || !CumAimTarget(shooter, out _, out _)) continue;
                 var busy = false;
-                foreach(var (from, _, which, _) in scene.Dps) if(from == shooter && !DpsHand(which)) { busy = true; break; }
+                foreach(var (from, _, which, _) in scene.Dps) if(from == shooter && !DpsLink.Hand(which)) { busy = true; break; }
                 if(busy) continue;
                 var pose = Pose(shooter, out _);
                 if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null || !Root(shooter, out var rootAt, out var rootTurn, out var rootScale)) continue;

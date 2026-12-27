@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
+internal sealed partial class Shafts {
     // ---------------------------------------------------------------- a recording (/slappy soft log): off unless asked for
 
     private System.Text.StringBuilder? softLog;
@@ -14,12 +14,12 @@ public sealed partial class Plugin {
 
     /// <summary>(/slappy soft log [seconds]) What a soft shaft's swing does, frame by frame, for a few seconds - your
     /// target's, or yours: into a file.</summary>
-    private void SoftLogStart(float seconds) {
+    internal void SoftLogStart(float seconds) {
         if(softLog != null) { Say("[Slappy & Grabby] Soft: already recording."); return; }
         seconds = float.IsFinite(seconds) ? Math.Clamp(seconds, 0.5f, 10f) : 3f;
         softLogWho = Targets.Target?.Address ?? SelfActor()?.Address ?? 0;
         var log = new System.Text.StringBuilder();
-        log.Append("soft log ").Append(typeof(Plugin).Assembly.GetName().Version).Append(" - pairs shown: ").Append(remotes.Count)
+        log.Append("soft log ").Append(typeof(Shafts).Assembly.GetName().Version).Append(" - pairs shown: ").Append(pairs.Count)
            .Append(" - S (the swing): f frame, n = which time this frame, dt as used / as the frame took, soft, free, phys | hips: how fast, speeding up by | shove, hang, stiff | own = what it's kept off, lim = stretches at their limit, push = pushed off its own body | base, straight tip (as posed before the swing) | each stretch: the way it's wanted / the way it goes / how fast it turns | tip as left. U (as drawn, after everything): hips, the shaft's base and tip, tip from base\n");
         softLogUntil = Environment.TickCount64 + (long)(seconds * 1000);
         softLogFrame = -1;
@@ -27,7 +27,7 @@ public sealed partial class Plugin {
         Say($"[Slappy & Grabby] Soft: recording for {seconds:0.#} s...");
     }
 
-    private void SoftLogTick() {
+    internal void SoftLogTick() {
         var log = softLog;
         if(log == null) return;
         // (as drawn: after all that's done to the bones this frame)
