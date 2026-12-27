@@ -148,7 +148,7 @@ public sealed partial class Plugin {
                 new("actors", ownActors.LayActors),
                 new("trace: lay", () => headWatch.Trace("lay")),
                 new("balloon", balloons.ApplyBalloons),      // (first: everything after poses the body where it's drawn)
-                new("lineup: bodies", () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }),
+                new("lineup: bodies", () => { lineUps.Render(); sceneAligns.Render(); RenderLinkPoints(); }),
                 new("dangle: penis", () => dangles.ApplyDangle(true, config, balloons)),
                 new("physics", springs.Step),
                 new("trace: physics", () => { jitterWatch.LegTrace("physics"); headWatch.Trace("physics"); }),

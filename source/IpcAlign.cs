@@ -15,27 +15,33 @@ namespace GrabbySlappy;
 // where they stand is lined up. Its lips aren't measured as drawn: they're on the other wherever the one moved stands, and
 // go with every move - it'd never come out lined up.
 public sealed partial class Plugin {
-    internal enum AlignPart { Shaft, Pussy, Anus, Mouth, Breasts, LeftHand, RightHand }
+    private enum AlignPart { Shaft, Pussy, Anus, Mouth, Breasts, LeftHand, RightHand }
 
     /// <summary>One asked for: which part of each (Which: the shaft's bone as the line-up picks it, by the spot), the spots
     /// they have, and how far off the other's the doer's belongs - in the giver's facing axes, as the line-up has it. Level:
     /// the mouth gets down to it by itself - the two points given level.</summary>
-    internal sealed record AlignJob(AlignPart From, AlignPart To, int Which, DpsHole? FromHole, DpsHole? ToHole, Vector3 Off, int Asked, bool Level);
+    private sealed record AlignJob(AlignPart From, AlignPart To, int Which, DpsHole? FromHole, DpsHole? ToHole, Vector3 Off, int Asked, bool Level);
 
     private const int AlignAskedFrames = 300;   // (not asked about for this many frames: not measured any more)
-    private readonly ConcurrentDictionary<(nint Doer, nint Other, int Action), AlignJob> ipcAlignJobs = ByAddress.Shared<(nint Doer, nint Other, int Action), AlignJob>(k => k.Doer, k => k.Other);
-    private readonly ConcurrentDictionary<(nint Doer, nint Other, int Action), (int Frame, Vector3 From, Vector3 To)> ipcAlignSeen = ByAddress.Shared<(nint Doer, nint Other, int Action), (int Frame, Vector3 From, Vector3 To)>(k => k.Doer, k => k.Other);
+    private readonly ConcurrentDictionary<(nint Doer, nint Other, int Action), AlignJob> alignJobs = ByAddress.Shared<(nint Doer, nint Other, int Action), AlignJob>(k => k.Doer, k => k.Other);
+    private readonly ConcurrentDictionary<(nint Doer, nint Other, int Action), (int Frame, Vector3 From, Vector3 To)> alignSeen = ByAddress.Shared<(nint Doer, nint Other, int Action), (int Frame, Vector3 From, Vector3 To)>(k => k.Doer, k => k.Other);
 
     /// <summary>The two points as last drawn. The first time a pair's asked about: not yet - from the next frame on.</summary>
     private (bool Ok, float Fx, float Fy, float Fz, float Tx, float Ty, float Tz) IpcAlignPoints(int doerIndex, int otherIndex, int action) {
         if(!IpcGposeReady || !IpcActionOk(action)) return default;
         var doer = IpcGposeActor(doerIndex);
         var other = IpcGposeActor(otherIndex);
-        if(doer == 0 || other == 0 || doer == other || AlignJobFor(doer, other, action) is not { } job) return default;
-        var key = (doer, other, action);
-        ipcAlignJobs[key] = job;
-        if(!ipcAlignSeen.TryGetValue(key, out var seen) || seen.Frame < renderFrame - 1) return default;
+        if(LinkPoints(doer, other, action) is not { } seen) return default;
         return (true, seen.From.X, seen.From.Y, seen.From.Z, seen.To.X, seen.To.Y, seen.To.Z);
+    }
+
+    /// <summary>Keep measuring while asked. Only the current or previous frame is fresh enough.</summary>
+    private (Vector3 From, Vector3 To)? LinkPoints(nint doer, nint other, int action) {
+        if(doer == 0 || other == 0 || doer == other || AlignJobFor(doer, other, action) is not { } job) return null;
+        var key = (doer, other, action);
+        alignJobs[key] = job;
+        if(!alignSeen.TryGetValue(key, out var seen) || seen.Frame < renderFrame - 1) return null;
+        return (seen.From, seen.To);
     }
 
     /// <summary>Which parts that action brings together (null: none - a carry, a leash: they're put where they go by themselves).</summary>
@@ -64,15 +70,15 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bone update, first - with the line-ups) the pairs asked about: measured.</summary>
-    private void IpcAlignRender() {
-        if(ipcAlignJobs.IsEmpty) { if(!ipcAlignSeen.IsEmpty) ipcAlignSeen.Clear(); return; }
-        foreach(var (key, job) in ipcAlignJobs) {
-            if(renderFrame - job.Asked > AlignAskedFrames || !ObjectAlive(key.Doer) || !ObjectAlive(key.Other)) { ipcAlignJobs.TryRemove(key, out _); ipcAlignSeen.TryRemove(key, out _); continue; }
+    private void RenderLinkPoints() {
+        if(alignJobs.IsEmpty) { if(!alignSeen.IsEmpty) alignSeen.Clear(); return; }
+        foreach(var (key, job) in alignJobs) {
+            if(renderFrame - job.Asked > AlignAskedFrames || !ObjectAlive(key.Doer) || !ObjectAlive(key.Other)) { alignJobs.TryRemove(key, out _); alignSeen.TryRemove(key, out _); continue; }
             if(!AlignPartAt(key.Doer, job.From, job.Which, job.FromHole, out var from) || !AlignPartAt(key.Other, job.To, job.Which, job.ToHole, out var to) || !Root(key.Doer, out _, out var doerTurn, out _)) continue;
             var forward = Vector3.Transform(Vector3.UnitZ, doerTurn);
             to -= Vector3.Transform(job.Off, Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(forward.X, forward.Z)));
             if(job.Level) to.Y = from.Y;
-            if(float.IsFinite(from.X + from.Y + from.Z + to.X + to.Y + to.Z)) ipcAlignSeen[key] = (renderFrame, from, to);
+            if(float.IsFinite(from.X + from.Y + from.Z + to.X + to.Y + to.Z)) alignSeen[key] = (renderFrame, from, to);
         }
     }
 

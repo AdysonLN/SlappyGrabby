@@ -22,7 +22,7 @@ Bones | test copy | copyForTests.Lay
 Bones | actors | ownActors.LayActors
 Bones | trace: lay | () => headWatch.Trace("lay")
 Bones | balloon | balloons.ApplyBalloons
-Bones | lineup: bodies | () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }
+Bones | lineup: bodies | () => { lineUps.Render(); sceneAligns.Render(); RenderLinkPoints(); }
 Bones | dangle: penis | () => dangles.ApplyDangle(true, config, balloons)
 Bones | physics | springs.Step
 Bones | trace: physics | () => { jitterWatch.LegTrace("physics"); headWatch.Trace("physics"); }
