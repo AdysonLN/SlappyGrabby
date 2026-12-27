@@ -540,7 +540,7 @@ internal sealed class Leans(MouseOwner mouseOwner, Func<IGameObject?> selfActor)
     internal void Forget(nint who, int side) => resting.Remove((who, side));
     internal void Clear() => resting.Clear();
     internal Dictionary<(nint Who, int Side), LeanHand>.KeyCollection Keys => resting.Keys;
-    internal KeyValuePair<(nint Who, int Side), LeanHand>[] Snapshot() => resting.ToArray();
+    public Dictionary<(nint Who, int Side), LeanHand>.Enumerator GetEnumerator() => resting.GetEnumerator();
     internal void Owners(HashSet<nint> owners) { foreach(var key in resting.Keys) owners.Add(key.Who); }
 
     /// <summary>Which of someone's hands are on something: 1 the left, 2 the right.</summary>
@@ -997,8 +997,13 @@ internal sealed class LeanPlans(Leans leans, LeanPoses poses, StandingBody stand
     }
 
     /// <summary>...and it goes there, if it gets there.</summary>
-    internal bool LeanPut(nint who, int side, in RpArmView arm, LeanHand lean, LeanSpot spot, LeanHand? planned = null) {
-        if((planned ?? LeanPlan(who, side, arm, spot, lean.Turn)) is not { Short: <= LeanSlack } plan) return false;
+    internal bool LeanPut(nint who, int side, in RpArmView arm, LeanHand lean, LeanSpot spot) =>
+        LeanPut(who, side, arm, lean, spot, out _);
+
+    // The click shows the same attempt if it fell short. A grip still being made can wait for the next try.
+    internal bool LeanPut(nint who, int side, in RpArmView arm, LeanHand lean, LeanSpot spot, out LeanHand? plan) {
+        plan = LeanPlan(who, side, arm, spot, lean.Turn);
+        if(plan is not { Short: <= LeanSlack }) return false;
         // (over to another side of it: from here)
         if(lean.Shown && (Vector3.Dot(lean.Out, plan.Out) < .9f || lean.LeftOut == Vector3.Zero)) (lean.LeftAt, lean.LeftOut) = (lean.ShownAt, lean.ShownOut);
         lean.Take(plan);
@@ -1352,8 +1357,7 @@ internal sealed class LeanPicker(Settings config, Leans leans, LeanAgain leanAga
             if(leans.At(me.Address, clicked) is not { Going: false } lean) lean = new LeanHand();
             spot = LeanNext(me.Address, clicked, spot);
             lean.Turn = 0;
-            var goes = plans.LeanPlan(me.Address, clicked, arm, spot, 0);
-            if(!plans.LeanPut(me.Address, clicked, arm, lean, spot, goes)) {
+            if(!plans.LeanPut(me.Address, clicked, arm, lean, spot, out var goes)) {
                 if(goes is { } short_) leanWish = new LeanWish(spot, short_, clicked, true, now, now);
                 if(grabbing.HandClicked(clicked)) Log.Trace("hands", $"no {new OurText(SideName[clicked])} hand on what's there: {(goes is { } far ? $"{far.Short:0.00} m short" : "its form or grip isn't known yet")}, {Vector3.Distance(spot.At, rootAt):0.00} m off, body measured {standing.Known(me.Address)}, free {standing.Free(me.Address)}");
                 return;
@@ -1464,7 +1468,50 @@ internal sealed class LeanPreview(Settings config, Leans leans, LeanPicker picke
     private float leanGhostLit;
     private int leanGhostSide = -1;
     private hkQsTransformf[] leanGhostPose = Array.Empty<hkQsTransformf>();
-    private readonly GhostKept[] leanGhosts = { new("leaning hand's ghost"), new("leaning hand's ghost") };   // (each hand's)
+    private readonly PreviewHand[] leanGhosts = { new(0), new(1) };
+
+    // Only the bones that draw this hand count, after the fingers have been put on the surface.
+    private sealed class PreviewHand(int side) {
+        private readonly GhostKept ghost = new("leaning hand's ghost");
+        private (int Read, GhostHandMesh[] Meshes, Dictionary<string, int> Names) source;
+        private (int Index, bool Known, hkQsTransformf Was)[] bones = [];
+        private (Vector3 At, Quaternion Turn, Vector3 Scale)? root;
+        private Vector3 around;
+        private NativeGhostGeometry? shown;
+
+        internal bool Capture(SkinCloud cloud, Body body, PoseView pose, Vector3 at, Quaternion turn, Vector3 scale) {
+            var meshes = cloud.GhostHand[side];
+            var names = BoneNames(body, pose);
+            if(source != (cloud.Read, meshes, names)) {
+                var used = new HashSet<int>();
+                foreach(var mesh in meshes) foreach(var name in mesh.Bones)
+                    if(cloud.Rest.ContainsKey(name) && names.TryGetValue(name, out var index)) used.Add(index);
+                bones = used.Select(i => (i, false, default(hkQsTransformf))).ToArray();
+                source = (cloud.Read, meshes, names);
+                root = null;
+            }
+            foreach(ref var bone in bones.AsSpan()) {
+                var known = PeekModel(pose, bone.Index, out var now);
+                if(known == bone.Known && (!known || Skeletons.Same(bone.Was, now))) continue;
+                (bone.Known, bone.Was) = (known, now);
+                root = null;
+            }
+            if(root == (at, turn, scale)) return true;
+            root = null;
+            shown = null;
+            if(!ghost.Capture(meshes, cloud, body, pose, at, turn, scale)) return false;
+            root = (at, turn, scale);
+            return true;
+        }
+
+        internal NativeGhostGeometry? Posed(Vector3 anchor) {
+            if(shown != null && around == anchor) return shown;
+            // The mesh may still be in the making even when the pose hasn't changed.
+            if(ghost.Posed(anchor) is not { } skin) return null;
+            around = anchor;
+            return shown = new NativeGhostGeometry(-2 - side, skin);
+        }
+    }
 
     /// <summary>(The bone update) the ghost's bones: a copy of yours, that hand put there.</summary>
     internal void LeanGhost() {
@@ -1516,11 +1563,11 @@ internal sealed class LeanPreview(Settings config, Leans leans, LeanPicker picke
                 else LeanShape(shape, form, plan.Bends);
                 handPoser.PoseSignFingers(body, copy, side, shape, touched);
             }
-            if(!leanGhosts[side].Capture(cloud.GhostHand[side], cloud, body, copy, rootAt, rootTurn, rootScale)) return;
+            if(!leanGhosts[side].Capture(cloud, body, copy, rootAt, rootTurn, rootScale)) return;
         }
-        if(leanGhosts[side].Posed(plan.At) is not { } skin) return;
+        if(leanGhosts[side].Posed(plan.At) is not { } geometry) return;
         var pulse = wish.Far ? .45f + .55f * (.5f + .5f * MathF.Sin(now % 800 / 800f * MathF.Tau)) : 1f;
-        ghosts.ShowGhost(OverlayLayer.Lean, new NativeGhostGeometry(-2 - side, skin), plan.At,
+        ghosts.ShowGhost(OverlayLayer.Lean, geometry, plan.At,
             new Vector4(wish.Far ? config.HandPreviewFarColor : config.HandPreviewColor, .66f * leanGhostLit * pulse), now);
     }
 }
@@ -1557,7 +1604,8 @@ internal sealed class LeanFrame(Settings config, Leans leans, LeanAgain leanAgai
         }
         if(leanSide >= 0) picker.Slide(me, leanSide);
         var dt = Math.Clamp(lastDt, 0, .1f);
-        foreach(var (key, lean) in leans.Snapshot()) {
+        // All the new hands are in. Removing one leaves the enumerator valid.
+        foreach(var (key, lean) in leans) {
             if(!ObjectAlive(key.Who)) { leans.Forget(key.Who, key.Side); continue; }
             var known = propHands.RpArmOf(key.Who, key.Side);
             if(!lean.Going && known is { } arm && LeanPoses.LeanArm(key.Who, key.Side, arm) is { } b) {
