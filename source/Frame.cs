@@ -525,7 +525,7 @@ public sealed partial class Plugin {
         if(mouseOwner.ByHand) {
             if(mouseOwner.HandButtons(HandDown(0), HandDown(1)) is { Kind: MouseOwner.Kind.Lean } up) LeanReleased(up);
         } else if(mouseOwner.Dragging != null) mouseOwner.Buttons(ImGui.IsMouseDown(ImGuiMouseButton.Left), ImGui.IsMouseDown(ImGuiMouseButton.Right));
-        leashMouse.LeftButton(MouseKeyDown(Dalamud.Game.ClientState.Keys.VirtualKey.LBUTTON), ImGui.IsMouseClicked(ImGuiMouseButton.Left));
+        leashMouse.BeginFrame(MouseKeyDown(Dalamud.Game.ClientState.Keys.VirtualKey.LBUTTON), ImGui.IsMouseClicked(ImGuiMouseButton.Left));
         perf.PerfFrame(perfWindow.IsOpen);
         var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
         Unseen.Screen(view.Pos, view.Size);

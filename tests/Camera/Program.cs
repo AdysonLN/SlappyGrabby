@@ -23,11 +23,12 @@ internal static unsafe partial class Program {
 
     private static int Main(string[] args) {
         Headless.Load(args.Length > 0 ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
-        Headless.Start()["LoggingOn|loggingOn"] = true;
+        var h = Headless.Start();
+        h["LoggingOn|loggingOn"] = true;
         Cameras();   // (after it: starting answers for the game itself)
         if(args.Length == 0) {
             Rules();
-            Held();
+            Held(h);
             PutBack();
             Way();
             FreeCam();
@@ -88,20 +89,25 @@ internal static unsafe partial class Program {
         Check("a field of view: the game's, a camera plugin's, nothing else", new[] { .69f, .78f, .05f, 2.5f }.All(fov) && !new[] { 0, -1, 3.2f, 1e30f, float.NaN, float.PositiveInfinity }.Any(fov));
     }
 
-    private static void Held() {
+    private static void Held(Headless h) {
         Fresh();
         var zoom = Zoom();
+        bool OverLeash() => (bool)h.Call("leashMouse.OverLeash")!;
         string Tick(bool ctrl = true, bool over = true, bool may = true) { Do(zoom, "Tick", ctrl, over, may); return Says(world); }
         var free = Says(world);
         now = 100;
         Check("Ctrl elsewhere: the camera's left alone", Tick(over: false) == free && Tick(ctrl: false) == free, Says(world));
-        Check("over somebody on a leash: it can't zoom, neither by distance nor by view", Tick() == "6 6 (6 to 6), 0.78 (0.78 to 0.78)", Says(world));
+        h.Call("leashMouse.BeginFrame", false, false);
+        h.Call("leashMouse.WheelHere", 0f);
+        Check("over somebody on a leash: it can't zoom, neither by distance nor by view", Tick(over: OverLeash()) == "6 6 (6 to 6), 0.78 (0.78 to 0.78)", Says(world));
         (world->Distance, world->InterpDistance, Fov(world, 0)) = (7, 9, .7f);
         Check("...what a wheel turn moved is back in the next frame", Tick() == "6 6 (6 to 6), 0.78 (0.78 to 0.78)", Says(world));
         now += .3;
-        Check("...a moment off them it's held on", Tick(over: false) == "6 6 (6 to 6), 0.78 (0.78 to 0.78)", Says(world));
+        h.Call("leashMouse.BeginFrame", false, false);   // (a handle takes the mouse, the leash pickers don't run)
+        Check("...a moment off them it's held on", Tick(over: OverLeash()) == "6 6 (6 to 6), 0.78 (0.78 to 0.78)", Says(world));
         now += .2;
-        Check("...longer: its limits are as they were", Tick(over: false) == free, Says(world));
+        h.Call("leashMouse.BeginFrame", false, false);
+        Check("...a skipped picker doesn't renew the hold", Tick(over: OverLeash()) == free, Says(world));
         Tick();
         Check("Ctrl let go: at once", Tick(ctrl: false) == free, Says(world));
         Tick();

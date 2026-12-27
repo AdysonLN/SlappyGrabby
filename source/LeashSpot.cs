@@ -83,7 +83,6 @@ internal sealed partial class LeashMouse {
     private readonly List<LeashLine> spotLines = new();
     private readonly List<(nint Actor, LeashLine? Line)> spotTargets = new();
     private LeashLine? spotDragging;
-    private bool spotWheelHover;   // (this frame: Ctrl over one whose clip has a spot of its own - the wheel's the clip's)
 
     private List<(nint Actor, LeashLine? Line)> SpotTargets() {
         spotTargets.Clear();
@@ -101,7 +100,6 @@ internal sealed partial class LeashMouse {
     /// <summary>Ctrl over a player on your leash: the dot on their skin under the mouse - a click / drag puts the clip
     /// there; the wheel (once it has a spot of its own) moves it out of the skin / in closer. True: the mouse is this's.</summary>
     private unsafe bool UpdateLeashSpot(bool grabOverlayUp) {
-        spotWheelHover = false;
         var lines = spotLines;
         lines.Clear();
         // (GPose: the ones put between two there - not your own from outside it)
@@ -124,8 +122,7 @@ internal sealed partial class LeashMouse {
         // closer - and how far out it is now, by the mouse (without a spot, the wheel's still the leash's length)
         foreach(var line in lines) {
             if(line.SpotRest == null || BodyUnderMouse(line.Actor, mouse) > 1.6f) continue;
-            spotWheelHover = true;   // (the camera's zoom kept by the leash's wheel code)
-            if(io.MouseWheel == 0) cameraZoom.Keep();
+            WheelHere(io.MouseWheel);
             if(io.MouseWheel != 0) {
                 Leashes.WheelClip(line, io.MouseWheel);
                 cameraZoom.Turned();

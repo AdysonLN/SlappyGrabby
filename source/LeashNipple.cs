@@ -30,7 +30,6 @@ internal sealed partial class LeashMouse {
     /// dot, and clicking / dragging it (carried: the click picks the spot and clips it on there - the hand reaching to
     /// their chest). True: the mouse is this's (a press on the dot - not a grab).</summary>
     private unsafe bool UpdateNippleSpot(bool grabOverlayUp) {
-        nippleWheelHover = false;
         var lines = spotLines;
         lines.Clear();
         foreach(var line in leashes.Mine) if(TypePart(line.Skin) == "nipple" && ObjectAlive(line.Actor)) lines.Add(line);
@@ -66,8 +65,7 @@ internal sealed partial class LeashMouse {
         if(leftIndex < 0) return nippleDragging != null;
         var rest = cloud.Vertices[leftIndex].Rest;
         if(hit.Line != null) {
-            nippleWheelHover = true;   // (the camera's zoom kept by the leash's wheel code: over their breasts too)
-            if(io.MouseWheel == 0) cameraZoom.Keep();
+            WheelHere(io.MouseWheel);
             // Ctrl + the wheel: the clamps further out of the skin / in closer (this one's own - not the leash's length)
             if(io.MouseWheel != 0) {
                 Leashes.WheelClamps(hit.Line, io.MouseWheel);
@@ -92,6 +90,4 @@ internal sealed partial class LeashMouse {
         }
         return pressed || nippleDragging != null;
     }
-
-    private bool nippleWheelHover;   // (this frame: Ctrl over the breasts of one on your nipple chain - the wheel's theirs)
 }

@@ -357,10 +357,11 @@ internal sealed partial class LeashMouse(Settings config, Keys keys, MouseOwner 
     private DateTime yankAt;
     private bool down, pressed, clicked, yankHolding;
     private (LeashLine Line, DateTime At)? leashLengthShown;
-    private bool yankHoverNow;   // (this frame: Ctrl over one on your leash - set by the yank click)
+    private bool wheelHover;
 
     // Even when another picker takes the frame, holding its button isn't a fresh click on a leash.
-    internal void LeftButton(bool held, bool imguiClick) {
+    internal void BeginFrame(bool held, bool imguiClick) {
+        wheelHover = false;   // (a handle can take the mouse before any of the leashes get a turn)
         // The spots have the release frame to play their click. One that missed it can't keep dragging.
         if(!down) nippleDragging = minionDragging = spotDragging = null;
         var free = !down && mouseOwner.Dragging == null;
@@ -376,19 +377,26 @@ internal sealed partial class LeashMouse(Settings config, Keys keys, MouseOwner 
             UpdateLeashSpot(grabOverlayUp) || UpdateLeashClick() || UpdateYankClick(grabOverlayUp);
     }
 
+    private void WheelHere(float wheel) {
+        wheelHover = true;
+        if(wheel == 0) cameraZoom.Keep();
+    }
+
+    private bool OverLeash() {
+        if(wheelHover) return true;
+        if(leashes.Count == 0) return false;
+        // (anywhere on the body of one on your leash - not only where the clicks look: those flickered off a frame now
+        // and then, and a wheel turn in that frame zoomed)
+        var mouse = Dalamud.Bindings.ImGui.ImGui.GetMousePos();
+        foreach(var line in leashes.Mine)
+            if(ObjectAlive(line.Actor) && BodyUnderMouse(line.Actor, mouse) < 1.4f) return true;
+        return false;
+    }
+
     /// <summary>Every frame (after the clicks): the zoom held while Ctrl's over one on your leash.</summary>
     internal void UpdateZoomLock() {
         var ctrl = Dalamud.Bindings.ImGui.ImGui.GetIO().KeyCtrl || (GetAsyncKeyState(0x11) & 0x8000) != 0;
-        var over = yankHoverNow || nippleWheelHover || spotWheelHover;
-        // (anywhere on the body of one on your leash - not only where the clicks look: those flickered off a frame now
-        // and then, and a wheel turn in that frame zoomed)
-        if(ctrl && !over && leashes.Count > 0) {
-            var mouse = Dalamud.Bindings.ImGui.ImGui.GetMousePos();
-            foreach(var line in leashes.Mine)
-                if(ObjectAlive(line.Actor) && BodyUnderMouse(line.Actor, mouse) < 1.4f) { over = true; break; }
-        }
-        cameraZoom.Tick(ctrl, over, may: !keys.Typing && config.Enabled);
-        yankHoverNow = false;
+        cameraZoom.Tick(ctrl, ctrl && OverLeash(), may: !keys.Typing && config.Enabled);
     }
 
     /// <summary>Every frame (UI): clicking a leash's chain - or Ctrl / Alt + clicking the one on it - yanks it.</summary>
@@ -413,10 +421,8 @@ internal sealed partial class LeashMouse(Settings config, Keys keys, MouseOwner 
         var wheel = io.MouseWheel;
         var ctrl = io.KeyCtrl || (GetAsyncKeyState(0x11) & 0x8000) != 0;
         // (the camera kept where it is meanwhile: the game zooms on the wheel too - it's put back as it was)
-        if(hit != null && ctrl) yankHoverNow = true;
-        if((hit != null || nippleWheelHover || spotWheelHover) && ctrl) {
-            if(wheel == 0) cameraZoom.Keep();
-        } else cameraZoom.Forget();
+        if(ctrl && (hit != null || wheelHover)) WheelHere(wheel);
+        else cameraZoom.Forget();
         if(wheel != 0 && hit != null && ctrl) cameraZoom.Turned();
         else cameraZoom.PutBack();
         if(hit != null && ctrl && hit.SpotRest == null) {   // (a clip with a spot of its own: the wheel's the clip's - LeashSpot.cs)
