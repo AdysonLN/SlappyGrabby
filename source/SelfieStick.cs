@@ -122,29 +122,19 @@ internal sealed partial class PhonePoser {
 
     // ---- from the hand to the stick and back: the arm eased over, not there at once
 
-    private sealed class ArmSwitch {
-        public bool Stick;
-        public double SwitchedAt = double.MinValue, SeenAt = double.MinValue;
-        public Dictionary<int, Quaternion> From = new(), Shown = new();   // (each arm bone's turn, off the one it hangs on)
-    }
-    private readonly Dictionary<nint, ArmSwitch> armSwitches = ByAddress.Map<ArmSwitch>();
     private const float ArmSwitchTime = .32f;
 
     /// <summary>The arm as posed for the phone or the stick, eased over from the other one just after a switch.
     /// <paramref name="root"/>: the collar bone (or the upper arm).</summary>
-    private unsafe void EaseArmSwitch(nint actor, Body body, hkaPose* pose, int root, bool stick, HashSet<int> touched) {
+    private unsafe void EaseArmSwitch(PhoneHolder arm, Body body, hkaPose* pose, int root, bool stick, HashSet<int> touched) {
         var now = Phone.Clock;
-        if(!armSwitches.TryGetValue(actor, out var arm)) {
-            ByAddress.MakeRoom(armSwitches, 64, actor);
-            armSwitches[actor] = arm = new ArmSwitch { Stick = stick };
-        }
-        if(now - arm.SeenAt > .3) { arm.Stick = stick; arm.SwitchedAt = double.MinValue; }   // (just out: straight there)
-        else if(arm.Stick != stick) {
-            arm.Stick = stick;
+        if(now - arm.ArmSeenAt > .3) { arm.OnStick = stick; arm.SwitchedAt = double.MinValue; }   // (just out: straight there)
+        else if(arm.OnStick != stick) {
+            arm.OnStick = stick;
             arm.SwitchedAt = now;
-            (arm.From, arm.Shown) = (arm.Shown, arm.From);
+            (arm.SwitchFrom, arm.SwitchShown) = (arm.SwitchShown, arm.SwitchFrom);
         }
-        arm.SeenAt = now;
+        arm.ArmSeenAt = now;
         var bones = new List<int>(Subtree(body, pose, root));
         bones.Sort();
         var parents = pose->Skeleton->ParentIndices;
@@ -155,16 +145,16 @@ internal sealed partial class PhonePoser {
             var on = parents[index] < 0 ? null : BoneAt(pose, parents[index], hkaPose.PropagateOrNot.DontPropagate);
             if(bone != null && on != null) local.Add((index, Relative(*on, *bone)));
         }
-        arm.Shown.Clear();
+        arm.SwitchShown.Clear();
         foreach(var (index, posed) in local) {
             var turn = posed.Turn;
-            if(share < 1 && arm.From.TryGetValue(index, out var was)) {
+            if(share < 1 && arm.SwitchFrom.TryGetValue(index, out var was)) {
                 turn = Quaternion.Normalize(Quaternion.Slerp(was, turn, share));
                 *BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) =
                     Compose(*BoneAt(pose, parents[index], hkaPose.PropagateOrNot.DontPropagate), (posed.At, turn, posed.Size));
                 touched.Add(index);
             }
-            arm.Shown[index] = turn;
+            arm.SwitchShown[index] = turn;
         }
     }
 

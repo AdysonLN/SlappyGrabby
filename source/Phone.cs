@@ -675,6 +675,7 @@ internal sealed partial class PhoneBodies {
         return holders[who] = new() { Face = crowdFaces.Remove(who, out var face) ? face : null };
     }
 
+    // Even a quick pickup starts a new grip.
     internal void Forget(nint who) => holders.Remove(who);
 }
 
@@ -755,25 +756,19 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
         foreach(var who in recorded) { RecordPre(who); Follow(who); }
     }
 
-    private void ForgetPhone(nint who) {
-        phoneBodies.Forget(who);
-        // Even a quick pickup starts a new grip.
-        armSwitches.Remove(who);
-    }
-
     private unsafe void ApplyPhone(nint who, List<nint> recorded, HeldStandIns? held) {
         var item = phonesWanted.Find(w => w.Who == who);
         var up = item.Who != 0;
         var arm = phoneBodies.Want(who);
         PhoneArmStep(arm, phone.SideOf(who), up, lastDt);
         var w = arm.Whole.At;
-        if(!ObjectAlive(who)) { ForgetPhone(who); return; }
+        if(!ObjectAlive(who)) { phoneBodies.Forget(who); return; }
         var offset = up ? item.Offset : arm.Offset ?? phone.MeSpot;
         // (yours, selfie: worked out here from the camera as it is this very frame - not last frame's)
         var live = up && phone.Mode == 0 && GameCameraKnown && SelfActor() is { } liveSelf && liveSelf.Address == who;
         var hand = PoseArmWithPhone(who, offset, arm, w <= 0 && !up, live);
         if(SelfActor() is { } meNow && meNow.Address == who) phone.InHand(hand, up);
-        if(w <= 0 && !up) { ForgetPhone(who); return; }
+        if(w <= 0 && !up) { phoneBodies.Forget(who); return; }
         recorded.Add(who);
         // (it's changed hands: passed over)
         if(hand is { } now && Root(who, out var bodyAt, out var bodyTurn, out _)) {
@@ -1325,7 +1320,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
             RotateSubtree(body, pose, fore, foreAt, Degrees(Vector3.Normalize(twistWrist - foreAt), Math.Clamp(p.ForeTwist, -180, 180) * outward), touched);
         PhoneArmBlend(actor, rising, body, pose, handPoser.ArmTop(body, pose, phoneSide, upper), fore, hand, starts, touched, weight);
         // (the stick: from the hand wherever it's got to - its own phone's on its end)
-        if(sticking) EaseArmSwitch(actor, body, pose, collar >= 0 ? collar : upper, true, touched);
+        if(sticking) EaseArmSwitch(rising, body, pose, collar >= 0 ? collar : upper, true, touched);
         // the phone in the hand as posed: its back on the palm's skin, its middle up the fingers - then moved / turned as set
         (Vector3 At, Quaternion Turn)? result = null;
         if(handPoser.PalmNormal(body, pose, phoneSide, out var palm, out var fingers, out var palmCentre)) {
@@ -1419,7 +1414,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
             }
         }
         // (off the stick: the hand coming to the phone, that's where it'll be held already)
-        if(!sticking) EaseArmSwitch(actor, body, pose, collar >= 0 ? collar : upper, false, touched);
+        if(!sticking) EaseArmSwitch(rising, body, pose, collar >= 0 ? collar : upper, false, touched);
         foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;

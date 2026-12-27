@@ -287,7 +287,7 @@ internal static unsafe class Program {
             ((Vector3, Vector3, float))h.Call("StickAtPace", Holder(who), Vector3.UnitX * reach, Vector3.UnitZ * reach, reach)!;
         var touched = new HashSet<int>();
         var upper = Array.FindIndex(rig, b => b.Name == "j_ude_a_l");
-        void Arm(bool stick) => h.Call("EaseArmSwitch", me, h.Call("HandBody", me), Pointer.Box(ghost, typeof(hkaPose*)), upper, stick, touched);
+        void Arm(bool stick) => h.Call("EaseArmSwitch", Holder(me), h.Call("HandBody", me), Pointer.Box(ghost, typeof(hkaPose*)), upper, stick, touched);
         Stick(me, .2f);
         var theirs = Stick(other, .4f);
         Arm(true);
