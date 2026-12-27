@@ -533,7 +533,7 @@ public sealed partial class Plugin {
 
 
     /// <summary>You, your GPose copy or target, or the actor whose hands are in use.</summary>
-    internal static IGameObject? SelfActor() => Acting.Current?.Actor ?? Presence.You(gposePuppet);
+    internal static IGameObject? SelfActor() => Acting.Current?.Actor ?? Presence.You(GposeSession.Puppet);
 
     // the hand distance: closer (-) or further (+) than the example pose, metres
     internal const float HandCloser = -0.02f, HandFurther = 0.04f;   // 0 = just touching the skin
@@ -1051,7 +1051,7 @@ public sealed partial class Plugin {
             if(hold is { Releasing: false } && SlidOnto(hold) != ZoneKind.Skin && ObjectAlive(hold.Actor) && LalaGuard(hold.Actor)) hold.LetGo(HandRelease.Guard);
             RefreshHold(hold);
         }
-        RefreshGposeHands();
+        gposeHandPoser.RefreshGposeHands();
     }
 
     private void RefreshHold(HandHold? hold) {
@@ -1362,7 +1362,7 @@ public sealed partial class Plugin {
 
     // The preview and the hands must agree which arms will leave their animated pose this frame.
     private void PrepareHands() {
-        GposeHandAsksRun();   // (GPose's Action list: a hand held - GposeActions.cs)
+        holds.GposeHandAsksRun();   // (GPose's Action list: a hand held - GPose.cs)
         MarkWaitingArms();
     }
 
@@ -1372,7 +1372,7 @@ public sealed partial class Plugin {
         if(AnyHand) {
             var self = SelfActor();
             // (going into GPose, your copy there turns up some frames later: they're kept for it first - GposeSaveHands, in the UI after this)
-            if(self == null) { if(Client.IsGPosing == wasGposing) hands.Clear(); }
+            if(self == null) { if(Client.IsGPosing == gposeSession.WasGposing) hands.Clear(); }
             else if(HandsAfterKissFor(self.Address, hands)) handsAfterKiss.Add((self.Address, hands, true));
             else if(HandsWaitForPhone(self.Address, hands, true, false)) { }   // (a body a phone turns: after it - PhoneHands.cs)
             else using(Time("hands: yours")) handPoser.ApplyHandSet(self.Address, hands, true, followed, true);
@@ -1390,7 +1390,7 @@ public sealed partial class Plugin {
                 using(Time("hands: pairs'")) handPoser.ApplyHandSet(remote.Owner, remote.Hands, false, followed, true, cheap: detail == 1);
             }
         // (GPose: the other actors' grabs, kept)
-        using(Time("hands: gpose")) ApplyGposeHands(followed);
+        using(Time("hands: gpose")) gposeHandPoser.ApplyGposeHands(followed);
         // hands being held: their arms come to meet the hand holding them
         using(Time("hands: partners find")) holds.UpdatePartners(holds.ActingNow, remotes);
         foreach(var (who, set) in holds.Partners)

@@ -161,7 +161,7 @@ public sealed partial class Plugin {
     }
 
     private string FreeElbowState() {
-        var (left, right) = wasGposing ? preGposeSwing : (freeSwing[0], freeSwing[1]);   // (GPose is yours alone)
+        var (left, right) = gposeSession.WasGposing ? preGposeSwing : (freeSwing[0], freeSwing[1]);   // (GPose is yours alone)
         if(left == 0 && right == 0) return string.Empty;
         var text = new StringBuilder();
         SwingState(text, "few", left, right);

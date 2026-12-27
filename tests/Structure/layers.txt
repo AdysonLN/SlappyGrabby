@@ -392,6 +392,8 @@
   GrabTits
   GripRow
   GposeActions
+  GposeHandPoser
+  GposeSession
   Grips
   GripState
   GripTables
@@ -741,10 +743,6 @@
   Forward/Perf.cs
   Forward/PropModels.cs
   FreeElbow.cs
-  GPose.cs
-  GposeActions.cs
-  GposeScene.cs
-  GposeStance.cs
   HandDemo.cs
   HandDps.cs
   HandDpsEdit.cs
@@ -835,6 +833,8 @@
   DpsWindow
   FaceCaptureWindow
   FightWindow
+  GposeStyles
+  GposeWindow
   HiddenNamePlates
   HolePresets
   HoleSeeThrough

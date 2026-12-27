@@ -10,14 +10,14 @@ namespace GrabbySlappy;
 // themselves, as they stand; an actor of yours: itself - it's there as it was). Nothing's ended for it: what you have with
 // a pair is left as it is for them, and goes on when you come out. A scene with your own actors comes back out as GPose
 // left it.
-public sealed partial class Plugin {
+internal sealed partial class GposeSession {
     private DpsLinks dpsBeforeGpose = DpsLinks.None;
     private (nint From, nint On, int Which)[] gposeSceneIn = Array.Empty<(nint, nint, int)>();   // (what was going, going in)
     private float gposeSceneFor;                                                               // (s left to find everyone in it there)
     private readonly List<(nint Giver, nint Receiver, int Hole)> gposeSceneLast = new();        // (GPose's list, as it was last there)
     private nint gposeSelfLast;                                                                // (...and who you were in it)
 
-    private void RememberDpsBeforeGpose(DpsLinks links) => dpsBeforeGpose = links;
+    internal void RememberDpsBeforeGpose(DpsLinks links) => dpsBeforeGpose = links;
 
     private void GposeSceneEnter() {
         var real = Objects.LocalPlayer?.Address ?? 0;

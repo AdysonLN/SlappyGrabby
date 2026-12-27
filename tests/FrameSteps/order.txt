@@ -185,7 +185,7 @@ UiOn | hold pose | holdPoses.Tick
 UiOn | hold hands window | HoldHandsWindowTick
 UiOn | parked hands | ParkedHandsTick
 UiOn | slap back | SlapBackTick
-UiOn | gpose | GposeTick
+UiOn | gpose | gposeSession.GposeTick
 UiOn | late hands | LateHandsTick
 UiOn | walk with pair | UpdateWalkWithPair | walker.Stop
 UiOn | first person camera | walker.TurnFirstPersonCamera

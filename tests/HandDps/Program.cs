@@ -183,7 +183,7 @@ internal static class Program {
         try {
             object?[] One(int which) => [me.Address, other.Address, which];
             h.Put("dpsPose|posedDps.dpsPose", One(2), One(3), One(4), One(0));
-            h.Put("dpsPoseKinds", One(2), 2, One(3), 2, One(4), 1);
+            h.Put("dpsPoseKinds|posedDps.dpsPoseKinds", One(2), 2, One(3), 2, One(4), 1);
             object Now() { h.Call("UpdateDps|dpsFrame.UpdateDps"); return Headless.Field(h.Get("scene")!.GetType(), "Dps")!.GetValue(h.Get("scene"))!; }
             object? Asked(object of, string what, params object[] args) => of.GetType().GetMethod(what, Headless.Any, args.Select(a => a.GetType()).ToArray())!.Invoke(of, args);
             var now = Now();
@@ -192,7 +192,7 @@ internal static class Program {
             Check("...a mouth and a hand on the butthole", Which("Anal") == "2 3", Which("Anal"));
             Check("...a hand that fingers", Which("Finger") == "4", Which("Finger"));
             Check("...the next frame, nothing changed: the same", ReferenceEquals(Now(), now));
-            h.Put("dpsPoseKinds");
+            h.Put("dpsPoseKinds|posedDps.dpsPoseKinds");
             now = Now();
             Check("...nothing said of them any more: strokes, and a mouth on what's in front", Which("Anal") == "" && Which("Finger") == "" && (int)now.GetType().GetProperty("Count", Headless.Any)!.GetValue(now)! == 4);
             h.Get("scene")!.GetType().GetMethod("Over", Headless.Any)!.Invoke(h.Get("scene"), null);

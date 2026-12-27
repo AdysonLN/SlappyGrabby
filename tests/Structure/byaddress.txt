@@ -22,7 +22,7 @@ filled anew each frame, or each time it's worked out:
   Unseen.offScreenNow
   Plugin.deltaAlive
   Plugin.freeSwung
-  Plugin.gposeOthersTaken
+  GposeSession.gposeOthersTaken
   Plugin.handsPosedNow
   Plugin.jointLimitActors
   Kissing.kissSeen
@@ -106,7 +106,7 @@ handed on by the one who had it, who's gone by then: out of GPose, or a copy tha
   StandingBody.leanBodies
   Oral.oralLegs
   Oral.oralRuns
-  Plugin.gposeStanceMoved
+  GposeSession.gposeStanceMoved
   Crouching.gposeLevels
   Plugin.leans
   LeashRopes.ropes

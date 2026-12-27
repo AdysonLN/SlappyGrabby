@@ -366,7 +366,7 @@ public sealed partial class Plugin {
     /// <summary>...a Lalafell only, passed out or not: how an arm's placed doesn't change because somebody passes out, nor what they've put over their name.</summary>
     internal static bool LalaOnly(nint actor) => SelfLalafell || DrawnLalafell(actor) || ActingLalafell;
     /// <summary>...or the one whose hands the mouse has instead of yours (Actor Hands; GPose: your target there).</summary>
-    private static bool ActingLalafell => (Acting.Current?.Actor != null || GposePuppetOn) && SelfActor() is { } acting && DrawnLalafell(acting.Address);
+    private static bool ActingLalafell => (Acting.Current?.Actor != null || GposeSession.GposePuppetOn) && SelfActor() is { } acting && DrawnLalafell(acting.Address);
     internal static bool LalaOff(ZoneKind kind) => kind is ZoneKind.Butt or ZoneKind.Breasts or ZoneKind.Thighs or ZoneKind.Penis or ZoneKind.Balls;
 
     internal static unsafe bool Allowed(IGameObject obj) {

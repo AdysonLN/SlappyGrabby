@@ -1386,7 +1386,7 @@ public sealed partial class Plugin {
                     var giving = fingers ? on == me.Address : from == me.Address;
                     var other = giving ? (fingers ? from : on) : (fingers ? on : from);
                     // (a posed hand: whose hand it is first - the one doing it)
-                    var who = posed ? (from == on ? $"{plugin.dpsActors.ShownNameOf(from)}, on themselves" : DpsLink.Hand(which) || plugin.DpsPoseRim(from, on, which) ? $"{plugin.dpsActors.ShownNameOf(on)}  →  {plugin.dpsActors.ShownNameOf(from)}" : $"{plugin.dpsActors.ShownNameOf(from)}  →  {plugin.dpsActors.ShownNameOf(on)}")
+                    var who = posed ? (from == on ? $"{plugin.dpsActors.ShownNameOf(from)}, on themselves" : DpsLink.Hand(which) || plugin.posedDps.DpsPoseRim(from, on, which) ? $"{plugin.dpsActors.ShownNameOf(on)}  →  {plugin.dpsActors.ShownNameOf(from)}" : $"{plugin.dpsActors.ShownNameOf(from)}  →  {plugin.dpsActors.ShownNameOf(on)}")
                         : from == on ? "You, on yourself" : giving ? $"You  →  {plugin.dpsActors.ShownNameOf(other)}" : $"{plugin.dpsActors.ShownNameOf(other)}  →  You";
                     Action<int>? sw = plugin.dps.CanSwitchDps(from, on, which) ? hole => plugin.dpsCommands.SwitchDps(from, on, which, hole) : null;
                     var (f, o, w) = (from, on, which);
@@ -1450,7 +1450,7 @@ public sealed partial class Plugin {
                     };
                     rows.Add(($"{plugin.dpsActors.ShownNameOf(c)}  →  {plugin.dpsActors.ShownNameOf(d)}", Teal, -1, null, null, null, () => plugin.carrying.SceneCarryRemove(c, d), null, "Carry"));
                 }
-                foreach(var (giver, receiver, hold) in plugin.GposeHandHolds()) {
+                foreach(var (giver, receiver, hold) in plugin.holds.GposeHandHolds()) {
                     var (g, r, h) = (giver, receiver, hold);
                     rowPicks[rows.Count] = (HoldPoses.SceneHoldNames, plugin.holdPoses.SceneHoldPick(g, r), to => plugin.holdPoses.SceneHoldPickSet(g, r, to));
                     rows.Add(($"{plugin.dpsActors.ShownNameOf(g)}  →  {plugin.dpsActors.ShownNameOf(r)}", Teal, -1, null, null, null, () => h.LetGo(HandRelease.GPose), null, "Hand hold"));

@@ -57,7 +57,7 @@ public sealed partial class Plugin {
             drips.ForgetFills();
         }
         actorSettings.Update(posing);
-        if(posing) GposePairsFind();
+        if(posing) gposeSession.GposePairsFind();
         else if(actorSettings.WasPosing || actorSettings.HasSnapshot) actorSettings.Leave(Save);
     }
 
@@ -331,7 +331,7 @@ public sealed partial class Plugin {
                 new("hold hands window", HoldHandsWindowTick),
                 new("parked hands", ParkedHandsTick),
                 new("slap back", SlapBackTick),
-                new("gpose", GposeTick),
+                new("gpose", gposeSession.GposeTick),
                 new("late hands", LateHandsTick),
                 // (it failed: nothing of a moment ago goes on steering you / holding your keys)
                 new("walk with pair", UpdateWalkWithPair, walker.Stop),
@@ -622,7 +622,7 @@ public sealed partial class Plugin {
     private void CrouchBeforeHands() {
         crouching.Begin();
         stances.BeginStances();   // (whose legs are posed this frame: listed again as they are - KissLegs.cs)
-        StanceMovesRun();   // (into GPose / out: the legs as they were, onto the actors - GposeStance.cs)
+        gposeSession.StanceMovesRun();   // (into GPose / out: the legs as they were, onto the actors - GposeStance.cs)
         static bool Stroking(Holds.Slots? set) { if(set != null) foreach(var h in set) if(h is { Stroking: true, Releasing: false }) return true; return false; }
         var you = SelfActor()?.Address ?? 0;
         if(you != 0 && Stroking(hands)) crouching.First(you, crouching.Yours);

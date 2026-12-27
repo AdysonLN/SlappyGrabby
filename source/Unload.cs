@@ -145,7 +145,7 @@ public sealed partial class Plugin {
         new("gpose hands", holds.ClearOthers, LoggedOut),
         // (the listener stays on - it's never started again on login; what it learned about this character goes)
         new("animation files", actorAnimations.Forget, LoggedOut),
-        new("scene", () => { scene.Over(); RememberDpsBeforeGpose(DpsLinks.None); }, TurnedOff, LoggedOut),   // (nor taken into GPose, if it's only turned on again in there)
+        new("scene", () => { scene.Over(); gposeSession.RememberDpsBeforeGpose(DpsLinks.None); }, TurnedOff, LoggedOut),   // (nor taken into GPose, if it's only turned on again in there)
         new("kneels", () => stances.KissStancesLetGo(why), TurnedOff, LoggedOut),
         new("DPS watch", lineUps.ForgetWatch, TurnedOff, LoggedOut),
         // (nothing looks after them while it's off: the game may take them, and what's then in their slots isn't ours)
@@ -163,7 +163,7 @@ public sealed partial class Plugin {
         // (by address: after logging in again that could be somebody else. What's made with ByAddress goes with "who was there")
         new("others' climaxes", climaxes.OtherClimaxesForget, LoggedOut),
         new("gpose settings", () => actorSettings.Edit(0), LoggedOut),   // (nobody's there with settings of their own. Yours from before GPose are kept: put back as it ends)
-        new("gpose legs", GposeStanceForget, LoggedOut),
+        new("gpose legs", gposeSession.GposeStanceForget, LoggedOut),
         new("windows", () => windows.RemoveAllWindows(), Unloaded),
         new("dev windows", () => devWindows.RemoveAllWindows(), Unloaded),
 

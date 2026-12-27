@@ -45,7 +45,7 @@ public sealed partial class Plugin {
                 case Verb.Cum: CumNowCommand(); return;
                 case Verb.Floor: floorDebug.Toggle(); return;
                 case Verb.Body: bodyView.Toggle(); return;
-                case Verb.TestGpose: GposeSettingsDebug(); return;
+                case Verb.TestGpose: gposeWindow.GposeSettingsDebug(actorSettings); return;
                 case Verb.Gape: TestGapeCommand(arg); return;
                 case Verb.Belly: BellyCommand(); return;
                 case Verb.PushOut: PushOutCommand(); return;
@@ -234,7 +234,7 @@ public sealed partial class Plugin {
 
     private void GposeCommand() {
         dpsWindow.IsOpen = true;
-        OpenGposeDrawer();
+        gposeWindow.OpenGposeDrawer();
     }
 
     private void UnleashCommand() {
