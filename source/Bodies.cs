@@ -26,7 +26,7 @@ internal sealed partial class Holds {
 
 // The characters being touched: their springs, and writing them onto the bones every frame.
 internal sealed class Springs(Settings config, Holds holds, PlacedHands placedHands, LooseChains looseChains,
-    Func<Press?> pressed, Func<nint, int, HandHold?> anyHandOn) {
+    Func<nint, int, bool> mousePulls, Func<nint, int, HandHold?> anyHandOn) {
     // the bounce slider's 100% is 1.5x the parts' own spring speeds (it used to be the 150% setting)
     private const float BounceScale = 1.5f;
     private readonly HashSet<string> missingBones = new();
@@ -44,9 +44,6 @@ internal sealed class Springs(Settings config, Holds holds, PlacedHands placedHa
             return def.Bone.EndsWith("_l", StringComparison.Ordinal) ? ZoneDef.SoftThighs[0] : ZoneDef.SoftThighs[1];
         return def;
     }
-
-    private bool MousePulls(nint actor, int zone) => pressed() is { Grabbing: true } p &&
-        (p.Target.Actor == actor && p.Target.Zone == zone || p.Pair is { } other && other.Actor == actor && other.Zone == zone);
 
     internal static void LetGo() {
         foreach(var body in bodies.Values) foreach(var spring in body.Springs) spring?.LetGo();
@@ -66,7 +63,7 @@ internal sealed class Springs(Settings config, Holds holds, PlacedHands placedHa
             for(var z = 0; z < body.Springs.Length; z++) {
                 if(body.Springs[z] is not { } spring) continue;
                 any = true;
-                if(spring.Held && !MousePulls(actor, z) && !holds.Pulls(actor, z)) spring.LetGo();
+                if(spring.Held && !mousePulls(actor, z) && !holds.Pulls(actor, z)) spring.LetGo();
             }
             if(!alive.Contains(actor) || (!any && !FollowedLast.Contains(actor))) { (gone ??= new()).Add(actor); continue; }
             if(!any) continue;   // (kept: Customize+ is measured on it - nothing to move)

@@ -39,7 +39,7 @@ So `Plugin` is still one `partial class` over 196 files with 1729 fields: 33 fil
 - No reported crash was reproduced. The crash fixes close paths found by reading.
 - The arm was measured again on `c4f2c2b`: the same as before the refactor, within the scatter. Only hands on a few neutral spots; no grips or other placed arms.
 - Whether the plugin is faster in the game isn't shown. Against the builds before the refactor the comparisons, after stage 1 and on `c4f2c2b`, are mixed. From `c4f2c2b` to `36fe582` a held hand costs the same.
-- The 67 offline suites pass, some of them last run just before the last change (`a1956bb9`). The Debug build has 17 warnings (14 before 0.1.1933). What that is worth, and what no suite holds: [testing.md](testing.md).
+- The 68 offline suites pass, some of them last run just before the last change (`a1956bb9`). The Debug build has 17 warnings (14 before 0.1.1933). What that is worth, and what no suite holds: [testing.md](testing.md).
 
 ## Twelve things to know before you touch the code
 

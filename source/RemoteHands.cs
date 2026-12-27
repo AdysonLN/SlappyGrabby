@@ -543,7 +543,7 @@ public sealed partial class Plugin {
         new("own spot", SelfSpotState),
         new("phone", PhoneState),
         new("sign", signs.SignState),
-        new("elbows", FreeElbowState),
+        new("elbows", () => grabbing.FreeElbowState(wasGposing)),
         new("face", () => heldFaces.State(phoneUp)),
         new("crouch", crouching.State),
         new("dangle", () => DangleState(config)),
@@ -754,7 +754,7 @@ public sealed partial class Plugin {
         new("ways of holding hands", HoldPoses.Receive),
         new("phone", ReceivePhone),
         new("sign", Signs.ReceiveSign),
-        new("elbows", ReceiveFreeElbow),
+        new("elbows", Grabbing.ReceiveFreeElbow),
         new("face", heldFaces.Receive),
         new("crouch", static (r, d) => r.Crouching.Crouch = Crouching.Read(d)),
         new("dangle", ReceiveDangle),
@@ -1061,7 +1061,7 @@ public sealed partial class Plugin {
                 // (the one before is just about to land here - theirs has: that first. Far from it yet: it lands now)
                 if(newSlap && hold is { Slap: true, Strike.SlapHit: false } landing) {
                     if((landing.Strike.Swing?.Kind.Takes ?? SlapNormal.Takes) - landing.Strike.SlapT < .16f) continue;
-                    SlapLandsNow(landing);
+                    SlapImpacts.SlapLandsNow(landing);
                 }
                 if(hold is { Releasing: true } && !newSlap) continue;
                 nint target = 0;
@@ -1109,7 +1109,7 @@ public sealed partial class Plugin {
                         SlapAfter(hold, remote.Hands[side]);
                         var slapping = hold;
                         var by = remote;
-                        hold.Strike.SlapImpact = () => RemoteSlapHit(by, slapping);
+                        hold.Strike.SlapImpact = () => slapImpacts.RemoteSlapHit(by, slapping);
                     }
                     if(w.Finger) {
                         hold.Finger = true;
@@ -1161,14 +1161,14 @@ public sealed partial class Plugin {
                 // the clicked spot: the nearest skin point of that part here (their skin and ours are the same models)
                 if(w.Clicked != hold.Spot.ClickedRest) { hold.Spot.ClickedRest = w.Clicked; hold.Spot.ClickedCloud = null; hold.Spot.ClickedVertex = -1; hold.Spot.ClickedHit = default; }
                 // (slid onto a breast or the butt, and one of them is a Lalafell now, or you: looked up again, on plain skin)
-                if(SlidOnto(hold) != ZoneKind.Skin && (LalaGuard(target) || DrawnLalafell(owner))) {
+                if(GrabMesh.SlidOnto(hold) != ZoneKind.Skin && (LalaGuard(target) || DrawnLalafell(owner))) {
                     hold.Spot.ClickedCloud = null;
                     hold.Spot.ClickedVertex = -1;
                     hold.Spot.ClickedHit = default;
                 }
                 if(hold.Spot.ClickedRest is { } rest && hold.Spot.ClickedCloud == null && Skin(target) is { } cloud) {
                     var kind = ZoneDef.All[hold.Zone].Kind;
-                    var sideOfPart = SideOf(hold.Zone);
+                    var sideOfPart = GrabMath.SideOf(hold.Zone);
                     var best = -1;
                     var bestDistance = float.MaxValue;
                     var lalaSkin = DrawnLalafell(target) || DrawnLalafell(owner);
@@ -1205,7 +1205,7 @@ public sealed partial class Plugin {
                 // (...and their hand has it on their screen: it's let go of there, not here - Hands.cs. Not while you drag it about
                 // with the mouse: it isn't at their spot then)
                 // (and only from where an arm and a tail between you can be: further off than that it's judged here, as any)
-                hold.Wrap.PairHolds = spotHere && w.HasIt && PairNearEnough(remote.Owner, target) && !(press is { Grabbing: true } yours && yours.Target.Actor == target && yours.Target.Zone == w.Zone);
+                hold.Wrap.PairHolds = spotHere && w.HasIt && PairNearEnough(remote.Owner, target) && !(grabbing.PressedPart is { Grabbing: true } yours && yours.Actor == target && yours.Zone == w.Zone);
                 if(hold.Wrap.PairHolds) pairHasPart.Add(partKey);
                 if(!hold.Away && pulls) {
                     springs.Of(BodyFor(target), w.Zone).Hold(w.PullOffset, w.PullTurn, w.PullBulge);
@@ -1295,7 +1295,7 @@ public sealed partial class Plugin {
             if(hold is not { Releasing: false } || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand || !Refused(hold.Actor, hold.Zone)) continue;
             hold.LetGo(HandRelease.Refused);
         }
-        if(press is { } pressed && ZoneDef.All[pressed.Target.Zone].Kind != ZoneKind.Hand && Refused(pressed.Target.Actor, pressed.Target.Zone)) Release(clock.Elapsed.TotalSeconds);
+        if(grabbing.PressedPart is { } pressed && ZoneDef.All[pressed.Zone].Kind != ZoneKind.Hand && Refused(pressed.Actor, pressed.Zone)) grabbing.Release(clock.Elapsed.TotalSeconds);
     }
 
     private double handNoSaidAt = -100;

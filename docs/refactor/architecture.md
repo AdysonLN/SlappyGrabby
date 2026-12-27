@@ -492,7 +492,7 @@ What a liquid is drawn with goes one way since `e207ed9a` to `4621796f` (offline
 | `Unfollow(actor)` | One of ours is let go of (a led copy) |
 | `BoneUpdate()` | Begins a new one. Only `OnRender` calls it, and only while the world is steady |
 
-- **What runs before the step `hands` asks `FollowedLast`.** Nobody has said anything yet by then. Today these are the springs (`StepAndApply`), which drop a body that nobody follows and nothing pulls, and the pose record.
+- **What runs before the step `hands` asks `FollowedLast`.** Nobody has said anything yet by then. Today these are the springs (`Springs.Step`), which drop a body that nobody follows and nothing pulls, and the pose record.
 - `FluidRecordPre` follows the liquids' people at the very end, so the joints' limits and the finger watch don't have them.
 - `RecordPre`, `UpdateDelta` and `CancelAfterUs` are static in `SkinNow.cs`: they work on the body's record, which is there once whoever asks. `DeltaDue` is still in `Plugin` (`Frame.cs`). Planned: stage 4.
 
@@ -830,7 +830,7 @@ Small things that nearly every feature uses. They were static members or fields 
 | `FrameTime` | `clock`, `random`, `lastDt`, `lastDtReal` |
 | `DpsReset` | The reset buttons of the DPS settings |
 
-- **The time is set only by `FrameTime.Next()`**, which `StepAndApply` calls once a bone update. **The screen comes in only by `Unseen.Screen()`**, which `FrameStart` calls once a frame.
+- **The time is set only by `FrameTime.Next()`**, which `Springs.Step` calls once a bone update. **The screen comes in only by `Unseen.Screen()`**, which `FrameStart` calls once a frame.
 - `Unseen` still asks two statics of others: `SelfActor` (`Plugin`) and `renderFrame` (`Skeletons`).
 - **A reset button is handed the settings it is for:** `ResetIcon(config, ...)` for the ones shown, yours or an actor's, `ResetIcon(mainConfig, ...)` for what is only ever yours. `DpsSectionIsDefault` and `DpsSectionReset` take the ones shown, and yours or null (`MineToo`); with null, what is yours alone is left out.
 - Who is left alone because of what they are (`LalaGuard` and its like) is still asked in `Bodies.cs`. Planned: U3.
@@ -1873,7 +1873,7 @@ Step 6.8d. Commits `1126f9df` to `f03ad5b1`. Suites: `Signs`, `SettingsStore`, `
 
 ### 5.85 LeashRopes and LeashArms
 
-Step 6.3l. Commits `cdce4cfe` and `3f548819`. Suites: `Gone`, `StopAll`, `FrameSteps`. Nothing tests the rope's sums; they were compared by reading. Not tried in the game.
+Step 6.3l. Commits `cdce4cfe` and `3f548819`. Suites: `Gone`, `StopAll`, `FrameSteps`, and `Ropes` for the rope's sums, written after the step; at the step they were compared by reading. Not tried in the game.
 
 - `LeashRopes` (`leashRopes`; `Leash.cs`, `PhoneCarry.cs`) lays each leash and balloon string out, lets it hang, keeps it off bodies and the ground and writes its bones. Its steps are `ApplyLeashes` in the bone update and `TieLeashes` after the phones, for a hand the phone has moved.
 - `LeashArms` (`leashArms`; same files) has the arms that go with one: fists, bends towards a pull, cuffs, arms carrying one. **Does a leash have that arm?** `ArmBusy(who, side)`; closer: `Fist(who, side)`, `Cuffed(who)`, `Carrying(who)`.

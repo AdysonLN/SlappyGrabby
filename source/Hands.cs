@@ -589,7 +589,7 @@ public sealed partial class Plugin {
         if(self == null || !TryPlanHands(self, first, second, onlySide, clicked, reachFactor, preview: false, out var plan)) return false;
         var (pick, sides, looseAt) = plan;
         for(var i = 0; i < pick.Count; i++) {
-            SlapLandsNow(hands[sides[i]]);
+            SlapImpacts.SlapLandsNow(hands[sides[i]]);
             // hand lock: the hand moves on - the part it held (if another) springs back
             // (holding someone's hand: not let go - put aside while this hand's busy, and taken again after: ParkedHandsTick)
             if(hands[sides[i]] is { Releasing: false, Leash: false } holdingHand && ZoneDef.All[holdingHand.Zone].Kind == ZoneKind.Hand &&
@@ -600,7 +600,7 @@ public sealed partial class Plugin {
             else if(hands[sides[i]] is { } before && (before.Actor != pick[i].Actor || before.Zone != pick[i].Zone)) before.LetPartGo();
             hands.Take(sides[i], NewPlannedHold(pick[i], sides[i], looseAt[i], clicked, i != 0, hands[sides[i]]?.Weight ?? 0, preview: false, clickedHit: clickedHit));
         }
-        if(pick.Count == 1) lastPreviewHand = sides[0];
+        if(pick.Count == 1) handPreview.RememberHand(sides[0]);
         return true;
     }
 
@@ -634,14 +634,14 @@ public sealed partial class Plugin {
     private bool TryPlanHands(IGameObject self, Target first, Target? second, int? onlySide, int clicked, float reachFactor,
         bool preview, out (List<Target> Targets, int[] Sides, float[] LooseAt) plan, bool anyReach = false, Stance? stance = null) {
         plan = default;
-        var pick = preview ? previewTargets : new List<Target>(2);
-        if(preview) pick.Clear();
+        var scratch = preview ? previewPlan.Start(second != null) : default;
+        var pick = scratch.Targets ?? new List<Target>(2);
         pick.Add(first);
         if(second is { } s) pick.Add(s);
         foreach(var t in pick) if(!HandsGrab(ZoneDef.All[t.Zone])) return false;
         // which hand: on yourself the same side (left hand on your left breast); on someone else the other way round
         // (your right hand on their left); the belly / penis: the hand on that side of you
-        var sides = preview ? previewSides[pick.Count - 1] : new int[pick.Count];
+        var sides = scratch.Sides ?? new int[pick.Count];
         var fixedPreview = preview && pick.Count == 1 && onlySide.HasValue;
         if(!fixedPreview)
             for(var i = 0; i < pick.Count; i++) sides[i] = HandFor(self.Address, pick[i], stance);
@@ -693,11 +693,10 @@ public sealed partial class Plugin {
         // Skip duplicate reach checks and IK only after applying all side overrides.
         if(preview && pick.Count == 1) {
             var bit = 1 << sides[0];
-            if((previewTriedSides & bit) != 0) return false;
-            previewTriedSides |= bit;
+            if(!previewPlan.TrySide(bit)) return false;
         }
         // an ear / the tail / a lock of hair: the hand takes the bit of it nearest its shoulder (your own tail: near the base)
-        var looseAt = preview ? previewLooseAt[pick.Count - 1] : new float[pick.Count];
+        var looseAt = scratch.LooseAt ?? new float[pick.Count];
         for(var i = 0; i < pick.Count; i++) {
             looseAt[i] = float.NaN;
             var zoneDef = ZoneDef.All[pick[i].Zone];
@@ -867,7 +866,7 @@ public sealed partial class Plugin {
         hold.Grip.GripT = Math.Clamp(hold.Grip.StartT + along / MathF.Max(hold.Grip.ShaftLength, 0.02f), HandPoser.GripMin, HandPoser.GripMax);
         // across it: the shaft bends like a normal grab (its own spring) - the hand just rides it
         var spring = springs.Of(BodyFor(t.Actor), t.Zone);
-        var (offset, turn) = GrabRules.GrabTargets(spring.Zone, ToModel(move - dir * along, t), t.Outward, t.SpinAxis, t.Size, Strength * config.PullLimit);
+        var (offset, turn) = GrabRules.GrabTargets(spring.Zone, GrabMath.ToModel(move - dir * along, t), t.Outward, t.SpinAxis, t.Size, GrabMath.Strength(config) * config.PullLimit);
         spring.BendFrom(t.Outward, t.BodyUp);
         GrabRules.ClampBend(ref turn, t.Outward, t.BodyUp);
         spring.Hold(offset, turn);
@@ -933,7 +932,7 @@ public sealed partial class Plugin {
     private void UnlockGrabs() {
         handLock = false;
         holds.UnlockGrabs(hands);
-        if(press is { Hands: true }) press = null;
+        grabbing.ForgetHandPress();
         LeansLetGo();
     }
 
@@ -942,7 +941,7 @@ public sealed partial class Plugin {
         LeansLetGo();
         foreach(var hold in hands) if(hold is { Test: false }) hold.LetPartGo();
         ReleaseHands(locked: true);
-        if(press is { Hands: true }) press = null;
+        grabbing.ForgetHandPress();
     }
 
     internal static string KeyLabel(VirtualKey key) {
@@ -999,11 +998,11 @@ public sealed partial class Plugin {
         if(self == null || !HandsGrab(ZoneDef.All[zone]) || !TargetFor(self.Address, zone, out var t)) return;
         var side = hand switch { 1 => 0, 2 => 1, _ => HandFor(self.Address, t) };
         // a left cheek / breast: always the left hand, a right one the right hand (the choice only counts for the penis)
-        var sideOfPart = SideOf(zone);
+        var sideOfPart = GrabMath.SideOf(zone);
         if(sideOfPart >= 0) side = sideOfPart;
         hands.Take(side, HandHold.ForTest(side, self.Address, zone, t, hands[side]?.Weight ?? 0));
         StartGrip(hands[side]!, t.Centre);
-        springs.Of(BodyFor(t.Actor), zone).Grab(Strength, config.GrabSqueeze);
+        springs.Of(BodyFor(t.Actor), zone).Grab(GrabMath.Strength(config), config.GrabSqueeze);
     }
 
     /// <summary>The main window's x on a hand: that hand lets go - a hand DPS it's in over (else it'd take hold again), the
@@ -1035,7 +1034,7 @@ public sealed partial class Plugin {
             }
         foreach(var hold in hands) {
             // (slid onto a breast or the butt, and one of you is a Lalafell now: let go)
-            if(hold is { Releasing: false } && SlidOnto(hold) != ZoneKind.Skin && ObjectAlive(hold.Actor) && LalaGuard(hold.Actor)) hold.LetGo(HandRelease.Guard);
+            if(hold is { Releasing: false } && GrabMesh.SlidOnto(hold) != ZoneKind.Skin && ObjectAlive(hold.Actor) && LalaGuard(hold.Actor)) hold.LetGo(HandRelease.Guard);
             RefreshHold(hold);
         }
         RefreshGposeHands();
@@ -1044,7 +1043,7 @@ public sealed partial class Plugin {
     private void RefreshHold(HandHold? hold) {
         {
             if(hold == null || hold.Releasing) return;
-            // (an ear / the tail / a lock of hair: its bones are ours while a hand has it - BendLooseChain holds it still and
+            // (an ear / the tail / a lock of hair: its bones are ours while a hand has it - LooseChains.Bend holds it still and
             // pulls it to the hand. Only a mouse press made that before: a hand on it from anything else - /slappy tail, a
             // pair's - left it playing its own sway, and the hand chased it)
             if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair && ObjectAlive(hold.Actor)) springs.Of(BodyFor(hold.Actor), hold.Zone);
@@ -1230,7 +1229,7 @@ public sealed partial class Plugin {
         scratch.Clear();
         // (a hand on the skin itself, or on a hand: found on the mesh - never a circle)
         if((uint)zone >= (uint)ZoneDef.All.Length || ZoneDef.All[zone].Kind is ZoneKind.Skin or ZoneKind.Hand) return false;
-        AddTargets(actor, camera, scratch, heldZone: zone);   // (only the part held: not every part's circle for the one)
+        grabCircles.AddTargets(actor, camera, scratch, heldZone: zone);   // (only the part held: not every part's circle for the one)
         foreach(var t in scratch) if(t.Zone == zone) { target = t; return true; }
         return false;
     }
@@ -1387,7 +1386,7 @@ public sealed partial class Plugin {
                 using(Time("hands: held ones' arms")) handPoser.ApplyHandSet(who, set, false, followed, cheap: detail == 1);
             }
         // (an elbow swung by hand with nothing held: recorded too - or what changes the arm after us is taken for a new pose, and swung again)
-        foreach(var ((who, _), free) in freeArms) if(free.Frame == renderFrame && free.Shown != 0 && !followed.Contains(who)) followed.Add(who);
+        freeArms.FollowFreeElbows(followed);
         // (the rebuilt arm: Customize+'s changes to you known all the time - there from a hold's first frame)
         if(!Client.IsGPosing && Objects.LocalPlayer is { } you && !followed.Contains(you.Address)) followed.Add(you.Address);
         // the bones as we leave them (the hands' owners, and whoever is held): compared with how they're drawn, for Customize+ & co

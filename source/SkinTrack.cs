@@ -239,13 +239,12 @@ public sealed partial class Plugin {
         var also = kind == ZoneKind.Butt ? ZoneKind.Thighs : kind;
         var touch = kind == ZoneKind.Skin;   // resting anywhere: any touchable skin, near the spot
         // (a rebuilt arm's hand, yours or a pair's, slid onto a breast or the butt: that's skin like the rest)
-        var glides = touch && hold.Arm.Told != null && hold.Spot.ClickedCloud == cloud && SlidOnto(hold) != ZoneKind.Skin && !LalaGuard(hold.Actor);
+        var glides = touch && hold.Arm.Told != null && hold.Spot.ClickedCloud == cloud && GrabMesh.SlidOnto(hold) != ZoneKind.Skin && !LalaGuard(hold.Actor);
         var points = landingPoints;
         points.Clear();
         var part = Time("landing: skin now");
         var middle = Vector3.Zero;
-        var pairedPreview = hold.Ghost.PreviewStep > 0 && !touch &&
-            previewAttempt[0] != null && previewAttempt[1] != null;
+        var pairedPreview = hold.Ghost.PreviewStep > 0 && !touch && previewPlan.Paired;
         if(pairedPreview && previewLandingCloud == cloud && previewLandingKind == kind) {
             points.AddRange(previewLandingPoints);
             middle = previewLandingSum;
