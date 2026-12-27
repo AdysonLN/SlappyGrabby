@@ -242,12 +242,16 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         Say($"[Slappy & Grabby] {one.Name}: {CarryData.Names[one.Kind]}.");
     }
 
+    /// <summary>One you can pick, with them. (Upside down is 18+: a pair's is shown all the same)</summary>
+    private bool CarryOffered(int kind, nint self, nint target) =>
+        CarryKindOk(kind, self, target) && (kind != CarryData.UpsideDown || AdultOptions.AdultShown(config));
+
     private void CarryNext(CarryOne one) {
         var place = Array.IndexOf(CarryData.Order, one.Kind);
         var me = Objects.LocalPlayer?.Address ?? 0;
         for(var step = 1; step <= CarryData.Order.Length; step++) {
             one.Kind = CarryData.Order[(place + step) % CarryData.Order.Length];
-            if(CarryKindOk(one.Kind, me, one.Target)) break;
+            if(CarryOffered(one.Kind, me, one.Target)) break;
         }
         Say($"[Slappy & Grabby] {one.Name}: {CarryData.Names[one.Kind]}.");
     }
@@ -323,7 +327,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
                     if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup($"##carrykinds{slot}");
                     if(PluginTip.BeginPopup($"##carrykinds{slot}")) {
                         foreach(var kind in CarryData.Order)
-                            if(CarryKindOk(kind, Objects.LocalPlayer?.Address ?? 0, one.Target) && ImGui.Selectable($"{CarryData.Names[kind]}##carrykind{slot}_{kind}", kind == one.Kind)) carrying.CarrySetKind(one, kind);
+                            if(carrying.CarryOffered(kind, Objects.LocalPlayer?.Address ?? 0, one.Target) && ImGui.Selectable($"{CarryData.Names[kind]}##carrykind{slot}_{kind}", kind == one.Kind)) carrying.CarrySetKind(one, kind);
                         PluginTip.EndPopup();
                     }
                     ImGui.SameLine(0, 3 * scale);

@@ -534,7 +534,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             (who, yours) => { if(!yours && EditingAnActor) actorStyles!.RebuildStyle(actorSettings, who); else Save(); });
         var (lists, droolSpots) = (new PickList(), drool.ForPhone());
         wornFace = new WornFace(mainConfig, Save, droolSpots.Drop);
-        signSelection = new SignSelection(devKey.IsDev);
+        signSelection = new SignSelection(mainConfig, devKey.IsDev);
         signEdits = new SignEdits(mainConfig, holds, phoneCrowd, mouseOwner, pairs.For, Save);
         phoneFaces = new PhoneFaces(mainConfig, wornFace, heldFaces, signSelection, signEdits, Save);
         crowdList = new CrowdList(mainConfig, phoneCrowd, wornFace, lists, droolSpots, signSelection, signEdits, Save);

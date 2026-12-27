@@ -13,6 +13,13 @@ internal sealed class HonorificPage(HonorificTitle title) {
     internal static bool ShowsGradient(Settings c) => c.HonorificGlowKind == GlowGradient;
     internal static bool ShowsTwoColours(Settings c) => ShowsGradient(c) && c.HonorificGradient < 0;
 
+    /// <summary>One the page lists. (An 18+ one that's on: with 18+ options out of sight too, so that it can be turned off)</summary>
+    internal static bool StatListed(Settings c, string key) {
+        if(AdultOptions.AdultShown(c) || c.HonorificStats.GetValueOrDefault(key)?.On == true) return true;
+        foreach(ref readonly var stat in TitleStats) if(stat.Key == key) return !stat.Adult;
+        return true;
+    }
+
     /// <summary>The stats, each with its switch - and, on, its own message - under the title as it's now.</summary>
     internal bool Draw(Settings c, ref bool showAdultStats,
         Vector4 sfw, Vector4 nsfw, Span<(int Value, string? Text)> numbers) {
@@ -20,8 +27,9 @@ internal sealed class HonorificPage(HonorificTitle title) {
         var width = ImGui.GetContentRegionAvail().X;
         var half = (width - ImGui.GetStyle().ItemSpacing.X) / 2;
         TitlePreview(c, width);
-        var adult = showAdultStats && !SelfLalafell;
-        if(!SelfLalafell) {
+        var both = AdultOptions.AdultShown(c);
+        var adult = both && showAdultStats && !SelfLalafell;
+        if(both && !SelfLalafell) {
             if(ToolButton("SFW", FontAwesomeIcon.HandHoldingHeart, half, sfw, active: !adult)) showAdultStats = false;
             ImGui.SameLine();
             if(ToolButton("NSFW", FontAwesomeIcon.Fire, half, nsfw, active: adult)) showAdultStats = true;
@@ -33,7 +41,7 @@ internal sealed class HonorificPage(HonorificTitle title) {
             ImGui.PopTextWrapPos();
         }
         for(var i = 0; i < TitleStats.Length; i++)
-            if(TitleStats[i].Adult == adult) changed |= TitleRow(c, i, width, ref numbers[i]);
+            if(TitleStats[i].Adult == adult || !both && !SelfLalafell && StatListed(c, TitleStats[i].Key)) changed |= TitleRow(c, i, width, ref numbers[i]);
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width);
         ImGui.TextColored(ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled], "{count} is the stat's number.");
         ImGui.PopTextWrapPos();

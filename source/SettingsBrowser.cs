@@ -29,10 +29,14 @@ internal sealed partial class OptionsWindow {
 
     public override void OnClose() => FlushChanges();
 
+    // (18+ options out of sight: neither listed nor found, and nothing of them put back)
+    private bool Listed(Page page) => !NsfwPage(page) || AdultOptions.AdultShown(mainConfig);
+    private bool Listed(Option option) => !option.Nsfw || AdultOptions.AdultShown(mainConfig);
+
     private Page Current {
         get {
             var id = mainConfig.SettingsPage;
-            foreach(var p in Pages) if(p.Label == id) return p.Page;
+            foreach(var p in Pages) if(p.Label == id && Listed(p.Page)) return p.Page;
             return Page.General;
         }
     }
@@ -141,6 +145,7 @@ internal sealed partial class OptionsWindow {
         var current = Current;
         var last = "";
         foreach(var p in Pages) {
+            if(!Listed(p.Page)) continue;
             if(last != p.Chapter) {
                 last = p.Chapter;
                 ImGui.Spacing();
@@ -259,7 +264,7 @@ internal sealed partial class OptionsWindow {
                 _ => "Restore the defaults for this section? Saved presets, pairs and statistics are kept."
             });
             if(ConfirmReset("Reset section",out var cancel)) {
-                foreach(var option in Catalog) if(option.Page == page) Reset(option,c);
+                ResetPage(page,c);
                 resetPage = null;
                 changed = true;
             }
@@ -267,15 +272,7 @@ internal sealed partial class OptionsWindow {
         }
         if(page == Page.Grab && !results) ghosts.PictureOffNotice();
         if(page == Page.Consent && !results) ImGui.TextWrapped("Defaults for players without individual permissions. Deny declines requests silently.");
-        visible.Clear();
-        var count = searching ? matches.Count : Catalog.Length;
-        for(var k = 0; k < count; k++) {
-            var o = searching ? matches[k] : Catalog[k];
-            if(!searching && !modified && (page == Page.Favorites ? !c.FavoriteSettings.Contains(o.Id) : page != o.Page)) continue;
-            if(!results && o.Shown?.Invoke(c) == false) continue;
-            if(modified && !IsModified(o,c)) continue;
-            visible.Add(o);
-        }
+        FindVisible(page,c);
         if(visible.Count == 0) ImGui.TextDisabled(page == Page.Favorites && !searching && !modified ?
             "Use the star beside a setting to pin it here." : "No matching settings.");
         var alpha = Math.Clamp((float)((ImGui.GetTime() - fadeStart) / 0.14),0,1);
@@ -298,6 +295,25 @@ internal sealed partial class OptionsWindow {
         return changed;
     }
 
+    /// <summary>What's listed: the page's own - or, of all of them, what's found, changed or your favorite.</summary>
+    private void FindVisible(Page page, Settings c) {
+        var searching = search.Length != 0;
+        visible.Clear();
+        var count = searching ? matches.Count : Catalog.Length;
+        for(var k = 0; k < count; k++) {
+            var o = searching ? matches[k] : Catalog[k];
+            if(!Listed(o)) continue;
+            if(!searching && !modified && (page == Page.Favorites ? !c.FavoriteSettings.Contains(o.Id) : page != o.Page)) continue;
+            if(!searching && !modified && page != Page.Favorites && o.Shown?.Invoke(c) == false) continue;
+            if(modified && !IsModified(o,c)) continue;
+            visible.Add(o);
+        }
+    }
+
+    private void ResetPage(Page page, Settings c) {
+        foreach(var option in Catalog) if(option.Page == page && Listed(option)) Reset(option,c);
+    }
+
     private static readonly string[] ToyFields = {
         "ToysOn","ToysMax","ToysPlapsTaken","ToysPlapsGiven","ToysPlapsStrength","ToysDepthTaken","ToysDepthGiven","ToysDepthStrength",
         "ToysDepthMouth","ToysDepthTits","ToysDepthHands",
@@ -310,7 +326,7 @@ internal sealed partial class OptionsWindow {
         if(o.Colour != null) return o.Colour(c) != o.Colour(SettingsDefaults);
         if(o.Id == "Layers") return c.UnderwearOn;
         if(o.Id == "HonorificStats") {
-            foreach(var stat in c.HonorificStats.Values) if(stat.On || stat.Text != null) return true;
+            foreach(var (key,stat) in c.HonorificStats) if((stat.On || stat.Text != null) && HonorificPage.StatListed(c,key)) return true;
             return false;
         }
         if(o.Kind == Control.Jobs) return c.KeybindJobs.Count != 0;
@@ -331,7 +347,7 @@ internal sealed partial class OptionsWindow {
             transitions.Remove(o.Id);
         } else if(o.Colour != null) o.Colour(c) = o.Colour(SettingsDefaults);
         else if(o.Id == "Layers") c.UnderwearOn = SettingsDefaults.UnderwearOn;
-        else if(o.Id == "HonorificStats") c.HonorificStats.Clear();
+        else if(o.Id == "HonorificStats") { foreach(var key in c.HonorificStats.Keys) if(HonorificPage.StatListed(c,key)) c.HonorificStats.Remove(key); }
         else if(o.Kind == Control.Jobs) c.KeybindJobs.Clear();
         else if(o.Id == "Devices") {
             if(c.ToysOn) ownToys.StopToys();

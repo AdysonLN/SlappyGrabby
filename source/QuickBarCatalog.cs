@@ -341,7 +341,10 @@ internal sealed class QuickFaces(Settings config, Phone phone, PhoneFaces phoneF
 internal sealed class QuickDps(Settings config, DpsSession dps, LineUps lineUps, DpsCommands dpsCommands) {
     private readonly bool[] quickDpsLit = new bool[DpsNames.Length * 2], quickDpsAsked = new bool[DpsNames.Length * 2];
 
-    internal QuickSource Source => new("DPS", FontAwesomeIcon.Fire, Look.Amber, QuickDpsAll, QuickDpsFind) { Glance = new(QuickLook) };
+    internal QuickSource Source => new("DPS", FontAwesomeIcon.Fire, Look.Amber, QuickDpsAll, QuickDpsFind) { Glance = new(QuickLook), Listed = Listed };
+
+    // (as the main window's row: with 18+ options out of sight only while there's one to stop. A tile on the bar keeps its slot)
+    private bool Listed() => AdultOptions.AdultShown(config) || dps.AnyWithYou;
 
     private void QuickLook() {
         for(var i = 0; i < quickDpsLit.Length; i++) quickDpsLit[i] = config.DpsOn && (i % 2 == 1 ? dps.ReceivingIn(i / 2) : dps.GivingIn(i / 2));
@@ -354,7 +357,7 @@ internal sealed class QuickDps(Settings config, DpsSession dps, LineUps lineUps,
     }
 
     private IEnumerable<QuickAction> QuickDpsAll() {
-        if(!config.DpsOn || SelfLalafell) yield break;
+        if(!config.DpsOn || SelfLalafell || !Listed()) yield break;
         for(var i = 0; i < quickDpsLit.Length; i++) yield return QuickDpsSpot(i / 2, i % 2 == 1);
     }
 

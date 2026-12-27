@@ -541,6 +541,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool ServerInfoBar;                  // the server info bar (top right): pairs near you - an X while not connected / off
     public bool ShowStatuses = true;            // pairs' statuses over their names (CharacterStatus.cs) - yours is there either way
     public bool ShowAdultStatuses;              // ...their 18+ ones too
+    public bool ShowNsfwOptions = true;         // DPS, undressing and toys in the windows and menus (AdultOptions.cs) - off: requests for them get a no too
     public System.Numerics.Vector3 GrabTitsSpot;   // Grab Tits: where the left breast's hand lands (the skin's rest pose) - kept from a grab of yours taken over
     public System.Numerics.Vector3 GrabTitsSpotOff;
     public bool GrabTitsSpotSet;
