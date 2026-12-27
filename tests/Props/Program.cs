@@ -71,6 +71,7 @@ internal static unsafe class Program {
         PassingInCombat();
         PairHit();
         DartRounds();
+        Baskets();
         OffersGone();
         BurntGone();
         LeftBehind();
@@ -749,6 +750,32 @@ internal static unsafe class Program {
         Score(ours, 7);
         var shouts = (IList)h.Get("ballGame.rpShouts")!;
         Check(rounds.Count == 0 && shouts.Count > 0 && Of(shouts[^1]!, "Says") is "Total 27", "a miss counts towards the three, with no points");
+        Clear();
+    }
+
+    private static void Baskets() {
+        var shouts = (IList)h.Get("ballGame.rpShouts")!;
+        Func<string> Game() {
+            var hoop = Down(Taken(me, -1, "rp_hoop"), Stood);
+            var ball = Taken(me, 0, "rp_basketball");
+            var rim = (Vector3)Do("ballGame.RpRimOf", P(hoop)).Gave!;
+            var shot = Activator.CreateInstance(Headless.Kind("Tumbling+RpShot")!, ball, rim + Vector3.UnitX * 4, rim, false)!;
+            return () => {
+                Do("ballGame.RpScored", Scene, hoop, shot, rim + Vector3.UnitY);
+                return (string)Of(shouts[^1]!, "Says")!;
+            };
+        }
+        var score = Game();
+        Check(score() == "2 points" && score() == "2 in a row", "two baskets in the same game count together");
+        Clear();
+        score = Game();
+        Check(score() == "2 points", "clearing the props ends the streak");
+        foreach(var item in Items) Do("props.Remove", Id(item));
+        Do("throwing.UpdateRpTumble");
+        score = Game();
+        Check(score() == "2 points", "putting the last prop away ends the streak even with nothing flying");
+        Do("ballGame.RpRoundsLeft", Enum.Parse(Headless.Kind("LeftWhy")!, "Zone"));
+        Check(score() == "2 points", "the streak stays behind with the hoop");
         Clear();
     }
 

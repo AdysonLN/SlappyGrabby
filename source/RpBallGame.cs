@@ -133,8 +133,8 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         }
     }
 
-    internal bool RpGameToClear => rpBallsWere.Count > 0 || rpRounds.Count > 0;
-    internal void RpGameStops() { rpBallsWere.Clear(); rpDartsFly.Clear(); rpInOf.Clear(); rpRounds.Clear(); }
+    internal bool RpGameToClear => rpBallsWere.Count > 0 || rpRounds.Count > 0 || rpRow != 0;
+    internal void RpGameStops() { rpBallsWere.Clear(); rpDartsFly.Clear(); rpInOf.Clear(); rpRounds.Clear(); rpRow = 0; }
     internal bool RpGameOn() { if(rpBallsWere.Count > 0) return true; foreach(var i in props.All) if(props.Exchanges.Waiting(i.P.Id) || propMessages.Tells(i.P.Id).Pass?.Length > 0) return true; return false; }
     /// <summary>(Every frame, after what's flying's been moved on) through a hoop, into a board, to a friend.</summary>
     internal void RpGameStep(PropScene scene) {
@@ -204,6 +204,7 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
     private readonly Dictionary<nint, DartRound> rpRounds = ByAddress.Map<DartRound>();
 
     internal void RpRoundsLeft(LeftWhy why) {
+        rpRow = 0;
         if(why != LeftWhy.Zone) { rpRounds.Clear(); return; }
         foreach(var who in rpRounds.Keys) if(!ObjectAlive(who)) rpRounds.Remove(who);
     }
