@@ -4,6 +4,7 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
+/// <summary>Draws interactive screen handles for sliding resting hands, swinging elbows, and positioning feet when leaning.</summary>
 internal sealed class LeanHandles(Settings config, Leans leans, LeanPicker picker, StandingBody standing, PropHands propHands,
     MouseOwner mouseOwner, Grabbing grabbing, HandleGhost handleGhost, LegHandles legHandles, Keys keys, Func<float> uiScale, Grabbing.ShowTip showTip) {
     /// <summary>(The UI, with the other handles) your feet and knees, while you're stood at something.</summary>

@@ -16,6 +16,7 @@ internal sealed partial class Holds {
     internal bool HandBusy(int side) => ActingNow.Hands[side] is { Releasing: false };
 }
 
+/// <summary>Constants, grip geometry, and angle-unwrapping helpers for the handheld phone and selfie stick models.</summary>
 internal static partial class PhoneModel {
     internal const string PhoneType = "phone";
     internal static readonly nint PhoneSlot = 1;   // (the phone's stand-in: kept with the leashes', its "leashed" half this)
@@ -673,6 +674,7 @@ internal sealed partial class Phone(Settings config, Keys keys, Holds holds, Lea
     internal void TipScreen(Vector3 up) => myPhoneUp = up;
 }
 
+/// <summary>Tracks per-actor phone holder animation state and crowd gaze targets while phones are out.</summary>
 internal sealed partial class PhoneBodies {
     private readonly Dictionary<nint, PhoneHolder> holders = ByAddress.Map<PhoneHolder>();
 
@@ -690,6 +692,7 @@ internal sealed partial class PhoneBodies {
     internal void Forget(nint who) => holders.Remove(who);
 }
 
+/// <summary>Poses phone-holding arms, selfie sticks, head gaze, and crouching each frame for you and your pairs.</summary>
 internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCamera phoneCamera, PhoneShape phoneShape, PhoneBodies phoneBodies,
     Scene scene, Holds handHolds, HandPoser handPoser, PlacedHands placedHands, LeashArms leashArms, SkinNow skinNow, PropModels propModels,
     Crouching crouching, Kissing kissing, Stances stances, Tits tits, Oral oral, Faces faces, Dictionary<string, RemotePlayer> remotes,

@@ -10,6 +10,7 @@ using static GrabbySlappy.PluginInfo;
 
 namespace GrabbySlappy;
 
+/// <summary>Gathers sync status, online count, auto-pair reports, nearby pairs, and support headers for the overview UI.</summary>
 internal sealed class SettingsConnection(PairRoster pairRoster, AutoPairs autoPairs, Dictionary<string, RemotePlayer>.ValueCollection remotes,
     ServerLink serverLink, OnlineCount onlineCount, Func<nint, string> nameOf, Settings config, PluginLinks pluginLinks) {
     private string? nearbyNames;

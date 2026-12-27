@@ -4,6 +4,7 @@ using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
 
+/// <summary>Draws aim angle, power, and clear-spot controls for squirt and milk fluids in the DPS dev window.</summary>
 internal sealed class DpsDevFluids(Settings mainConfig, Action save) {
     /// <summary>A fluid's aim (up / down) and power - under its row.</summary>
     private void FluidSliders(string id, ref float aim, ref float side, ref float power) {

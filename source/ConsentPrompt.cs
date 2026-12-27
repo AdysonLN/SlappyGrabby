@@ -8,6 +8,7 @@ using FFXIVClientStructs.FFXIV.Client.UI;
 
 namespace GrabbySlappy;
 
+/// <summary>Queues and displays pair permission prompts and stores once, always, or denied consent rules across interactions.</summary>
 internal sealed partial class Consents {
     internal enum ConsentChoice { Pending, Once, Always, Deny }
 

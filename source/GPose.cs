@@ -129,6 +129,7 @@ internal sealed partial class Leashes {
 // GPose: your GPose target is the one who grabs and kisses (their hands, their lips) - switch target and the last one's
 // grabs stay where they are, so a scene can be built up one actor at a time. Export: an actor's pose as it's drawn now
 // (our grab / kiss in it) saved as a .pose file a posing tool (Brio, Anamnesis) can load and carry on from.
+/// <summary>Manages entering and leaving GPose, switching puppet targets, and transferring grabs, kisses, and DPS scenes.</summary>
 internal sealed partial class GposeSession(SettingsStore store, ActorSettings actorSettings, Actors ownActors, OwnObjects ownObjects,
     StandIns standIns, Companions companions, Dictionary<string, RemotePlayer> remotes, Holds holds, HoldPoses holdPoses, Carrying carrying,
     Lips lips, Kissing kissing, PoseExport poseExport, DpsSession dps, PosedDps posedDps, AnimationSync animationSync,
@@ -361,6 +362,7 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
     }
 }
 
+/// <summary>Serializes a GPose or local actor's settings into a style snapshot so body physics and fluids match pair sync.</summary>
 internal sealed class GposeStyles(JiggleSync jiggleSync, DpsSpeeds dpsSpeeds, Shafts shafts, Names names, Action settingsTouched) {
     /// <summary>That actor's settings, put in the form a pair's come in - what the bodies go by.</summary>
     internal bool RebuildStyle(ActorSettings actorSettings, nint actor, bool mirror = false) {
@@ -408,6 +410,7 @@ internal sealed class GposeStyles(JiggleSync jiggleSync, DpsSpeeds dpsSpeeds, Sh
     }
 }
 
+/// <summary>Poses and refreshes kept grabs belonging to non-active GPose actors and local spawned actors.</summary>
 internal sealed class GposeHandPoser(Holds holds, Actors ownActors, HandPoser handPoser, LiveHands liveHands, HandGrips handGrips) {
     /// <summary>The other actors' kept grabs, posed.</summary>
     internal void ApplyGposeHands(List<nint> followed) {

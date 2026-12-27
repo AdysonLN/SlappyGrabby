@@ -4,6 +4,7 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
+/// <summary>Collects on-screen grabbable body-part and hair-lock circles for nearby eligible characters.</summary>
 internal sealed class GrabCircles(Settings config, Companions companions, LooseChains looseChains, Holds holds, Func<Nearby> NearYou, Func<nint, bool> MayPickPlayer,
     Func<nint, bool> HairRefused, Func<nint> pressed) {
     // a body on the bind pose of the example character: hip to knee is 0.356 m

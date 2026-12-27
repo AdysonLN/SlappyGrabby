@@ -6,6 +6,7 @@ using static GrabbySlappy.PluginInfo;
 
 namespace GrabbySlappy;
 
+/// <summary>Shared UI color palette, themed card backgrounds, icon text, and button widgets used across plugin windows.</summary>
 internal static partial class Look {
     // (the colours it's drawn in: warm - coral, teal, amber on charcoal)
     internal static readonly Vector4 White = new(1f, 1f, 1f, 1f);

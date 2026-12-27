@@ -4,6 +4,7 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
+/// <summary>Stores reference upper-body bone rotations and cleavage alignment offsets for breast-holding DPS poses.</summary>
 internal static class TitsData {
     /// <summary>Each joint turned as the pose has it: against another joint of the upper body (bone, against, turn).</summary>
     internal static readonly (string Bone, string Against, Quaternion Turn)[] Pose = {

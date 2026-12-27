@@ -5,6 +5,7 @@ using Dalamud.Game.ClientState.Keys;
 
 namespace GrabbySlappy;
 
+/// <summary>Persisted plugin configuration holding feature toggles, keybinds, consent defaults, sync, RP props, and DPS settings.</summary>
 [Serializable]
 public sealed class Settings : IPluginConfiguration {
     /// <summary>These, with another set of spots: to look at only (the rest is the same, not a copy).</summary>

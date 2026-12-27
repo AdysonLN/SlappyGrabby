@@ -8,6 +8,7 @@ using static GrabbySlappy.LeanSpots;
 
 namespace GrabbySlappy;
 
+/// <summary>Evaluates candidate hand and grip orientations to plan reachable flat-surface and bar leans.</summary>
 internal sealed class LeanPlans(Leans leans, LeanPoses poses, StandingBody standing, PropHands propHands, Grips grips) {
     internal const float LeanSlack = .03f;                        // (metres short that don't show)
 

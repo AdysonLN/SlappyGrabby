@@ -30,6 +30,7 @@ internal sealed partial class Holds {
     }
 }
 
+/// <summary>State, offsets, look, and hands for one client-side spawned actor in the Actors panel.</summary>
 internal sealed class ActorOne {
     public Own Own = Own.None;
     public nint Address => Own.Address;

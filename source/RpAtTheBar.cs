@@ -52,6 +52,7 @@ internal sealed partial class PropDoings {
     }
 }
 
+/// <summary>Drives the bar-drinking sequence that rests a hand on a placed glass, lifts it to sip, and sets it back.</summary>
 internal sealed class BarSips(PropDoings propDoings, Props props, PropHands propHands, Grips grips, PropDoings.Placed placed, PropDoings.Surfaces surfaces) {
     private StandingBody standing => surfaces.Body();
     // ---- a sip of what stands there: taken up, drunk from, down again on the same spot, the hand left round it
@@ -210,6 +211,7 @@ internal sealed class BarSips(PropDoings propDoings, Props props, PropHands prop
     }
 }
 
+/// <summary>Pours recipe ingredients and top-ups from lent bottles into a glass and applies drink toppings.</summary>
 internal sealed partial class Bartending {
     // ---- some more of something: out of its bottle, by the other hand
 

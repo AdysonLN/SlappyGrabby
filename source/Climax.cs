@@ -9,6 +9,7 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
+/// <summary>Computes a character's world-space shaft tip position and direction, including cages, flaccid chains, and custom tips.</summary>
 internal sealed class ShaftOpening(Cages cages, PenisModes penisModes, ShaftTips shaftTips, MeasuredTips measuredTips, DpsBender dpsBender, Shafts shafts) {
     private const float FlaccidTipPast = 0.35f;   // (the flaccid shaft's skin past its last joint, as a share of its length: its last bone and the tip - not measured yet)
 

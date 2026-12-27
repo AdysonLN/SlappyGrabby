@@ -7,8 +7,10 @@ namespace SlappyProps;
 
 // The host owns AVFX playback. This file handles coordinates, scale and drink state.
 public readonly record struct Cue(string Path, Vector3 Position, Quaternion Turn, float Scale);
+/// <summary>Frame snapshot of bottle and glass fill levels, poured volume, bottle grip, and stream VFX cue.</summary>
 public readonly record struct PourState(float Bottle, float Glass, float DeliveredMl, Vector3 DesiredGrip, Cue Stream);
 
+/// <summary>Computes drink capacities, world socket positions, and AVFX cues for pouring, smoking, and vaping props.</summary>
 public static class EffectCues
 {
     const string Folder="vfx/slappy/rp/eff/";

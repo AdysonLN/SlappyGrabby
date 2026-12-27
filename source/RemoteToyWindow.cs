@@ -8,6 +8,7 @@ using static GrabbySlappy.ToyRemote;
 
 namespace GrabbySlappy;
 
+/// <summary>Window and phone-screen overlay for configuring wearable toys, answering remote invites, and controlling levels.</summary>
 internal sealed class RemoteToyWindow : Window {
     private readonly ToyRemote toys;
     private readonly Settings config;

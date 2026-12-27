@@ -53,6 +53,7 @@ internal sealed class Knots(ActorSettings whose) {
     }
 }
 
+/// <summary>Draws the experimental knot toggle, position, and pop-in resistance sliders in the DPS window.</summary>
 internal static class KnotRows {
     /// <summary>The DPS window's Knot section.</summary>
     internal static bool DrawKnot(Settings config) {

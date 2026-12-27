@@ -16,6 +16,7 @@ using static GrabbySlappy.BodyProjection;
 
 namespace GrabbySlappy;
 
+/// <summary>Reads and describes DPS hole aim targets and measured spot offsets for the body view overlay.</summary>
 internal sealed class BodyAims(Settings config, HoleSpots holeSpots, SpotShifts spotShifts, OpenMouths openMouths, MeasuredSpots measuredSpots) {
     internal bool Measured => config.MeasuredSpots;
 

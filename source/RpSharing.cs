@@ -11,6 +11,7 @@ using SlappyProps;
 
 namespace GrabbySlappy;
 
+/// <summary>Consent checks for whether pairs may pour into, light, hit, or feed your character with RP props.</summary>
 internal interface IPropConsent {
     bool LetIn { get; }
     bool Allows(nint who);
@@ -25,6 +26,7 @@ internal sealed partial class Consents : IPropConsent {
 }
 
 // The scene times each offer. What we remember goes with the prop, even when it changes hands.
+/// <summary>Tracks per-prop exchange state, offer button fades, feed answers, and ball-pass catch timers.</summary>
 internal sealed partial class PropExchanges {
     private sealed class Exchange {
         public bool LetsIn, Answered, Lips;

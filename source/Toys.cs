@@ -7,7 +7,9 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
+/// <summary>Per-frame stop-key, remote intensity, and wand feedback snapshot passed into OwnToys updates.</summary>
 internal readonly record struct ToyInput(bool StopDown, bool StopIgnored, float Remote, long WandTicks, float WandTaken, float WandGiven);
+/// <summary>Kinds of discrete impact events (DPS plaps or slaps) that can pulse a connected physical toy.</summary>
 internal enum ToyHit { Plap, Slap }
 
 // Toys (18+): your own toys buzz with what happens to you - a DPS's impacts and how deep it is, slaps. Through Buttplug.io:
@@ -219,6 +221,7 @@ internal sealed class OwnToys(Func<Settings> settings, Action Save, Func<nint, n
     }
 }
 
+/// <summary>Draws the Settings window's Toys tab for Intiface Central connection, device routing, and panic-stop controls.</summary>
 internal sealed class ToySettings {
     internal delegate bool Toggle(string label, ref bool value);
     private string toyUrlEdit = string.Empty;

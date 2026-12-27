@@ -141,6 +141,7 @@ internal sealed class PatHands(TestToy testToy, PenisModes penisModes, Cages cag
     }
 }
 
+/// <summary>Simulates erect and soft shaft stiffness, Eve shaping, patting knockbacks, and soft-shaft diagnostics.</summary>
 internal sealed partial class Shafts {
     /// <summary>A tap landing: the shaft knocked back toward the body, the balls swinging after it, a soft slap - their
     /// moan.</summary>

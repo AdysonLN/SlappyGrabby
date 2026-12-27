@@ -11,12 +11,14 @@ using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
 namespace GrabbySlappy;
 
+/// <summary>Named start, end, or marker pin placed at a specific frame of a recorded animation timeline.</summary>
 internal sealed class TimelinePin {
     public int Frame;
     public int Kind;          // (0 start, 1 end, 2 mark)
     public string Label = string.Empty;
 }
 
+/// <summary>Per-frame hip motion, penetration depth, partner link, and user pins recorded from one animation playthrough.</summary>
 internal sealed class TimelineRecording {
     public string Key = string.Empty, GamePath = string.Empty, File = string.Empty;
     public int Frames;
@@ -274,6 +276,7 @@ internal sealed class TimelineRecorder(Scene scene, TestCopy copyForTests, Playi
     private static void TimelineNotSaved(Exception ex) => Log.Warning($"[timeline] couldn't save the recordings ({ex})");
 }
 
+/// <summary>Dev window for inspecting, scrubbing, recording, and pinning frames on the local or target character's animation timeline.</summary>
 internal sealed class TimelineWindow : Window {
     private readonly TimelineRecorder timeline;
     private readonly Sequence sequence;

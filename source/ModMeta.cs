@@ -7,12 +7,15 @@ using System.Text.Json;
 
 namespace GrabbySlappy;
 
+/// <summary>Equipment slot, primary ID, variant, and race code identifying one worn gear item.</summary>
 internal readonly record struct PartialPiece(string Equip, int Id, int Variant, int Race);
 
 // ---------------------------------------------------------------- a mod's meta.json (what its options change)
 
+/// <summary>One IMC attribute or atrx visibility edit declared by a Penumbra mod option.</summary>
 internal sealed record MetaEdit(bool Imc, string ObjectType, string Slot, int Id, int Variant, ushort Mask, string Attribute, int GenderRace, bool Shown);
 
+/// <summary>One option within a Penumbra mod group with its priority, bitmask, and meta edits.</summary>
 internal sealed class MetaOption {
     public required string Name { get; init; }
     public Guid Id { get; init; }
@@ -26,6 +29,7 @@ internal sealed class MetaOption {
     public required IReadOnlyList<MetaEdit> Edits { get; init; }
 }
 
+/// <summary>One option group from a Penumbra mod's metadata, including its type, options, and IMC target.</summary>
 internal sealed class MetaGroup {
     public required string Name { get; init; }
     public required string Type { get; init; }
@@ -46,6 +50,7 @@ internal sealed class MetaGroup {
     public bool ImcFor(PartialPiece piece) => ImcType == "Equipment" && ImcSlot == piece.Equip && ImcId == piece.Id && (AllVariants || ImcVariant == piece.Variant);
 }
 
+/// <summary>Cached parsed metadata for a Penumbra mod folder used to find options that hide gear attributes.</summary>
 internal sealed class ModMeta {
     private readonly List<MetaGroup> groups = new();
     private readonly List<MetaEdit> defaults = new();

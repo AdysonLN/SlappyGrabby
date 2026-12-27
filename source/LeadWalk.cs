@@ -1087,6 +1087,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
     }
 }
 
+/// <summary>Per-actor movement, draw-offset, jump, ground, and animation state for a character being led or watched.</summary>
 internal sealed class LedOne {
     public Vector3 At;              // where they're drawn (world)
     public Vector3 Moved;           // how they move (world, per second; eased)
@@ -1139,6 +1140,7 @@ internal sealed class LedOne {
     public float RunMissingFor;                   // which side of you they walk on (+1 / -1), from where they were
 }
 
+/// <summary>Caches ActionTimeline keys and detects idle, swimming, and turning animations for led characters.</summary>
 internal sealed class LedAnimation(Action<string> say) {
     // ActionTimeline: normal/walk, walk_b, walk_l, walk_r
     internal const ushort JumpStart = 31, JumpFalling = 32, JumpLanding = 33;   // normal/jump_start, _falling, _landing

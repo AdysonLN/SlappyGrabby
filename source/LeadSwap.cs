@@ -79,6 +79,7 @@ internal sealed partial class Leading {
     private bool ILeadActor(nint actor) => people.RemoteFor(actor) is not { } remote || ILead(remote);
 }
 
+/// <summary>Checks whether a paired player is holding your hand, leashing you, or dragging your tail.</summary>
 internal static class PairHolds {
     /// <summary>This pair's hand drags you by the tail - sent as a drag ("td"), not a plain hold (<paramref name="inHand"/>:
     /// in their hand now - not out of reach for now).</summary>
@@ -110,6 +111,7 @@ internal sealed partial class Following {
     private nint followedOwner;           // (...that pair)
 }
 
+/// <summary>Serializes and parses follow-target and leading-walk state packets exchanged between paired players.</summary>
 internal sealed partial class WalkSync {
     /// <summary>Added to your state: whom you walk after now - a chain's next one along follows you, not the other way.</summary>
     internal string FollowState() {

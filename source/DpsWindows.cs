@@ -6,6 +6,7 @@ using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
 
+/// <summary>Lets the DPS window switch between editing your own settings and an individual GPose or local actor's.</summary>
 internal sealed class DpsProfiles(ActorSettings actorSettings, DpsActors dpsActors, Func<nint, string> nameOf, Action<nint> rebuildStyle) {
     /// <summary>Whose spots Configure Holes shows: in GPose the actor picked (or you there) - else yours.</summary>
     internal nint HoleActor => actorSettings.EditedActor != 0 && actorSettings.SceneMode ? actorSettings.EditedActor : Client.IsGPosing ? SelfActor()?.Address ?? 0 : Objects.LocalPlayer?.Address ?? 0;

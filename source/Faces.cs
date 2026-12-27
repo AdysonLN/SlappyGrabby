@@ -8,6 +8,7 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
+/// <summary>Per-actor facial expression state holding arousal, active styles, reaction flashes, and motion data.</summary>
 internal sealed class FaceMood {
     public float Arousal, Show, Strength = 1f, KissHide;
     public float GameFace;   // (0..1: the animation playing has an expression of its own - an idle face set to give way does)
@@ -68,6 +69,7 @@ internal sealed class FaceMood {
 }
 
 // (Drawn: the bones as drawn after our write - Customize+ & co on top - taken once the frame's rendered)
+/// <summary>Snapshot of last-written and post-Customize+ facial bones, head shift, and lip landmarks for one actor.</summary>
 internal sealed class FaceWrite {
     public Rig? Rig;              // (the face it was written on, and where its tongue starts)
     public Vector3 TongueRoot;

@@ -28,6 +28,7 @@ internal sealed class TailFit {
     public float[] Radius = Array.Empty<float>();     // ...where the fingers close round it (that bone's size); NaN: no skin near
 }
 
+/// <summary>Computes and caches cross-sectional centerlines and skin radii along tails and ears so gripping hands wrap the fur.</summary>
 internal static class TailFits {
     private const int TailFitPerLink = 4;          // (spots per bone)
     private const float TailFitSink = 0.9f;        // (the fingers close a bit inside the skin's middle distance: into the fur)

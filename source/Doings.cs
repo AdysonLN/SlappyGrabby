@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 namespace GrabbySlappy;
 
+/// <summary>Reports active plugin interactions each frame to the action watch so starts and ends are logged.</summary>
 internal sealed class Doings(Scene scene, Names names, Holds holds, Phone phone, Fight fight, Hugging hugging, Toybox toybox,
     Dictionary<string, RemotePlayer>.ValueCollection pairs, Actors ownActors) {
     /// <summary>(Every frame, UI, last.) All that's going on, shown to the watch: what's new or over makes a line.</summary>
@@ -61,6 +62,7 @@ internal sealed class Doings(Scene scene, Names names, Holds holds, Phone phone,
 }
 
 // The versions and the crash note need the game. SupportLog.cs also builds without it.
+/// <summary>Starts, rotates, and stops support log sessions and formats their version and settings headers.</summary>
 internal static partial class SupportSessions {
     /// <summary>Another character's here: a file of their own.</summary>
     internal static void Next() {

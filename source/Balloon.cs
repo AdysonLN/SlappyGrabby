@@ -9,6 +9,7 @@ namespace GrabbySlappy;
 // on it (the retractable leash, in your colours), swaying with the breeze, lagging behind as you walk, turning slowly.
 // Only how they're drawn: their character is where it always is, on the floor, walking after you. Sent with the leash:
 // they and the others see it too.
+/// <summary>Handles leash, balloon, and /slappy cpose commands for equipping, clipping, and toggling leash modes.</summary>
 internal sealed partial class LeashCommands {
     /// <summary>/slappy balloon: your target made your balloon - on your retractable leash at once, no reaching for them
     /// (already on your leash: up it goes - again: back down). No target: everyone on your leash up, or all back down.</summary>
@@ -56,6 +57,7 @@ internal sealed partial class LeashCommands {
     }
 }
 
+/// <summary>Tracks active, carried, balloon, and GPose leashes and builds leash line snapshots for rendering and sync.</summary>
 internal sealed partial class Leashes {
     /// <summary>The balloons: everyone on a leash made one - yours, your pairs' (you too, on theirs) - with whose hand.</summary>
     internal void BalloonLines(List<(nint Floating, nint Holder, int Side, float Length)> into) {
@@ -82,6 +84,7 @@ internal sealed partial class Leashes {
     }
 }
 
+/// <summary>Simulates and poses characters floating like balloons on a leash or drifting away when released.</summary>
 internal sealed class Balloons(Settings config, Leashes leashes, Companions companions,
     Func<nint, bool> IsPlayer, Balloons.FindHand HandAt) {
     internal delegate bool FindHand(nint holder, int side, out Vector3 hand);

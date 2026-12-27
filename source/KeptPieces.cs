@@ -18,6 +18,7 @@ internal abstract class KeptPiece {
     public int Nth;                          // (its place in its group - KeptGroup.Add)
 }
 
+/// <summary>One persistent fluid blob stuck to a character's skin or lying on the floor with its rest anchor.</summary>
 internal sealed class KeptBlob : KeptPiece {
     public bool OnSkin;
     public Vector3 Centre, Stretch;          // (on the floor: as it lies - for good)
@@ -32,6 +33,7 @@ internal sealed class KeptBlob : KeptPiece {
     public OwnPoint? Own, BehindOwn;         // (landed on a measured body: right where, gone by instead of those points while what's worn is the same - never sent: ShotHits.cs)
 }
 
+/// <summary>One settled point along a persistent fluid strand, anchored on skin, on the floor, or hanging.</summary>
 internal sealed class KeptPoint {
     public int State;                        // (2 on skin, 3 lying still - the floor, 4 hanging off the point From)
     public Vector3 At, Normal = Vector3.UnitY;   // (lying: world; hanging: off From, in the body's own turn and size)
@@ -42,6 +44,7 @@ internal sealed class KeptPoint {
     public OwnPoint? Own;                    // (...and right where it landed: KeptBlob's Own)
 }
 
+/// <summary>One persistent multi-point fluid strand that drapes across a character's body or floor.</summary>
 internal sealed class KeptStrand : KeptPiece {
     public int Count;
     public float Spacing = 0.04f;
@@ -51,6 +54,7 @@ internal sealed class KeptStrand : KeptPiece {
     public (Vector3 From, Vector3 Off, Vector3 Up)[] Drawn = Array.Empty<(Vector3, Vector3, Vector3)>();   // (where it'd be not pulled, how far off that it was, and its facing)
 }
 
+/// <summary>Collection of persistent fluid blobs and strands grouped on one character or on the floor.</summary>
 internal sealed class KeptGroup {
     internal required uint Owner { get; init; }          // (0: the floor)
     internal required Vector3 Anchor { get; init; }

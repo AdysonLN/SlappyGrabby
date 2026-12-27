@@ -6,6 +6,7 @@ using Dalamud.Interface;
 
 namespace GrabbySlappy;
 
+/// <summary>Draws per-pair mute speaker buttons, recent sound activity indicators, and custom permission tooltips.</summary>
 internal sealed class PairAudioUi(Settings config, Consents consents, PairList pairList, PairSounds pairSounds) {
     internal static bool Speaker(string id, bool muted) =>
         Look.PairButton(id, muted ? FontAwesomeIcon.VolumeMute : FontAwesomeIcon.VolumeUp,

@@ -27,6 +27,7 @@ internal sealed class GhostSkinMesh {
     public float Fade;                              // (a band's: Opacity is how far along it, -1 to 1 - faded this steeply at its ends; 0: a hand's)
 }
 
+/// <summary>Pairs a static GPU ghost mesh with the posed bone transform matrices for one render frame.</summary>
 internal sealed record GhostSkinPose(GhostSkinMesh Mesh, Matrix4x4[] Bones);
 
 internal static partial class GhostSkins {

@@ -11,6 +11,7 @@ namespace GrabbySlappy;
 
 // Balls and darts, in the game: aimed and thrown, at a hoop, at a board, to a friend. A hoop, a board put up. What went in, what it's worth: seen by
 // everyone the same, since all of them go through the same flight (TumbleRun.cs) - none of it's told.
+/// <summary>Runs hoop and dartboard RP mini-games, managing stand placement, aiming marks, catches, scoring shouts, and dart rounds.</summary>
 internal sealed partial class BallGame(Settings config, Props props, PropPack propPack, PropDoings propDoings, PropOwners propOwners,
     PropMessages propMessages, Tipsiness tipsiness, Sounds soundPlayer, Tumbling tumbling, Dictionary<string, nint> byIdent,
     Func<nint, string> IdentOf, Action Save, TumbleMap map) {
@@ -291,6 +292,7 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
     partial void RpBallKnocks(RpItem item, Vector3 at, float speed) => soundPlayer.Play("rp_knock_basketball", at, Math.Clamp(speed / 12, .10f, .42f), far: 11, source: (nint)item.P.Owner);
 }
 
+/// <summary>Simulates physics flights, drops, kicks, mouse lifts, and synced landing states for throwable RP props.</summary>
 internal sealed partial class Tumbling {
     // (in the order they fly, even when two go through the hoop together)
     internal readonly record struct RpShot(RpItem Item, Vector3 From, Vector3 At, bool Clean);
@@ -332,6 +334,7 @@ internal sealed partial class Tumbling {
     private static ((int, TumbleRun.Frame)?, bool?) RpViaRead(string? said, Vector3 foot) => said?.Length > 0 && TumbleWords.Read(said, foot, out var clean, out var k, out var at, out var turn, out var speed, out var spin) && k > 0 ? ((k, new TumbleRun.Frame { At = at, Turn = turn, Speed = speed, Spin = spin }), clean == 1) : (null, null);
 }
 
+/// <summary>Handles aiming, wind-up swings, hoop and dartboard targets, and throwing or passing RP props to pairs.</summary>
 internal sealed partial class Throwing {
     /// <summary>What the mouse is on that this is thrown at: a hoop, a board, a pair who can catch it. Else, just there.</summary>
     private RpGoal RpGoalUnder(Prop p, Vector2 mouse, nint them, nint passTo) {

@@ -6,8 +6,10 @@ using static GrabbySlappy.GrabMath;
 
 namespace GrabbySlappy;
 
+/// <summary>Applies slap impulses, flesh and head jiggles, impact rings, toy triggers, and sounds for local and remote slaps.</summary>
 internal sealed class SlapImpacts(Settings config, Holds holds, Jiggles jiggles, System.Collections.Concurrent.ConcurrentQueue<Action> slapsFelt,
     OwnToys ownToys, SoundClips clips, Sounds soundPlayer, Springs springs, HandGrips handGrips, SlapImpacts.CountStat Count) {
+    /// <summary>Callback that increments a tracked plugin statistics counter.</summary>
     internal delegate void CountStat(ref int stat);
 
     private readonly List<(Vector2 At, float Pixels, double Time)> slapRings = new();

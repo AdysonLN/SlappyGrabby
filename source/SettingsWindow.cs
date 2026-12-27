@@ -13,6 +13,7 @@ using Verb = GrabbySlappy.CommandTable.Verb;
 
 namespace GrabbySlappy;
 
+/// <summary>Defines the action tiles in the Together, Fun, and Character groups shared by the main window and Quick Bar.</summary>
 internal sealed class MainTiles {
     internal enum Group { Together, Fun, Character, Hidden }
 
@@ -113,6 +114,7 @@ internal sealed class MainTiles {
     }
 }
 
+/// <summary>Main Slappy &amp; Grabby window hosting the collapsible action cards, active status list, and sync panel.</summary>
 internal sealed class SettingsWindow : Window {
     private readonly Lazy<MainPanel> panel;
     private readonly Func<string?> resting;
@@ -146,6 +148,7 @@ internal sealed class SettingsWindow : Window {
     }
 }
 
+/// <summary>Renders the main window body with zoom scaling, reorderable action cards, active rows, and sync toolbar.</summary>
 internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles rows, RightNow rightNow, InteractionStop interactionStop,
     GhostPicture ghosts, Window introWindow, Window devWindow, Window statsWindow, OptionsWindow optionsWindow,
     QuickBarWindow quickBarWindow, QuickBar quickBar,
@@ -943,6 +946,7 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
     }
 }
 
+/// <summary>Builds the list of currently active hands, kisses, hugs, carries, leashes, props, toys, and animations.</summary>
 internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs, KissControls kissControls, Hugging hugging,
     Carrying carrying, Leashes leashes, Fight fight, AnimationSync animationSync, PropDoings propDoings, Toybox toybox,
     ToyRemote toyRemote, GrabTits grabTits, Scene scene, Func<nint, string> nameOf, Phone phone) {
@@ -1077,6 +1081,7 @@ internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs
     }
 }
 
+/// <summary>Executes STOP ALL and /slappy stop, ending active interactions and resetting non-preserved character effects.</summary>
 internal sealed class InteractionStop(Settings config, Consents consents, PropDoings propDoings, Signs signs,
     WornFace wornFace, Fight fight, Action<string> letGo, Phone phone, MouseOwner mouseOwner, SignEdits signEdits, Action save) {
     /// <summary>The main window's STOP ALL and /slappy stop.</summary>
@@ -1116,6 +1121,7 @@ internal sealed class InteractionStop(Settings config, Consents consents, PropDo
     }
 }
 
+/// <summary>Draws keybind capture buttons and right-click popups for action tiles and the climax heart.</summary>
 internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyConditions, KissControls kissControls, Action save) {
     // (a key set from a popup: catch it even with the keybinds tab closed, and wait for the mouse to let go)
     internal void CaptureFromPopup() {

@@ -129,6 +129,7 @@ internal sealed partial class Leashes {
     }
 }
 
+/// <summary>Poses leash-holding fists, carried leashes, handcuffs, and neck-bending animations for holders and leashed actors.</summary>
 internal sealed partial class LeashArms(Settings config, Leashes leashes, Holds holds, Scene scene, HandPoser handPoser,
     LeashPoints leashPoints, Func<nint, RemotePlayer?> RemoteFor, LeashArms.Bones bones) {
     internal sealed record Bones(Func<nint, int, bool> Lowered, Action<nint, HashSet<int>> NoteLowered,
@@ -229,6 +230,7 @@ internal sealed partial class LeashArms(Settings config, Leashes leashes, Holds 
     private readonly HashSet<nint> leashBentLast = ByAddress.Set();
 }
 
+/// <summary>Drives leash yank impulses, stagger animations, chain audio, and arm recoil for holders and leashed actors.</summary>
 internal sealed class LeashYanks(Settings config, Leashes leashes, Leading leading, LedAnimation ledAnimation,
     Sounds soundPlayer, Names actorNames, Leashes.FindFist FistPoint) {
     private sealed class YankState { public nint Holder; public int Side; public float T; public Vector3 Toward; public float? Degrees; }   // (Degrees: something thrown at them - RpHitThem.cs)
@@ -350,6 +352,7 @@ internal sealed class LeashYanks(Settings config, Leashes leashes, Leading leadi
     internal string YankAnimName() => YankAnimId() is var id and not 0 ? ledAnimation.TimelineKey(id) : "(none found)";
 }
 
+/// <summary>Handles mouse clicking, dragging, wheel zoom locking, and spot placement for leashes, clamps, and yanks.</summary>
 internal sealed partial class LeashMouse(Settings config, Keys keys, MouseOwner mouseOwner, Leashes leashes, LeashReach leashReach, LeashYanks leashYanks,
     LeashPoints leashPoints, CreatureSkins creatures, Leading leading, Consents consents, CameraZoom cameraZoom,
     Sounds soundPlayer, Names names, Func<nint, string> NameOf, SkinSpotPicker.Points skinPoints) {
@@ -1073,6 +1076,7 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
     }
 }
 
+/// <summary>Animates the clip-on reach sequence, kneeling for low targets, and character turning before attaching a leash.</summary>
 internal sealed class LeashReach(Settings config, Leashes leashes, Leading leading, Leading.People people, Sounds soundPlayer,
     LeashPoints leashPoints, LeashArms leashArms, Action<nint> AttachLeash) {
 

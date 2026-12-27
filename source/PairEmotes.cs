@@ -6,6 +6,7 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
+/// <summary>Synced state, timing, and local actor preview info for an invited or playing duo emote.</summary>
 internal sealed record DuoState(string Peer, int Token, DuoKind Kind, DuoStage Stage, long At, int Play, bool Face)
 {
     internal sealed record ActorPreview(nint Initiator, ActorOne Actor, DuoState Reply);
@@ -22,9 +23,12 @@ internal sealed record DuoState(string Peer, int Token, DuoKind Kind, DuoStage S
     internal void MissedPose(string problem) => startProblem = problem;
 }
 
+/// <summary>Two-player synced hand and social emotes such as high five, handshake, rock paper scissors, and mirror.</summary>
 internal enum DuoKind { HighFive, Shake, Rps, Bump, Pinky, Heart, Double, Kiss, Secret, Thumb, Forehead, Clap, Mirror }
+/// <summary>Handshake lifecycle stage of a synced duo emote: invited, joined, playing, or declined.</summary>
 internal enum DuoStage { Invite, Joined, Playing, Declined }
 
+/// <summary>Coordinates synced two-player emotes, invitations, consent prompts, previews, and per-frame arm posing.</summary>
 internal sealed partial class PairEmotes(Settings settings, Leaning leaning, PairRoster roster, Dictionary<string, RemotePlayer> remotes, SignSelection signs,
     Holds holds, Fight fight, Actors actors, Phone phone, Func<nint, string> nameOf, PairEmotes.Consent consent)
 {

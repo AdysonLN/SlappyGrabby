@@ -3,6 +3,7 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
+/// <summary>Helper math for grab strength scaling, world-to-model transforms, left/right zone sides, and paired zones.</summary>
 internal static class GrabMath {
     // the strength slider's 100% is 2x the parts' own push (it used to be the 200% setting)
     internal static float Strength(Settings config) => config.Strength * 2f;

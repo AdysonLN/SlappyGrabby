@@ -305,6 +305,7 @@ internal sealed class HandTuning(Settings config, HandGrabs handGrabs, SkinDots 
     }
 }
 
+/// <summary>Shared slider helper with Ctrl-click value entry tooltips for the physics tuning window.</summary>
 internal static class TuningRows {
     internal static bool Slider(string label, ref float value, float min, float max, string format, string tip) {
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X * 0.55f);

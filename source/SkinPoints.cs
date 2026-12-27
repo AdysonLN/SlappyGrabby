@@ -75,6 +75,7 @@ internal static partial class SkinPoints {
     }
 }
 
+/// <summary>Draws a diagnostic dot overlay of sampled skin and hand vertices near active holds and the hovered body spot.</summary>
 internal sealed class SkinDots(Holds holds, GrabMesh grabMesh, SkinNow skinNow) {
     internal bool ShowSkin { get; private set; }
     internal string SkinNote { get; private set; } = string.Empty;
@@ -318,6 +319,7 @@ internal sealed partial class Grabbing {
 }
 
 // Picking parts on the body itself, on the points or on the surface (SkinSurfaceGame.cs).
+/// <summary>Picks body parts, skin vertices, and surface triangles under the mouse with depth occlusion against nearer skin.</summary>
 internal sealed partial class SkinPicker(Settings config, SkinNow skinNow, HandDemo handDemo, Perf perf, Func<float> uiScale,
     Func<nint, bool> IsPair, Func<nint, bool> HairRefused, SkinPicker.Grab grabbing) {
     // The press and the hand in use can change between two picks in the same frame.

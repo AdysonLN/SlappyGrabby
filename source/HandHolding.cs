@@ -11,6 +11,7 @@ namespace GrabbySlappy;
 // leader's), at a height between where each arm hangs to (the leader's 57% of an arm below its shoulder, the
 // follower's 101%), a little in front of them. Each palm, its facing and its fingers' way are kept in that pair's frame
 // (X: leader's shoulder to the follower's, Y: up, Z: back), sizes in arm lengths; the fingers exactly as posed.
+/// <summary>Computes meeting palm positions, orientations, and finger poses for side-by-side and face-to-face hand holding.</summary>
 internal sealed partial class HandInHand {
     private static readonly (string Joint, Quaternion K)[] HoldLead = new (string, Quaternion)[] { ("j_hito_a", new(0.1130f, -0.1130f, 0.4404f, 0.8834f)), ("j_hito_b", new(0.2167f, -0.2402f, 0.7833f, 0.5309f)), ("iv_hito_c", new(0.2167f, -0.2402f, 0.7833f, 0.5309f)), ("j_naka_a", new(0.0804f, -0.0804f, 0.3368f, 0.9347f)), ("j_naka_b", new(0.1591f, -0.2009f, 0.8394f, 0.4793f)), ("iv_naka_c", new(0.1591f, -0.2009f, 0.8394f, 0.4793f)), ("j_kusu_a", new(0.0428f, -0.0428f, 0.3951f, 0.9166f)), ("j_kusu_b", new(0.1154f, -0.1858f, 0.8451f, 0.4878f)), ("iv_kusu_c", new(0.1154f, -0.1858f, 0.8451f, 0.4878f)), ("j_ko_a", new(-0.0443f, 0.0443f, 0.3867f, 0.9201f)), ("j_ko_b", new(0.1010f, -0.0820f, 0.7931f, 0.5950f)), ("iv_ko_c", new(0.1010f, -0.0820f, 0.7931f, 0.5950f)), ("j_oya_a", new(-0.0215f, -0.0755f, -0.1320f, 0.9881f)), ("j_oya_b", new(0.1203f, -0.2021f, 0.1446f, 0.9611f)) };
     private static readonly (string Joint, Quaternion K)[] HoldFollow = new (string, Quaternion)[] { ("j_hito_a", new(0.0889f, 0.0889f, -0.4940f, 0.8603f)), ("j_hito_b", new(0.1023f, 0.1315f, -0.9666f, 0.1949f)), ("iv_hito_c", new(0.1023f, 0.1315f, -0.9666f, 0.1949f)), ("j_naka_a", new(0.0574f, 0.0574f, -0.5533f, 0.8290f)), ("j_naka_b", new(0.0189f, 0.0796f, -0.9741f, 0.2108f)), ("iv_naka_c", new(0.0189f, 0.0796f, -0.9741f, 0.2108f)), ("j_kusu_a", new(0.0026f, 0.0026f, -0.6309f, 0.7759f)), ("j_kusu_b", new(-0.0132f, 0.1063f, -0.9738f, 0.2006f)), ("iv_kusu_c", new(-0.0132f, 0.1063f, -0.9738f, 0.2006f)), ("j_ko_a", new(-0.0460f, -0.0460f, -0.6257f, 0.7773f)), ("j_ko_b", new(0.0147f, 0.2742f, -0.9540f, 0.1207f)), ("iv_ko_c", new(0.0147f, 0.2742f, -0.9540f, 0.1207f)), ("j_oya_a", new(0.0242f, -0.0109f, -0.0283f, 0.9992f)), ("j_oya_b", new(0.5825f, 0.0144f, 0.2192f, 0.7826f)) };
@@ -95,6 +96,7 @@ internal sealed partial class HandInHand {
     }
 }
 
+/// <summary>Coordinates leading pairs, NPCs, and actors by the hand, leash, or tail, including spacing, swaps, and walk packets.</summary>
 internal sealed partial class Leading {
     /// <summary>How far apart (centre to centre) two holding hands should stand at most: with a big height gap, closer -
     /// so the smaller one's arm goes up at an angle to the taller one's hanging hand, instead of straight out sideways.

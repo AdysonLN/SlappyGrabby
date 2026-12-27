@@ -61,6 +61,7 @@ public sealed class SyncPair {
     public bool Paused;                  // paused: not paired for now (the server isn't told about them) - kept in the list
 }
 
+/// <summary>Validates, cleans, and formats sync codes and computes local character content IDs and ident hashes.</summary>
 internal static class SyncCodes {
     /// <summary>The character logged in (its content id - the same across renames / world visits); 0: none.</summary>
     internal static unsafe ulong LocalCharacterId() {
@@ -95,12 +96,14 @@ internal static class SyncCodes {
     }
 }
 
+/// <summary>Online presence, character ident, zone, and Plappy readiness reported by the sync server for one peer.</summary>
 internal sealed class PeerInfo {
     public bool Online;
     public string Ident = string.Empty, Zone = string.Empty;
     public bool AnimReady;   // (a plugin like Plappy runs there - kept here: a remote is dropped with each new body, and their next state may be 30 s off - AnimSync.cs)
 }
 
+/// <summary>Relationship level granting sync access to a peer: none, direct pair, or nearby auto-pair.</summary>
 internal enum PairAccess { None, Direct, Auto }
 
 internal sealed partial class PairRoster(Settings config, AutoPairs autoPairs, Pairs pairs) {
@@ -694,6 +697,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
 
 // ------------------------------------------------------------------ the connection (its own thread)
 
+/// <summary>Maintains the background WebSocket connection, reconnect backoff, and message queues for the sync server.</summary>
 internal sealed class SyncClient : IDisposable {
     private volatile string status = "Connecting...";
     private readonly ConcurrentQueue<string> inbox = new();

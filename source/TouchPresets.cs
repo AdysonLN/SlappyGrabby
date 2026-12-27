@@ -9,6 +9,7 @@ namespace GrabbySlappy;
 // left hand and the right one - set exactly as posed (then each finger curls onto the skin from there).
 internal sealed record TouchPreset(string Name, Vector3 Dir, (string Joint, Quaternion K)[] Left, (string Joint, Quaternion K)[] Right);
 
+/// <summary>Selects pre-fitted finger and palm hand shapes by body area and approach angle when resting a hand on skin.</summary>
 internal static class TouchPresets {
     private static readonly TouchPreset CheekPreset = new("self face cheek grab", new(0.200f, 0.644f, -0.738f),
         new (string, Quaternion)[] { ("j_hito_a", new(-0.0289f, -0.0289f, -0.0555f, 0.9976f)), ("j_hito_b", new(-0.0282f, -0.0296f, -0.1344f, 0.9901f)), ("iv_hito_c", new(-0.0282f, -0.0296f, -0.1344f, 0.9901f)), ("j_naka_a", new(-0.0222f, -0.0222f, -0.0401f, 0.9987f)), ("j_naka_b", new(-0.0225f, -0.0219f, -0.0675f, 0.9972f)), ("iv_naka_c", new(-0.0225f, -0.0219f, -0.0675f, 0.9972f)), ("j_kusu_a", new(0.0005f, 0.0005f, -0.0247f, 0.9997f)), ("j_kusu_b", new(-0.0004f, 0.0013f, -0.0904f, 0.9959f)), ("iv_kusu_c", new(-0.0004f, 0.0013f, -0.0904f, 0.9959f)), ("j_ko_a", new(-0.0000f, -0.0000f, -0.0453f, 0.9990f)), ("j_ko_b", new(-0.0000f, -0.0000f, -0.1376f, 0.9905f)), ("iv_ko_c", new(-0.0000f, -0.0000f, -0.1376f, 0.9905f)), ("j_oya_a", new(-0.0279f, 0.1688f, 0.2863f, 0.9427f)), ("j_oya_b", new(0.0056f, 0.4283f, 0.1967f, 0.8820f)) },

@@ -16,6 +16,7 @@ internal sealed class PerfGraphics {
     internal long InitTicks, FirstDrawTicks;
 }
 
+/// <summary>Snapshot of active entity, interaction, skin, fluid, prop, and toy counts recorded with a performance sample.</summary>
 internal readonly record struct PerfCounts(int Players, int Pairs, int PairHands, int Shafts, int Stances, int Kisses, int Dps,
     int Strokes, int Carries, int Posed, int Skins, int Measured, int Liquids, int Groups, int Props, int Toys, int? Actors);
 

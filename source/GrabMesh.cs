@@ -7,6 +7,7 @@ using static GrabbySlappy.GrabMath;
 
 namespace GrabbySlappy;
 
+/// <summary>Caches skin mesh picks during hover and drag and slides resting hands across skin, breasts, and butt.</summary>
 internal sealed class GrabMesh(Settings config, Perf perf, Func<float> uiScale, GrabMesh.PickFromSkin MeshPick, HandPreview.FindSkinTarget SkinTarget) {
     internal delegate bool PickFromSkin(Vector2 mouse, Vector3 camera, IEnumerable<nint> actors, out nint actor, out ZoneKind kind,
         out int side, out int vertex, out SurfaceHit hit, int? hand);

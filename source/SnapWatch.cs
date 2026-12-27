@@ -4,9 +4,11 @@ using Dalamud.Game.ClientState.Objects.Types;
 
 namespace GrabbySlappy;
 
+/// <summary>Actor lookup callbacks supplied to SnapWatch for resolving the local player and display names.</summary>
 internal sealed record WatchPeople(Func<IGameObject?> SelfActor, Func<nint, Someone> Who, Func<nint, string> NameOf);
 
 // (what actually posed somebody, including the easing out after a kiss or a carry has ended)
+/// <summary>Callbacks reporting active kiss, leash, and phone pose state for SnapWatch jump diagnostics.</summary>
 internal sealed record WatchPoses(Func<nint, float?> KissWeight, Func<LeashArms> Leash, Func<nint, bool> Phone);
 
 // Debug only (logging on): your head and hands watched as the bone update leaves them - a jump in a single frame,

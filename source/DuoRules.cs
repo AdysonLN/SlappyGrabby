@@ -4,6 +4,7 @@ using System.Text.Json;
 
 namespace GrabbySlappy;
 
+/// <summary>Packet parsing, clock synchronization, durations, tie-breaking, and outcomes for synced duo emotes.</summary>
 internal static class DuoRules
 {
     internal static long DuoNow => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

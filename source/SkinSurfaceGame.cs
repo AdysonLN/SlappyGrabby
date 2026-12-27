@@ -498,6 +498,7 @@ internal sealed partial class SkinCloud {
     }
 }
 
+/// <summary>Tracks live deformed skin surfaces, penis cross-sections, and hand landing spots during bone updates.</summary>
 internal sealed partial class SkinLanding {
     // ---------------------------------------------------------------- a hand landing on the surface (bone update)
 

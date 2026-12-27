@@ -266,6 +266,7 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
     }
 }
 
+/// <summary>Scope describing whose kept and settling fluids are being wiped clean.</summary>
 internal enum CleanOf {
     /// <summary>Everything, everybody's: asked for, another zone, turned off.</summary>
     All,

@@ -242,6 +242,7 @@ internal sealed partial class PropHands {
     }
 }
 
+/// <summary>Four-zone hex dye presets, color conversion helpers, and persistence for dyeable RP props.</summary>
 internal static class PropDyes {
     // ---- its colours: four of them, the bag's, the trim's, the metal's, the charms'
 

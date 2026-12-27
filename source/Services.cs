@@ -32,6 +32,7 @@ internal sealed class Services {
     [PluginService] public static IDtrBar DtrBar { get; private set; } = null!;
 }
 
+/// <summary>Global gated plugin logger and debug-logging flag shared across game and worker threads.</summary>
 internal static class Logging {
     internal static GatedLog Log { get; } = new(() => RawLog);
     private static volatile bool loggingOn;   // (set on the game's thread, read on the others too)
@@ -40,6 +41,7 @@ internal static class Logging {
     internal static bool LoggingOn { get => loggingOn; set => loggingOn = value; }
 }
 
+/// <summary>Prints plugin chat messages when unmuted and dispatches slash commands to the game chat box.</summary>
 internal static class ChatLines {
     private static volatile bool chatQuiet;
 

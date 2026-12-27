@@ -3,6 +3,7 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
+/// <summary>Precomputed bone lists, hip heights, and fall/death keyframe rotations for fight knockouts.</summary>
 internal static class FightData {
     /// <summary>The bones the poses turn (each: its turn against its parent, as a change from the rest pose, in model axes).</summary>
     internal static readonly string[] Bones = { "iv_hito_c_l", "iv_hito_c_r", "iv_ko_c_l", "iv_ko_c_r", "iv_kusu_c_l", "iv_kusu_c_r", "iv_naka_c_l", "iv_naka_c_r", "j_asi_a_l", "j_asi_a_r", "j_asi_b_l", "j_asi_b_r", "j_asi_d_l", "j_asi_d_r", "j_hito_a_l", "j_hito_a_r", "j_hito_b_l", "j_hito_b_r", "j_kao", "j_ko_a_l", "j_ko_a_r", "j_ko_b_l", "j_ko_b_r", "j_kubi", "j_kusu_a_l", "j_kusu_a_r", "j_kusu_b_l", "j_kusu_b_r", "j_naka_a_l", "j_naka_a_r", "j_naka_b_l", "j_naka_b_r", "j_sebo_a", "j_sebo_b", "j_sebo_c", "j_te_l", "j_te_r", "j_ude_a_l", "j_ude_a_r", "j_ude_b_l", "j_ude_b_r", "n_hara", "n_sippo_a", "n_sippo_b", "n_sippo_c", "n_sippo_d", "n_sippo_e" };

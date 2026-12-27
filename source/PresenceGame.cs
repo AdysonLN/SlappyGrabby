@@ -4,6 +4,7 @@ using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
+/// <summary>Wires game object tables and client slots into Presence and provides safe native actor address lookups.</summary>
 internal static class PresenceGame {
     /// <summary>Where Presence looks: the game's own list, read as it is that moment (Dalamud's is only for its main thread) - the slots
     /// characters of plugins' and GPose's are made in, all of them: one of ours let go of is there till it's taken away - and our loose models,

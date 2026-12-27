@@ -5,6 +5,7 @@ namespace GrabbySlappy;
 
 // Your actors' liquids (GPose, Actor Control): each by its own Liquids settings (edited with the actor picked) - squirting
 // and milk as it comes, dripping in a DPS as you do. Not your pairs' (theirs come from them), not your own copy.
+/// <summary>Simulates and syncs squirt and milk fluid jets and steady drips for you, your pairs, and local actors.</summary>
 internal sealed partial class Jets {
     private readonly List<(nint Who, bool Milk, double At)> actorFluidPending = new();
     private readonly Dictionary<nint, (double Fingered, double Dps)> actorDripSince = ByAddress.Map<(double Fingered, double Dps)>();

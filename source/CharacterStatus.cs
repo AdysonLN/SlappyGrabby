@@ -116,6 +116,7 @@ internal sealed class CharacterStatus(Settings settings, Dictionary<string, Remo
     }
 }
 
+/// <summary>Popup window for picking or clearing the character status label shown over your nameplate to nearby pairs.</summary>
 internal sealed class StatusWindow(Settings settings, CharacterStatus status)
     : ZoomWindow("Status###GrabbySlappyStatus", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
     protected override void DrawBody() {

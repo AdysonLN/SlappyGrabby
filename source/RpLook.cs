@@ -44,6 +44,7 @@ public readonly record struct DrinkDress(float Froth,Vector3 Foam,Art Art,Vector
     }
 }
 
+/// <summary>Writes liquid gradient, foam, latte art, and garnish colors into a drink prop's material color tables.</summary>
 public static class DrinkTables
 {
     // (set5.py's SK: which pair of rows is between which two rings)

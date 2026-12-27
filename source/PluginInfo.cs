@@ -1,5 +1,6 @@
 namespace GrabbySlappy;
 
+/// <summary>Build version string and community, support, and repository links for the plugin.</summary>
 internal static class PluginInfo {
     /// <summary>This build's version (x.x.xxx).</summary>
     internal static readonly string BuildVersion = typeof(Plugin).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "?";

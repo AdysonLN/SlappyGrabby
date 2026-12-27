@@ -8,6 +8,7 @@ using System.Numerics;
 
 namespace SlappyProps;
 
+/// <summary>Single-threaded simulation authority managing RP prop instances, actor poses, actions, effects, and face cues.</summary>
 public sealed partial class PropScene
 {
     sealed class Job

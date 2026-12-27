@@ -257,8 +257,10 @@ internal sealed class PropGround {
     }
 }
 
+/// <summary>Decoded extended prop sync fields covering fills, counts, dyes, feeding, tossing, and breaking.</summary>
 internal readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", float Size = 0, bool Lets = false, int Fed = 0, int FedSo = -1, string With = "", float Lasts = 0, float Wakes = 0, DragSaid Drag = default, float[]? Toss = null, string Lies = "", string Flies = "", bool Winds = false, bool Swings = false, Vector2 Aims = default, string Broke = "", string Hits = "", string Pass = "", string Via = "");
 
+/// <summary>Encodes and decodes extended RP prop state fields and applies received updates from paired players.</summary>
 internal sealed partial class PropWords {
     // ---- pairs: what there is to say of one that's no drink, after what's said of one that is
     private string RpSayMore(RpItem item, long target) {
@@ -348,6 +350,7 @@ internal sealed partial class PropWords {
     }
 }
 
+/// <summary>Arbitrates shared RP prop ownership across pairs by touch counters and adopts props on interaction.</summary>
 internal sealed partial class PropOwners {
     internal long RpByKey(string key) {
         if(key.Length > 0) foreach(var item in props.All) if(item.Key == key && !item.Going) return item.P.Id;

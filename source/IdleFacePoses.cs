@@ -4,6 +4,7 @@
 // Face has no remaining deltas. The motion curves live in IdleExpressions.cs.
 namespace GrabbySlappy;
 
+/// <summary>Pre-captured facial bone deltas from in-game expressions used to build the idle expression catalog.</summary>
 internal static class IdlePose {
     // Smile (605)
     public static FaceDelta[] Smile() => [

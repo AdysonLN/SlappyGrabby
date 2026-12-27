@@ -60,6 +60,7 @@ internal readonly record struct PropMouth(float Along, float Out) {
     }
 }
 
+/// <summary>Solves collision-free arm joint angles and smoothly interpolates prop arms between held and lip poses.</summary>
 internal sealed class PropMotion {
     private const float D = MathF.PI / 180;
     private const int N = HandPlace.Joints;

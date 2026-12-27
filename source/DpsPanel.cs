@@ -9,6 +9,7 @@ using static GrabbySlappy.Look;
 
 namespace GrabbySlappy;
 
+/// <summary>Draws DPS depth-range markers, the speed slider, and spot tiles with their body-part picker popup.</summary>
 internal sealed class DpsButtons(Settings config, DpsSession dps, DpsCommands dpsCommands, GrabTits grabTits,
     HandDpsEdit handDpsEdit, Action<float> setSpeed) {
     // (each depth bar's last two seconds: how shallow and how deep it went - marks on the bar to set things by)
@@ -143,6 +144,7 @@ internal sealed class DpsButtons(Settings config, DpsSession dps, DpsCommands dp
     }
 }
 
+/// <summary>Draws the DPS window body showing active interactions, give/receive role toggles, and settings sections.</summary>
 internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons buttons, KeyBindings bindings,
     DpsPick dpsPick, TestToy testToy, DpsRates dpsRates, DpsCommands dpsCommands, ClimaxHearts hearts,
     Toybox toybox, Window toyboxWindow, DpsPosePage dpsPosePage, LineUps lineUps, DpsProfiles dpsProfiles,

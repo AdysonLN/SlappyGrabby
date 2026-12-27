@@ -4,6 +4,7 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
+/// <summary>Builds and animates the named reactive and idle expression styles by blending facial regions.</summary>
 internal static class ExpressionPreviews {
     internal const double PreviewSeconds = 6;
 

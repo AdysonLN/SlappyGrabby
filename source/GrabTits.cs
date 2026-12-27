@@ -343,6 +343,7 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
     }
 }
 
+/// <summary>Publishes the active Grab Tits pairs from the UI thread for the bone update to read.</summary>
 internal sealed class GrabbedBreasts {
     // (every Grab Tits going that this screen knows of - yours, your pairs': whose hands, on whose breasts - the UI's, read by the bone update)
     private volatile (nint From, nint On)[] grabTitsNow = Array.Empty<(nint, nint)>();
@@ -357,6 +358,7 @@ internal sealed class GrabbedBreasts {
     }
 }
 
+/// <summary>Measures breast centers, front grip vertices, and cleavage geometry, and tracks the lead pair per shaft for titjobs and Grab Tits.</summary>
 internal sealed partial class BreastShape {
     // (where the left breast's hand lands as it comes: from a group grab by hand - the skin's rest pose, on the body it
     // was taken on; a body shaped otherwise - no skin within 3 cm of it: the front of the breast instead)

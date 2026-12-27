@@ -20,6 +20,7 @@ internal readonly record struct SignEditData(Vector3 Move, Quaternion Turn, Vect
 // Both hands write to the same place. Someone in the shot keeps their own edits only for that shot.
 internal readonly record struct SignEditTarget(nint Who, Gesture Kind, bool Phone, CrowdOne? Crowd);
 
+/// <summary>Loads, saves, mirrors, and smooths per-sign hand position, rotation, and elbow swing overrides for you, crowd, and pairs.</summary>
 internal sealed class SignEdits(Settings config, Holds holds, PhoneCrowd phoneCrowd, MouseOwner mouseOwner, Func<nint, RemotePlayer?> RemoteFor, Action Save) {
     private bool signEditDirty;
 

@@ -6,7 +6,7 @@ using Ape;
 namespace GrabbySlappy;
 
 // What's kept of a measured body (MeasuredBodies): of the one who has it, of what's worn, and of its bones as they are now.
-
+/// <summary>Cached body measurements, outfit data, openings, and per-frame bone snapshots for one measured character.</summary>
 internal sealed class Measured(nint draw, ushort index, uint entity, uint number, int rank) {
     public readonly nint Draw = draw;           // (what's drawn for it, and its place among the objects: someone else
     public readonly ushort Index = index;       // at the same address has others - MeasuredSame)

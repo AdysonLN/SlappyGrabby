@@ -29,6 +29,7 @@ internal static partial class SignTables {
     }
 }
 
+/// <summary>Holds the player's currently selected hand sign and phone sign and filters which signs are allowed or shown.</summary>
 internal sealed class SignSelection(Settings config, Func<bool> IsDev) {
     private volatile SignChoice characterSign = new();
     private int mySign;                                    // (0: none; 1..8 - SignKeys[n - 1])
@@ -53,6 +54,7 @@ internal sealed class SignSelection(Settings config, Func<bool> IsDev) {
     internal bool SignOffered(int sign) => sign != 1 || IsDev();
 }
 
+/// <summary>Per-hand animation, blending, finger shape, and edit-handle state for a raised hand sign or duo emote.</summary>
 internal sealed class SignArm(int side, SignChoice choice) {
     internal ActorOne? PreviewActor { get; init; }
     internal int Side { get; } = side;
@@ -153,6 +155,7 @@ internal sealed class SignArm(int side, SignChoice choice) {
     }
 }
 
+/// <summary>Updates and poses hand signs, sign facial expressions, and social sign sync for you and nearby pairs.</summary>
 internal sealed partial class Signs {
     // Measure the contact point in the same palm frame as GestureShape.
     // APE has the wrist for it, so changing the angle doesn't break contact.
@@ -305,6 +308,7 @@ internal sealed partial class Signs {
     }
 }
 
+/// <summary>Two-column picker window for selecting hand signs, duo emotes, sides, animation, and keep-sign options.</summary>
 internal sealed class SignsWindow(Signs signs, SignSelection selection, PairEmotes pairEmotes, Settings mainConfig, Func<float, bool> emoteSwitch,
     Func<bool> IsDev, Action Save, QuickBar quickBar, SignEdits edits) : CharacterListWindow("Signs###GrabbySlappySigns") {
     private bool pairs;

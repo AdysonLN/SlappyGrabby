@@ -48,6 +48,7 @@ internal sealed class HandDemo {
     }
 }
 
+/// <summary>Dev window for testing skin-picking modes, area finger poses, thumb placement, and hand turn speed.</summary>
 internal sealed class HandDemoWindow(HandDemo demo, Holds holds)
     : ZoomWindow("Hand Demo###GrabbySlappyHandDemo", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
     private static readonly (string Name, string What)[] HandDemoPicks = {

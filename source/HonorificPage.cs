@@ -7,6 +7,7 @@ using static GrabbySlappy.Look;
 
 namespace GrabbySlappy;
 
+/// <summary>Draws the Honorific title preview, SFW/NSFW stat toggles, and custom title template inputs in settings.</summary>
 internal sealed class HonorificPage(HonorificTitle title) {
     internal static string? TitleRequired(Settings c) => c.HonorificOn ? null : "Enable Show stats as your title.";
     internal static string? GradientRequired(Settings c) => TitleRequired(c) ?? (c.HonorificSupporter ? null : "Enable Honorific supporter.");

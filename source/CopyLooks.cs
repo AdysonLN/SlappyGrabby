@@ -12,6 +12,7 @@ internal sealed class NpcLook {
     public readonly WeaponModelId[] Weapons = new WeaponModelId[2];
 }
 
+/// <summary>Captures, compares, and applies native FFXIV character appearance and gear data on NPC copies.</summary>
 internal static class CopyLooks {
     internal static unsafe NpcLook LookOf(CharacterStruct* source) {
         var look = new NpcLook {

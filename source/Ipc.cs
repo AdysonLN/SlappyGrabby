@@ -4,6 +4,7 @@ using static GrabbySlappy.IpcObjects;
 
 namespace GrabbySlappy;
 
+/// <summary>Translates between Dalamud object table indices and native actor addresses for IPC calls.</summary>
 internal static class IpcObjects {
     /// <summary>The object at that table index - 0 if there's none.</summary>
     internal static nint IpcActorAt(int index) => index >= 0 && index < Objects.Length ? Objects[index]?.Address ?? 0 : 0;

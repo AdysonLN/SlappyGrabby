@@ -5,6 +5,7 @@ using Dalamud.Interface.Textures;
 
 namespace GrabbySlappy;
 
+/// <summary>Loads resolution-matched embedded UI PNGs and draws pixel-aligned climax heart and button icons.</summary>
 internal static class HeartArt {
     // (each picture made ahead at several sizes - the one nearest above what's drawn used: shrunk on the fly a lot, glass
     // highlights turn to grit; and where each picture's drawing sits off its middle - put back in it)

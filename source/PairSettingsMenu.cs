@@ -32,6 +32,7 @@ internal static partial class Look {
     }
 }
 
+/// <summary>Draws the cog popup menu for toggling a pair's permissions, emote policies, and unpair actions.</summary>
 internal sealed class PairSettingsMenu(Settings config, PairList pairList, PairSounds pairSounds, Consents consents,
     AnimationSync animationSync, PairSettingsMenu.PolicySwitch emoteSwitch, PairSettingsMenu.PolicySwitch animSwitch) {
     internal delegate bool PolicySwitch(ref Settings.EmotePolicy value, float width);
