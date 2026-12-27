@@ -579,7 +579,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         tipsyScreen = new TipsyScreen(mainConfig, tipsiness, passedOut, dpsSounds, overlay, picture, new(() => SelfActor()?.Address ?? 0, () => phone.IsOut && phone.Mode != 2, () => GameGui.GameUiHidden && InCutscene), GhostHostReady, () => RpClock);
         propOffers = new PropOffers(mainConfig, props, propDoings, propSharing, propHands, standing, tipsyScreen, flameDrag, () => signGizmoBusy = true, Image);
         passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
-        StartSupportLog();
+        StartSupportLog(Interface.GetPluginConfigDirectory(), SupportVersions(), Log);
         knownCodes.LoadKnownCodes();
         LoadCounts();
         var version = mainConfig.Version;
