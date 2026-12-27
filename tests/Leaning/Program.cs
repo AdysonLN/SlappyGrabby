@@ -231,6 +231,21 @@ internal static partial class Program {
         Check("sat back, folded and risen on the knees", MathF.Abs(sit - .279f) < .002f && bow < -.95f && risen > .53f, $"{sit}, {folded} at {bow}, {risen}");
         var up = Height(0, 60);
         Check("letting go leaves the legs standing", MathF.Abs(up - .95f) < .001f && h.Call("scene.Stances.Of", Me.Address) == null, N(up));
+
+        Height(2.26f);
+        h.Call("crouching.Turn", 1f);
+        var notch = (float)h.Call("crouching.Level", Me.Address)!;
+        var last = Height(notch, 1);
+        var transfer = StanceValue(Me.Address, "Transfer");
+        var worst = 0f;
+        for(var i = 0; i < 60; i++) {
+            var now = Height(0, 1);
+            worst = MathF.Max(worst, MathF.Abs(now - last));
+            last = now;
+        }
+        Check("letting go one notch off the knees keeps the hips rising smoothly",
+            notch is > 0 and < 1 && transfer is > 0 and < 1 && worst <= .04f && MathF.Abs(last - .95f) < .001f,
+            $"level {notch}, transfer {transfer}, worst rise {worst * 1000:F1} mm, ended at {last}");
     }
 
     private static unsafe void WheelFromReach() {

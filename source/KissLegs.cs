@@ -17,6 +17,8 @@ internal sealed class KissStance {
     internal ReachGlide Glide;
     internal ReachState Pins;
     internal float DropShown, SeatShown, Transfer, Takeover;
+    internal bool RisingFromKneel;
+    internal bool KneelPath => To.Kneel || Transfer > 0f || RisingFromKneel;
     public KissLegs To;
     public float W;                // (how far into any of it - 0: as the game has the legs)
     public bool Held;              // (no kiss on, still down on the knees)
@@ -239,10 +241,11 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             stance.Takeover = 0f;
             stance.Choice = default;
             if(!was.Sit.HasValue && was.Drop == 0f) stance.Glide = default;
-        } else if(stance.Glide.Progress == 0f && stance.To.Straight && manual.Straight && stance.To.Kneel != manual.Kneel && stance.W < 1f) {
-            // Still descending when the wheel changes sides. A squat takes the first half of a kneel.
+        } else if(stance.Glide.Progress == 0f && stance.To.Straight && manual.Straight && stance.KneelPath != manual.Kneel && stance.W < 1f) {
+            // A squat takes the first half of a kneel, on the way up as well as down.
             stance.W = manual.Kneel ? .5f * stance.W : MathF.Min(1f, 2 * stance.W);
         }
+        stance.RisingFromKneel = false;
         stance.Spot = null;
         stance.To = manual;
         stance.KissedFrame = renderFrame;
@@ -428,7 +431,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
     private static float PrescribedTime(KissStance stance, bool keep) {
         // A lick reads W for the descent. Keep it in time with the knees as the feet turn over.
         if(keep && stance.Glide.Progress > 0f && stance.Transfer > 0f && stance.Takeover == 0f) return 1.35f;
-        return stance.To.Kneel || stance.Transfer > 0f ? .9f : .5f;
+        return stance.KneelPath ? .9f : .5f;
     }
 
     // The wheel asks for a height. Ease that request, never the positions of two feet already planted.
@@ -438,9 +441,10 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         var down = WheelDrop(legs);
         var drop = !stance.Shown && legs.Straight && legs.Kneel ? down : float.Lerp(stance.DropShown, down, p.Glide);
         var seat = float.Lerp(stance.SeatShown, legs.KneelT, p.Glide);
-        // From standing the wheel goes through its squat first. Keep that depth while the knees
-        // take the weight, and follow the same path backwards if let go halfway.
-        var wheel = legs.Straight && (legs.Kneel || stance.Transfer > 0f);
+        // Letting go between kneeling and squatting leaves the squat to rise from
+        // even after the feet take the weight and Transfer reaches zero.
+        var wheel = legs.Straight && stance.KneelPath;
+        if(!keep && wheel && stance.Glide.Progress == 0f) stance.RisingFromKneel = true;
         var squat = wheel ? SmoothStep(MathF.Min(1f, 2 * stance.W)) : p.All;
         var until = wheel ? MathF.Max(0f, 2 * stance.W - 1f) : stance.W;
         var transfer = Math.Clamp(stance.Transfer + (keep && legs.Kneel ? dt : -dt) / (wheel ? .45f : .9f), 0f, until);
