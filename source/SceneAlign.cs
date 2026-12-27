@@ -12,7 +12,8 @@ namespace GrabbySlappy;
 /// <summary>Where the ones of a scene are put that can be moved here: lined up by their bones, and nudged from there.</summary>
 /// <param name="isActor">An actor of yours. (Any thread.)</param>
 /// <param name="actorOf">The actor of yours at that address. (UI.)</param>
-internal sealed class SceneAligns(SpotShifts shifts, Func<nint, bool> isActor, Func<nint, ActorOne?> actorOf) {
+internal sealed partial class SceneAligns(SpotShifts shifts, HoleSpots holeSpots, Oral oral, DpsBender dpsBender, Crouching crouching,
+    Func<nint, bool> isActor, Func<nint, ActorOne?> actorOf, Func<nint, nint, int, bool, bool?> handFingers) {
     private sealed class Place {
         public Vector3 At;        // (where auto align - or nothing - has it: the nudge is on top of this)
         public float Rotation;

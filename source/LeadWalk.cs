@@ -30,15 +30,14 @@ internal readonly record struct WalkHold(nint Who, WalkHold.Kind How, int Side, 
 internal sealed partial class Leading(Settings config, Holds holds, HoldPoses holdPoses, Carrying carrying,
     Companions companions, HeldPlayers heldPlayers, LedAnimation ledAnimation, Perf perf,
     Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent, Leading.People people, Leading.HandActions grip,
-    Leashes leashes, Func<bool> placeNow) {
+    Leashes leashes, LooseChains looseChains, Func<bool> placeNow) {
     internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, bool> IsPair, Func<nint, bool> LocalOne,
         Func<nint, string> IdentOf, Func<nint, string> NameOf, Func<nint, bool> IsPlayer, Func<bool> StrangersTest,
         Func<nint, bool> WalkAgreedWith, Func<RemotePlayer, bool> WalkAgreed, Func<string, bool> LeashCrossed, Func<nint> Following);
 
-    internal delegate bool LoosePoint(nint actor, ZoneDef zone, float t, out Vector3 at, out float length);
     internal delegate bool Reach(nint actor, int side, Vector3 world, out float reach, out float distance, Stance? stance = null);
-    internal sealed record HandActions(Action<HandHold, Vector3> StartGrip, Func<nint, bool> ParkedOn, Action<nint> CancelKey,
-        LoosePoint LoosePointWorld, Reach HandReaches, Func<(nint Real, string Name)?> Tail, Action<string> TailDragStop);
+    // (their owners need this class in turn: HandGrips, HoldHandsKey, HandPlans, TailDrag)
+    internal sealed record HandActions(Action<HandHold, Vector3> StartGrip, Action<nint> CancelKey, Reach HandReaches, Func<(nint Real, string Name)?> Tail, Action<string> TailDragStop);
 
     private Holds.Slots hands => holds.ActingNow.Hands;
 
@@ -696,7 +695,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         off = 0;
         var s = SideName[hold.Side];
         var body = HandBody(self);
-        if(!grip.LoosePointWorld(hold.Actor, ZoneDef.All[hold.Zone], 0, out var tailBase, out var length) ||
+        if(!looseChains.PointWorld(hold.Actor, ZoneDef.All[hold.Zone], 0, out var tailBase, out var length) ||
            !ModelPoint(self, body, $"j_ude_a_{s}", out var shoulder) || !ModelPoint(self, body, $"j_ude_b_{s}", out var elbow) ||
            !ModelPoint(self, body, $"j_te_{s}", out var wrist) || !Root(self, out var at, out var turn, out var scale)) return false;
         var shoulderWorld = at + Vector3.Transform(shoulder * scale, turn);

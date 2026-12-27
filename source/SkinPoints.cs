@@ -587,7 +587,7 @@ internal sealed partial class SkinPicker(Settings config, SkinNow skinNow, HandD
             // (/slappy hand demo: an upright wall through the hips, turned to the camera - only the skin on the camera's side)
             var wallOn = false;
             Vector3 wallAt = default, wallWay = default;
-            if(handDemo.Pick >= 2) wallOn = HandDemo.HandDemoWall(who, at, turn, scale, camera, out wallAt, out wallWay, out _, out _);
+            if(handDemo.Now.Pick >= 2) wallOn = HandDemo.HandDemoWall(who, at, turn, scale, camera, out wallAt, out wallWay, out _, out _);
             var gone = ownBody ? grabbing.ArmsNotThere(pickHand) : 0;
             for(var i = 0; i < pickScratch.Count; i++) {
                 var (model, point) = pickScratch[i];
@@ -608,7 +608,7 @@ internal sealed partial class SkinPicker(Settings config, SkinNow skinNow, HandD
                 // points are far apart on the screen: none right by the cursor to cover a far one that is, and a hand
                 // slid over the tummy jumped to the back. Not the thin parts - hair, ears, a tail are seen from both sides)
                 if(wallOn && Vector3.Dot(world - wallAt, wallWay) < -0.02f * MathF.Max(scale.Y, 0.3f)) continue;
-                if(handDemo.Pick is 0 or 3 && partKind is not (ZoneKind.Hair or ZoneKind.Ears or ZoneKind.Tail) && point.Area != TouchArea.Hair) {
+                if(handDemo.Now.Pick is 0 or 3 && partKind is not (ZoneKind.Hair or ZoneKind.Ears or ZoneKind.Tail) && point.Area != TouchArea.Hair) {
                     var facingModel = PickFacing(point, state);
                     if(facingModel != Vector3.Zero &&
                        Vector3.Dot(SafeNormal(Vector3.Transform(facingModel, turn), Vector3.Zero), SafeNormal(camera - world, Vector3.Zero)) < -0.15f) continue;

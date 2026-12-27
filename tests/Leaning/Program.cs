@@ -75,6 +75,7 @@ internal static partial class Program {
         SharedKisses();
         WheelHeight();
         WheelFromReach();
+        WheelUpFromKnees();
         PausedLegs();
         var was = File.ReadAllLines(file);
         for(var i = 0; i < Math.Min(was.Length, said.Count); i++)
@@ -320,12 +321,55 @@ internal static partial class Program {
         }
     }
 
+    // The most the hips turn from one frame to the next, degrees: levelled on the knees, they never tilt back at once.
+    private sealed class HipsTurn(Figure f) {
+        private Quaternion last = f.TurnOf("n_hara");
+        internal float Most;
+        internal void Look() {
+            var now = f.TurnOf("n_hara");
+            Most = MathF.Max(Most, 2 * MathF.Acos(MathF.Min(1, MathF.Abs(Quaternion.Dot(last, now)))) * 180 / MathF.PI);
+            last = now;
+        }
+    }
+    private const float UnevenHips = .015f, TurnAtMost = 1.5f;
+
+    private static void WheelUpFromKnees() {
+        // As somebody turns it, and spun.
+        string[] watch = ["n_hara", "j_kosi", "j_asi_b_l", "j_asi_b_r", "j_asi_d_l", "j_asi_d_r", "j_asi_e_l", "j_asi_e_r", "j_kao"];
+        foreach(var uneven in new[] { 0f, UnevenHips })
+            foreach(var each in new[] { 4, 1 }) {
+                var two = new Two();
+                two.Mine.Uneven = uneven;
+                two.Go(1, _ => { });
+                var (levels, up) = Course(each);
+                var last = watch.Select(two.Mine.At).ToArray();
+                var turn = new HipsTurn(two.Mine);
+                var (worst, where, knelt) = (0f, "", false);
+                for(var n = 0; n < levels.Count; n++) {
+                    Crouch(levels[n]);
+                    two.Go(1, t => h.Call("stances.LegsByHand", t.Mine.Address, levels[n], false));
+                    if(n == up - 1) { knelt = StanceValue(Me.Address, "Transfer") == 1f; turn = new(two.Mine); }
+                    if(n >= up) turn.Look();
+                    for(var i = 0; i < watch.Length; i++) {
+                        var now = two.Mine.At(watch[i]);
+                        var step = Vector3.Distance(last[i], now);
+                        if(n >= up && (step > worst || !float.IsFinite(step))) (worst, where) = (step, $"{watch[i]} {n - up} frames after the turn");
+                        last[i] = now;
+                    }
+                }
+                Check($"the wheel back up from the knees, a notch every {each} frames, hips uneven by {uneven * 1000:F0} mm", knelt && worst <= .036f && turn.Most <= TurnAtMost && h.Call("scene.Stances.Of", Me.Address) == null,
+                    $"knelt {knelt}, worst step {worst * 1000:F1} mm, {where}; hips turned {turn.Most:F2} degrees at most");
+            }
+    }
+
     private static unsafe void WheelFromReach() {
         string[] watch = ["n_hara", "j_kosi", "j_asi_a_l", "j_asi_a_r", "j_asi_b_l", "j_asi_b_r",
             "j_asi_d_l", "j_asi_d_r", "j_asi_e_l", "j_asi_e_r"];
+        foreach(var uneven in new[] { 0f, UnevenHips })
         foreach(var (what, lick, progress) in new[] { ("kiss", false, 1f), ("lick", true, 1f),
             ("before the knees land", false, .35f), ("after the knees land", true, .65f), ("tiptoe", true, 1f) }) {
             var two = new Two();
+            two.Mine.Uneven = uneven;
             var ask = new Ask(lick ? At(0, .8f, .5f) : At(0, .55f, .45f), -Vector3.UnitZ, Lick: lick, Paced: lick);
             while(two.Frame < 120 && GlideOf(two.Mine).Progress < progress) two.Go(1, t => t.Lean(ask));
             var down = GlideOf(two.Mine);
@@ -342,8 +386,10 @@ internal static partial class Program {
             var level = (float)h.Call("crouching.Level", Me.Address)!;
             var worst = 0f;
             var where = "";
+            var turn = new HipsTurn(two.Mine);
             two.Go(160, t => {
                 next(t);
+                turn.Look();
                 for(var i = 0; i < watch.Length; i++) {
                     var now = t.Mine.At(watch[i]);
                     var step = Vector3.Distance(last[i], now);
@@ -354,9 +400,9 @@ internal static partial class Program {
             var height = two.Mine.At("n_hara").Y - Here.Y;
             var there = what == "tiptoe" ? height > .99f : level > 1f ? StanceValue(Me.Address, "Transfer") == 1f :
                 level > 0f && MathF.Abs(height - (.95f - level * .55f)) < .002f;
-            Check($"taking over a reach, {what}", down.Posture.Sit.HasValue && down.Progress >= progress &&
-                worst <= .04f && GlideOf(two.Mine).Progress == 0 && there,
-                $"{down.Posture} to {level}, hips at {height}, {worst * 1000:F1} mm at {where}");
+            Check($"taking over a reach, {what}, hips uneven by {uneven * 1000:F0} mm", down.Posture.Sit.HasValue && down.Progress >= progress &&
+                worst <= .04f && turn.Most <= TurnAtMost && GlideOf(two.Mine).Progress == 0 && there,
+                $"{down.Posture} to {level}, hips at {height}, {worst * 1000:F1} mm at {where}, turned {turn.Most:F2} degrees at most");
         }
     }
 
@@ -432,8 +478,10 @@ internal static partial class Program {
     }
 
     private static unsafe void RunFromKneel() {
+        foreach(var uneven in new[] { 0f, UnevenHips })
         foreach(var wheel in new[] { false, true }) {
             var two = new Two();
+            two.Mine.Uneven = uneven;
             if(wheel) {
                 Crouch(1.4f);
                 two.Go(100, t => h.Call("stances.LegsByHand", t.Mine.Address, 1.4f, false));
@@ -452,6 +500,7 @@ internal static partial class Program {
             var last = two.Mine.At("n_hara");
             var foot = two.Mine.At("j_asi_d_l");
             float worst = 0f, lowest = 0f, left = 0f;
+            var turn = new HipsTurn(two.Mine);
             var first = two.Frame;
             actor->Position = start + .05f * Vector3.UnitZ;
             two.Go(KneelFrames + 1, t => {
@@ -464,6 +513,7 @@ internal static partial class Program {
                     }
                 }
                 h.Call("stances.KissStancesHold");
+                turn.Look();
                 var now = t.Mine.At("n_hara");
                 if(t.Frame == first) worst = Vector3.Distance(foot, t.Mine.At("j_asi_d_l"));
                 if(t.Frame == first + 9 && h.Call("scene.Stances.Of", Me.Address) != null) left = StanceValue(Me.Address, "W");
@@ -472,9 +522,9 @@ internal static partial class Program {
                 last = now;
             });
             actor->Position = start;
-            Check($"running out of a {(wheel ? "wheel" : "kiss")} kneel", worst <= .04f && lowest >= -.001f && MathF.Abs(left - (1 - 10f / KneelFrames)) < .001f &&
+            Check($"running out of a {(wheel ? "wheel" : "kiss")} kneel, hips uneven by {uneven * 1000:F0} mm", worst <= .04f && turn.Most <= TurnAtMost && lowest >= -.001f && MathF.Abs(left - (1 - 10f / KneelFrames)) < .001f &&
                 Vector3.Distance(last, two.Standing[(two.Mine, "n_hara")]) < .001f && h.Call("scene.Stances.Of", Me.Address) == null,
-                $"worst step {worst * 1000:F1} mm, toe {N(lowest)}, left {N(left)}, ended at {N(last)}");
+                $"worst step {worst * 1000:F1} mm, turned {turn.Most:F2} degrees at most, toe {N(lowest)}, left {N(left)}, ended at {N(last)}");
         }
     }
 
@@ -526,8 +576,10 @@ internal static partial class Program {
     }
 
     private static void StrideWhileKnelt() {
+        foreach(var uneven in new[] { 0f, UnevenHips })
         foreach(var wheel in new[] { false, true }) {
             var two = new Two();
+            two.Mine.Uneven = uneven;
             // (halfway onto the knees: the shin still has to get to the floor)
             var ask = new Ask(At(0, .8f, .5f), -Vector3.UnitZ, Lick: true, Paced: true);
             if(wheel) Crouch(1.4f);
@@ -535,13 +587,16 @@ internal static partial class Program {
             for(var n = 0; n < 200 && StanceWay(two) < .6f; n++) two.Go(1, Down);
             var last = two.Mine.At("n_hara");
             var worst = 0f;
+            var turn = new HipsTurn(two.Mine);
             two.Go(30, t => {
                 if(t.Frame % 10 < 5) Stride(t.Mine);
                 Down(t);
+                turn.Look();
                 worst = MathF.Max(worst, Vector3.Distance(last, t.Mine.At("n_hara")));
                 last = t.Mine.At("n_hara");
             });
-            Check($"a stride halfway onto the knees, {(wheel ? "wheel" : "lick")}: never back up for a frame", worst <= .04f, $"worst step {worst * 1000:F1} mm");
+            Check($"a stride halfway onto the knees, {(wheel ? "wheel" : "lick")}, hips uneven by {uneven * 1000:F0} mm: never back up for a frame", worst <= .04f && turn.Most <= TurnAtMost,
+                $"worst step {worst * 1000:F1} mm, turned {turn.Most:F2} degrees at most");
         }
         static float StanceWay(Two two) => h.Call("scene.Stances.Of", Me.Address) == null ? 0f : MathF.Max(GlideOf(two.Mine).Progress, StanceValue(Me.Address, "Transfer"));
     }
@@ -700,6 +755,13 @@ internal static partial class Program {
         heights[Me.Address] = .012f;
         void Move(bool entering, nint from, nint to) {
             Headless.Answer("IClientState.IsGPosing", _ => entering);
+            if(!entering) {
+                // The bones come before the windows, and the copy has gone by then.
+                h["renderFrame"] = (int)h.Get("renderFrame")! + 1;
+                Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+                h.Call("StanceMovesRun");
+                h.Call("stances.KissStancesHold");
+            }
             h.Call("GposeStanceTick");
             h.Call("StanceMovesRun");
             var gone = Stance(from) == null && !heights.ContainsKey(from);

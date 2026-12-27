@@ -4,21 +4,37 @@ using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using Dalamud.Plugin.Ipc;
+using static GrabbySlappy.GposeLinks;
 using static GrabbySlappy.IpcFields;
+using static GrabbySlappy.IpcObjects;
+using SpotPoints = (System.Numerics.Vector3? Mid, System.Numerics.Vector3? Inside);
 
 namespace GrabbySlappy;
+
+// Saves and actor edits can come before the gates are set up. Either asks for one more look at the settings.
+internal sealed class IpcSettingsChanges {
+    private volatile bool touched = true;
+
+    internal void Touch() => touched = true;
+
+    internal bool Take() {
+        if(!touched) return false;
+        touched = false;
+        return true;
+    }
+}
 
 // IPC version 2: GPose, all of it - what the DPS tab's Action list does between two actors there (a link), each actor's
 // own settings, its crouch, coming, the presets - so another plugin can set a scene up in its own window. Actors by their
 // object table index; an action by its place in that list. Out of GPose, or with something that can't be: the safe answer,
 // nothing done (from another thread than the game's too: IpcGates.cs).
-public sealed partial class Plugin {
+internal sealed partial class Ipc {
     private ICallGateProvider<object>? ipcChanged;
 
     private void RegisterGposeIpc() {
         // (these: any time, from any thread)
         ipcGates.AddList("Gpose.Actions", () => GposeActions.PoseActions.Select(a => a.Label).ToList(), anyThread: true);
-        ipcGates.Add<int, List<string>>("Gpose.Kinds", action => IpcActionOk(action) ? IpcKinds(GposeActions.PoseActions[action].Type).ToList() : new List<string>(), new List<string>(), anyThread: true);
+        ipcGates.Add<int, List<string>>("Gpose.Kinds", action => IpcActionOk(action) ? LinkKinds(GposeActions.PoseActions[action].Type).ToList() : new List<string>(), new List<string>(), anyThread: true);
         ipcGates.Add<int, string>("Gpose.Link.OptionsSchema", action => IpcSchema(IpcActionOk(action) ? IpcLinkFields(GposeActions.PoseActions[action].Type) : IpcNoFields), "[]", anyThread: true);
         ipcGates.Add("Gpose.Actor.SettingsSchema", () => IpcSchema(IpcProfileFields), "[]", anyThread: true);
         ipcGates.AddList("Gpose.Presets", () => dpsPresets.All.Select(p => p.Name).ToList(), anyThread: true);
@@ -34,15 +50,11 @@ public sealed partial class Plugin {
         ipcGates.Add<int, string>("Gpose.Actor.Settings", index => IpcGposeActor(index) is var actor and not 0 ? IpcActorSettings(actor) : string.Empty, string.Empty);
         ipcGates.Add<int, string, bool>("Gpose.Actor.SetSettings", IpcActorSet, false);
         ipcGates.Add<int, string>("Gpose.Actor.State", IpcActorState, string.Empty);
-        ipcGates.Add<int, float, bool>("Gpose.Actor.SetCrouch", IpcActorCrouch, false);
-        ipcGates.Add<int, bool>("Gpose.Actor.Climax", IpcActorClimax, false);
-        ipcGates.Add<int, bool>("Gpose.Actor.PushOut", index => IpcActorToChange(index) is var actor and not 0 && drips.GposeActorFilled(actor) && hearts.GposeActorPushOut(actor), false);
-        ipcGates.Add<int, bool>("Gpose.Actor.CleanUp", index => {
-            if(IpcActorToChange(index) is not (var actor and not 0)) return false;
-            keptFluid.AskClean(actor);
-            return true;
-        }, false);
-        ipcGates.Add("Gpose.GroupClimax", IpcGroupClimax, false);
+        ipcGates.Add<int, float, bool>("Gpose.Actor.SetCrouch", (index, level) => gposeActors.CrouchSceneActor(IpcActorToChange(index), level), false);
+        ipcGates.Add<int, bool>("Gpose.Actor.Climax", index => hearts.GposeActorCum(IpcActorToChange(index)), false);
+        ipcGates.Add<int, bool>("Gpose.Actor.PushOut", index => hearts.GposePushOut(IpcActorToChange(index)), false);
+        ipcGates.Add<int, bool>("Gpose.Actor.CleanUp", index => hearts.GposeCleanUp(IpcActorToChange(index)), false);
+        ipcGates.Add("Gpose.GroupClimax", () => IpcGposeReady && hearts.StartGposeGroupClimax(), false);
 
         ipcGates.Add<string, bool>("Gpose.Preset.Load", name => {
             // (GPose's settings kept apart from yours by now: a preset loaded there is GPose's only)
@@ -51,12 +63,12 @@ public sealed partial class Plugin {
         ipcGates.Add<string, bool>("Gpose.Preset.Save", name => {
             var trimmed = name?.Trim() ?? string.Empty;
             if(!IpcGposeReady || trimmed.Length is 0 or > 64) return false;
-            dpsPresets.Save(trimmed, mainConfig);
+            dpsPresets.Save(trimmed, actorSettings.Yours());
             return true;
         }, false);
         ipcGates.Add<string, bool>("Gpose.Preset.Delete", name => IpcGposeReady && dpsPresets.Remove(name), false);
 
-        ipcGates.AddAction<bool>("Gpose.ExternalTiming", on => { externalTiming = on; animationSync.ReleaseTimedByIpc(); });
+        ipcGates.AddAction<bool>("Gpose.ExternalTiming", on => { externalTiming.SetExternalTiming(on); animationSync.ReleaseTimedByIpc(); });
         ipcChanged = IpcGates.Event("Gpose.Changed");
     }
 
@@ -66,122 +78,57 @@ public sealed partial class Plugin {
     private const int IpcOk = 0, IpcDisabled = 1, IpcNotInGpose = 2, IpcActorRefused = 3, IpcRuleRefused = 4, IpcFull = 5, IpcInvalid = 6;
 
     /// <summary>In GPose, and the plugin's on: it can be changed.</summary>
-    private bool IpcGposeReady => Client.IsGPosing && config.Enabled;
+    private bool IpcGposeReady => Client.IsGPosing && actorSettings.Yours().Enabled;
 
     /// <summary>That GPose actor - one the DPS tab offers (0: not).</summary>
-    private nint IpcGposeActor(int index) => Client.IsGPosing && IpcActorAt(index) is var actor and not 0 && dpsActors.DpsPoseActors().Any(a => a.Address == actor) ? actor : 0;
+    private nint IpcGposeActor(int index) => Client.IsGPosing && IpcActorAt(index) is var actor and not 0 && gposeActors.SceneActorsOffered(actor) ? actor : 0;
     private nint IpcActorToChange(int index) => IpcGposeReady ? IpcGposeActor(index) : 0;
 
-    internal static bool IpcActionOk(int action) => action >= 0 && action < GposeActions.PoseActions.Length;
-
-    /// <summary>The ways an action can be done, picked as it's added (none: only the one).</summary>
-    internal static string[] IpcKinds(int type) => type switch { 2 => CarryData.CarryOrderNames, 3 => HoldPoses.SceneHoldNames, 4 => IpcLeashLooks, _ => Array.Empty<string>() };
+    private static bool IpcActionOk(int action) => action >= 0 && action < GposeActions.PoseActions.Length;
 
     // ---------------------------------------------------------------- the links
-
-    /// <summary>One thing going between two actors in GPose - the one doing it, the other, which action.</summary>
-    internal sealed class IpcLink {
-        public nint Doer, Other;
-        public int Action, Kind;
-        public int Type => GposeActions.PoseActions[Action].Type;
-        public SceneCarry? Carry;
-        public LeashLine? Line;
-        public (nint Giver, nint Receiver, int Hole) Dps;   // (as the DPS list has it)
-    }
-
-    private List<IpcLink> IpcLinksNow() {
-        var links = new List<IpcLink>();
-        void Add(IpcLink link, int type, int hole = 0, int kind = 0) {
-            link.Action = Array.FindIndex(GposeActions.PoseActions, a => a.Type == type && a.Hole == hole && a.Kind == kind);
-            if(link.Action >= 0) links.Add(link);
-        }
-        foreach(var one in posedDps.All) {
-            var (giver, receiver, hole) = one;
-            // (a hand, a rimjob: the list has the one it's done to first)
-            if(DpsLink.Hand(hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 1, hole == DpsLeftHand ? 0 : 1, posedDps.KindOf(one));
-            else if(posedDps.DpsPoseRim(giver, receiver, hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 6);
-            else Add(new IpcLink { Doer = giver, Other = receiver, Dps = one }, 0, hole);
-        }
-        foreach(var c in carrying.SceneCarries) Add(new IpcLink { Doer = c.Carrier, Other = c.Carried, Carry = c, Kind = c.Way }, 2);
-        foreach(var (giver, receiver) in holds.GposeHandPairs())
-            Add(new IpcLink { Doer = giver, Other = receiver, Kind = holdPoses.SceneHoldPick(giver, receiver) }, 3);
-        foreach(var (holder, line) in leashes.Posed) Add(new IpcLink { Doer = holder, Other = line.Actor, Line = line, Kind = line.Balloon ? 0 : IpcLeashLookOf(line) }, line.Balloon ? 5 : 4);
-        return links;
-    }
 
     private List<(int Doer, int Other, int Action, int Kind)> IpcLinks() {
         var list = new List<(int Doer, int Other, int Action, int Kind)>();
         if(!Client.IsGPosing) return list;
-        var index = new Dictionary<nint, int>();
-        foreach(var obj in Objects) index.TryAdd(obj.Address, obj.ObjectIndex);
-        foreach(var l in IpcLinksNow())
+        var index = IpcActorIndexes();
+        foreach(var l in gposeLinks.SceneLinks())
             if(index.TryGetValue(l.Doer, out var doer) && index.TryGetValue(l.Other, out var other)) list.Add((doer, other, l.Action, l.Kind));
         return list;
     }
 
-    private IpcLink? IpcFind(nint doer, nint other, int action) => IpcLinksNow().Find(l => l.Doer == doer && l.Other == other && l.Action == action);
-
-    private IpcLink? IpcLinkOf(int doerIndex, int otherIndex, int action) =>
-        Client.IsGPosing && IpcActorAt(doerIndex) is var doer and not 0 && IpcActorAt(otherIndex) is var other and not 0 ? IpcFind(doer, other, action) : null;
+    private GposeLink? IpcLinkOf(int doerIndex, int otherIndex, int action) =>
+        Client.IsGPosing && IpcActorAt(doerIndex) is var doer and not 0 && IpcActorAt(otherIndex) is var other and not 0 ? gposeLinks.FindSceneLink(doer, other, action) : null;
 
     private int IpcLinkAdd(int doerIndex, int otherIndex, int action, int kind) {
         if(!IpcActionOk(action)) return IpcInvalid;
-        var act = GposeActions.PoseActions[action];
-        var kinds = IpcKinds(act.Type);
+        var type = GposeActions.PoseActions[action].Type;
+        var kinds = LinkKinds(type);
         if(kinds.Length > 0 && (kind < 0 || kind >= kinds.Length)) return IpcInvalid;
-        if(!config.Enabled || (act.Type is 0 or 1 or 6 && !config.DpsOn)) return IpcDisabled;
+        if(gposeLinks.SceneLinkDisabled(type)) return IpcDisabled;
         if(!Client.IsGPosing) return IpcNotInGpose;
         var doer = IpcGposeActor(doerIndex);
         var other = IpcGposeActor(otherIndex);
         if(doer == 0 || other == 0) return IpcActorRefused;
-        if(doer == other && act.Type != 1) return IpcInvalid;
-        var full = false;
-        switch(act.Type) {
-            case 0 or 1 or 6:
-                var pair = act.Type == 0 ? (doer, other, act.Hole) : (other, doer, act.Type == 6 ? 2 : act.Hole == 0 ? DpsLeftHand : DpsRightHand);
-                posedDps.ForgetKind(pair);   // (the same two the other way, a rimjob for a mouth: not still that)
-                if(act.Type == 0) posedDps.Add(doer, other, act.Hole);
-                else if(act.Type == 1) posedDps.DpsPoseAddHand(doer, other, act.Hole, act.Kind);
-                else posedDps.DpsPoseAddRim(doer, other);
-                full = posedDps.All.Count >= 16;
-                break;
-            case 2:
-                carrying.SceneCarryAdd(doer, other, kind);
-                full = carrying.SceneCarryFull;
-                break;
-            case 3:
-                holdPoses.SceneHoldPickSet(doer, other, kind);
-                if(IpcFind(doer, other, action) == null) holds.GposeHandHold(doer, other);
-                break;
-            case 4 or 5:
-                leashes.GposeLeashAdd(doer, other, act.Type == 5);
-                foreach(var (holder, line) in leashes.Posed) if(act.Type == 4 && holder == doer && line.Actor == other) Leashes.SetPoseLook(line, IpcLeashLook(line.Skin, kind));
-                full = leashes.PoseFull;
-                break;
-        }
-        return IpcFind(doer, other, action) != null ? IpcOk : full ? IpcFull : IpcRuleRefused;
+        return gposeLinks.AddSceneLink(doer, other, action, kind) switch {
+            LinkResult.Added => IpcOk,
+            LinkResult.Full => IpcFull,
+            LinkResult.Invalid => IpcInvalid,
+            _ => IpcRuleRefused,
+        };
     }
 
     private bool IpcLinkRemove(int doerIndex, int otherIndex, int action) {
         if(IpcLinkOf(doerIndex, otherIndex, action) is not { } link) return false;
-        IpcLinkEnd(link);
-        DpsPoseByIpcPrune();
+        gposeLinks.EndSceneLink(link);
+        externalTiming.DpsPoseByIpcPrune();
         return true;
     }
 
     private void IpcLinkClear() {
         if(!Client.IsGPosing) return;
-        foreach(var link in IpcLinksNow()) IpcLinkEnd(link);
-        DpsPoseByIpcPrune();
-    }
-
-    private void IpcLinkEnd(IpcLink link) {
-        switch(link.Type) {
-            case 0 or 1 or 6: posedDps.Remove(link.Dps); break;
-            case 2: carrying.SceneCarryRemove(link.Doer, link.Other); break;
-            case 3: holds.GposeHandLetGo(link.Doer, link.Other); break;
-            default: leashes.RemovePoseLeash(link.Doer, link.Other); break;
-        }
+        gposeLinks.ClearSceneLinks();
+        externalTiming.DpsPoseByIpcPrune();
     }
 
     private bool IpcLinkSet(int doerIndex, int otherIndex, int action, string json) {
@@ -195,68 +142,26 @@ public sealed partial class Plugin {
     // (among the values, no field: the points of its spots that are where they were measured, not set by anyone)
     private const string IpcMeasured = "measuredSpots";
 
-    /// <summary>An actor's settings. Its spots' middle and inside points as they are on that body: left as they come, on a
-    /// measured one, they're on its canal or in its mouth, not where the numbers kept say (as the sliders have it). Which those
-    /// are is told too: all of it kept and sent back later - a scene's - leaves them as they come, on whatever body it is then.</summary>
     private string IpcActorSettings(nint actor) {
-        var own = SettingsFor(actor);
-        var measured = new List<(string Key, Vector3 At)>();
-        var seen = new DpsHole[3];
-        for(var i = 0; i < 3; i++) {
-            var set = HoleIn(own, i);
-            var hole = seen[i] = CopyHole(set);
-            var (mid, inside) = IpcSpotMeasured(actor, i, set);
-            if(mid is { } m) measured.Add((IpcSpotKeys[i] + "Mid", hole.Mid = m));
-            if(inside is { } n) measured.Add((IpcSpotKeys[i] + "Inside", hole.Inside = n));
-        }
-        return IpcValues(IpcProfileFields, own.WithSpots(seen), w => {
-            if(measured.Count == 0) return;
-            w.WriteStartObject(IpcMeasured);
-            foreach(var (key, at) in measured) {
+        var (profile, measured) = gposeActors.SceneActorSettings(actor);
+        return IpcValues(IpcProfileFields, profile, w => {
+            if(measured.All(p => p.Mid == null && p.Inside == null)) return;
+            void Point(string key, Vector3 at) {
                 w.WriteStartArray(key);
                 w.WriteNumberValue(at.X); w.WriteNumberValue(at.Y); w.WriteNumberValue(at.Z);
                 w.WriteEndArray();
+            }
+            w.WriteStartObject(IpcMeasured);
+            for(var i = 0; i < measured.Length; i++) {
+                if(measured[i].Mid is { } mid) Point(IpcSpotKeys[i].Mid, mid);
+                if(measured[i].Inside is { } inside) Point(IpcSpotKeys[i].Inside, inside);
             }
             w.WriteEndObject();
         });
     }
 
-    /// <summary>A spot's middle and inside points where they're measured to be (within what can be set) - null: as set.</summary>
-    private (Vector3? Mid, Vector3? Inside) IpcSpotMeasured(nint actor, int which, DpsHole hole) {
-        var (mid, inside) = measuredSpots.Inner(actor, which, hole);
-        return (IpcSame(mid, hole.Mid) ? null : Vector3.Clamp(mid, -IpcMidMost, IpcMidMost), IpcSame(inside, hole.Inside) ? null : Vector3.Clamp(inside, -IpcInsideMost, IpcInsideMost));
-    }
-
-    /// <summary>(Half a step of theirs)</summary>
-    internal static bool IpcSame(Vector3 a, Vector3 b) => Vector3.Distance(a, b) < 0.0005f;
-
-    /// <summary>What's sent goes from what was told: a spot's point that's moved goes from where it is on that body, and the
-    /// rest of the spot stays there (as with the sliders: SpotSlider, KeepSpot); one sent back as it was told is still as it was.</summary>
-    private void IpcActorPut(nint actor, Settings own, List<(IpcField<Settings> Field, double Value)> values, string json) {
-        var before = new (DpsHole Set, Vector3 At, Vector3? Mid, Vector3? Inside)[3];
-        for(var i = 0; i < 3; i++) {
-            var set = CopyHole(HoleIn(own, i));
-            var (mid, inside) = IpcSpotMeasured(actor, i, set);
-            before[i] = (set, measuredSpots.At(actor, i, set), mid, inside);
-        }
-        for(var i = 0; i < 3; i++) (HoleIn(own, i).Mid, HoleIn(own, i).Inside) = (before[i].Mid ?? before[i].Set.Mid, before[i].Inside ?? before[i].Set.Inside);
-        foreach(var (field, value) in values) field.Set(own, value);
-        var told = IpcMeasuredRead(json);
-        for(var i = 0; i < 3; i++) {
-            var hole = HoleIn(own, i);
-            var (set, at, mid, inside) = before[i];
-            // (its start moved: the rest kept where it was - but the mouth's, that's where the face has it)
-            var moved = i != 2 && (!IpcSame(hole.StartBy, set.StartBy) || MathF.Abs(hole.InOut - set.InOut) >= 0.0005f);
-            if(moved) hole.At = at;
-            if(told.TryGetValue(IpcSpotKeys[i] + "Mid", out var midTold) && IpcSame(hole.Mid, midTold) && MathF.Abs(hole.MidAlong - dpsDefaults[i].MidAlong) < 0.0005f) hole.Mid = dpsDefaults[i].Mid;
-            else if(mid is { } m && IpcSame(hole.Mid, m) && MathF.Abs(hole.MidAlong - set.MidAlong) < 0.0005f && !moved) hole.Mid = set.Mid;
-            if(told.TryGetValue(IpcSpotKeys[i] + "Inside", out var insideTold) && IpcSame(hole.Inside, insideTold)) hole.Inside = dpsDefaults[i].Inside;
-            else if(inside is { } n && IpcSame(hole.Inside, n)) hole.Inside = set.Inside;
-        }
-    }
-
-    internal static Dictionary<string, Vector3> IpcMeasuredRead(string json) {
-        var found = new Dictionary<string, Vector3>();
+    private static SpotPoints[] IpcMeasuredRead(string json) {
+        var found = new SpotPoints[IpcSpotKeys.Length];
         using var doc = JsonDocument.Parse(json);
         if(!doc.RootElement.TryGetProperty(IpcMeasured, out var spots) || spots.ValueKind != JsonValueKind.Object) return found;
         foreach(var spot in spots.EnumerateObject()) {
@@ -264,7 +169,13 @@ public sealed partial class Plugin {
             var at = new float[3];
             var n = 0;
             foreach(var v in spot.Value.EnumerateArray()) if(v.ValueKind == JsonValueKind.Number && v.TryGetSingle(out var number) && float.IsFinite(number)) at[n++] = number;
-            if(n == 3) found[spot.Name] = new(at[0], at[1], at[2]);
+            if(n != 3) continue;
+            var key = spot.Name;
+            var point = new Vector3(at[0], at[1], at[2]);
+            for(var i = 0; i < IpcSpotKeys.Length; i++) {
+                if(key == IpcSpotKeys[i].Mid) found[i].Mid = point;
+                if(key == IpcSpotKeys[i].Inside) found[i].Inside = point;
+            }
         }
         return found;
     }
@@ -272,100 +183,51 @@ public sealed partial class Plugin {
     private bool IpcActorSet(int index, string json) {
         var actor = IpcActorToChange(index);
         if(actor == 0 || IpcRead(IpcProfileFields, json) is not { } values) return false;
-        // (none of its own yet - or yours themselves, on your own character: a copy of yours to start from)
-        var own = SettingsFor(actor);
-        if(ReferenceEquals(own, mainConfig)) own = actorSettings.StartProfile(actor);
-        IpcActorPut(actor, own, values, json);
-        actorStyles.RebuildStyle(actorSettings, actor);
+        gposeActors.SetSceneActorSettings(actor, own => {
+            foreach(var (field, value) in values) field.Set(own, value);
+            return IpcMeasuredRead(json);
+        });
         return true;
     }
 
     private string IpcActorState(int index) {
-        if(!Client.IsGPosing || IpcActorAt(index) is not (var actor and not 0) || Objects[index] is not Dalamud.Game.ClientState.Objects.Types.ICharacter) return string.Empty;
+        if(!Client.IsGPosing || IpcCharacterAt(index) is not (var actor and not 0)) return string.Empty;
         var offered = IpcGposeActor(index) != 0;
+        using var lent = Spare.List(out List<int> holes);
+        var state = offered ? gposeActors.SceneActorState(actor, holes) : default;
         return IpcJson(w => {
             w.WriteStartObject();
             w.WriteBoolean("offered", offered);
-            w.WriteBoolean("hasPenis", offered && climaxes.GposeActorHasPenis(actor));
-            // (every spot's somewhere, as it comes: these are the ones set up on this body)
+            w.WriteBoolean("hasPenis", state.HasPenis);
             w.WriteStartArray("holes");
-            if(offered) for(var i = 0; i < 3; i++) if(IpcHoleSetUp(holeSpots.For(actor, i), i)) w.WriteStringValue(DpsNames[i]);
+            foreach(var i in holes) w.WriteStringValue(DpsNames[i]);
             w.WriteEndArray();
-            w.WriteNumber("crouch", offered ? MathF.Round(crouching.Level(actor), 3) : 0f);
-            w.WriteBoolean("canCrouch", offered && config.Enabled && !Seated(actor));
+            w.WriteNumber("crouch", MathF.Round(state.Crouch, 3));
+            w.WriteBoolean("canCrouch", state.CanCrouch);
             w.WriteEndObject();
         });
     }
 
-    private bool IpcHoleSetUp(DpsHole hole, int which) => hole.Set && (hole.At != dpsDefaults[which].At || hole.Way != dpsDefaults[which].Way);
-
-    private bool IpcActorCrouch(int index, float level) {
-        var actor = IpcActorToChange(index);
-        if(actor == 0 || !float.IsFinite(level) || Seated(actor)) return false;
-        level = Math.Clamp(level, 0f, Crouching.Top);
-        crouching.Set(actor, level);
-        return true;
-    }
-
-    /// <summary>As the heart's Cum with that actor targeted.</summary>
-    private bool IpcActorClimax(int index) {
-        var actor = IpcActorToChange(index);
-        if(actor == 0) return false;
-        var me = SelfActor()?.Address ?? 0;
-        var now = clock.Elapsed.TotalSeconds;
-        if(actor == me && (climaxes.ClimaxOn || climaxes.SoloSeqOn)) return false;
-        climaxes.HeartCumFor(actor, me, now);
-        return true;
-    }
-
-    /// <summary>As the big heart in a DPS: everyone posed in one comes together.</summary>
-    private bool IpcGroupClimax() {
-        if(!IpcGposeReady || SelfActor() == null || SelfLalafell || sequence.SequenceOn || dpsSpeeds.Group().Count == 0) return false;
-        hearts.HeartClimax(true, clock.Elapsed.TotalSeconds);
-        return sequence.SequenceOn;
-    }
-
-    // ---------------------------------------------------------------- whose timing it is
-
-    private bool externalTiming;   // (the other plugin plays the animations: no DPS posed in GPose is started over, sped up or lined up here - whoever put it there)
-    private bool TimingIsTheirs => externalTiming && Client.IsGPosing;
-
-    /// <summary>In a DPS posed in GPose, the timing the other plugin's: how fast and from where it plays isn't ours.</summary>
-    private bool PoseTimedByIpc(nint actor) => TimingIsTheirs && posedDps.All.Any(p => p.Giver == actor || p.Receiver == actor);
-
-    /// <summary>In a DPS the other plugin posed itself, whoever has the timing.</summary>
-    private bool PosedByIpc(nint actor) => dpsPoseByIpc.Any(k => k.Giver == actor || k.Receiver == actor);
-
-    /// <summary>...or held by an animation of its (AnimSync.cs): not started over here.</summary>
-    private bool TimedByIpc(nint actor) => animationSync.AnimHeld(actor) || PoseTimedByIpc(actor);
-
-    /// <summary>...and how fast it plays its too: no DPS speed, no climax sequence on it.</summary>
-    private bool SpeedByIpc(nint actor) => animationSync.HoldsSpeed(actor) || PoseTimedByIpc(actor);
-
     // ---------------------------------------------------------------- told when something's changed
 
-    private bool ipcWasPosing;
     private int ipcSceneWas;          // (the links and how they're set, the crouches - as last told)
     private int? ipcSettingsWere;     // (...the actors' settings, the presets)
-    private volatile bool ipcSettingsTouched = true;   // (some of them saved or put on since: looked through again)
     private double ipcSaveAt = -1;
 
     /// <summary>(A setting of yours set over IPC) saved once it's stopped moving - not on every step of a slider.</summary>
     private void IpcSaveSoon() => ipcSaveAt = clock.Elapsed.TotalSeconds + 1;
 
     /// <summary>(Every frame) what's changed since the last - here or over IPC: told once.</summary>
-    private void IpcGposeTick() {
+    internal void IpcGposeTick() {
         var posing = Client.IsGPosing;
-        if(ipcWasPosing && !posing) externalTiming = false;
-        ipcWasPosing = posing;
-        if(ipcSaveAt >= 0 && clock.Elapsed.TotalSeconds >= ipcSaveAt) { ipcSaveAt = -1; Save(); }
+        externalTiming.TimingGposeTick(posing);
+        if(ipcSaveAt >= 0 && clock.Elapsed.TotalSeconds >= ipcSaveAt) { ipcSaveAt = -1; save(); }
         var changed = false;
         // (nobody listening: not looked through - whoever starts to is told if it's another by then)
         var scene = !posing ? 0 : ipcChanged?.SubscriptionCount > 0 ? IpcSceneHash() : ipcSceneWas;
         if(scene != ipcSceneWas) { ipcSceneWas = scene; changed = true; }
         // (not before the first GPose: nobody's settings are asked for till then - told as it begins)
-        if(ipcSettingsTouched && (posing || ipcSettingsWere != null)) {
-            ipcSettingsTouched = false;
+        if((posing || ipcSettingsWere != null) && ipcSettingsChanges.Take()) {
             var settings = IpcSettingsHash();
             changed |= ipcSettingsWere != settings;
             ipcSettingsWere = settings;
@@ -376,7 +238,7 @@ public sealed partial class Plugin {
     private int IpcSceneHash() {
         var hash = new HashCode();
         var any = false;
-        foreach(var l in IpcLinksNow()) {
+        foreach(var l in gposeLinks.SceneLinks()) {
             any = true;
             hash.Add((l.Doer, l.Other, l.Action, l.Kind));
             foreach(var f in IpcLinkFields(l.Type)) hash.Add(f.Get(l));
@@ -391,7 +253,7 @@ public sealed partial class Plugin {
             foreach(var f in IpcProfileFields) hash.Add(f.Get(s));
             for(var i = 0; i < 3; i++) { var hole = HoleIn(s, i); hash.Add((hole.At, hole.Way)); }
         }
-        Of(mainConfig);
+        Of(actorSettings.Yours());
         foreach(var (actor, own) in actorSettings.Profiles) { hash.Add(actor); Of(own); }
         foreach(var preset in dpsPresets.All) { hash.Add(preset.Name); hash.Add(preset.Settings); hash.Add(preset.Pairs.Count); }
         return hash.ToHashCode();

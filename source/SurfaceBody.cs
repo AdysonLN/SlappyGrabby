@@ -189,7 +189,7 @@ internal sealed partial class StandingBody {
     internal bool Free(nint who) => !around.Busy(who, crouching.SeenDown(who), true) && (crouching.Level(who) <= .001f || !On(who)) && !crouching.PosedEarly(who) && !Mounted(who) && !Seated(who);
 
     /// <summary>A hand of theirs is on something.</summary>
-    internal bool On(nint who) => leans.TryGetValue((who, 0), out var a) && !a.Going || leans.TryGetValue((who, 1), out var b) && !b.Going;
+    internal bool On(nint who) => leans.ArmsOf(who) != 0;
 
     // ---- the crouch key, a hand on something: a crouch, there
 
@@ -197,7 +197,7 @@ internal sealed partial class StandingBody {
     internal float Level => level;
     private float LeanLevelOf(nint who) => around.Me() is not 0 and var me && me == who ? On(who) || Stays(who) ? level : LeanNoBow(crouching.Yours)
         : !On(who) && around.Pair(who)?.Standing.Stance is { } said ? said.Level
-        : MathF.Max(leans.TryGetValue((who, 0), out var a) ? a.Level : 0, leans.TryGetValue((who, 1), out var b) ? b.Level : 0);
+        : MathF.Max(leans.At(who, 0)?.Level ?? 0, leans.At(who, 1)?.Level ?? 0);
     /// <summary>Stood somewhere they stepped to, till they walk off.</summary>
     internal bool Stays(nint who) => leanBodies.TryGetValue(who, out var body) && body.Stays && (body.Goal != default || body.Legs[0].Any || body.Legs[1].Any || who == around.Me() && level > .001f);
     /// <summary>(The crouch key's wheel) True: it's had you down there, a hand on something - or where you've stepped to, none.</summary>
@@ -312,7 +312,7 @@ internal sealed partial class StandingBody {
         var yaw = MathF.Atan2(ahead.X, ahead.Z) * 180 / MathF.PI;
         if(body.On) {
             // (somewhere else altogether: nothing of it there)
-            if(Vector3.Distance(rootAt, body.RootAt) > 2.5f) { body.Clear(); }
+            if(body.RootAt != Vector3.Zero && Vector3.Distance(rootAt, body.RootAt) > 2.5f) { body.Clear(); }
             // (turned where they are: they go round with it on their spot - and the feet, on the floor, after them)
             var by = MathF.IEEERemainder(yaw - body.RootYaw, 360);
             if(MathF.Abs(by) > .01f) {
@@ -333,16 +333,16 @@ internal sealed partial class StandingBody {
     private void LeanHands(ref OneStep s, Quaternion rootTurn, Vector3 rootScale) {
         var body = s.Body;
         for(var side = 0; side < 2; side++) {
-            if(!leans.TryGetValue((s.Who, side), out var lean) || lean.Wrist == Vector3.Zero) continue;
+            if(leans.At(s.Who, side) is not { } lean || lean.Wrist == Vector3.Zero) continue;
             // (let go of: it stays till the hand's off it)
             if(lean.Going && !around.Lies(s.Who, side)) continue;
             var wrist = Vector3.Transform(lean.Wrist - s.RootAt, s.ToModel) / rootScale;
             wrist = LeanGoesDown(body.Base, wrist, s.Level, lean.Pole || lean.Wall);
             if(side == 0) s.Left = wrist; else s.Right = wrist;
             // (which way it's in front of them: as it was when the hand went there, whichever way they walk round it since)
-            if(lean.Way == Vector3.Zero || Vector3.DistanceSquared(lean.WayFor, lean.Stands) > .09f) (lean.Way, lean.WayFor) = (SafeNormal(new Vector3(lean.Stands.X - s.Hips.X, 0, lean.Stands.Z - s.Hips.Z), Vector3.Transform(Vector3.UnitZ, rootTurn)), lean.Stands);
+            if(lean.NeedsWay) lean.Face(SafeNormal(new Vector3(lean.Stands.X - s.Hips.X, 0, lean.Stands.Z - s.Hips.Z), Vector3.Transform(Vector3.UnitZ, rootTurn)));
             body.Stops[side] = (lean.Stands, lean.Way, LeanKeeps(lean.Keep, s.Level, lean.Pole, s.Scale), !lean.Going, lean.Pole);
-            if(!lean.Stood) { lean.Stood = true; s.Fresh = true; }
+            s.Fresh |= lean.MarkStood();
             s.Wall |= lean.Wall;
         }
         // (a hand pouring into what stands there: down and over to that too)
@@ -416,7 +416,7 @@ internal sealed partial class StandingBody {
         body.Goal = trial.Stands;
         for(var side = 0; side < 2; side++) {
             body.Past[side] = MathF.Abs(past[side]) > 38 ? body.Past[side] + s.Dt : 0;
-            if(s.Mine && body.Past[side] > .10f && leans.TryGetValue((s.Who, side), out var lean)) lean.Going = body.Unwinds = true;
+            if(s.Mine && body.Past[side] > .10f && leans.At(s.Who, side) is { } lean) { body.Unwinds = true; lean.LetGo(); }
         }
     }
 
@@ -508,12 +508,15 @@ internal sealed partial class StandingBody {
         var goal = default(LeanBend).Toward(trial.Bend, near) with { Down = trial.Bend.Down * (.45f + .55f * near) };
         // Get down to the squat before putting weight on the knees. On the way up wait for
         // the feet to take it back. APE eases both halves of the transfer from the same pins.
+        // (the deep one, whatever height they're to have on the knees: on the way over they're let down less, and
+        // from higher or lower than that the kneel would start somewhere else than they are)
         var transfer = body.Bend.Kneel;
-        var squat = MathF.Min(Crouching.SquatDrop, goal.Down);
-        var to = goal.Kneel > 0 && (transfer > 0 || body.Bend.Down >= squat - .02f) ? goal.Kneel : 0;
-        // As on the wheel, allow .85 seconds after the squat for the knees and toes to roll over.
-        var pace = dt / (.85f * MathF.Max(1, s.Scale * body.Base.Unit));
+        var to = goal.Kneel > 0 && (transfer > 0 || body.Bend.Down >= Crouching.SquatDrop - .02f) ? goal.Kneel : 0;
+        // As on the wheel, allow .85 seconds after the squat for the knees and toes to roll over. On the way up the
+        // feet have farther to come back under the hips, till the soles are down.
+        var pace = dt / ((to < transfer && transfer > .5f ? 1.35f : .85f) * MathF.Max(1, s.Scale * body.Base.Unit));
         transfer = Math.Clamp(to, transfer - pace, transfer + pace);
+        if(transfer < goal.Kneel) goal = goal with { Down = Crouching.SquatDrop * (.45f + .55f * near) };
         if(transfer > 0 && goal.Kneel == 0)
             goal = goal with { Down = MathF.Max(goal.Down, MathF.Min(body.Bend.Down, Crouching.SquatDrop)), Shift = body.Bend.Shift };
         // (setting off gently: a straight leg's knee goes a long way for a little of it)
@@ -535,9 +538,9 @@ internal sealed partial class StandingBody {
     private void LeanSlides(nint me, LeanBody body, float level, float dt) {
         if(!Root(me, out var rootAt, out var rootTurn, out var rootScale)) return;
         for(var side = 0; side < 2; side++) {
-            if(!leans.TryGetValue((me, side), out var lean) || lean.Going || lean.Bar != 0 || around.Slides() == side || lean.Wrist == Vector3.Zero || body.ToGo > .10f) continue;
+            if(leans.At(me, side) is not { Going: false } lean || lean.Bar != 0 || around.Slides() == side || lean.Wrist == Vector3.Zero || body.ToGo > .10f) continue;
             var flat = lean.Thick <= 0 && MathF.Abs(lean.Out.Y) > .5f;
-            if(lean.Home == Vector3.Zero) lean.Home = lean.At;
+            lean.RememberHome();
             if(flat && level <= 0 && lean.Home == lean.At) continue;
             // (as they're stood, crouched - and leant, by the feet: not bent over for it)
             var bend = level > 0 ? body.Bend with { Waist = default, Chest = default, Top = default } : body.Bend;
@@ -561,7 +564,7 @@ internal sealed partial class StandingBody {
                 var need = level <= 0 || from.Length() <= .95f * arm ? 0 : back - MathF.Sqrt(MathF.Max(0, .92f * .92f * arm * arm - from.LengthSquared() + back * back));
                 var sinks = level <= 0 ? 0 : SmoothStep(Math.Clamp((lean.At.Y + .16f * scale - shoulder.Y) / (.14f * scale), 0, 1));
                 by = lean.Home - lean.Way * Math.Clamp(MathF.Max(need, sinks * toEdge), 0, toEdge) - lean.At;
-                if(level <= 0 && by.Length() < .003f) { lean.Wrist += lean.Home - lean.At; lean.At = lean.Home; continue; }
+                if(level <= 0 && by.Length() < .003f) { lean.BackHome(); continue; }
             } else if(off > .95f * arm && near.Length() > .01f) {
                 // (so far along: to where the arm gets to it)
                 var away = shoulder - lean.Wrist - near;
@@ -573,11 +576,11 @@ internal sealed partial class StandingBody {
                 var share = 1f;
                 while(share > .05f && Vector3.Distance(shoulder, lean.Wrist + home * share) > .93f * arm) share -= .1f;
                 by = home * MathF.Max(share, 0);
-                if(home.Length() < .003f) { lean.Wrist += lean.Home - lean.At; lean.At = lean.Home; continue; }
+                if(home.Length() < .003f) { lean.BackHome(); continue; }
             }
             if(by.Length() < .002f) continue;
             by *= MathF.Min(1, MathF.Min(1 - MathF.Exp(-dt * 7), .9f * dt / by.Length()));
-            (lean.At, lean.Wrist, lean.SlidAt) = (lean.At + by, lean.Wrist + by, Environment.TickCount64);
+            lean.SlideBy(by);
         }
     }
 
@@ -588,13 +591,15 @@ internal sealed partial class StandingBody {
     /// <summary>The grip gives the wrist. The edge still goes by the spot under the palm.</summary>
     internal (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward) ArmPlanned(nint who, int side, (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward) now, LeanHand plan, bool goesOn) {
         var arm = ArmAt(who, side, now, plan.Wrist, plan.Stands, plan.Keep, plan.Pole, plan.Wall, goesOn, out var lacks);
-        plan.Short = MathF.Max(plan.Short, lacks);
+        plan.AllowForReach(lacks);
         return arm;
     }
 
     private (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward) ArmAt(nint who, int side, (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward) now,
         Vector3 wrist, Vector3 spot, float keep, bool upright, bool wall, bool goesOn, out float lacks) {
         lacks = 0;
+        // (nobody's looked for anything yet, as just loaded: how they stand is read now, or the arm's told it's too short for what they'd bend to)
+        if(!leanBodies.ContainsKey(who)) LeanRead(who);
         if(!leanBodies.TryGetValue(who, out var body) || !Free(who) || !Root(who, out var rootAt, out var rootTurn, out var rootScale)) return now;
         var back = Quaternion.Inverse(rootTurn);
         Vector3 Its(Vector3 world) => Vector3.Transform(world - rootAt, back) / rootScale;
@@ -605,7 +610,7 @@ internal sealed partial class StandingBody {
         walls.Clear();
         var target = LeanGoesDown(body.Base, Its(wrist), level, upright || wall);
         Vector3? other = null;
-        if(leans.TryGetValue((who, 1 - side), out var on) && !on.Going && on.Wrist != Vector3.Zero) {
+        if(leans.At(who, 1 - side) is { Going: false } on && on.Wrist != Vector3.Zero) {
             other = LeanGoesDown(body.Base, Its(on.Wrist), level, on.Pole || on.Wall);
             wall |= on.Wall;
             var way = on.Way == Vector3.Zero ? SafeNormal(new Vector3(on.Stands.X - hips.X, 0, on.Stands.Z - hips.Z), Vector3.Transform(Vector3.UnitZ, rootTurn)) : on.Way;
@@ -633,7 +638,7 @@ internal sealed partial class StandingBody {
         // ("hsp": where you are yourself, to the millimetre - the game has you a few centimetres off on their screens, more while you're only just
         // there - and which hand's round something that's no pole)
         var round = 0;
-        for(var side = 0; side < 2; side++) if(leans.TryGetValue((me, side), out var lean) && !lean.Going && lean.Bar != 0) round |= 1 << side;
+        for(var side = 0; side < 2; side++) if(leans.At(me, side) is { Going: false, Bar: not 0 }) round |= 1 << side;
         return FormattableString.Invariant($",\"hss\":[{off.X:0.##},{off.Z:0.##},{goal.Yaw:0},{level:0.##}],\"hsp\":[{at.X:0.###},{at.Y:0.###},{at.Z:0.###},{round}]");
     }
 
@@ -716,7 +721,7 @@ internal sealed partial class StandingBody {
         if(!leanBodies.TryGetValue(me, out var body) || !Root(me, out var rootAt, out var rootTurn, out var rootScale)) return .30f;
         var scale = MathF.Max(rootScale.Y, .05f);
         // (next to your other hand, on the same thing: that front, seen before you stood right at it)
-        for(var side = 0; side < 2; side++) if(leans.TryGetValue((me, side), out var on) && !on.Going && on.Way != Vector3.Zero && Vector3.Distance(at, on.Stands) < .9f * scale && MathF.Abs(Vector3.Dot(at - on.Stands, on.Out)) < .05f && (on.Thick <= 0 || MathF.Abs(at.Y - on.Stands.Y) < .08f))
+        for(var side = 0; side < 2; side++) if(leans.At(me, side) is { Going: false } on && on.Way != Vector3.Zero && Vector3.Distance(at, on.Stands) < .9f * scale && MathF.Abs(Vector3.Dot(at - on.Stands, on.Out)) < .05f && (on.Thick <= 0 || MathF.Abs(at.Y - on.Stands.Y) < .08f))
             return MathF.Max(.10f, on.Keep + Vector3.Dot(at - on.Stands, on.Way));
         var hips = rootAt + Vector3.Transform(body.Base.Hips * rootScale, rootTurn);
         var line = new Vector2(at.X - hips.X, at.Z - hips.Z);
