@@ -9,8 +9,8 @@ namespace GrabbySlappy;
 // while it's going. Moved by whoever's hand or mouth it is - or by the one it's on: asked of the owner's plugin, which
 // goes by it and shows it to everyone, as it does its speeds all along (so both see the same, like the DPS speed).
 // The speeds in the settings are where each starts: a new one begins from them again.
-internal sealed class DpsRates(Scene scene, ActorSettings settings, TestToy testToy, Dictionary<string, RemotePlayer> remotes,
-    DpsSession.People people, Func<nint, bool> localOne) {
+internal sealed class DpsRates(Scene scene, ActorSettings settings, TestToy testToy, Pairs pairs,
+    Func<nint, bool> localOne) {
     private Settings config => settings.Yours();
     internal const int RateLeftHand = 0, RateRightHand = 1, RateBob = 2, RateLick = 3;
     internal static readonly (float Min, float Max)[] RateRange = { (10f, 240f), (10f, 240f), (10f, 120f), (10f, 150f) };
@@ -69,14 +69,14 @@ internal sealed class DpsRates(Scene scene, ActorSettings settings, TestToy test
     }
 
     /// <summary>(The row) a slider for it: yours - or a pair's whose plugin takes it.</summary>
-    internal bool RateSlides(nint owner, int kind) => !Client.IsGPosing && (RateMine(owner, kind) || people.RemoteFor(owner) is { Speed.RatesTaken: true });
+    internal bool RateSlides(nint owner, int kind) => !Client.IsGPosing && (RateMine(owner, kind) || pairs.For(owner) is { Speed.RatesTaken: true });
 
     /// <summary>(The row) how fast it goes: yours - or theirs as they show it (just moved by you: what you asked, till
     /// theirs has caught up).</summary>
     internal float RateShown(nint owner, int kind) {
         if(RateMine(owner, kind)) return RateNow(kind, config);
-        if(people.IdentOf(owner) is { Length: > 0 } ident && rateWishes.TryGetValue((ident, kind), out var wish) && clock.Elapsed.TotalSeconds - wish.At < 1.5) return wish.Value;
-        if(kind <= RateRightHand) return people.RemoteFor(owner)?.Hands[kind] is { Stroking: true } held ? held.Grip.StrokeSpeed : float.NaN;
+        if(pairs.IdentOf(owner) is { Length: > 0 } ident && rateWishes.TryGetValue((ident, kind), out var wish) && clock.Elapsed.TotalSeconds - wish.At < 1.5) return wish.Value;
+        if(kind <= RateRightHand) return pairs.For(owner)?.Hands[kind] is { Stroking: true } held ? held.Grip.StrokeSpeed : float.NaN;
         return settings.StyleOf(owner)?.Mouth.Oral is { } oral ? (kind == RateBob ? oral.BobSpeed : oral.LickSpeed) : float.NaN;
     }
 
@@ -86,7 +86,7 @@ internal sealed class DpsRates(Scene scene, ActorSettings settings, TestToy test
         var (min, max) = RateRange[kind];
         value = Math.Clamp(MathF.Round(value), min, max);
         if(RateMine(owner, kind)) { RateSet(kind, value); return; }
-        if(people.IdentOf(owner) is not { Length: > 0 } ident) return;
+        if(pairs.IdentOf(owner) is not { Length: > 0 } ident) return;
         if(rateWishes.Count > 16) rateWishes.Clear();
         rateWishes[(ident, kind)] = new RateWish { Value = value, N = ++rateWishCount, At = clock.Elapsed.TotalSeconds };
         RateWishesChanged();
@@ -96,7 +96,7 @@ internal sealed class DpsRates(Scene scene, ActorSettings settings, TestToy test
     /// slider shows theirs again; a speed they already took stays theirs - there's nothing to tell them to undo it).</summary>
     internal void RateReset(nint owner, int kind) {
         if(RateMine(owner, kind)) { rateLive[kind] = float.NaN; return; }
-        if(people.IdentOf(owner) is { Length: > 0 } ident && rateWishes.Remove((ident, kind))) RateWishesChanged();
+        if(pairs.IdentOf(owner) is { Length: > 0 } ident && rateWishes.Remove((ident, kind))) RateWishesChanged();
     }
 
     private void RateWishesChanged() {
@@ -144,7 +144,7 @@ internal sealed class DpsRates(Scene scene, ActorSettings settings, TestToy test
             List<(string, int)>? over = null;
             foreach(var key in rateWishes.Keys) {
                 var going = false;
-                foreach(var (from, on, which, _) in scene.Dps) if(from == me && on != me && RateFits(key.Kind, which) && people.IdentOf(on) == key.To) { going = true; break; }
+                foreach(var (from, on, which, _) in scene.Dps) if(from == me && on != me && RateFits(key.Kind, which) && pairs.IdentOf(on) == key.To) { going = true; break; }
                 if(!going) (over ??= new()).Add(key);
             }
             if(over != null) { foreach(var key in over) rateWishes.Remove(key); RateWishesChanged(); }
@@ -153,7 +153,7 @@ internal sealed class DpsRates(Scene scene, ActorSettings settings, TestToy test
         var mine = me != 0 ? Presence.MyIdent() : string.Empty;
         HashSet<(string, int)>? heard = null;
         if(mine.Length > 0 && config.Enabled && !SelfLalafell)
-            foreach(var remote in remotes.Values) {
+            foreach(var remote in pairs.All) {
                 if(remote.Owner == 0 || remote.Speed.RateWishes is not { Length: > 0 } wishes) continue;
                 foreach(var wish in wishes) {
                     if(wish.To != mine) continue;

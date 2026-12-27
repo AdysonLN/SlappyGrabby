@@ -160,9 +160,9 @@ internal sealed partial class PropHands {
         // (from how the arm is now: it goes over to what's near that, as RpBringing has it)
         Span<float> q = stackalloc float[HandPlace.Joints];
         var now = RpArmAngles((nint)p.Owner, RpSide(hand), RpCarries(p));
-        var cost = PropMotion.Solve(HandPlace.Shoulder + from * toTable, f, n, now, .12f, q, rough);
-        var bent = RpBringing.Folded(q, HandPlace.Shoulder + from * toTable, f);
-        cost += RpBringing.FoldCost(bent) + MathF.Max(0, bent - 30) + 60 * lean;
-        return (cost, shoulder + World(w), World(f), World(n));
+        var goal = HandPlace.Goal(HandPlace.Shoulder + from * toTable, f, n);
+        var fit = HandPlace.Guide.Hold(goal, now, .12f, q, rough);
+        if(!fit.Found) return (float.MaxValue, shoulder + World(w), World(f), World(n));
+        return (fit.Cost + MathF.Max(0, HandPlace.Guide.Folded(q, goal) - 30) + 60 * lean, shoulder + World(w), World(f), World(n));
     }
 }

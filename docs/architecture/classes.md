@@ -231,6 +231,15 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `SmokeFrame` | `PictureFrames.cs` |  |
 | `SmokePuff` | `PictureFrames.cs` | One puff: where (round the anchor), how big, how thick, its turn, which picture, its own number, how stretched, how light. |
 
+### Props
+
+| Class | File | What it is for |
+|---|---|---|
+| `RpArmView` | `RpArmView.cs` | The arm as it was when asked for. |
+| `RpHandForm` | `RpGrip.cs` | A hand at rest: each finger's knuckle (thumb, index, middle, ring, little) and how long its three parts are. |
+| `SurfaceSeen` | `RpSurface.cs` |  |
+| `SurfaceWish` | `RpSurface.cs` | What to look at. |
+
 ### Shaft
 
 | Class | File | What it is for |
@@ -317,6 +326,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `HandleLens` | `HandleLens.cs` | A lens the picture's taken through: where it is, the way out of the picture to it, the picture's right and up, how much it takes in (its height, radians) ... |
 | `HandleScreen` | `HandleScreen.cs` | Where a handle in the world is on the screen, and how the mouse moves it: by the game's camera, or through the lens of the phone you hold up. |
 | `HiddenHead` | `HiddenHead.cs` | The bones of your own head while it's hidden in first person (PovHead.cs hides it): how each was before, and as it was left. |
+| `JetLook` | `JetLook.cs` | How someone's liquids look and go: their spots, thickness, aim, power - yours from your settings, a pair's as they sent them. |
 | `LegsDrawn` | `LegsDrawn.cs` | Posed legs: each bone as we left it at the very end of the bone update, and as it was drawn after that (Customize+ & co). |
 | `LineUpBones` | `LineUpBones.cs` | What two are lined up by: a shaft's bone, a spot's. |
 | `LipRest` | `LipRest.cs` | Where a face has its lips by its own skeleton, at rest. |
@@ -324,7 +334,6 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `PosePart` | `HandleGhost.cs` |  |
 | `PoseView` | `PoseView.cs` | A pose to read and to put bones on: one of the game's, or a copy of its bones that nothing else sees. |
 | `PosedBones` | `PosedBones.cs` | A bone posed over what the game has there, each frame anew: a mouth, a throat, a hole, the clit. |
-| `RpHandForm` | `RpGrip.cs` | A hand at rest: each finger's knuckle (thumb, index, middle, ring, little) and how long its three parts are. |
 | `ShaftWear` | `PenisSoftEve.cs` |  |
 | `SkinRaces` | `RaceDeformer.cs` | APE shapes the drawn skin. |
 | `SoftProfile` | `SoftSpacing.cs` | Your own Customize+ profile: how far it moves each of the shaft's bones. |
@@ -334,8 +343,6 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `StanceReach` | `StanceReach.cs` | One pose and the bones lent to APE for it. |
 | `StandInBones` | `StandInBones.cs` | The bones of a stand-in: where a model of our own (a toy, a phone, a leash, a liquid) has them. |
 | `StandInFrame` | `StandInFrame.cs` | One of our stand-ins in this frame: found, shown, put somewhere, and what its bones are written with then (StandInBones). |
-| `SurfaceSeen` | `RpSurface.cs` |  |
-| `SurfaceWish` | `RpSurface.cs` | What to look at. |
 | `TailFit` | `TailFit.cs` | A tail's skin along its bones (rest pose): every few centimetres, its middle off the bones' line and how far out its skin is - each in the bone that spot moves with's own space. |
 | `TailFits` | `TailFit.cs` |  |
 | `Target` | `Target.cs` | A part's circle this frame. |
@@ -507,11 +514,13 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `HandReach` | `Hands.cs` |  |
 | `HandRelease` | `Hands.cs` |  |
 | `HandSet` | `HandSolve.cs` | One character's hands while they're posed (ApplyHandSet): whose, on which pose, and what the body was made ready with. |
+| `HandSlots` | `HandSlots.cs` | Somebody's two hands and what each of them has. |
 | `HandSolve` | `HandSolve.cs` | One hand of a set on its way onto what it holds: what one part of the work finds out and a later one needs. |
 | `HandSpot` | `Hands.cs` | Where a hand landed on the skin and how it slides from there. |
 | `HeldPart` | `Hands.cs` | Where the hand holds the part and how it was pulled before the hand went away. |
 | `Holds` | `Hands.cs` and others | Who has each hand. |
 | `JoinedHands` | `Hands.cs` | How this hand meets the other person's, including the poses with an arm round them. |
+| `Keys` | `Hands.cs` and others |  |
 | `Leading` | `HandHolding.cs` and others |  |
 | `LiveHands` | `Hands.cs` | "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm just off the surface, facing it, and the fingers curl. |
 | `LooseGrip` | `Hands.cs` | What the hand keeps as it wraps around an ear, a tail or a lock of hair. |
@@ -673,7 +682,6 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 |---|---|---|
 | `Access` | `RpScene.cs` |  |
 | `ActorPose` | `RpScene.cs` | Grip positions are palm contact targets before this layer runs. |
-| `ArmAt` | `RpGym.cs` | An arm as it's to be: which way its upper half goes, which way the lower one and how that's turned, how the hand's bent on it. |
 | `Art` | `RpLook.cs` | The pattern poured on a coffee. |
 | `Assist` | `RpSmoking.cs` | Smoking: how a cigarette's held (easy, raised by the face, pinched - either way round, cupped to the mouth), hung from the lips with the hands free, and lit - in the lips ... |
 | `BallGame` | `RpBallGame.cs` and others |  |
@@ -717,6 +725,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `PourState` | `RpCues.cs` |  |
 | `Prop` | `RpScene.cs` and others |  |
 | `PropArms` | `RpMotionData.cs` | Worked out offline ("Rp prop animations"): the arm a prop's held with and the one it's at the lips with - the easiest pair with the least turning between them. |
+| `PropAtLips` | `RpMotion.cs` | What of a prop's at the lips, and how far off them a hand has it. |
 | `PropBaker` | `PropBaker.cs` | A prop's finished model as it is this moment, made a plain one: every point where its bones have it, all of it on one bone, what isn't there left out ... |
 | `PropBench` | `RpPropCount.cs` and others |  |
 | `PropBones` | `PropBones.cs` | A prop's model, bone by bone. |
@@ -793,6 +802,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `RpTipsy` | `RpTipsy.cs` | How drunk, how high: what it's made of, how it comes on and goes off, and how a body stands with that much in it. |
 | `RpTipsyWalk` | `RpTipsyWalk.cs` | A drunk's feet, over whatever the game's playing: a walk, a run, an idle, an emote. |
 | `RpWakes` | `RpCaffeine.cs` | What's in it, in milligrams a millilitre: as a cup, a can or a pot of it has. |
+| `SceneArm` | `RpGym.cs` | The arms a scene has: told by the chest, x to its own side, y up, z ahead, in lengths of that arm. |
 | `Slosh` | `RpLevel.cs` | The drink's own weight: which way is up to it, a moment behind the glass, and past it, and back. |
 | `StandingBody` | `RpTipsyBody.cs` and others |  |
 | `StrapWay` | `RpPurse.cs` | A strap over somebody's shoulder: spots along either half of it from its middle on, down their front, down their back; which way is off them there. |
@@ -919,7 +929,6 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `Companions` | `Companions.cs` and others | NPCs and pairs walking in place of the real ones, on your screen. |
 | `Contact` | `Contact.cs` | The skin round one hand, as drawn now, in the hand's owner's model space: what its palm is laid on and its fingers close onto. |
 | `CopyLooks` | `CopyLooks.cs` |  |
-| `CountStat` | `Hug.cs` |  |
 | `CrouchFrame` | `CrouchFrame.cs` | Crouching, frame by frame: the key and the wheel, who has to be down before the hands reach, and the rest after the kisses. |
 | `Crouching` | `Crouch.cs` | Crouching by hand: the crouch key held, the mouse wheel takes you down a notch at a time - squatting, then down on both knees, then sat back on the heels, then folded over ... |
 | `CumFloors` | `Surfaces.cs` | Used by name alone (Globals.cs). |
@@ -967,7 +976,6 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `Jets` | `FluidActors.cs` and others |  |
 | `Jiggles` | `Jiggle.cs` and others | Jiggle under DPS: soft flesh simulated on top of the animation, both bodies. |
 | `JitterWatch` | `JitterWatch.cs` | (Debug logging on) fingers shaking: each posed character's fingers, against their own hand, watched frame to frame as we leave them. |
-| `Keys` | `CommandKeys.cs` and others |  |
 | `Knots` | `Knot.cs` | A knot on the shaft (its owner's setting - sent to pairs): this far from the base. |
 | `LeadInfo` | `WalkWithPair.cs` |  |
 | `Lean` | `Leaning.cs` | A body to be leant till its mouth is on a spot: what's wanted of it this frame. |

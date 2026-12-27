@@ -29,7 +29,7 @@ internal sealed record LegPose(Vector3 Foot, float Yaw = 0, float Pitch = 0, flo
 // Your legs posed by hand, where you've stepped up to something (SurfaceBody.cs): a foot taken hold of as a sign's hand is, moved over the
 // floor, lifted, turned; a knee swung round as an elbow is. Only there, and gone as you walk off. Pairs see them so.
 internal sealed class LegHandles(MouseOwner mouseOwner, HandleScreen handleScreen, HandleGhost handleGhost, Grabbing grabbing,
-    Func<nint, RemotePlayer?> RemoteFor, Func<float> uiScale, Action<string, string?, (string Label, string Key)[]> showTip) {
+    Pairs pairs, Func<float> uiScale, Action<string, string?, (string Label, string Key)[]> showTip) {
     private readonly LegPose[] legPoses = { LegPose.None, LegPose.None };   // (yours, as put)
     private Vector3 footStood, footOff;                          // (held: where it'd stand if it weren't put anywhere; how far off the mouse it was taken hold of)
     private (Vector3 Eye, Matrix4x4 Through) footView;           // (held: the camera as it was then)
@@ -49,7 +49,7 @@ internal sealed class LegHandles(MouseOwner mouseOwner, HandleScreen handleScree
         return Vector3.Distance(eye, eyeNow) > .6f || Vector3.Dot(Ahead(through), Ahead(now)) < .93f;
     }
 
-    internal LegPose LegWanted(nint who, int side) => RemoteFor(who) is { } pair ? pair.Standing.Legs?[side] ?? LegPose.None : legPoses[side];
+    internal LegPose LegWanted(nint who, int side) => pairs.For(who) is { } pair ? pair.Standing.Legs?[side] ?? LegPose.None : legPoses[side];
     internal bool FootDragged() => mouseOwner.Dragging == MouseOwner.Kind.Foot;
     internal void ResetPoses() => legPoses[0] = legPoses[1] = LegPose.None;
     internal void EndDrag() => mouseOwner.End(MouseOwner.Kind.Foot);

@@ -50,7 +50,7 @@ internal sealed partial class Jets {
             remote.Liquids.MilkByHand = lq.GetArrayLength() >= 21 ? (int)At(20) & 3 : 0;
             remote.Liquids.PussyDripping = At(3) != 0;
             Vector3 Spot(int i) => new(Math.Clamp(At(i), -3f, 3f), Math.Clamp(At(i + 1), -3f, 3f), Math.Clamp(At(i + 2), -3f, 3f));
-            remote.Liquids.Fluids = new FluidLook {
+            remote.Liquids.Fluids = new JetLook {
                 SquirtSet = At(4) != 0, SquirtSpot = Spot(5), MilkSet = At(8) != 0, MilkSpot = Spot(9),
                 SquirtThick = Math.Clamp(At(12), 0.3f, 6f), MilkThick = Math.Clamp(At(13), 0.3f, 6f),
                 SquirtAim = Math.Clamp(At(14), -60f, 60f), SquirtSide = Math.Clamp(At(15), -60f, 60f),
@@ -92,7 +92,7 @@ internal sealed partial class Jets {
             if(!Presence.Has(start.Who) || DrawnLalafell(start.Who)) continue;
             RunStart(start.Who, start.Milk);
         }
-        foreach(var remote in remotes.Values) {
+        foreach(var remote in pairs.All) {
             var who = remote.Owner;
             if(who == 0) continue;
             // (theirs milked by hand - their own plugin says so: shown as it goes)

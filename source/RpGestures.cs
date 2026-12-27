@@ -2,6 +2,7 @@
 // (from RP_Props/runtime/PropGestures.cs)
 using System;
 using System.Numerics;
+using Ape.Posing;
 
 namespace SlappyProps;
 
@@ -24,8 +25,8 @@ public sealed partial class PropScene
     /// <summary>As near there as an arm goes, with no stop to it: slower and slower over its last bit.</summary>
     static Vector3 Within(Vector3 from,Vector3 to,float reach)
     {
-        var off=to-from;float far=off.Length(),free=.82f*reach,rest=.12f*reach;
-        return far<=free?to:from+off*((free+rest*(1-MathF.Exp(-(far-free)/rest)))/far);
+        var off=to-from;float far=off.Length();
+        return far<=.82f*reach?to:from+off*(PinSolver.SoftDistance(far,.94f*reach,.12f*reach)/far);
     }
     // Its lid in the other hand: down over the bow, up and off to that hand's side, back on. A ring's box is small enough to flick open
     void LidHeld(Prop p,ActorPose a,float age,float after)
@@ -154,8 +155,7 @@ public sealed partial class PropScene
         // (these are held out into the air: as far as the arm goes, not given up on)
         if(j.R.Action is Use.Present or Use.Reveal or Use.Film or Use.Photo or Use.Tug)
         {
-            var from=actor.Shoulder(p.Side.Value);var off=goal.At-from;
-            if(off.Length()>.94f*actor.Reach)goal=goal with {At=from+Unit(off,Z)*(.94f*actor.Reach)};
+            goal=goal with {At=ArmPlacer.Within(actor.Shoulder(p.Side.Value),goal.At,.94f*actor.Reach)};
         }
         // (what's held out, or up to the eye: the arm over to that joint by joint)
         if(j.R.Action is Use.Present or Use.Reveal or Use.Film or Use.Photo&&p.Rig.Kind!="drink"){Bring(p,goal,null,window,false);return true;}

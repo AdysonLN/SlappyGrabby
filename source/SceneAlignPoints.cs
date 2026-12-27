@@ -52,7 +52,7 @@ internal sealed partial class SceneAligns {
                 return Job(Hand(act.Hole), finger);
             case 3:
                 var from = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)doer;
-                var side = HoldHandsKey.SideToward(from->Position, from->Rotation, ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)other)->Position);
+                var side = SideToward(from->Position, from->Rotation, ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)other)->Position);
                 return Job(Hand(side), Hand(1 - side));
             case 6: return Job(AlignPart.Mouth, AlignPart.Anus, level: oral.SetOf(doer).Lick);
             default: return null;

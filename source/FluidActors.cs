@@ -14,7 +14,7 @@ internal sealed partial class Jets {
     /// pair, not a Lalafell.</summary>
     internal unsafe bool FluidActor(nint who) {
         if(who == 0 || !needs.SceneMode() || who == (SelfActor()?.Address ?? 0) || !Presence.Has(who) || DrawnLalafell(who)) return false;
-        if(needs.RemoteFor(who) != null || needs.PosedPairOrSelf(who)) return false;
+        if(pairs.For(who) != null || needs.PosedPairOrSelf(who)) return false;
         if(needs.IsActor(who)) return true;
         return Client.IsGPosing && ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->ObjectIndex >= 200;
     }

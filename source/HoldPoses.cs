@@ -12,8 +12,7 @@ namespace GrabbySlappy;
 
 // Which way of holding hands a pair of characters is in (HoldPoseData.cs), and where each hand goes for it.
 // Either can change it with /slappy cpose. Both hands have to come to the same answer, either way round.
-internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, Func<nint, nint> pairOfCopy,
-    Func<nint, RemotePlayer?> remoteFor, Func<nint, string> identOf) {
+internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, Pairs pairs) {
     private int holdPoseStep;
 
     private double holdPoseAt;   // (old: one way for everyone - kept for pairs on older versions)
@@ -28,12 +27,12 @@ internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, F
         if(sceneHoldPicks.TryGetValue((a, b), out var posed)) return (posed, 1);   // (GPose: picked in the row)
         if(Client.IsGPosing) { a = gposeOriginalOf(a); b = gposeOriginalOf(b); }
         if(Objects.LocalPlayer is { } meReal && a == meReal.Address) a = SelfActor()?.Address ?? a;
-        var realB = pairOfCopy(b) is var rb and not 0 ? rb : b;
-        if(SelfActor() is { } self && (self.Address == a || pairOfCopy(a) == self.Address))
+        var realB = pairs.PairOfCopy(b) is var rb and not 0 ? rb : b;
+        if(SelfActor() is { } self && (self.Address == a || pairs.PairOfCopy(a) == self.Address))
             return myHoldPoses.TryGetValue(realB, out var mine) ? mine : (holdPoseStep, 0);
-        var realA = pairOfCopy(a) is var ra and not 0 ? ra : a;
-        if(remoteFor(realA) is { } remote) {
-            if(remote.Holding.HoldPoses != null && identOf(realB) is { Length: > 0 } ident && remote.Holding.HoldPoses.TryGetValue(ident, out var theirs)) return theirs;
+        var realA = pairs.PairOfCopy(a) is var ra and not 0 ? ra : a;
+        if(pairs.For(realA) is { } remote) {
+            if(remote.Holding.HoldPoses != null && pairs.IdentOf(realB) is { Length: > 0 } ident && remote.Holding.HoldPoses.TryGetValue(ident, out var theirs)) return theirs;
             return (remote.Holding.HoldPoseStep, remote.Holding.HoldPoseAt);
         }
         return (0, 0);
@@ -70,7 +69,7 @@ internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, F
     }
 
     private void PickHoldStep(nint partner, int step) {
-        var real = pairOfCopy(partner) is var r and not 0 ? r : partner;
+        var real = pairs.PairOfCopy(partner) is var r and not 0 ? r : partner;
         ByAddress.MakeRoom(myHoldPoses, 16, real);
         myHoldPoses[real] = (step, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0);
     }
@@ -82,7 +81,7 @@ internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, F
 
         var from = text.Length;
         foreach(var (who, pick) in myHoldPoses) {
-            if(identOf(who) is not { Length: > 0 } ident) continue;
+            if(pairs.IdentOf(who) is not { Length: > 0 } ident) continue;
             text.Append(text.Length == from ? ",\"hpp\":{" : ",").Append(CultureInfo.InvariantCulture, $"\"{ident}\":[{pick.Step},{pick.At:0.###}]");
         }
         if(text.Length != from) text.Append('}');

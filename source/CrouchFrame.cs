@@ -35,13 +35,13 @@ internal sealed class CrouchFrame(Settings config, Keys keys, Crouching crouchin
         crouching.Begin();
         stances.BeginStances();   // (whose legs are posed this frame: listed again as they are - KissLegs.cs)
         gposeSession.StanceMovesRun();   // (into GPose / out: the legs as they were, onto the actors - GposeStance.cs)
-        static bool Stroking(Holds.Slots? set) { if(set != null) foreach(var h in set) if(h is { Stroking: true, Releasing: false }) return true; return false; }
+        static bool Stroking(HandSlots? set) { if(set != null) foreach(var h in set) if(h is { Stroking: true, Releasing: false }) return true; return false; }
         var you = SelfActor()?.Address ?? 0;
         var hands = holds.ActingNow.Hands;
         if(you != 0 && Stroking(hands)) crouching.First(you, crouching.Yours);
         // (hair, an ear, the tail in a hand - yours, a pair's, GPose's: the one it's on, and the one holding it, crouched now
         // too - the hand takes it where the crouch has it, not where it'd be standing)
-        void LooseHeld(nint holder, Holds.Slots? set) {
+        void LooseHeld(nint holder, HandSlots? set) {
             if(set == null) return;
             foreach(var h in set)
                 if(h is { Loose: true, Releasing: false }) { crouching.FirstIfDown(h.Actor); crouching.FirstIfDown(holder); }

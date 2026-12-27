@@ -7,16 +7,16 @@ namespace GrabbySlappy;
 /// <summary>Who wears which idle face, and whether it goes on through an emote: yours, a pair's, one given for a shot, only a sign's or a prop's.</summary>
 internal sealed class IdleWearers(Settings config, Scene scene, ActorSettings actorSettings, Faces faces, HeldFaces heldFaces, FaceCapture capturedFaces, PhoneCrowd phoneCrowd,
     Signs signs, PairEmotes pairEmotes, Props props, PropFaces propFaces, Tipsiness tipsiness, LedAnimation ledAnimation,
-    Dictionary<string, RemotePlayer> remotes, Func<nint, RemotePlayer?> RemoteFor, Phone phone) {
+    Pairs pairs, Phone phone) {
     /// <summary>Their face is somebody else's to say: a face picked for a phone, one that's captured or shown as an example.</summary>
     internal bool FaceElsewhere(nint who) => !config.Enabled || who == faces.Demo.Actor ||
-        (SelfActor()?.Address == who ? phone.IsOut && heldFaces.Mine != 0 || capturedFaces.Running : RemoteFor(who) is { Phone.PhoneUp: true } remote && remote.Expression.Face != 0);
+        (SelfActor()?.Address == who ? phone.IsOut && heldFaces.Mine != 0 || capturedFaces.Running : pairs.For(who) is { Phone.PhoneUp: true } remote && remote.Expression.Face != 0);
 
     /// <summary>Everyone who might have an idle face on.</summary>
     internal void MayWear(Dictionary<nint, FaceFacts> facts) {
         if(SelfActor() is { } me) FaceFacts.Of(facts, me.Address).MayDemo = !SelfLalafell && !DrawnLalafell(me.Address);
         if(pairEmotes.CurrentDuo?.Preview is { } preview && pairEmotes.PreviewActorReady(preview.Actor)) Look(preview.Actor.Address);
-        foreach(var remote in remotes.Values) Look(remote.Owner);
+        foreach(var remote in pairs.All) Look(remote.Owner);
         foreach(var one in phoneCrowd.Looking) if(one.Given) Look(one.Who);
         if(props.Scene is { } said) foreach(var cue in said.Faces) Look((nint)cue.Actor);
         foreach(var who in tipsiness.Everyone) Look(who);
@@ -40,7 +40,7 @@ internal sealed class IdleWearers(Settings config, Scene scene, ActorSettings ac
             var strong = ClampIdleStrength(given.Strength);   // (one you gave them for the shot: PhoneCrowdUi.cs)
             face = new(given.Face, strong, given.Tongue, given.Drool, given.Linked ? strong : MouthStrength(given.MouthStrength),
                 given.Linked ? strong : MouthStrength(given.CheekStrength), CombinedMouth(given.Combine, given.Face, given.Mouth), default);
-        } else if(RemoteFor(actor) is { } remote) {
+        } else if(pairs.For(actor) is { } remote) {
             if(remote.Phone.PhoneUp && remote.Expression.Face != 0) return null;
             var its = remote.Expression.IdleFace ?? default;
             face = new(its.Style, its.Strength, its.Tongue, its.Drool, its.Mouth, its.Cheeks, its.MouthStyle, default);
@@ -63,7 +63,7 @@ internal sealed class IdleWearers(Settings config, Scene scene, ActorSettings ac
 
     /// <summary>Yours as set (the phone out: always); a pair's as they say; anyone else's: over it, as ever.</summary>
     internal bool ThroughEmotes(nint actor) =>
-        SelfActor() is { } me && me.Address == actor ? phone.IsOut || config.IdleFaceInEmotes : phoneCrowd.FaceOf(actor) != null || RemoteFor(actor) is not { } remote || remote.Expression.IdleFaceInEmotes;
+        SelfActor() is { } me && me.Address == actor ? phone.IsOut || config.IdleFaceInEmotes : phoneCrowd.FaceOf(actor) != null || pairs.For(actor) is not { } remote || remote.Expression.IdleFaceInEmotes;
 
     /// <summary>Just standing or sitting there - its idle (any of them), a sit - with nothing played on top: an idle's
     /// own look is no expression to give way to.</summary>

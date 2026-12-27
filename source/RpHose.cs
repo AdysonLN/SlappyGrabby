@@ -71,7 +71,7 @@ public sealed class HoseRope
         {
             var next=i<n-1?Own(at[i+1])-Own(at[i]):Own(at[i])-Own(at[i-1]);var last=i>0?Own(at[i])-Own(at[i-1]):next;
             var to=Vector3.Normalize(next.LengthSquared()+last.LengthSquared()<1e-10f?way:Vector3.Normalize(next)+Vector3.Normalize(last)+way*1e-4f);
-            var by=Vector3.Cross(way,to);float w=1+Vector3.Dot(way,to);if(w>1e-4f)spun=Quaternion.Normalize(new Quaternion(by,w)*spun);way=to;
+            spun=Quaternion.Normalize(Ape.Posing.TwoBone.Between(way,to)*spun);way=to;
             p[2+i]=Part.Map(new(0,0,from+piece*i),Own(at[i]),spun,Vector3.One);
         }
     }

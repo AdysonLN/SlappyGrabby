@@ -46,18 +46,14 @@ internal static class ToyPanel {
 // The Toys window: a hand and what's in it, the toys, then the picked one's look and how it moves - laid out as Signs and Face
 // are.
 internal sealed class ToyboxWindow : ZoomWindow {
-    internal delegate bool OffHand(nint who, int side, Vector2 mouse, out float gap);
-    internal delegate bool Elbow(string of, nint who, int side, in ArmJoints arm, float swing, bool mirrors, out float now, PosePart part = PosePart.Elbow);
-    internal sealed record Handles(Func<nint, int, PosePart, bool> Ready, Func<nint, int, PosePart, bool> Seen,
-        Action<nint, int, PosePart, float, bool, bool> Light, OffHand Off, Elbow Turn);
-
     private readonly Settings config;
     private readonly Action Save;
     private readonly Toybox box;
     private readonly ToyPosing posing;
     private readonly HandleScreen handleScreen;
     private readonly MouseOwner mouseOwner;
-    private readonly Handles handles;
+    private readonly HandleGhost handleGhost;
+    private readonly Grabbing grabbing;
     private readonly Keys keys;
     private readonly KeyBindings bindings;
     private int toyPicked;                          // (the Toybox: the toy whose colours and size are shown)
@@ -74,7 +70,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
     private int hand = 1;             // (the one a picked toy goes in)
     private bool colourDirty;
 
-    internal ToyboxWindow(Settings config, Action Save, Toybox box, ToyPosing posing, HandleScreen handleScreen, MouseOwner mouseOwner, Handles handles, Keys keys, KeyBindings bindings)
+    internal ToyboxWindow(Settings config, Action Save, Toybox box, ToyPosing posing, HandleScreen handleScreen, MouseOwner mouseOwner, HandleGhost handleGhost, Grabbing grabbing, Keys keys, KeyBindings bindings)
         : base("Toys (Experimental)###GrabbySlappyToybox", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.AlwaysAutoResize) {
         this.config = config;
         this.Save = Save;
@@ -82,7 +78,8 @@ internal sealed class ToyboxWindow : ZoomWindow {
         this.posing = posing;
         this.handleScreen = handleScreen;
         this.mouseOwner = mouseOwner;
-        this.handles = handles;
+        this.handleGhost = handleGhost;
+        this.grabbing = grabbing;
         this.keys = keys;
         this.bindings = bindings;
     }
@@ -335,11 +332,11 @@ internal sealed class ToyboxWindow : ZoomWindow {
                 var mine = mouseOwner.Owns(handle);
                 // (the hand itself lit, the preview on - else a circle; either only while the mouse is near)
                 var off = Vector2.Distance(io.MousePos, screen) - radius;
-                var ownHand = handles.Ready(me.Address, s, PosePart.Hand) && handles.Off(me.Address, s, io.MousePos, out off);
-                var circle = !ownHand || !handles.Seen(me.Address, s, PosePart.Hand);
+                var ownHand = handleGhost.HandleReady(me.Address, s, PosePart.Hand) && handleGhost.MouseOffHand(me.Address, s, io.MousePos, out off);
+                var circle = !ownHand || !handleGhost.HandleSeen(me.Address, s, PosePart.Hand);
                 if(!mine && off > 50 * scale) return false;
                 if(ownHand) {
-                    handles.Light(me.Address, s, PosePart.Hand, off, off <= 3 * scale, mine);
+                    handleGhost.LightHandle(me.Address, s, PosePart.Hand, off, off <= 3 * scale, mine);
                     if(!mine && off > 3 * scale && !circle) return false;
                 }
                 // (what takes the mouse: under it, on the hand)
@@ -398,7 +395,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
             var kind = box.HeldIn(side);
             if(kind < 0 || posing.HandleOf(me.Address, side) is not { } run) continue;
             var edit = box.MyToyEdit(kind, side);
-            if(handles.Turn("toy", me.Address, side, run.Joints, edit.Swing, false, out var swing)) box.SetMyToyEdit(kind, side, edit with { Swing = swing, Elbow = Vector3.Zero });
+            if(grabbing.ElbowHandle("toy", me.Address, side, run.Joints, edit.Swing, false, out var swing)) box.SetMyToyEdit(kind, side, edit with { Swing = swing, Elbow = Vector3.Zero });
         }
     }
 

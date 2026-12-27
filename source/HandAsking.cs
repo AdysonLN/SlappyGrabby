@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 /// (any more). What you said yes to is the Consents'.</summary>
 internal sealed class HandAsking(Settings config, Pairs pairs, PairRoster roster, Holds holds, HoldHandsKey holdHandsKey, Leading leading, Leading.People people,
     Leashes leashes, Carrying carrying, TailDrag tailDrag, Grabbing grabbing, Actors ownActors, Consents consents, Func<bool> saidHere) {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
     private double handNoSaidAt = -100;
 
     /// <summary>You're asking this pair: your hand on theirs, or your hold hands key on them.</summary>
@@ -103,7 +103,7 @@ internal sealed class HandAsking(Settings config, Pairs pairs, PairRoster roster
     /// out, where nobody's hand goes then - and with someone who isn't a pair of yours any more.</summary>
     internal void LetGoOfRefused() {
         bool Refused(nint actor, int zone) => consents.TouchRefused(actor) || (ZoneDef.All[zone].Kind == ZoneKind.Hair && consents.HairRefused(actor)) || (LalaOff(ZoneDef.All[zone].Kind) && PassedOut.Is(actor));
-        if(!Client.IsGPosing && !people.StrangersTest())
+        if(!Client.IsGPosing && !people.DevKey.StrangersTest)
             foreach(var hold in hands) {
                 if(hold is not { Releasing: false }) continue;
                 if(hold.Actor == (SelfActor()?.Address ?? 0) || ownActors.IsLocal(hold.Actor) || !pairs.IsPlayer(hold.Actor) || roster.IsPair(hold.Actor)) { hold.Unpaired = -1; continue; }

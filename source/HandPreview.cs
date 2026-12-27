@@ -114,7 +114,7 @@ internal sealed class HandPreviewPlan {
     private readonly int[][] sides = [new int[1], new int[2]];
     private readonly float[][] looseAt = [new float[1], new float[2]];
     private int triedSides;
-    private readonly Holds.Slots attempt = new();
+    private readonly HandSlots attempt = new();
 
     internal void BeginPass() => triedSides = 0;
 
@@ -130,7 +130,7 @@ internal sealed class HandPreviewPlan {
         return true;
     }
 
-    internal Holds.Slots BeginAttempt() {
+    internal HandSlots BeginAttempt() {
         attempt.Clear();
         return attempt;
     }

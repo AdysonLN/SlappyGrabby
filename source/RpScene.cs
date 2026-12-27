@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Ape.Posing;
 
 namespace SlappyProps;
 
@@ -209,8 +210,8 @@ public sealed partial class Prop
     public Quaternion? Lies {get;internal set;}                 // (put down some other way than on its foot: fallen, thrown - RpTumble.cs)
     public Part[] Parts {get;}
     // ---- (RpGym.cs)
-    public ArmAt? Arm {get;internal set;}                       // the whole arm that has it, if the scene has that worked out
-    internal ArmAt? PosedFrom;internal double PosedAt=-9;       // (over from another pose: how it was, since when)
+    public ArmSample? Arm {get;internal set;}                       // the whole arm that has it, if the scene has that worked out
+    internal ArmSample? PosedFrom;internal double PosedAt=-9;       // (over from another pose: how it was, since when)
     public float Spread {get;internal set;}                     // a fan: how far open
     internal bool SpreadKnown,Fanning,FaceSeen;internal Vector3 FaceOff;
     public int Worn {get;internal set;}                         // a towel in no hand: over the left shoulder, the right one, round the neck
@@ -500,7 +501,7 @@ public sealed partial class PropScene
         if(p.Held is {} held){p.Grip=new(a.Shoulder(p.Side.Value)+Vector3.Transform(held.At,chest),Quaternion.Normalize(chest*held.Turn));return;}
         var turn=Facing(Vector3.Transform(Z,chest));
         if(TwoHands.Idle.TryGetValue(p.Type,out var idle)){p.Grip=new(a.Grip(p.Side.Value),Quaternion.Normalize(turn*Mir(p.ByIt>0&&p.Rig.Kind=="food"?Rot(Y,.55f*Smooth(p.ByIt))*idle.Turn:idle.Turn,Sign(p.Side))));return;}   // (out to the side, past a box: its far end no longer across them)
-        p.Grip=new(a.Grip(p.Side.Value),p.Rig.Kind=="smoke"?SmokeRest(p,turn):p.Rig.Kind=="crate"?turn*Rot(Y,MathF.PI/2)*Upright:p.Rig.Kind=="pistol"?turn*PistolTurn(p.Pose,Sign(p.Side)):p.Rig.Kind=="purse"?turn*Rot(X,p.Rig.Lugs.Length==1?-.36f:0)*Rot(Y,Sign(p.Side)*MathF.PI/2)*Upright:p.Rig.Kind=="match"?turn*FromTo(new Vector3(Sign(p.Side)*-.18f,.93f,.32f)):p.Rig.Kind=="hose"?turn*FromTo(new Vector3(Sign(p.Side)*.30f,-.62f,.72f)):p.Type=="rp_mirror"?turn*Rot(Y,MathF.PI)*Upright:turn*Upright);
+        p.Grip=new(a.Grip(p.Side.Value),p.Rig.Kind=="smoke"?SmokeRest(p,turn):p.Rig.Kind=="crate"?turn*Rot(Y,MathF.PI/2)*Upright:p.Rig.Kind=="pistol"?turn*PistolTurn(p.Pose,Sign(p.Side)):p.Rig.Kind=="purse"?turn*Rot(X,p.Rig.Lugs.Length==1?-.36f:0)*Rot(Y,Sign(p.Side)*MathF.PI/2)*Upright:p.Rig.Kind=="match"?turn*TwoBone.Between(Z,new Vector3(Sign(p.Side)*-.18f,.93f,.32f)):p.Rig.Kind=="hose"?turn*TwoBone.Between(Z,new Vector3(Sign(p.Side)*.30f,-.62f,.72f)):p.Type=="rp_mirror"?turn*Rot(Y,MathF.PI)*Upright:turn*Upright);
     }
     // (stopped half way open, or with its cap off: shut from there, not shut at once)
     const float Mends=.30f;

@@ -13,8 +13,7 @@ internal sealed class RemoteToyWindow : Window {
     private readonly ToyRemote toys;
     private readonly Settings config;
     private readonly Consents consents;
-    private readonly Dictionary<string, RemotePlayer> remotes;
-    private readonly Func<nint, string> nameOf;
+    private readonly Pairs pairs;
     private readonly Func<(Vector3 At, Quaternion Turn, float Size)?> phoneAt;
     private readonly Action save;
     private readonly Action<string> prompt;
@@ -28,14 +27,13 @@ internal sealed class RemoteToyWindow : Window {
         new[] { "Left / right", "Up / down", "Along the shaft" }, new[] { "Wider", "Up / down", "Out" },
     };
 
-    internal RemoteToyWindow(ToyRemote toys, Settings config, Consents consents, Dictionary<string, RemotePlayer> remotes,
-        Func<nint, string> nameOf, Func<(Vector3 At, Quaternion Turn, float Size)?> phoneAt, Action save)
+    internal RemoteToyWindow(ToyRemote toys, Settings config, Consents consents, Pairs pairs,
+        Func<(Vector3 At, Quaternion Turn, float Size)?> phoneAt, Action save)
         : base("Toy remote###GrabbySlappyRemoteToy", ImGuiWindowFlags.NoCollapse) {
         this.toys = toys;
         this.config = config;
         this.consents = consents;
-        this.remotes = remotes;
-        this.nameOf = nameOf;
+        this.pairs = pairs;
         this.phoneAt = phoneAt;
         this.save = save;
         prompt = DrawRemoteToyPrompt;
@@ -68,9 +66,9 @@ internal sealed class RemoteToyWindow : Window {
     internal void UpdateRemoteToys() => toys.UpdateRemoteToys(IsOpen, prompt);
 
     private void DrawRemoteToyPrompt(string uid) {
-        if(!remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) return;
+        if(!pairs.ByCode.TryGetValue(uid, out var remote) || remote.Owner == 0) return;
         if(PassedOut.Me || consents.DeclinesDps) { consents.RemoteToyEndFor(uid); return; }
-        var name = nameOf(remote.Owner);
+        var name = pairs.NameOf(remote.Owner);
         var none = !Array.Exists(toys.MyRemoteGear(), g => g.On);
         var answer = consents.ConsentPrompt("remotetoy", remote, name, none ? "wants the remote for your toys (you have none set up: /slappy remote, My toys)." : "wants the remote for your toys.", extra: AlwaysIsDps);
         consents.RecordConsent(ConsentKind.RemoteToy, answer, uid, name);
@@ -290,10 +288,10 @@ internal sealed class RemoteToyWindow : Window {
         using var lent = Spare.List(out List<string> drivers);
         toys.Drivers(Presence.MyIdent(), drivers);
         foreach(var uid in drivers) {
-            if(!consents.RemoteToyAccepted(uid) || !remotes.TryGetValue(uid, out var r) || r.Owner == 0) continue;
+            if(!consents.RemoteToyAccepted(uid) || !pairs.ByCode.TryGetValue(uid, out var r) || r.Owner == 0) continue;
             ImGui.Spacing();
             ImGui.AlignTextToFramePadding();
-            ImGui.TextColored(new Vector4(1f, 0.5f, 0.8f, 1f), $"{nameOf(r.Owner)} has your remote");
+            ImGui.TextColored(new Vector4(1f, 0.5f, 0.8f, 1f), $"{pairs.NameOf(r.Owner)} has your remote");
             ImGui.SameLine();
             if(ImGui.Button($"Stop##remoteend{uid}")) consents.RemoteToyEndFor(uid);
         }

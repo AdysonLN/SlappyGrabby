@@ -20,7 +20,7 @@ internal enum HandRelease {
 
 // (one thread can be posing an actor while another sends your own hands to pairs)
 /// <summary>Thread-local context naming which actor and hand slots the current pose or input pass operates on.</summary>
-internal readonly record struct Acting(Holds.Slots Hands, IGameObject? Actor = null) {
+internal readonly record struct Acting(HandSlots Hands, IGameObject? Actor = null) {
     internal static Acting? Current => Scope.Current;
     internal IGameObject? Self => Actor ?? SelfActor();
 
@@ -42,42 +42,16 @@ internal readonly record struct Acting(Holds.Slots Hands, IGameObject? Actor = n
 
 /// <summary>Who has each hand. A set stays the same while it is being posed, even when a hand in it lets go.</summary>
 internal sealed partial class Holds {
-    // (the same two slots follow an actor into the list of hands to pose)
-    internal sealed class Slots {
-        private readonly HandHold?[] items = new HandHold?[2];
-        internal int PairDetail { get; set; }   // (decided before the first hand reaches)
-        internal HandHold? this[int side] => items[side];
-        internal int Length => items.Length;
-        public ReadOnlySpan<HandHold?>.Enumerator GetEnumerator() => ((ReadOnlySpan<HandHold?>)items).GetEnumerator();
-        internal bool Exists(Predicate<HandHold?> match) => Array.Exists(items, match);
-
-        internal void Take(int side, HandHold? hold) => items[side] = hold;
-        internal void Drop(int side) => items[side] = null;
-        internal void Clear() => items[0] = items[1] = null;
-
-        internal void CopyFrom(Slots other) => other.items.CopyTo(items, 0);
-        internal Slots Copy() {
-            var copy = new Slots();
-            copy.CopyFrom(this);
-            return copy;
-        }
-    }
-
-    private readonly Func<nint, RemotePlayer?> remoteFor;
+    private readonly Pairs pairs;
     private readonly Action<nint> stopLeading;
     private readonly Action<HandHold> startGrip;
-    private readonly Dictionary<string, RemotePlayer>.ValueCollection pairs;
-    private readonly Func<nint, nint> pairOfCopy;
     private readonly Action<nint> faceNow;
-    private readonly Slots handsOwn = new();
+    private readonly HandSlots handsOwn = new();
 
-    internal Holds(Func<nint, RemotePlayer?> remoteFor, Action<nint> stopLeading, Action<HandHold> startGrip,
-        Dictionary<string, RemotePlayer>.ValueCollection pairs, Func<nint, nint> pairOfCopy, Action<nint> faceNow) {
-        this.remoteFor = remoteFor;
+    internal Holds(Pairs pairs, Action<nint> stopLeading, Action<HandHold> startGrip, Action<nint> faceNow) {
+        this.pairs = pairs;
         this.stopLeading = stopLeading;
         this.startGrip = startGrip;
-        this.pairs = pairs;
-        this.pairOfCopy = pairOfCopy;
         this.faceNow = faceNow;
     }
 
@@ -93,28 +67,28 @@ internal sealed partial class Holds {
         internal TValue? GetValueOrDefault(TKey key) => all.GetValueOrDefault(key);
     }
 
-    internal Slots Own => handsOwn;
+    internal HandSlots Own => handsOwn;
     internal Acting ActingNow => Acting.Current ?? new Acting(handsOwn);
 
     /// <summary>That hand's on someone: a prop in it is out of the way till it's back.</summary>
     internal bool Stowed(nint who, int side) {
-        var held = SelfActor()?.Address == who ? ActingNow.Hands : remoteFor(who)?.Hands;
+        var held = SelfActor()?.Address == who ? ActingNow.Hands : pairs.For(who)?.Hands;
         return held != null && held[side] is { Releasing: false };
     }
 
-    internal void ClearHands(Slots hands) {
+    internal void ClearHands(HandSlots hands) {
         for(var s = 0; s < 2; s++) { hands.Drop(s); parkedHands[s] = null; preGposeHands[s] = null; }
     }
 
     /// <summary>The hand on it - that side's hand first when both are (the mouse button's: left click your left hand,
     /// right click your right), else whichever is. Never a hand DPS's: this one's the mouse's to move.</summary>
-    internal HandHold? HandOn(Slots hands, nint actor, int zone, int preferSide) {
+    internal HandHold? HandOn(HandSlots hands, nint actor, int zone, int preferSide) {
         bool Is(HandHold? h) => h is { Releasing: false, Away: false, Finger: false } && h.Actor == actor && h.Zone == zone && !DpsHolds(h);
         if(preferSide is 0 or 1 && Is(hands[preferSide])) return hands[preferSide];
         foreach(var hold in hands) if(Is(hold)) return hold;
         return null;
     }
-    internal HandHold? HandOn(Slots hands, nint actor, int zone) {
+    internal HandHold? HandOn(HandSlots hands, nint actor, int zone) {
         foreach(var hold in hands) if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
         return null;
     }
@@ -125,7 +99,7 @@ internal sealed partial class Holds {
     internal HandHold? FingerHandOn(nint actor, int which) {
         bool Is(HandHold? h) => h != null && !h.Releasing && !h.Away && h.Actor == actor && h.Finger && h.Grip.FingerWhich == which;
         foreach(var hold in ActingNow.Hands) if(Is(hold)) return hold;
-        foreach(var remote in pairs)
+        foreach(var remote in pairs.All)
             foreach(var hold in remote.Hands) if(Is(hold)) return hold;
         if(Others.Count > 0)
             try {
@@ -139,7 +113,7 @@ internal sealed partial class Holds {
     internal HandHold? AnyHandOn(nint actor, int zone) {
         // (never a fingering hand: it has the hole, not the part - a shaft there too is left as it is)
         if(HandOn(ActingNow.Hands, actor, zone) is { } mine) return mine;
-        foreach(var remote in pairs)
+        foreach(var remote in pairs.All)
             foreach(var hold in remote.Hands)
                 if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
         // (GPose: the other actors' hands too - the part they hold is held the same whoever's targeted)
@@ -154,8 +128,8 @@ internal sealed partial class Holds {
 
     /// <summary>A hand put aside holding this one's (see ParkedHandsTick).</summary>
     internal bool ParkedOn(nint actor) {
-        var real = pairOfCopy(actor) is var r and not 0 ? r : actor;
-        foreach(var p in Parked) if(p != null && (p.Actor == actor || p.Actor == real || pairOfCopy(p.Actor) == real)) return true;
+        var real = pairs.PairOfCopy(actor) is var r and not 0 ? r : actor;
+        foreach(var p in Parked) if(p != null && (p.Actor == actor || p.Actor == real || pairs.PairOfCopy(p.Actor) == real)) return true;
         return false;
     }
 
@@ -178,14 +152,14 @@ internal sealed partial class Holds {
             }
     }
 
-    internal void UnlockGrabs(Slots hands) {
+    internal void UnlockGrabs(HandSlots hands) {
         foreach(var hold in hands) {
             if(hold is not { Test: false } || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand || hold.TailDrag || DpsHolds(hold)) continue;   // (and a tail dragged by: as hand holding. A hand DPS's: as that ends)
             hold.LetGo(HandRelease.Unlocked);
         }
     }
 
-    internal void ReleaseAllHands(Slots hands) {
+    internal void ReleaseAllHands(HandSlots hands) {
         foreach(var h in hands) h?.LetGo(HandRelease.All);
         parkedHands[0] = parkedHands[1] = null;
     }
@@ -196,7 +170,7 @@ internal sealed partial class Holds {
     internal void Park(int side, HandHold hold) => parkedHands[side] = hold;
     internal void ForgetParked(int side) => parkedHands[side] = null;
 
-    internal void ParkedHandsTick(Slots hands) {
+    internal void ParkedHandsTick(HandSlots hands) {
         for(var s = 0; s < 2; s++) {
             if(parkedHands[s] is not { } p) continue;
             if(!Presence.Has(p.Actor)) { parkedHands[s] = null; continue; }
@@ -642,7 +616,7 @@ internal sealed unsafe partial class HandPoser {
             if(remote.Owner != 0 && (remote.Hands[0] is { Finger: true } || remote.Hands[1] is { Finger: true }) && ObjectAlive(remote.Owner)) FingerFollow(remote.Owner, remote.Hands);
     }
 
-    private static void FingerFollow(nint actor, Holds.Slots set) {
+    private static void FingerFollow(nint actor, HandSlots set) {
         for(var side = 0; side < 2 && side < set.Length; side++) {
             if(set[side] is not { Finger: true, Releasing: false, Away: false } hold || hold.Grip.FollowFrame != renderFrame || hold.Weight < 0.99f) continue;
             var pose = Pose(actor, out _);
@@ -1204,7 +1178,7 @@ internal sealed class HandGrips(Settings config, GrabCircles grabCircles, TestTo
 /// <summary>Starts, parks, and ends live and test hand grabs in hand mode.</summary>
 internal sealed class HandGrabs(Settings config, Holds holds, HandPlans plans, HandGrips grips, HandPreview handPreview,
     Scene scene, TestToy testToy, Springs springs, Action<nint, nint, int> DpsEnd) {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
 
     /// <summary>A grab in hand mode: your nearest hand (both with the group key) takes it, if they reach.
     /// False = out of reach: use the normal mouse grab.</summary>
@@ -1266,8 +1240,8 @@ internal sealed class HandGrabs(Settings config, Holds holds, HandPlans plans, H
 internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips handGrips, HandOverlay handOverlay, FreeArms freeArms, LooseChains looseChains, Actors ownActors,
     Scene scene, Kissing kissing, KissBones kissBones, Oral oral, Dictionary<string, RemotePlayer> remotes, Perf perf,
     Func<bool> WasGposing, Action<List<nint>> ApplyGposeHands,
-    Func<nint, Holds.Slots, bool, bool, bool> HandsWaitForPhone) {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    Func<nint, HandSlots, bool, bool, bool> HandsWaitForPhone) {
+    private HandSlots hands => holds.ActingNow.Hands;
 
     /// <summary>Every frame: where each held part is now (it moves with its animation).</summary>
     internal void RefreshHands() {
@@ -1291,7 +1265,7 @@ internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips hand
     /// <summary>How much of someone's hands is posed this frame: 0 in full, 1 without the fine work, 2 not at all - by
     /// how far from the camera they and what they hold are, and whether any of it is on the screen. Yours, and anything
     /// on you: always in full.</summary>
-    internal static unsafe int HandsDetail(nint actor, Holds.Slots set) {
+    internal static unsafe int HandsDetail(nint actor, HandSlots set) {
         if(!CameraPosition(out var camera) || viewSize.X < 1 || viewSize.Y < 1) return 0;
         var me = SelfActor()?.Address ?? 0;
         var nearest = float.MaxValue;
@@ -1322,19 +1296,19 @@ internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips hand
 
     // holding hands while kissing: those arms posed after the kiss instead (Kiss.cs) - onto the other as the kiss has bent
     // them both. Posed before it, the kiss bent the arms off the other's hands (and they snapped back as it let go)
-    private readonly List<(nint Who, Holds.Slots Set, bool Local, bool Cheap)> handsAfterKiss = new();
+    private readonly List<(nint Who, HandSlots Set, bool Local, bool Cheap)> handsAfterKiss = new();
 
     /// <summary>(Before the hands, a part of its own:) what they left for the parts after them the frame before. Those go on while
     /// the hands are left out after errors, and would take it for this frame's.</summary>
     internal void ForgetWaiting() => handsAfterKiss.Clear();
 
-    internal bool WaitForKiss(nint who, Holds.Slots set, bool local, bool cheap = false) {
+    internal bool WaitForKiss(nint who, HandSlots set, bool local, bool cheap = false) {
         if(!HandsAfterKissFor(who, set)) return false;
         handsAfterKiss.Add((who, set, local, cheap));
         return true;
     }
 
-    internal bool HandsAfterKissFor(nint actor, Holds.Slots set) {
+    internal bool HandsAfterKissFor(nint actor, HandSlots set) {
         var kissed = kissing.InPose(actor) || scene.Stances.Has(actor);
         // (a mouth on a shaft or a pussy: crouched or kneeling for it after the hands - a hand on your own shaft or pussy
         // meanwhile reaches it where the body's gone down to, not where it stood)
@@ -1407,7 +1381,7 @@ internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips hand
 
     /// <summary>A pair's hands not posed this frame (off the screen, far off): only their time goes on - a slap that's over
     /// by then is over, not played once you look; one let go of is gone once it would be.</summary>
-    private void HandsUnseen(nint owner, Holds.Slots set) {
+    private void HandsUnseen(nint owner, HandSlots set) {
         for(var side = 0; side < 2; side++) {
             if(set[side] is not { } hold) continue;
             hold.OwnerOut = PassedOut.Is(owner);

@@ -6,7 +6,7 @@ namespace GrabbySlappy;
 /// <summary>What the arms (Arms, ArmHold.cs) need before their frame: whose bodies to have ready, and the hands that will move later in it.</summary>
 internal sealed class ArmsAhead(Settings config, Holds holds, HoldPoses holdPoses, Pairs pairs, Actors ownActors, Toybox toybox, HandPreview handPreview, HandPoser handPoser, HandPoser ghostPoser,
     Arms arms, GrabMesh grabMesh, RestingHands restingHands, LineUps lineUps) {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
     private readonly List<(nint Who, bool Skin)> armBodiesWanted = new();   // (made anew every frame)
 
     /// <summary>(Every frame, UI) the arms' bodies.</summary>
@@ -37,7 +37,7 @@ internal sealed class ArmsAhead(Settings config, Holds holds, HoldPoses holdPose
         // (one first seen in the bone update: a prop, a sign in a crowd, a body redrawn)
         foreach(var body in handBodies.Values) body.PrepareArmsAsked();
 
-        void Ready(nint who, Holds.Slots set, bool chooseGrip = false) {
+        void Ready(nint who, HandSlots set, bool chooseGrip = false) {
             PrepareArmContact(who);
             if(set != hands && set.PairDetail < 2) arms.PrepareTold(who, set);
             // (both arms from the first frame: UpdatePartners runs in the bone update)
@@ -70,7 +70,7 @@ internal sealed class ArmsAhead(Settings config, Holds holds, HoldPoses holdPose
         // UpdatePartners can change whom they hold before their turn.
         foreach(var (who, set) in holds.Partners) if(LiveHands.HandsDetail(who, set) < 2) Mark(who, set);
 
-        void Mark(nint who, Holds.Slots set) {
+        void Mark(nint who, HandSlots set) {
             handBodies.TryGetValue(who, out var owner);
             for(var side = 0; side < 2; side++) {
                 if(set[side] is not { Leash: false } hold || hold.Away && hold.Weight <= 0) continue;

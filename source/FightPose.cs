@@ -78,8 +78,8 @@ internal sealed partial class Fight {
     internal unsafe void ApplyFight() {
         var now = clock.Elapsed.TotalSeconds;
         if((Active || now - fightMe.UpAt < FightUpTime) && SelfActor() is { } self) PoseFighter(self.Address, fightMe, now);
-        if(fightSparring.Busy(now) && people.LocalOne(fightSparring.Who) && ObjectAlive(fightSparring.Who)) PoseFighter(fightSparring.Who, fightSparring.Side, now);
-        foreach(var remote in remotes.Values) {
+        if(fightSparring.Busy(now) && ownActors.IsLocal(fightSparring.Who) && ObjectAlive(fightSparring.Who)) PoseFighter(fightSparring.Who, fightSparring.Side, now);
+        foreach(var remote in pairs.All) {
             var f = remote.Fight;
             if(remote.Owner != 0 && (f.In || f.Down || now - f.UpAt < FightUpTime) && ObjectAlive(remote.Owner)) PoseFighter(remote.Owner, f, now);
         }

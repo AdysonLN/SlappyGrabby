@@ -39,12 +39,12 @@ internal static partial class PhoneModel {
 internal sealed partial class Phone(Settings config, Keys keys, Holds holds, Leashes leashes, Leading leading, LedAnimation ledAnimation,
     Func<bool> fighting, PhoneFaces phoneFaces, SignSelection signSelection, WornFace wornFace, HeldFaces heldFaces,
     PhoneMouse phoneMouse, PhoneCollision phoneCollision, PhoneCamera phoneCamera, PhoneShape phoneShape, PhoneLight phoneLight, PhoneCaption phoneCaption, PhoneControls controls,
-    Func<nint, RemotePlayer?> RemoteFor, Func<System.Text.Json.JsonElement, string, int, int> Int, Action Save,
+    Pairs pairs, Action Save,
     Action dropLeash, Action makeRoom, Action swapHand, SignEdits signEdits, MouseOwner mouseOwner, Func<bool> settingsOpen) {
     // which hand holds the phone: the left (the right holds leash handles) - or the right, mirrored (yours: as set; a
     // pair's: as their plugin says)
     internal int SideOf(nint actor) =>
-        SelfActor() is { } me && me.Address == actor ? (config.PhoneRightHand ? 1 : 0) : RemoteFor(actor)?.Phone.PhoneHand ?? 0;
+        SelfActor() is { } me && me.Address == actor ? (config.PhoneRightHand ? 1 : 0) : pairs.For(actor)?.Phone.PhoneHand ?? 0;
     private float MyPhoneMirror => config.PhoneRightHand ? -1f : 1f;   // (+1: as set, in the left hand; -1: mirrored)
 
     private enum PhoneUse { Away, Mine, Remote }
@@ -567,11 +567,11 @@ internal sealed partial class Phone(Settings config, Keys keys, Holds holds, Lea
 
     /// <summary>How a pair's hold is drawn now: eased toward how they say they hold it.</summary>
     internal PhonePose? RemoteHeldShown(nint actor) =>
-        RemoteFor(actor) is { Phone.PhoneHeld: { } held } r ? r.Phone.PhoneHeldShown is { } shown ? PhonePose.FromSync(shown, held) : held : null;
+        pairs.For(actor) is { Phone.PhoneHeld: { } held } r ? r.Phone.PhoneHeldShown is { } shown ? PhonePose.FromSync(shown, held) : held : null;
 
     /// <summary>The phone's size in this one's hand: a pair's as they set it (if their plugin says), else yours.</summary>
     internal float SizeOf(nint holder) =>
-        SelfActor() is { } me && me.Address == holder ? config.PhoneSize : RemoteFor(holder) is { } r && float.IsFinite(r.Phone.PhoneSize) ? r.Phone.PhoneSize : config.PhoneSize;
+        SelfActor() is { } me && me.Address == holder ? config.PhoneSize : pairs.For(holder) is { } r && float.IsFinite(r.Phone.PhoneSize) ? r.Phone.PhoneSize : config.PhoneSize;
 
     internal void Receive(RemotePlayer remote, System.Text.Json.JsonElement d) {
         var wasUp = remote.Phone.PhoneUp;
@@ -695,8 +695,8 @@ internal sealed partial class PhoneBodies {
 /// <summary>Poses phone-holding arms, selfie sticks, head gaze, and crouching each frame for you and your pairs.</summary>
 internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCamera phoneCamera, PhoneShape phoneShape, PhoneBodies phoneBodies,
     Scene scene, Holds handHolds, HandPoser handPoser, PlacedHands placedHands, LeashArms leashArms, SkinNow skinNow, PropModels propModels,
-    Crouching crouching, Kissing kissing, Stances stances, Tits tits, Oral oral, Faces faces, Dictionary<string, RemotePlayer> remotes,
-    Func<nint, RemotePlayer?> RemoteFor, LiveHands liveHands, HandFrame handFrame) {
+    Crouching crouching, Kissing kissing, Stances stances, Tits tits, Oral oral, Faces faces, Pairs pairs,
+    LiveHands liveHands, HandFrame handFrame) {
     private const float PhoneThick = 0.0095f, PhoneSkinGap = 0.004f;
     private const float PhoneLensUp = .066f;   // (the lens in the phone's screen: this far up from its middle)
     private ArmViewHistory ownArm;             // (yours in your own shot: how far off where it really is)
@@ -727,7 +727,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
         stickEnds.Clear();
         phonesWanted.Clear();
         if(SelfActor() is { } self && phone.IsOut) phonesWanted.Add((self.Address, phone.Offset, phone.Look, phone.Mode == 2));
-        foreach(var remote in remotes.Values)
+        foreach(var remote in pairs.All)
             if(remote.Owner != 0 && remote.Phone.PhoneUp && ObjectAlive(remote.Owner)) {
                 // (played back between the spots they say, all of it together - PhoneGlide.cs)
                 if(remote.Phone.PhoneGlide.Now(Phone.Clock) is not { } glide) continue;
@@ -1008,7 +1008,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
         trees.AddRange(Subtree(body, pose, work.SpineIndex >= 0 ? work.SpineIndex : work.ChestIndex >= 0 ? work.ChestIndex : work.NeckIndex >= 0 ? work.NeckIndex : work.HeadIndex));
         // (the hips turn too, standing free - the legs with them; and back, once they're not)
         work.HipsIndex = BoneIndex(body, pose, "n_hara");
-        work.Filming = SelfActor() is { } filmSelf && filmSelf.Address == actor ? phone.Filming : RemoteFor(actor)?.Phone.PhoneFilming == true;
+        work.Filming = SelfActor() is { } filmSelf && filmSelf.Address == actor ? phone.Filming : pairs.For(actor)?.Phone.PhoneFilming == true;
         work.HipsFree = work.Held.Look && !work.Filming && work.HipsIndex >= 0 && phoneBodies.PhoneHipsFree(actor);
         work.HipsHad = rising.Hips;
         // (picked up: the hips are the carry's at once - no feet to keep on the ground)
@@ -1062,7 +1062,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
         var flipCamera = isSelf && work.LiveSelfie && phone.Mode == 0 && config.PhoneFlipCamera;
         var heading = work.LiveSelfie && !flipCamera ? tilted > 0 ? Quaternion.Slerp(yawHeading, chestFull, tilted) : yawHeading : chestFull;
         // (a pair's selfie, and filming: from the way they face too - their lean left out of it, unless they're lying down)
-        var levelled = isSelf ? work.Filming ? 1 : 0 : RemoteFor(actor)?.Phone.PhoneLevelShown ?? 0;
+        var levelled = isSelf ? work.Filming ? 1 : 0 : pairs.For(actor)?.Phone.PhoneLevelShown ?? 0;
         if(levelled > .001f) {
             heading = Quaternion.Slerp(chestFull, yawHeading, (1 - tilted) * levelled);
         }
@@ -1164,7 +1164,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
             if(Vector3.Distance(stickTo.Value, spot) < .06f) stickTo = null;
         }
         var sticking = stickTo != null;
-        var stickSwing = work.IsSelf ? phone.StickSwing : RemoteFor(actor)?.Phone.PhoneStickSwing ?? StickSwingUsual;
+        var stickSwing = work.IsSelf ? phone.StickSwing : pairs.For(actor)?.Phone.PhoneStickSwing ?? StickSwingUsual;
         if(stickTo is { } stickNow) {
             var bodyWay = Quaternion.Inverse(work.Heading);
             var (gripHeld, endHeld, swingHeld) = StickAtPace(rising, Vector3.Transform(spot - work.Head, bodyWay), Vector3.Transform(stickNow - spot, bodyWay), stickSwing);
@@ -1209,7 +1209,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
             var otherAnchor = -1;
             Vector3 otherAnchorAt = default;
             var otherAnchorTurn = Quaternion.Identity;
-            if(otherHeld && (work.IsSelf ? handHolds.ActingNow.Hands : RemoteFor(actor)?.Hands)?[1 - phoneSide] is { Releasing: false } otherHold && otherHold.Actor == actor) {
+            if(otherHeld && (work.IsSelf ? handHolds.ActingNow.Hands : pairs.For(actor)?.Hands)?[1 - phoneSide] is { Releasing: false } otherHold && otherHold.Actor == actor) {
                 if(Read(pose, headIndex, out var anchorHead, out var anchorHeadTurn) && Vector3.Distance(otherWristWas, anchorHead + Vector3.UnitY * .06f) < .26f) {
                     otherAnchor = headIndex; otherAnchorAt = anchorHead; otherAnchorTurn = anchorHeadTurn;
                 } else if(chestIndex >= 0 && Read(pose, chestIndex, out var anchorChest, out var anchorChestTurn) && Vector3.Distance(otherWristWas, anchorChest) < .3f) {
@@ -1290,7 +1290,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
         // with it. Yours from the camera itself, kept for "Me"; a pair's as they say. Never far off facing the face)
         if(work.IsSelf && work.LiveSelfie && phone.Mode == 0 && CameraOrbit(out var shotWay, out _))
             phone.FaceScreen(Vector3.Transform(Vector3.Transform(-shotWay, Quaternion.Inverse(rootTurn)), Quaternion.Inverse(work.Heading)));
-        work.Faces = work.IsSelf ? phone.Mode == 0 && work.LiveSelfie || phone.MeFromSelfie || work.Filming ? phone.Facing : null : RemoteFor(actor)?.Phone.PhoneFaces;
+        work.Faces = work.IsSelf ? phone.Mode == 0 && work.LiveSelfie || phone.MeFromSelfie || work.Filming ? phone.Facing : null : pairs.For(actor)?.Phone.PhoneFaces;
         var screen = work.ScreenFrom(work.Spot);
         var (_, top) = PhoneAxes(screen, work.WithHeading(Vector3.UnitY));
         var across = Vector3.Cross(screen, top);

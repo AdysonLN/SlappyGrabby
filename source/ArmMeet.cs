@@ -51,7 +51,7 @@ internal sealed partial class Arms {
 
     /// <summary>The arm that comes to a hand on it, and how (<paramref name="goal"/>) - or is on its way back from that (none). -1: neither.
     /// Yours: noted with the hold, for the pairs.</summary>
-    internal unsafe int MetArm(nint actor, Holds.Slots set, PoseView pose, bool local, bool preview, bool plainOnly, out Vector3 goal) {
+    internal unsafe int MetArm(nint actor, HandSlots set, PoseView pose, bool local, bool preview, bool plainOnly, out Vector3 goal) {
         goal = default;
         var met = -1;
         if(!preview && metArms.Count > 0)
@@ -111,7 +111,7 @@ internal sealed partial class Arms {
 
     /// <summary>The arm turned to where the hand on it is worked out: where it'll be, or as it's drawn if the hand goes along.
     /// Gives what's to be put back for drawing (MeetDrawn) - null: it's drawn as it is now.</summary>
-    internal unsafe MeetBack? MeetHand(nint actor, Body body, PoseView pose, Holds.Slots set, int met, Vector3 goal, bool local, bool preview, Vector3 rootScale, float dt, HashSet<int> touched, SkinNow skinNow) {
+    internal unsafe MeetBack? MeetHand(nint actor, Body body, PoseView pose, HandSlots set, int met, Vector3 goal, bool local, bool preview, Vector3 rootScale, float dt, HashSet<int> touched, SkinNow skinNow) {
         if(ArmBonesOf(body, pose, met) is not { } arm || !ReadArm(pose, arm, out var hangs, out _) || !MeetChest(body, pose, out var chest)) return null;
         hangs = hangs with { Chest = chest };
         // (the ghost: where the arm would be, nothing noted)

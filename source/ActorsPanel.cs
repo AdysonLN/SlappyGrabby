@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 
 /// <summary>Slide-out drawer on the DPS window for spawning, targeting, offsetting, and posing local actors.</summary>
 internal sealed class ActorsPanel(Actors ownActors, Crouching crouching, DpsActors dpsActors, PosedDps posedDps,
-    Func<nint, string> gposeActorName, Func<bool> handLocked) {
+    Func<nint, string> gposeActorName, HandModes handModes) {
     private readonly FileDialogManager actorFiles = new();
     private bool actorDrawerOpen;
     private float actorDrawerShown;
@@ -175,7 +175,7 @@ internal sealed class ActorsPanel(Actors ownActors, Crouching crouching, DpsActo
         if(!posing) {   // (GPose: the one clicked above is the one controlled - nothing to tick)
             ImGui.SameLine();
             var theirHands = picked.HandsOn;
-            if(UiToggle("Actor Controls##actor", ref theirHands)) ownActors.SetControls(picked, theirHands, handLocked());
+            if(UiToggle("Actor Controls##actor", ref theirHands)) ownActors.SetControls(picked, theirHands, handModes.Locked);
             if(ImGui.IsItemHovered()) PluginTip.Text("Grabs, slaps and kisses with the mouse are this actor's, not yours, while it's picked - and the\nclimax heart is its own: Cum, Aimed cum, Clean up, Push out.\nYour own hands stay as they are. On your screen only - your pairs never see it.");
         }
         // (a clone of you stays as you were when it was made - made you again, as you are now, only when asked)

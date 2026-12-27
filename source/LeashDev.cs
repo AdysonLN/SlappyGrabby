@@ -190,7 +190,7 @@ internal sealed class LeashDevPage(Settings config, LeashYanks leashYanks, Leash
 }
 
 /// <summary>Dev UI table for tuning the six leashed-follower spot angles, distances, body scaling, and walking modes.</summary>
-internal sealed class LeashSpotRows(Settings config, Leashes leashes, LeashMouse leashMouse, Func<nint, string> NameOf) {
+internal sealed class LeashSpotRows(Settings config, Leashes leashes, LeashMouse leashMouse, Pairs pairs) {
     /// <summary>The six spots the leashed walk at: drawn round you, each one's angle and distance.</summary>
     internal bool Draw() {
         var changed = false;
@@ -229,7 +229,7 @@ internal sealed class LeashSpotRows(Settings config, Leashes leashes, LeashMouse
             changed |= ImGui.SliderFloat("Made for a neck at", ref config.LeashBodyHeight, 0.8f, 2f, "%.2f m");
             if(ImGui.IsItemHovered()) PluginTip.Text("Someone whose neck is this high gets the leash at its plain size (and the spots as set).");
             foreach(var line in leashes.Mine)
-                ImGui.TextDisabled($"  {NameOf(line.Actor)}: {leashes.LeashBodyScaleKnown(line.Actor) * 100:0}%");
+                ImGui.TextDisabled($"  {pairs.NameOf(line.Actor)}: {leashes.LeashBodyScaleKnown(line.Actor) * 100:0}%");
         }
         ImGui.SetNextItemWidth(Width);
         changed |= ImGui.SliderFloat("Keep apart", ref config.LeashKeepApart, 0.2f, 1.2f, "%.2f m");

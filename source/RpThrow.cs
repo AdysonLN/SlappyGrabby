@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Ape.Posing;
 using Dalamud.Bindings.ImGui;
 using SlappyProps;
 using static GrabbySlappy.BallGame;
@@ -147,7 +148,7 @@ internal sealed partial class Throwing(Settings config, Props props, PropHands p
         var p = item.P;
         if(p.Side is not { } hand || propHands.RpArmOf(who, RpSide(hand)) is not { } arm || arm.Length < .01f || arm.FrameWorld == default) return item.Shown ? item.DrawnAt : p.Grip.At;
         var outward = RpSide(hand) == 0 ? 1f : -1f; var out_ = PropScene.ThrownArm(p, PropScene.SwingLets);
-        return arm.ShoulderWorld + Vector3.Transform(PlacedHands.OwnSide(out_.Wrist * (arm.Length * arm.WorldScale) + (out_.Fingers * .085f + out_.Palm * .03f) * arm.WorldScale, outward), arm.FrameWorld);
+        return arm.ShoulderWorld + Vector3.Transform(PlacedHands.OwnSide(out_.Wrist() * (arm.Length * arm.WorldScale) + (out_.Fingers * .085f + out_.Palm * .03f) * arm.WorldScale, outward), arm.FrameWorld);
     }
 
     private void RpThrowTo(RpItem item, Vector3 to, float arc, bool again, nint at = 0, RpGoal goal = default) {
@@ -270,7 +271,7 @@ internal sealed partial class Tumbling {
 
 internal sealed partial class PropHands {
     /// <summary>The empty hand after it: on the way it was going, and only then down.</summary>
-    internal readonly record struct RpFollowThrough(ArmAt Arm, float Since);
+    internal readonly record struct RpFollowThrough(ArmSample Arm, float Since);
 
     private void RpThrowPast(RpArm arm, nint who, int side, RpFollowThrough past) {
         if(!Root(who, out var rootAt, out var rootTurn, out var rootScale)) return;
@@ -282,21 +283,21 @@ internal sealed partial class PropHands {
     // ---- the arm
 
     /// <summary>The arm that throws: from how it had it, back; then as the scene has it. What's in the hand stays in it as it was.</summary>
-    private void RpThrowHand(RpArm arm, RpItem? item, ArmAt at, float share, float scale, float outward) {
+    private void RpThrowHand(RpArm arm, RpItem? item, ArmSample at, float share, float scale, float outward) {
         if(arm.ThrowsFrom is not { } from) {
             from = at;
             if(item != null && RpFrom(arm, item.P, RpCarries(item.P) && arm.Carry != null, outward, scale)) { from = arm.Over.Arm; arm.ThrowsIn = arm.Over.InHand; }
             else arm.ThrowsIn = item == null ? null : new SlappyProps.Pose(Vector3.Transform(arm.GripWorld - arm.WristWorld, Quaternion.Inverse(RpFrame(arm.FingersWorld, arm.PalmWorld))), Quaternion.Normalize(Quaternion.Inverse(RpFrame(arm.FingersWorld, arm.PalmWorld)) * item.P.Grip.Turn));
             arm.ThrowsFrom = from;
         }
-        if(share < 1) at = ArmAt.Between(from, at, SmoothStep(share)).Eased();   // (a book, a bag: held so far round, half way over no wrist goes there)
-        var frame = arm.FrameWorld;
+        if(share < 1) at = SceneArm.Between(from, at, SmoothStep(share)).Eased(.70f, .26f);   // (a book, a bag: held so far round, half way over no wrist goes there)
+        var (frame, own_) = (arm.FrameWorld, at.Wrist());
         (arm.Second, arm.Brought, arm.WasBusy, arm.WasAway, arm.NaturalPalm) = (false, false, false, 0, Vector3.Zero);
         arm.Off *= MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 9);
-        (arm.WristOwn, arm.Fingers, arm.Palm) = (PlacedHands.OwnSide(at.Wrist, outward), PlacedHands.OwnSide(at.Fingers, outward), PlacedHands.OwnSide(at.Palm, outward));
+        (arm.WristOwn, arm.Fingers, arm.Palm) = (PlacedHands.OwnSide(own_, outward), PlacedHands.OwnSide(at.Fingers, outward), PlacedHands.OwnSide(at.Palm, outward));
         var wrist = arm.ShoulderWorld + Vector3.Transform(arm.WristOwn, frame) * (arm.Length * scale) + arm.Off;
         (arm.WristWorld, arm.FingersWorld, arm.PalmWorld) = (wrist, Vector3.Transform(arm.Fingers, frame), Vector3.Transform(arm.Palm, frame));
-        arm.Carried = new PlacedPose(Vector3.Transform(PlacedHands.OwnSide(at.Upper, outward), arm.Heading), SignShoulder(at.Wrist.Y, at.Wrist.Z, outward, false), Vector3.Zero);
+        arm.Carried = new PlacedPose(Vector3.Transform(PlacedHands.OwnSide(at.Upper, outward), arm.Heading), SignShoulder(own_.Y, own_.Z, outward, false), Vector3.Zero);
         arm.Placed.Arm.Reset();
         arm.Placed.Solved = false;
         if(item == null || arm.ThrowsIn is not { } own) { if(arm.Hold is { } let) arm.ShapeNow = RpShapeNow(arm, let, 0, 1); return; }

@@ -39,11 +39,8 @@ internal static class Guide {
         }
     }
 
-    private delegate float Solve(Vector3 wrist, Vector3 fingers, Vector3 palm, ReadOnlySpan<float> near, float keep, Span<float> best, bool rough);
-
     [Fixture]
     private static void FixedTrunk() {
-        var solve = Headless.Kind("PropMotion")!.GetMethod("Solve", Headless.Any)!.CreateDelegate<Solve>();
         const float degree = MathF.PI / 180;
         var near = HandPlaceArm.By[0];
         Span<float> row = stackalloc float[HandPlace.Columns], q = stackalloc float[HandPlace.Joints];
@@ -73,7 +70,7 @@ internal static class Guide {
                     q.CopyTo(best);
                 }
             }
-            var got = solve(hand.Wrist, hand.Fingers, hand.Palm, near, keep, now, rough);
+            var got = Arm.Fit(ReferenceArm.Goal(hand.Wrist, hand.Fingers, hand.Palm), near, keep, false, 180 * degree, now, rough: rough).Cost;
             Require(MathF.Abs(got - least) < .02f, $"fixed trunk at {at}, rough {rough}, cost {least} to {got}");
             for(var i = 0; i < best.Length; i++) Require(MathF.Abs(now[i] - best[i]) < .25f * degree, $"fixed trunk at {at}, rough {rough}, joint {i}");
         }

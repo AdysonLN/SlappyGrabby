@@ -9,14 +9,14 @@ using Dalamud.Interface.Windowing;
 namespace GrabbySlappy;
 
 /// <summary>Counts nearby paired characters and formats their names and sync codes for the server info bar tooltip.</summary>
-internal sealed class NearbyPairs(Dictionary<string, RemotePlayer>.ValueCollection remotes, Func<nint, string> NameOf) {
+internal sealed class NearbyPairs(Pairs pairs) {
     internal (int Count, StringBuilder Players) ForInfoBar() {
         var near = 0;
         var players = new StringBuilder();
-        foreach(var remote in remotes) {
+        foreach(var remote in pairs.All) {
             if(remote.Owner == 0) continue;
             if(near == 0) players.Append("\n------------------");
-            var name = Presence.NameAt(remote.BoundActor) ?? NameOf(remote.Owner);
+            var name = Presence.NameAt(remote.BoundActor) ?? pairs.NameOf(remote.Owner);
             players.Append($"\n{name} ({FormatUid(remote.Uid)})");
             near++;
         }

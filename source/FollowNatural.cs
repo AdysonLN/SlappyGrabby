@@ -74,7 +74,7 @@ internal sealed partial class Following {
     /// <summary>(Every frame.) Hands kept back whose moment has come: shown.</summary>
     internal void LateHandsTick() {
         var now = Environment.TickCount64 / 1000.0;
-        foreach(var remote in remotes.Values)
+        foreach(var remote in people.Pairs.All)
             if(remote.Grabs.WantedLate != null && now >= remote.Grabs.WantedLateDue) { remote.Grabs.Wanted = remote.Grabs.WantedLate; remote.Grabs.WantedLate = null; }
     }
 

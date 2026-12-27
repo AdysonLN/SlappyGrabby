@@ -75,7 +75,7 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
     /// <summary>A prop's parts - a drink's own with them, level however its glass is held.</summary>
     private Part[] Parts(RpItem item, Vector3 at, Quaternion turn, float dt) {
         var p = item.P;
-        if(p.Rig.Many != 0 || p.Rig.Kind == "fan") return others.Held.Parts(item, at, turn) ?? RpManyParts(item, at, turn);
+        if(p.Rig.Many != 0 || p.Rig.Kind == "fan") return others.Held.Parts(item, at, turn) ?? RpManyParts(item, at, turn, dt);
         if(p.Rig.Kind != "drink") return p.Parts;
         item.Drink ??= DrinkLevel.For(p.Rig);
         if(item.Drink is not { } drink) return p.Parts;
@@ -108,7 +108,7 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
     }
 
     // ---- parts of a big one: its glass and what's behind it, the hose a rope of its own
-    private Part[] RpManyParts(RpItem item, Vector3 at, Quaternion turn) {
+    private Part[] RpManyParts(RpItem item, Vector3 at, Quaternion turn, float dt) {
         var p = item.P;
         if(item.DrinkParts == null) { item.DrinkParts = new Part[DrinkLevel.Bones]; Array.Fill(item.DrinkParts, Part.Identity); }
         Array.Copy(p.Parts, item.DrinkParts, p.Parts.Length);
@@ -118,7 +118,7 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
         var port = p.On.Rig.Ports[p.Notch];
         Vector3 World(Vector3 socket) => pipe.DrawnAt + Vector3.Transform((socket - p.On.Rig.Anchor) * p.On.Size, pipe.DrawnTurn);
         var end = at + Vector3.Transform((new Vector3(0, 0, p.Rig.Chain[1]) - p.Rig.Anchor) * p.Size, turn);
-        rope.Step(lastDtRp, end, Vector3.Transform(Vector3.UnitZ, turn), World(new(port[0], port[1], port[2])), Vector3.Transform(Vector3.Normalize(new(port[3], port[4], port[5])), pipe.DrawnTurn), p.Size, item.Ground.Under);
+        rope.Step(dt, end, Vector3.Transform(Vector3.UnitZ, turn), World(new(port[0], port[1], port[2])), Vector3.Transform(Vector3.Normalize(new(port[3], port[4], port[5])), pipe.DrawnTurn), p.Size, item.Ground.Under);
         rope.Pose(item.DrinkParts, p.Rig, at, turn, p.Size);
         return item.DrinkParts;
     }

@@ -121,7 +121,7 @@ internal sealed class RemotePlayer {
     public readonly FightSide Fight = new();             // their side of a fight (Fight.cs)
     public readonly CarrySide Carry = new();             // whom they carry, whose carrying they accept (Carry.cs)
     public readonly DpsSide Dps = new();                 // their spots, and whose theirs is in (Dps.cs)
-    public readonly Holds.Slots Hands = new();
+    public readonly HandSlots Hands = new();
 
     internal GrabsSide Grabs = new();
     internal HoldingSide Holding = new();
@@ -338,7 +338,7 @@ internal sealed class RemotePlayer {
         internal volatile int MilkByHand;                       // (their milk coming by hand now: which nipples - FluidSync.cs)
         internal volatile (string To, int Sides)[] MilkHands = Array.Empty<(string, int)>();   // (whose breasts their hands milk - MilkKey.cs)
         internal bool MilkDripping, PussyDripping;             // (dripping on and on, as they say)
-        internal Jets.FluidLook? Fluids;                            // (their liquids' spots, thickness, aim, power)
+        internal JetLook? Fluids;                            // (their liquids' spots, thickness, aim, power)
         internal (int Hole, System.Numerics.Vector3 At, float Width)[] Puddles = Array.Empty<(int, System.Numerics.Vector3, float)>();   // (their drip puddles as they lie)
         internal int HoleDrips = -1;                           // (their holes' drips: sent - a new one, shown - CumPullOut.cs)
     }
@@ -473,7 +473,7 @@ internal sealed partial class WalkSync {
 /// <summary>Pairs' hands and leashes on what they hold here, as their states say (HandsSync, LeashSync).</summary>
 internal sealed class RemoteHands(Settings config, Scene scene, Pairs pairs, PairRoster roster, RemoteStates remoteStates, Companions companions, Consents consents,
     KeptFluidSync keptFluidSync, Holds holds, HandGrips handGrips, HoleSpots holeSpots, LooseChains looseChains, Springs springs, SlapImpacts slapImpacts, Grabbing grabbing) {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
     // (the tail / a lock of hair a pair's hand has, this frame: one pair's spot it's pulled to)
     private readonly HashSet<(nint, string)> pairHasPart = new();
 

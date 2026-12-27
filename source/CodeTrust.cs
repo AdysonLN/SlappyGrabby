@@ -31,7 +31,7 @@ internal sealed partial class KnownCodes {
     private void AskTrust(string uid, string ident, string known) {
         var now = DateTime.UtcNow;
         if(trustAsks.Find(a => a.Uid == uid && a.Ident == ident) is { } had) { had.HeardAt = now; had.Known = known; return; }
-        if(trustRefused.Contains(uid + ident) || !byIdent.ContainsKey(ident) || trustAsks.Exists(a => a.Uid == uid) || trustAsks.Count >= 8) return;
+        if(trustRefused.Contains(uid + ident) || !pairs.ByIdent.ContainsKey(ident) || trustAsks.Exists(a => a.Uid == uid) || trustAsks.Count >= 8) return;
         var asked = trustAsked.GetValueOrDefault(uid);
         if(asked >= TrustAsksMost) return;
         trustAsked[uid] = asked + 1;
@@ -48,8 +48,8 @@ internal sealed partial class KnownCodes {
     internal string? UpdateTrust() {
         if(trustAsks.Count == 0) return null;
         var now = DateTime.UtcNow;
-        trustAsks.RemoveAll(a => (now - a.HeardAt).TotalSeconds > TrustAskLasts || roster.AccessOf(a.Uid) == PairAccess.None || !byIdent.ContainsKey(a.Ident) || KnownCodeActive(a.Ident, a.Known));
-        if(trustAsks.Count == 0 || !byIdent.TryGetValue(trustAsks[0].Ident, out var actor)) return null;
+        trustAsks.RemoveAll(a => (now - a.HeardAt).TotalSeconds > TrustAskLasts || roster.AccessOf(a.Uid) == PairAccess.None || !pairs.ByIdent.ContainsKey(a.Ident) || KnownCodeActive(a.Ident, a.Known));
+        if(trustAsks.Count == 0 || !pairs.ByIdent.TryGetValue(trustAsks[0].Ident, out var actor)) return null;
         var ask = trustAsks[0];
         if(DrawTrust(ask, actor) is { } yes && AnswerTrust(ask, yes) && ask.Here.Length > 0) return ask.Here;
         return null;
@@ -61,7 +61,7 @@ internal sealed partial class KnownCodes {
         bool? answer = null;
         try {
             if(!ImGui.Begin("##codetrust", ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse)) return null;
-            ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), NameOf(actor));
+            ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), pairs.NameOf(actor));
             ImGui.SameLine(0, 4);
             ImGui.TextUnformatted("has a new sync code. Is it really them?");
             ImGui.TextDisabled($"Known code: {ask.Known}    New code: {ask.Uid}{(PairNote(ask.Uid) is { Length: > 0 } note ? $" ({note})" : string.Empty)}");

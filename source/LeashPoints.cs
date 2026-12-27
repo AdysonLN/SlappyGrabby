@@ -282,12 +282,6 @@ internal sealed class LeashPoints(ActorSettings whose, SkinNow skinNow, Measured
         return float.IsFinite(point.X);
     }
 
-    /// <summary>The turn taking the axes X, Y, Z onto these three (orthonormal) ones.</summary>
-    internal static Quaternion Basis(Vector3 x, Vector3 y, Vector3 z) {
-        var m = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1);
-        return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(m));
-    }
-
     // A player's or a minion's skin: indices last only as long as that very cloud. Clamps search just the left breast,
     // so even at the same spot they can have a different vertex from a plain clip.
     private readonly Dictionary<(nint Actor, Vector3 Spot, bool Clamps), (object Cloud, int Index, int Mirror, long Added)> spotVertexCache =

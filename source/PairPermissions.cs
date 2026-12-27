@@ -41,7 +41,7 @@ internal sealed partial class Consents {
             return null;
         }
 
-        var pref = pairs.AutoPrefMake(ident, name);
+        var pref = pairList.AutoPrefMake(ident, name);
         if(pref.LewdOk && !value.Lewd) LewdUnticked(pref.Uid);
         // (what you've changed here is theirs from now on, whatever the Consent tab says later)
         pref.Own = Math.Max(pref.Own, 0) | (pref.HandsOk != value.Hands ? OwnHands : 0) | (pref.LeashOk != value.Leash ? OwnLeash : 0) | (pref.CarryOk != value.Carry ? OwnCarry : 0) |

@@ -20,13 +20,13 @@ internal sealed partial class LeashCommands {
         if(target != 0) {
             if(leashes.LeashLineOf(target) is { } line) {
                 Leashes.SetBalloon(line, !line.Balloon);
-                Chat.Print($"[Slappy & Grabby] balloon: {NameOf(target)} {(line.Balloon ? "floats above your hand" : "comes back down")}.");
+                Chat.Print($"[Slappy & Grabby] balloon: {pairs.NameOf(target)} {(line.Balloon ? "floats above your hand" : "comes back down")}.");
                 return;
             }
             if(carrying.CarryCount > 0) { Chat.Print("[Slappy & Grabby] balloon: put who you carry down first."); return; }
             if(leashes.Carrying) leashes.PutAway();
             AttachLeash(target, -1, leashes.PickedLook(), true);
-            if(leashes.LeashLineOf(target) is { Balloon: true }) Chat.Print($"[Slappy & Grabby] balloon: {NameOf(target)} on your leash - up they go. /slappy balloon again on them: back down.");
+            if(leashes.LeashLineOf(target) is { Balloon: true }) Chat.Print($"[Slappy & Grabby] balloon: {pairs.NameOf(target)} on your leash - up they go. /slappy balloon again on them: back down.");
             return;
         }
         if(leashes.Count == 0) { Chat.Print("[Slappy & Grabby] balloon: target someone first - they go on your leash and float above your hand."); return; }
@@ -69,8 +69,8 @@ internal sealed partial class Leashes {
         }
         if(SelfActor() is { } me)
             foreach(var line in leashLines)
-                if(line.Balloon && line.Actor != 0 && (RemoteFor(line.Actor) == null || LeashAcceptedBy(line))) into.Add((line.Actor, me.Address, line.Side, line.Length));   // (a pair: once they've said yes)
-        foreach(var remote in pairs) {
+                if(line.Balloon && line.Actor != 0 && (pairs.For(line.Actor) == null || LeashAcceptedBy(line))) into.Add((line.Actor, me.Address, line.Side, line.Length));   // (a pair: once they've said yes)
+        foreach(var remote in pairs.All) {
             if(remote.Owner == 0) continue;
             foreach(var line in remote.Leashes.LeashLines) if(line.Balloon && line.Actor != 0 && line.Actor != remote.Owner) into.Add((line.Actor, remote.Owner, line.Side, line.Length));
         }
@@ -79,14 +79,14 @@ internal sealed partial class Leashes {
     /// <summary>On someone's leash - a balloon's or not (one brought back down: still on it).</summary>
     internal bool OnAnyLeash(nint actor) {
         foreach(var line in leashLines) if(line.Actor == actor) return true;
-        foreach(var remote in pairs) foreach(var line in remote.Leashes.LeashLines) if(line.Actor == actor) return true;
+        foreach(var remote in pairs.All) foreach(var line in remote.Leashes.LeashLines) if(line.Actor == actor) return true;
         return false;
     }
 }
 
 /// <summary>Simulates and poses characters floating like balloons on a leash or drifting away when released.</summary>
 internal sealed class Balloons(Settings config, Leashes leashes, Companions companions,
-    Func<nint, bool> IsPlayer, Balloons.FindHand HandAt) {
+    Pairs pairs, Balloons.FindHand HandAt) {
     internal delegate bool FindHand(nint holder, int side, out Vector3 hand);
 
     private sealed class BalloonFloat {
@@ -175,7 +175,7 @@ internal sealed class Balloons(Settings config, Leashes leashes, Companions comp
             else if(leashes.OnAnyLeash(actor)) balloonAway.Remove(actor);
             else if(Client.IsGPosing) balloonAway.Remove(actor);   // (GPose: nobody floats off - back down)
             else if(b.Weight > 0.25f || balloonAway.ContainsKey(actor)) {
-                if(!balloonAway.TryGetValue(actor, out var aw)) balloonAway[actor] = aw = (now, standAt, !IsPlayer(actor));
+                if(!balloonAway.TryGetValue(actor, out var aw)) balloonAway[actor] = aw = (now, standAt, !pairs.IsPlayer(actor));
                 var timeUp = now - aw.Since > BalloonAwayFor;
                 var moved = !aw.Npc && Vector3.Distance(standAt, aw.RealAt) > 0.3f;   // (a player who walks off: back to where they really are)
                 if(timeUp || moved) {

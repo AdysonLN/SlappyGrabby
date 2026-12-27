@@ -91,6 +91,9 @@ internal sealed class Grips(bool atOnce = false) {
         return null;
     }
 
+    /// <summary>The one after <paramref name="now"/>. Null: it isn't there yet, go on with that. Worked out in the frame only for a hand with nothing to go on with.</summary>
+    internal RpGripped? Next(RpGripped? now, in RpHow how, RpHandForm hand, float palm, float size, float spot) => now == null ? For(how, hand, palm, size, spot) : WhenReady(how, hand, palm, size, spot);
+
     /// <summary>The ways a prop's held that are needed now. A cigarette's in every pose come along: held another way, that's there too.</summary>
     /// <param name="arm">how long that hand's arm is (metres, as its palm)</param>
     /// <param name="held">it's in the hand by now</param>

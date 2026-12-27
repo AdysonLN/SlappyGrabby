@@ -16,12 +16,12 @@ using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 namespace GrabbySlappy;
 
 internal sealed partial class Holds {
-    private readonly Dictionary<nint, Slots> gposeHands = ByAddress.Map<Slots>();   // (the others' grabs, kept while you work on someone else)
-    internal View<nint, Slots> Others => new(gposeHands);
+    private readonly Dictionary<nint, HandSlots> gposeHands = ByAddress.Map<HandSlots>();   // (the others' grabs, kept while you work on someone else)
+    internal View<nint, HandSlots> Others => new(gposeHands);
     internal void ForgetOther(nint who) => gposeHands.Remove(who);
     internal void ClearOthers() => gposeHands.Clear();
 
-    internal Slots KeepFor(nint owner) {
+    internal HandSlots KeepFor(nint owner) {
         if(!gposeHands.TryGetValue(owner, out var set)) gposeHands[owner] = set = new();
         return set;
     }
@@ -93,7 +93,7 @@ internal sealed partial class Holds {
             var set = giver == (SelfActor()?.Address ?? 0) ? ActingNow.Hands : KeepFor(giver);
             var from = (GameObjectStruct*)giver;
             var to = (GameObjectStruct*)receiver;
-            var side = HoldHandsKey.SideToward(from->Position, from->Rotation, to->Position);
+            var side = SideToward(from->Position, from->Rotation, to->Position);
             var hold = HandHold.TakeHand(side, receiver, (Vector3)to->Position);
             set.Take(side, hold);
             startGrip(hold);
@@ -104,7 +104,7 @@ internal sealed partial class Holds {
     internal List<(nint Giver, nint Receiver, HandHold Hold)> GposeHandHolds() {
         var found = new List<(nint, nint, HandHold)>();
         if(!Client.IsGPosing) return found;
-        void From(nint owner, Slots set) {
+        void From(nint owner, HandSlots set) {
             foreach(var h in set)
                 if(h is { Releasing: false, Partner: false, Leash: false } && h.Actor != owner && h.Zone >= 0 && h.Zone < ZoneDef.All.Length && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand)
                     found.Add((owner, h.Actor, h));
@@ -131,13 +131,11 @@ internal sealed partial class Leashes {
 // (our grab / kiss in it) saved as a .pose file a posing tool (Brio, Anamnesis) can load and carry on from.
 /// <summary>Manages entering and leaving GPose, switching puppet targets, and transferring grabs, kisses, and DPS scenes.</summary>
 internal sealed partial class GposeSession(SettingsStore store, ActorSettings actorSettings, Actors ownActors, OwnObjects ownObjects,
-    StandIns standIns, Companions companions, Dictionary<string, RemotePlayer> remotes, Holds holds, HoldPoses holdPoses, Carrying carrying,
+    StandIns standIns, Companions companions, Pairs pairs, Holds holds, HoldPoses holdPoses, Carrying carrying,
     Lips lips, Kissing kissing, PoseExport poseExport, DpsSession dps, PosedDps posedDps, AnimationSync animationSync,
     Stances stances, StandingBody standing, Oral oral,
-    Grabbing grabbing, TailDrag tailDrag, GposeSession.Windows windows, GposeSession.HandLock handLock, Func<nint, string> nameOf,
-    KeptFluid keptFluid, Drips drips, Action save) {
+    Grabbing grabbing, TailDrag tailDrag, GposeSession.Windows windows, HandModes handModes, KeptFluid keptFluid, Drips drips, Action save) {
     internal sealed record Windows(Action Enter, Action Leave, Action Close);
-    internal sealed record HandLock(Func<bool> On, Action<bool> Set);
 
     private static nint gposePuppet;                                // (who your hands are, in GPose: 0 - your GPose copy)
     internal static bool GposePuppetOn => gposePuppet != 0 && Client.IsGPosing;   // (GPose: someone targeted is "you" there)
@@ -152,15 +150,15 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
         var now = clock.Elapsed.TotalSeconds;
         if(now - gposePairsAt < 0.5) return;
         gposePairsAt = now;
-        var pairs = new List<(Dalamud.Game.ClientState.Objects.Types.IGameObject Who, RemotePlayer Remote)>();
-        foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && Presence.At(companions.PairOfCopy(remote.Owner) is var real and not 0 ? real : remote.Owner) is { } who) pairs.Add((who, remote));
+        var around = new List<(Dalamud.Game.ClientState.Objects.Types.IGameObject Who, RemotePlayer Remote)>();
+        foreach(var remote in pairs.All)
+            if(remote.Owner != 0 && Presence.At(companions.PairOfCopy(remote.Owner) is var real and not 0 ? real : remote.Owner) is { } who) around.Add((who, remote));
         var found = new Dictionary<nint, RemotePlayer>();
-        var mine = pairs.Count > 0 ? actorSettings.GposeSelfCopy()?.Address ?? 0 : 0;
-        if(pairs.Count > 0)
+        var mine = around.Count > 0 ? actorSettings.GposeSelfCopy()?.Address ?? 0 : 0;
+        if(around.Count > 0)
             foreach(var obj in Objects) {
                 if(obj.ObjectIndex < 200 || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || obj.Address == mine || ownActors.Is(obj.Address)) continue;
-                foreach(var (who, remote) in pairs) if(Presence.IsCopyOf(obj, who)) { found[obj.Address] = remote; break; }
+                foreach(var (who, remote) in around) if(Presence.IsCopyOf(obj, who)) { found[obj.Address] = remote; break; }
             }
         actorSettings.PairsFound(found);
     }
@@ -202,9 +200,9 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
 
     private void GposeEnter() {
         windows.Enter();
-        gposeLockWas = handLock.On();
+        gposeLockWas = handModes.Locked;
         tailDrag.Stop("GPose - you let go of their tail.");   // (not taken in: its hand lets go - TailDrag.cs)
-        handLock.Set(true);   // (grabs stay where they're put)
+        handModes.SetLock(true);   // (grabs stay where they're put)
         GposeSaveHands();
         GposeSceneEnter();
     }
@@ -215,7 +213,7 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
         holdPoses.ClearScene();
         windows.Close();
         GposeClear();
-        handLock.Set(gposeLockWas);
+        handModes.SetLock(gposeLockWas);
         GposeGiveHandsBack();
         GposeSceneLeave();
     }
@@ -234,7 +232,7 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
         holds.TakeTarget(now);
         grabbing.ForgetGrabPress();
         if(now != was) lips.End();   // (the same one still - your own actor, named as the target: its kiss stays)
-        Log.Trace("gpose", $"your hands are {(now == 0 ? "nobody's" : nameOf(now))} now");
+        Log.Trace("gpose", $"your hands are {(now == 0 ? "nobody's" : pairs.NameOf(now))} now");
     }
 
     /// <summary>The GPose actor standing in for this character - 0: none.</summary>
@@ -291,7 +289,7 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
             return copy;
         }
         // (whose hands are "the hands" there: the one you pose as - anyone else's are kept beside)
-        Holds.Slots SetOf(nint owner) => owner == posedAs.Address ? holds.ActingNow.Hands : holds.KeepFor(owner);
+        HandSlots SetOf(nint owner) => owner == posedAs.Address ? holds.ActingNow.Hands : holds.KeepFor(owner);
         HandHold? Taken(HandHold h, nint onto) {
             var copy = h.Copy();
             copy.Actor = onto;
@@ -311,7 +309,7 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
             kissing.SetGposeCrouch(true);   // (as it was going: the legs down to it there too - Crouch to reach)
         }
         // your pairs'
-        foreach(var remote in remotes.Values) {
+        foreach(var remote in pairs.All) {
             if(remote.Owner == 0) continue;
             for(var s = 0; s < 2; s++) {
                 if(remote.Hands[s] is not { Releasing: false, Leash: false, Slap: false } h || gposeOthersTaken.Contains((remote.Owner, s))) continue;
@@ -445,13 +443,13 @@ internal sealed class GposeWindow : Window {
     private readonly KissControls kissControls;
     private readonly PoseExport poseExport;
     private readonly DpsActors dpsActors;
-    private readonly Func<nint, string> nameOf;
-    private readonly Func<bool> lockOn;
-    private readonly Action<bool> setLock, setAutoOpen;
+    private readonly Pairs pairs;
+    private readonly HandModes handModes;
+    private readonly Action<bool> setAutoOpen;
     private readonly Action toggleDps;
 
     internal GposeWindow(Settings config, StandIns standIns, Holds holds, Kissing kissing, KissControls kissControls, PoseExport poseExport,
-        DpsActors dpsActors, Func<nint, string> nameOf, Func<bool> lockOn, Action<bool> setLock, Action<bool> setAutoOpen, Action toggleDps)
+        DpsActors dpsActors, Pairs pairs, HandModes handModes, Action<bool> setAutoOpen, Action toggleDps)
         : base("Slappy & Grabby - GPose###GrabbySlappyGpose", ImGuiWindowFlags.NoCollapse) {
         this.config = config;
         this.standIns = standIns;
@@ -460,9 +458,8 @@ internal sealed class GposeWindow : Window {
         this.kissControls = kissControls;
         this.poseExport = poseExport;
         this.dpsActors = dpsActors;
-        this.nameOf = nameOf;
-        this.lockOn = lockOn;
-        this.setLock = setLock;
+        this.pairs = pairs;
+        this.handModes = handModes;
         this.setAutoOpen = setAutoOpen;
         this.toggleDps = toggleDps;
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(380, 200), MaximumSize = new Vector2(4000, 4000) };
@@ -591,8 +588,8 @@ internal sealed class GposeWindow : Window {
 
     private void GrabKiss() {
         var me = SelfActor();
-        var locked = lockOn();
-        if(UiToggle("Hand lock##gposelock", ref locked)) setLock(locked);
+        var locked = handModes.Locked;
+        if(UiToggle("Hand lock##gposelock", ref locked)) handModes.ToggleLock();
         if(config.HandLockKey != 0) { ImGui.SameLine(); ImGui.TextDisabled($"({ComboLabel(config.HandLockKey)})"); }
         // (GPose only: the legs take them down to a grab or a kiss - off, anyone down gets back up)
         var crouch = kissing.GposeCrouch;
@@ -613,7 +610,7 @@ internal sealed class GposeWindow : Window {
             kissControls.Mine.End(keepTilt: true);
         }
         ImGui.Separator();
-        ImGui.TextUnformatted(me != null ? $"Grabbing and kissing as: {nameOf(me.Address)}" : "Target someone in GPose.");
+        ImGui.TextUnformatted(me != null ? $"Grabbing and kissing as: {pairs.NameOf(me.Address)}" : "Target someone in GPose.");
         if(me != null) {
             if(ImGui.Button("Export pose##gposeexportme")) poseExport.Ask(me.Address);
         }
@@ -623,7 +620,7 @@ internal sealed class GposeWindow : Window {
             ImGui.Separator();
             foreach(var who in others) {
                 if(!ObjectAlive(who)) continue;
-                ImGui.TextUnformatted(nameOf(who));
+                ImGui.TextUnformatted(pairs.NameOf(who));
                 ImGui.SameLine();
                 if(ImGui.SmallButton($"Export pose##gposeexport{who}")) poseExport.Ask(who);
                 ImGui.SameLine();

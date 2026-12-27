@@ -10,12 +10,6 @@ namespace GrabbySlappy;
 // and take every leash you hold off; one you hold by the hand (or have on your leash) getting on a mount is let go of /
 // unclipped too. (Their own plugin lets go of theirs the same way - each side ends its own.)
 internal sealed partial class Leading {
-    internal static unsafe bool Mounted(nint actor) {
-        if(actor == 0) return false;
-        var obj = (GameObjectStruct*)actor;
-        return obj->ObjectKind == ObjectKind.Pc && ((CharacterStruct*)actor)->Mount.MountId != 0;
-    }
-
     /// <summary>(UI thread, every frame - UpdateLead) hand holding and leashes ended for whoever's on a mount.</summary>
     private void LetGoOnMounts(nint self) {
         var selfMounted = Mounted(self);
@@ -34,13 +28,13 @@ internal sealed partial class Leading {
             if(!selfMounted && !Mounted(real)) continue;
             h.LetGo(HandRelease.HandsParted);
             LetGo(h.Actor, real);
-            ended.Add(people.NameOf(real));
+            ended.Add(people.Pairs.NameOf(real));
         }
         using var lentLines = Spare.List(leashes.Mine, out var lines);
         foreach(var line in lines) {
             if(IsCompanion(line.Actor)) { if(!selfMounted) continue; }
             else if(!selfMounted && !Mounted(Real(line.Actor))) continue;
-            ended.Add(people.NameOf(line.Actor));
+            ended.Add(people.Pairs.NameOf(line.Actor));
             leashes.TakeOff(line, quiet: true);
         }
         if(ended.Count == 0) return;

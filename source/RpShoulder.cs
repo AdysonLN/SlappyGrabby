@@ -1,6 +1,7 @@
 #nullable disable
 using System;
 using System.Numerics;
+using Ape.Posing;
 using SlappyProps;
 
 namespace SlappyProps
@@ -14,16 +15,16 @@ namespace SlappyProps
         /// <summary>What can be worn: a towel, a bag whose strap goes round a shoulder with the arm through it.</summary>
         internal static bool Slings(PropRig r)=>r.Kind=="towel"||r.Kind=="purse"&&r.Lugs.Length==2&&r.Strap.Length==4&&r.Strap[1]>=.45f;
 
-        static readonly ArmAt BagDown=ArmAt.Of(new(.15f,-.985f,-.02f),new(.09f,-.985f,.11f),new(.05f,-.99f,.10f),new(-.985f,-.04f,.14f)),
-            BagBend=ArmAt.Of(new(.40f,-.90f,.15f),new(.34f,.44f,.83f),new(.20f,.06f,.98f),new(-.80f,-.58f,.20f)),
-            BagBack=ArmAt.Of(new(.281f,-.694f,.664f),new(-.403f,.896f,-.184f),new(.112f,.980f,-.162f),new(.094f,-.173f,-.980f)),
+        static readonly ArmSample BagDown=ArmSample.Of(new(.15f,-.985f,-.02f),new(.09f,-.985f,.11f),new(.05f,-.99f,.10f),new(-.985f,-.04f,.14f)),
+            BagBend=ArmSample.Of(new(.40f,-.90f,.15f),new(.34f,.44f,.83f),new(.20f,.06f,.98f),new(-.80f,-.58f,.20f)),
+            BagBack=ArmSample.Of(new(.281f,-.694f,.664f),new(-.403f,.896f,-.184f),new(.112f,.980f,-.162f),new(.094f,-.173f,-.980f)),
             // (a short handle: the fist itself on top of the shoulder)
-            BagBackShort=ArmAt.Of(new(.150f,.480f,.864f),new(-.170f,.020f,-.985f),new(.112f,-.180f,-.977f),new(.094f,-.978f,.180f)),
+            BagBackShort=ArmSample.Of(new(.150f,.480f,.864f),new(-.170f,.020f,-.985f),new(.112f,-.180f,-.977f),new(.094f,-.978f,.180f)),
             // (on one's shoulder, a hand on the strap in front of it)
-            BagStrap=ArmAt.Of(new(.53f,-.72f,-.44f),new(-.35f,.16f,.92f),new(-.82f,.20f,.54f),new(-.55f,0,-.835f)),
+            BagStrap=ArmSample.Of(new(.53f,-.72f,-.44f),new(-.35f,.16f,.92f),new(-.82f,.20f,.54f),new(-.55f,0,-.835f)),
             // (across, to the other one)
-            BagAcross=ArmAt.Of(new(-.42f,-.52f,.74f),new(-.62f,.72f,.30f),new(-.72f,.62f,-.30f),new(-.10f,-.40f,-.91f));
-        static ArmAt BagAt(Prop p,int pose)=>pose==OverShoulder?p.Rig.Handle.Length==3?BagBackShort:BagBack:pose==OnStrap?BagStrap:pose==1?BagBend:BagDown;
+            BagAcross=ArmSample.Of(new(-.42f,-.52f,.74f),new(-.62f,.72f,.30f),new(-.72f,.62f,-.30f),new(-.10f,-.40f,-.91f));
+        static ArmSample BagAt(Prop p,int pose)=>pose==OverShoulder?p.Rig.Handle.Length==3?BagBackShort:BagBack:pose==OnStrap?BagStrap:pose==1?BagBend:BagDown;
         /// <summary>Whether the scene has the whole arm for it: over the shoulder, on the way there and back.</summary>
         bool BagArm(Prop p)=>p.Rig.Kind=="purse"&&(p.Pose>=OverShoulder||p.PosedFrom!=null&&clock-p.PosedAt<PoseTakes(p));
         /// <summary>How long the arm takes from one way of holding it to another.</summary>

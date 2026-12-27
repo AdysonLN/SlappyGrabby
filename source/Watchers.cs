@@ -59,7 +59,7 @@ internal sealed partial class Leading {
                     var (remote, leader, follower, w) = links[i];
                     // (hands with you, not placed yet: about to walk with you - left be)
                     if(IHoldHandOf(leader) || HoldsMyHand(remote, self.Address) || IHoldHandOf(follower) ||
-                       (people.RemoteFor(follower) is { } theirs && HoldsMyHand(theirs, self.Address))) continue;
+                       (people.Pairs.For(follower) is { } theirs && HoldsMyHand(theirs, self.Address))) continue;
                     // (what's sent is a moment old: carried on by how they move)
                     var ahead = (float)Math.Min((now - w.At).TotalSeconds, 0.3);
                     var going = new Vector3(w.Velocity.X, 0, w.Velocity.Y) * ahead;

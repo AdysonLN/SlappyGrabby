@@ -13,7 +13,7 @@ internal sealed partial class LeashCommands {
     private Window leashWindow = null!, balloonWindow = null!, leashPickWindow = null!;
 
     internal Window MakeWindow(bool forBalloons, Func<List<(nint Address, string Name)>> actors, Action<nint> target, LeashYanks yanks) {
-        var window = new LeashWindow(leashes, this, config, consents, Save, NameOf, actors, target, yanks, forBalloons);
+        var window = new LeashWindow(leashes, this, config, consents, Save, pairs, actors, target, yanks, forBalloons);
         if(forBalloons) balloonWindow = window;
         else leashWindow = window;
         return window;
@@ -156,7 +156,7 @@ internal sealed partial class LeashCommands {
 
     // (the same window twice: your leashes - and, apart, your balloons: no modes, no lengths, no types - just colours)
     private sealed class LeashWindow(Leashes leashes, LeashCommands commands, Settings config, Consents consents,
-        Action Save, Func<nint, string> NameOf, Func<List<(nint Address, string Name)>> DpsPoseActors,
+        Action Save, Pairs pairs, Func<List<(nint Address, string Name)>> DpsPoseActors,
         Action<nint> DpsPoseTarget, LeashYanks yanks, bool balloons)
         : ZoomWindow(balloons ? "Balloons###GrabbySlappyBalloons" : "Leashes###GrabbySlappyLeashes", ImGuiWindowFlags.AlwaysAutoResize) {
         private LeashLine? dragging;
@@ -339,7 +339,7 @@ internal sealed partial class LeashCommands {
                         ImGui.TableNextColumn();
                         var line = leashes.AtSpot(side, slot);
                         if(line != null && line.Balloon != balloons) { DrawTakenElsewhere(line, width, height); continue; }
-                        var name = line != null ? NameOf(line.Actor) + (line.Length < 0.995f ? $"  {line.Length * 100:0}%" : string.Empty) +
+                        var name = line != null ? pairs.NameOf(line.Actor) + (line.Length < 0.995f ? $"  {line.Length * 100:0}%" : string.Empty) +
                             (consents.LeashAcceptedBy(line) ? string.Empty : "  (asking)") : "-";
                         var label = $"{slot + 1}.  {(line == dragging && line != null ? "..." : name)}##spot{side}{slot}";
                         if(line == null) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.2f, 0.2f, 0.2f, 0.35f));
@@ -403,7 +403,7 @@ internal sealed partial class LeashCommands {
                             ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.95f, 0.25f, 0.25f, 1f));
                             if(ImGui.Button($"x##off{side}{slot}", new Vector2(height, height))) takeOff = line;
                             ImGui.PopStyleColor(3);
-                            if(ImGui.IsItemHovered()) PluginTip.Text(balloons ? $"Let go of {NameOf(line.Actor)} - off they float" : $"Unleash {NameOf(line.Actor)}");
+                            if(ImGui.IsItemHovered()) PluginTip.Text(balloons ? $"Let go of {pairs.NameOf(line.Actor)} - off they float" : $"Unleash {pairs.NameOf(line.Actor)}");
                         }
                     }
                 }
@@ -433,7 +433,7 @@ internal sealed partial class LeashCommands {
                     if(mouse.X >= min.X && mouse.X <= max.X && mouse.Y >= min.Y && mouse.Y <= max.Y) over = key;
                 if(over is { } target && spots.TryGetValue(target, out var rect))
                     draw.AddRect(rect.Min, rect.Max, ImGui.GetColorU32(new Vector4(1f, 0.85f, 0.3f, 1f)), 4 * scale, ImDrawFlags.None, 2 * scale);
-                draw.AddText(mouse + new Vector2(14, 4) * scale, ImGui.GetColorU32(new Vector4(1, 1, 1, 1)), NameOf(dragging.Actor));
+                draw.AddText(mouse + new Vector2(14, 4) * scale, ImGui.GetColorU32(new Vector4(1, 1, 1, 1)), pairs.NameOf(dragging.Actor));
                 if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
                     if(over is { } drop) leashes.Move(dragging, drop.Side, drop.Slot);
                     dragging = null;

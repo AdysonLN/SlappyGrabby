@@ -50,10 +50,8 @@ internal sealed class ToySent {
 // the hand taking it in and out and the shaft bent into the spot as a body's is (Dps.cs). The sleeve goes over the
 // nearest shaft instead, stretched round it and down it till the tip comes out the far end; the wand presses its buzzing
 // head on a spot. Pairs are sent the toy, the hand's edit and the spot it's in; each screen moves it.
-internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<string, RemotePlayer> remotes, Props props, ToyPosing posing,
-    Toybox.People people, Consents consents, Keys keys) {
-    internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, bool> LocalOne, Func<nint, bool?> Fingered, Func<nint, int> PenisModeOf, Func<nint, string> NameOf);
-
+internal sealed class Toybox(Func<Settings> settings, Action Save, Pairs pairs, Props props, ToyPosing posing,
+    DpsFingers dpsFingers, PenisModes penisModes, Func<nint, bool> localOne, Consents consents, Keys keys) {
     private Settings config => settings();
     private const float ToyFreeArch = 2f;                // (Arch as sent: the toy goes just as the hand has it - an older plugin takes it for its most)
 
@@ -191,8 +189,8 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
             looked = true;
             foreach(var obj in Objects) {
                 if(obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || obj.Address == me.Address || Vector3.Distance(obj.Position, me.Position) > 8f) continue;
-                if(people.RemoteFor(obj.Address) != null) continue;
-                var local = people.LocalOne(obj.Address);
+                if(pairs.For(obj.Address) != null) continue;
+                var local = localOne(obj.Address);
                 var kind = obj.ObjectKind;
                 // (other players: pairs only - but in GPose everyone there's a posed copy)
                 if(!local && !(kind is ObjectKind.EventNpc or ObjectKind.BattleNpc) && !(kind == ObjectKind.Pc && Client.IsGPosing)) continue;
@@ -205,7 +203,7 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
         }
         // (pairs': theirs as sent - the spot it's going into only if this screen lets it)
         if(config.Enabled)
-            foreach(var remote in remotes.Values) {
+            foreach(var remote in pairs.All) {
                 if(remote.Toys.Toybox[0] == null && remote.Toys.Toybox[1] == null) continue;
                 if(remote.Owner == 0 || !Presence.Has(remote.Owner) || DrawnLalafell(remote.Owner) || PassedOut.Is(remote.Owner)) continue;
                 foreach(var sent in remote.Toys.Toybox) {
@@ -226,7 +224,7 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
                         using var lentFeelers = Spare.List(out List<nint> feelers);
                         feelers.Add(remote.Owner);
                         if(me != null && !SelfLalafell && consents.ToyOkFrom(remote)) feelers.Add(me.Address);
-                        foreach(var other in remotes.Values)
+                        foreach(var other in pairs.All)
                             if(other != remote && other.Owner != 0 && Presence.Has(other.Owner) && !DrawnLalafell(other.Owner) && ToyTargetAllowed(remote, other.Owner)) feelers.Add(other.Owner);
                         foreach(var (npc, npcAt) in Nearby()) if(Vector3.Distance(npcAt, holderAt) <= 4f) feelers.Add(npc);
                         // (the array is part of the toy: keep it too while nobody's changed)
@@ -242,7 +240,7 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
         if(on && Holds && (needsTargets || posing.HasTarget(me!.Address))) {
             AddToyTargets(targets, me!.Address);
             var mine = Presence.MyIdent();
-            foreach(var remote in remotes.Values) {
+            foreach(var remote in pairs.All) {
                 if(remote.Owner == 0 || !Presence.Has(remote.Owner) || DrawnLalafell(remote.Owner) || PassedOut.Is(remote.Owner)) continue;
                 if(remote.Toys.ToyboxOk.Contains(mine)) AddToyTargets(targets, remote.Owner);
             }
@@ -264,11 +262,11 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
             var mine = Presence.MyIdent();
             var targeted = Targets.Target?.Address ?? 0;
             var best = 2.5f;
-            foreach(var remote in remotes.Values) {
+            foreach(var remote in pairs.All) {
                 if(remote.Owner == 0 || !Presence.Has(remote.Owner) || DrawnLalafell(remote.Owner) || !Root(remote.Owner, out var theirs, out _, out _)) continue;
                 if(remote.Toys.ToyboxOk.Contains(mine)) continue;
                 var far = remote.Owner == targeted ? 0f : Vector3.Distance(theirs, me.Position);
-                if(far < best && people.IdentOf(remote.Owner) is { Length: > 0 } ident) { best = far; ask = ident; }
+                if(far < best && pairs.IdentOf(remote.Owner) is { Length: > 0 } ident) { best = far; ask = ident; }
             }
         }
         toyAskSent = ask;
@@ -277,7 +275,7 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
         var asking = string.Empty;
         if(config.Enabled && config.DpsOn && !SelfLalafell && me != null) {
             var mine = Presence.MyIdent();
-            foreach(var remote in remotes.Values) {
+            foreach(var remote in pairs.All) {
                 if(remote.Owner == 0) continue;
                 if(consents.ToyOkFrom(remote)) continue;
                 if(asking.Length == 0 && remote.Toys.ToyAskTo == mine && !DrawnLalafell(remote.Owner) && !consents.DpsToldNo(remote.Uid)) asking = remote.Uid;
@@ -287,25 +285,25 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
     }
 
     private void DrawToyAskPrompt(string uid) {
-        if(!remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) return;
+        if(!pairs.ByCode.TryGetValue(uid, out var remote) || remote.Owner == 0) return;
         if(PassedOut.Me || consents.DeclinesDps) { consents.DenyConsent(ConsentKind.Toy, uid); return; }
-        var name = people.NameOf(remote.Owner);
+        var name = pairs.NameOf(remote.Owner);
         var answer = consents.ConsentPrompt("toy", remote, name, "wants to use a toy on you.", extra: ToyRemote.AlwaysIsDps);
         consents.RecordConsent(ConsentKind.Toy, answer, uid, name);
     }
 
     private void AddToyTargets(List<(nint, int)> targets, nint who) {
-        if(people.Fingered(who) == true) targets.Add((who, 0));
+        if(dpsFingers.Fingered(who) == true) targets.Add((who, 0));
         targets.Add((who, 1));
         targets.Add((who, 2));
-        if(people.PenisModeOf(who) != PenisNone) targets.Add((who, ToySpotShaft));
+        if(penisModes.PenisModeOf(who) != PenisNone) targets.Add((who, ToySpotShaft));
     }
 
     /// <summary>Whose ident that is: you or a pair.</summary>
     private nint ToyTargetFor(string ident) {
         if(ident == Presence.MyIdent()) return SelfActor()?.Address ?? 0;
-        foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && people.IdentOf(remote.Owner) == ident) return remote.Owner;
+        foreach(var remote in pairs.All)
+            if(remote.Owner != 0 && pairs.IdentOf(remote.Owner) == ident) return remote.Owner;
         return 0;
     }
 
@@ -315,8 +313,8 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
         if(PassedOut.Is(target)) return false;
         if(target == giver.Owner) return true;
         if(SelfActor() is { } me && target == me.Address) return consents.ToyOkFrom(giver);
-        var giverIdent = people.IdentOf(giver.Owner);
-        foreach(var remote in remotes.Values)
+        var giverIdent = pairs.IdentOf(giver.Owner);
+        foreach(var remote in pairs.All)
             if(remote.Owner == target) return giverIdent.Length > 0 && remote.Toys.ToyboxOk.Contains(giverIdent);
         return false;
     }
@@ -345,7 +343,7 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
                 var place = false;
                 if(pick.Actor != 0) {
                     if(pick.Actor == me.Address) to = Presence.MyIdent();
-                    else if(people.RemoteFor(pick.Actor) != null) to = people.IdentOf(pick.Actor);
+                    else if(pairs.For(pick.Actor) != null) to = pairs.IdentOf(pick.Actor);
                     else if(pick.Spot is >= 0 and <= 2) place = true;
                 }
                 var e = posing.EditForPair(actor, toy);
@@ -366,8 +364,8 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
         // (whose toys may go into you: the pairs about whom you allow DPS with)
         var ok = new StringBuilder();
         var count = 0;
-        foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || count >= 16 || !consents.ToyOkFrom(remote) || people.IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
+        foreach(var remote in pairs.All) {
+            if(remote.Owner == 0 || count >= 16 || !consents.ToyOkFrom(remote) || pairs.IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
             ok.Append(ok.Length == 0 ? "\"" : ",\"").Append(ident).Append('"');
             count++;
         }

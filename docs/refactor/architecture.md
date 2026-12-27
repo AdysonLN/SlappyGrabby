@@ -2556,6 +2556,25 @@ A recoil, a shake or a twitch moves a body that kneels, holds or kisses already.
 - **What others have reserved stays:** a mouth on a spot keeps back and head (`Body.MouthTaken`, by the lean's weight), a carry keeps both people's hips and backs (`Carries.Share`).
 - **The written movement is the plugin's,** to the frame. New late movement reads `Footing` before it moves anything and puts it back after.
 
+### 5.123 Held things: wishes here, sums in APE
+
+Solvers' lane S10. Commit `f6b2e4de`. Suites: `PropArms` (every bone against the old build), `PropTake`, `Props`, `Grips`; `armtests` in APE (beside the old sums, written out there). Not tried in the game.
+
+| Asked | By | APE |
+|---|---|---|
+| Something taken from one arm to another: off a table, from a hand, back halfway | `RpBringing` | `ArmTransfer` |
+| Held to the lips, carried level, a hand's own small movements | `PropMotion`, `PropLife` | `ArmGuide.Land`, `Travel`, `Follow`, `AboutShoulder`, `TurnHand` |
+| Which of the ways to put something down the hand has it easiest | `RpEasiest` | `ArmGuide.Easiest` |
+| Turned round what's held so that the wrist is easier | `RpRollFor`, `RpCarry` | `ArmGuide.EaseTurn`, `RefitTurn` |
+| A jump of the hand, the thing or the fingers closed smoothly | `RpEven.cs` | `JumpEase`, `TurnEase`, `HandShapeEase`, `MotionMath.SoftLimit` |
+| The elbow swinging after | `RpElbowOut` | `PoleSpring` |
+| The arm of a scene: a throw, a lift, a fan, a bag swung | `ArmSample`; `SceneArm` (`RpGym.cs`) says how a throw is timed | `ArmSample.Between`, `Through`, `To` |
+
+- **What stays here is what a scene wants:** where a thing goes, how level, which hold, how long it takes, how quick a jump may be closed. A new prop needs no new APE. So does `PickFeed`: how somebody is fed is chosen by their face, a burning end and the arm together, a few ways a frame; only what the arm costs is asked of APE (`ArmGuide.Hold`).
+- **What's at the lips** is said by `PropAtLips`, how far the rim, the straw or the filter is off them. APE asks it for each arm it tries.
+- **A hold that isn't worked out yet is waited for** (`Grips.Next`): the hand goes on with the one it has. Only a hand with none at all has it worked out in the frame.
+- **Stirring, pouring and ash tapped off hang on a hair.** A millionth of an arm's length more or less, and the old build too takes another way there for up to a second, by centimetres. Both ends are the same. Compare those with such a run beside them before you call it a fault.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:

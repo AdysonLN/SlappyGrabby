@@ -4,15 +4,8 @@
 # A new line says why it isn't about a body's joints: "  Class.Method  # why". Under "still to go to APE" there are no new ones.
 
 still to go to APE, an arm, a hand or its fingers:
-  ArmAt.Eased
-  ArmAt.To
   PhonePoser.FindPhoneSpot
   PhonePoser.KeepArmOutOfShot
-  PropHands.RpBringing.Round
-  PropHands.RpCarry.Costs
-  PropHands.RpCarry.Step
-  PropHands.RpEasiest
-  PropLife.On
   PropScene.PickFeed
   Signs.PoseSign
   ToyPosing.PoseToyArm
@@ -36,6 +29,8 @@ things, not bodies: a toy, a hose, a towel, a straw, a drink, a body carried off
   Balloons.ApplyBalloons
   GlassTops.Pose
   HoseRope.Pose
+  PropHands.RpCarry.Step  # how far over a glass is tipped to drink, from upright: the arm that does it is APE's
+  PropLife.On  # how far a glass in a moving hand may tip: the hand put there is APE's (TurnHand)
   PropScene.Fling
   RpFlow.(constructor)
   RpFlow.Head

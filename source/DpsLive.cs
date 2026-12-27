@@ -10,9 +10,9 @@ internal sealed partial class Consents {
 
     // (waiting for an answer: nothing begun, no refusal either)
     internal (bool Begin, string Reply) RequestLiveDps(nint who, int spot, bool receive, bool ask) {
-        if(who == 0 || who == (Objects.LocalPlayer?.Address ?? 0) || around.RemoteFor(who) is not { } remote) return (false, "only with your pairs.");
+        if(who == 0 || who == (Objects.LocalPlayer?.Address ?? 0) || pairs.For(who) is not { } remote) return (false, "only with your pairs.");
         if(!ask || DpsAcceptedFor(remote, spot, !receive)) return (true, string.Empty);
-        if(DeclinesDps || DpsToldNo(remote.Uid)) return (false, $"you don't allow it with {around.NameOf(who)}.");
+        if(DeclinesDps || DpsToldNo(remote.Uid)) return (false, $"you don't allow it with {pairs.NameOf(who)}.");
         if(!dpsLiveAsks.Any(a => a.Uid == remote.Uid && a.Spot == spot && a.Receive == receive)) dpsLiveAsks.Add((remote.Uid, spot, receive, clock.Elapsed.TotalSeconds));
         return (false, string.Empty);
     }
@@ -26,9 +26,9 @@ internal sealed partial class Consents {
         if(!HasLiveDpsAsks) return null;
         var now = clock.Elapsed.TotalSeconds;
         var (uid, spot, receive, at) = dpsLiveAsks[0];
-        if(now - at > DpsLiveAskSeconds || !config.DpsOn || DpsToldNo(uid) || !remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) { dpsLiveAsks.RemoveAt(0); return null; }
+        if(now - at > DpsLiveAskSeconds || !config.DpsOn || DpsToldNo(uid) || !pairs.ByCode.TryGetValue(uid, out var remote) || remote.Owner == 0) { dpsLiveAsks.RemoveAt(0); return null; }
         if(phoneUp || Client.IsGPosing) return null;
-        var name = around.NameOf(remote.Owner);
+        var name = pairs.NameOf(remote.Owner);
         var where = $"{(spot == DpsTits ? "between" : "in")} {(receive ? "your" : "their")} {DpsNames[spot]}";
         var answer = DpsAcceptedFor(remote, spot, !receive) ? ConsentChoice.Once : !AdultOptions.AdultShown(config) ? ConsentChoice.Deny : ConsentPrompt(id, remote, name, $"- the animation puts {(receive ? "theirs" : "yours")} {where}.");
         if(answer == ConsentChoice.Pending) return null;
@@ -42,7 +42,7 @@ internal sealed partial class Consents {
 internal sealed partial class DpsCommands {
     internal string? DpsLiveUnavailable() {
         if(!config.Enabled || !config.DpsOn) return "it's switched off in Slappy & Grabby.";
-        if(noFollowHere() || Client.IsGPosing) return "not in a duty, PvP or GPose.";
+        if(NoFollowHere || Client.IsGPosing) return "not in a duty, PvP or GPose.";
         return null;
     }
 

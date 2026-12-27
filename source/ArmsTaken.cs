@@ -3,7 +3,7 @@ namespace GrabbySlappy;
 /// <summary>What else has hold of somebody's arms and back: what the arms (Arms, ArmHold.cs) don't know themselves and are told (ArmNeeds).</summary>
 internal sealed class ArmsTaken(Settings config, Holds holds, Pairs pairs, PhoneBodies phoneBodies, Kissing kissing, Scene scene, Balloons balloons, Signs signs, LeashArms leashArms,
     Fight fight, Toybox toybox, PropHands propHands, Leans leans) {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
 
     /// <summary>A pair's hands are on something, or somebody's have hold of theirs.</summary>
     internal bool Holding(nint actor) => pairs.For(actor)?.Hands is { } theirs && (theirs[0] != null || theirs[1] != null) ||
