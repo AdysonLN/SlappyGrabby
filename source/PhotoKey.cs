@@ -28,7 +28,7 @@ internal sealed class PhotoKey(Func<bool> ours, Func<bool> mayKeep, Action photo
             var kept = mayKeep();
             var lasted = now - since;
             if(down) {
-                if(kept && Keys.IsVirtualKeyValid(Space) && Keys[Space]) Keys[Space] = false;
+                if(kept && Services.Keys.IsVirtualKeyValid(Space) && Services.Keys[Space]) Services.Keys[Space] = false;
                 if(!spent && lasted >= Hold) { spent = true; photo(); }
             } else {
                 if(kept && !spent && lasted < Tap)

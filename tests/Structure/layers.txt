@@ -39,6 +39,7 @@
   Instead
   IpcGates
   JsonNumbers
+  KeyList
   LastJob
   LeftWhy
   LegSolver
@@ -59,7 +60,9 @@
   OwnIs
   OwnObjects
   PackFolder
+  PairAccess
   PairAudioSettings
+  PeerInfo
   PenumbraCalls
   Perf
   PerfCounts
@@ -89,8 +92,10 @@
   Someone
   Spare
   SupportLog
+  SyncCodes
   SyncEndpoint
   SyncPair
+  TipSettings
   ToyRoute
   UndressPiece
   WarmList
@@ -135,6 +140,7 @@
   DrawnNow
   DroolMesh
   FaceFitted
+  FightSkeleton
   FingerShape
   FirstTouch
   FluidSlots
@@ -198,6 +204,7 @@
   ShaftPath
   ShaftRoute
   ShaftsDrawn
+  ShaftWear
   Skeletons
   SkinCloud
   SkinKeeper
@@ -268,10 +275,14 @@
   ArmRun
   Art
   Assist
+  AutoPairs
+  Balloons
   BallShapes
   BarSips
   Bartending
   Bellies
+  BodyAims
+  BodyProjection
   BodyRoom
   BoxedGlass
   Cages
@@ -282,9 +293,12 @@
   Carrying
   CarryPoser
   CleanOf
+  ClimaxCapture
+  Climaxes
   Companions
   Contact
   CopyLooks
+  CountStat
   Crouching
   CrowdLooks
   CrowdOne
@@ -296,10 +310,15 @@
   CumStrand
   CumStyle
   Dangles
+  DpsActors
   DpsBender
+  DpsRates
   DpsRecording
+  DpsSession
+  DpsSide
   DpsSounds
   DpsSpeeds
+  DpsSpots
   DragRun
   DragSaid
   DragWay
@@ -331,6 +350,7 @@
   ExprStyle
   FaceBeat
   FaceBones
+  FaceCapture
   FaceChoice
   FaceCue
   FaceDemo
@@ -348,13 +368,17 @@
   FaceSaid
   FaceWork
   FaceWrite
+  Fight
   FightData
+  FightRules
   FightSparring
+  FlameDrag
   Flood
   FloorDebug
   FloorWords
   FluidLooks
   FluidPick
+  FluidTypes
   FxKey
   GhostRun
   GlassIce
@@ -381,10 +405,12 @@
   HandWay
   HandWayChoice
   HeadWatch
+  HeartArt
   HeldFaces
   HeldPart
   HeldPlayers
   HeldStandIns
+  HeldThings
   HoldPoseData
   HoldPoses
   Holds
@@ -392,11 +418,13 @@
   HoleSpots
   HonorificTitle
   HoseRope
+  Hugging
   IceInGlass
   IdleExpressions
   IdleFaces
   IdleLids
   IdlePose
+  IPropConsent
   Jets
   Jiggles
   JitterWatch
@@ -407,19 +435,34 @@
   KeptBlob
   KeptDrawing
   KeptFluid
+  KeptFluidSync
   KeptGroup
   KeptOwners
   KeptPiece
   KeptPoint
   KeptStore
   KeptStrand
+  KeptSyncBytes
+  Keys
+  KissBones
+  Kissing
   Knots
+  Leading
   Lean
   Leaning
   LeanMath
+  LeashArms
+  Leashes
+  LeashLine
   LeashPoints
+  LeashReach
+  LeashRopes
   LeashTune
+  LeashYanks
+  LedAnimation
+  LedOne
   LineUps
+  Lips
   LiveLook
   LookMaterials
   LooseGrip
@@ -440,10 +483,15 @@
   NpcLook
   OpenHoles
   OpenMouths
+  Oral
+  OralPace
+  OralTrace
   OutBody
   OwnPoint
   OwnToys
   PairEmotes
+  PairHolds
+  PairRoster
   PairSounds
   Part
   PartGrip
@@ -454,6 +502,8 @@
   PartialSwitch
   PassedOut
   PassedOutBubble
+  PatHands
+  PenisModes
   PhoneArmSolver
   PhoneCamera
   PhoneCrowd
@@ -472,10 +522,13 @@
   PlacedHand
   PlacedHands
   PlacedPose
+  PlainLooks
+  PlainModels
   Plaps
   Playing
   Posable
   Pose
+  PosedDps
   PoseFile
   PoseRecorder
   PourState
@@ -483,21 +536,27 @@
   Prop
   PropArms
   PropBaker
+  PropBench
   PropBones
   PropCalm
   PropDoings
+  PropDyes
   PropEffects
+  PropExchanges
   PropFaces
   PropFiles
   PropFlash
   PropHands
   PropHeads
+  PropKeys
   PropLife
+  PropMessages
   PropModels
   PropMotion
   PropMouth
   PropMouths
   PropOver
+  PropOwners
   PropPack
   PropPicture
   PropPours
@@ -508,6 +567,7 @@
   PropsDrawn
   PropsFrame
   PropShaft
+  PropSharing
   PropSight
   PropsKept
   PropSmoke
@@ -532,8 +592,10 @@
   RemotePlayer
   CarrySide
   RemoteToyModels
+  RemoteToySide
   Request
   RpCaffeine
+  RpEditSeen
   RpFlow
   RpGameSound
   RpGulp
@@ -545,10 +607,12 @@
   RpHow
   RpItem
   RpMix
+  RpMoreSaid
   RpOutData
   RpOutPose
   RpPlacedPick
   RpRecipes
+  RpSaid
   RpSleepy
   RpStream
   RpStrength
@@ -556,14 +620,22 @@
   RpTipsyWalk
   RpWakes
   SceneAligns
+  Sequence
   ShaftAfter
   ShaftGrip
   ShaftNotes
+  ShaftOpening
+  Shafts
+  ShaftTips
   SharedClimax
   Shatter
   ShotHits
   ShotPiece
   Shots
+  SignArm
+  SignExpression
+  Signs
+  SignSelection
   SignTables
   SignText
   SkeletonFinder
@@ -595,6 +667,9 @@
   Tally
   TestCopy
   TestToy
+  TimelinePin
+  TimelineRecorder
+  TimelineRecording
   Tipsiness
   TipsyScreen
   TitleTurns
@@ -620,8 +695,11 @@
   ToyMixer
   ToyPlaces
   ToyPosing
+  ToyRemote
+  ToyRun
   ToySent
   ToysOnBodies
+  ToySource
   ToyStands
   ToyStroke
   Tube
@@ -633,6 +711,7 @@
   Voices
   VoiceTakes
   Walker
+  WalkHold
   WalkOrder
   WalkPace
   WantedHold
@@ -645,25 +724,10 @@
 4 Features, not yet:
   Actors.cs
   ArmAnswers.cs
-  Balloon.cs
-  BodyView.cs
-  CharacterSigns.cs
-  Climax.cs
-  ClimaxCapture.cs
-  ClimaxHeart.cs
-  CumKeepSync.cs
   Doings.cs
-  Dps.cs
-  DpsPresets.cs
-  DpsRates.cs
   DpsRestHands.cs
   ElbowHandle.cs
-  FaceCapture.cs
   FaceFacts.cs
-  Fight.cs
-  FightDraw.cs
-  FightPose.cs
-  FightRound.cs
   FollowNatural.cs
   Forward/Names.cs
   Forward/Perf.cs
@@ -671,7 +735,6 @@
   FreeElbow.cs
   GPose.cs
   GposeActions.cs
-  GposeHeart.cs
   GposeScene.cs
   GposeStance.cs
   GrabTits.cs
@@ -683,36 +746,23 @@
   HandPreview.cs
   HandPreviewNative.cs
   Hands.cs
-  HandSigns.cs
   HoldElbow.cs
   HoldHandsKey.cs
-  HolePresets.cs
-  Hug.cs
   IdleFace.cs
   Interaction.cs
-  Kiss.cs
   LeadSwap.cs
   LeadWalk.cs
   LeanAgain.cs
   Leash.cs
-  LeashGPose.cs
   LeashNipple.cs
   LeashPets.cs
   LeashSkins.cs
   LeashSpot.cs
   LegHandle.cs
   MilkKey.cs
-  MountRelease.cs
-  Oral.cs
-  PairBreak.cs
   PairEmotes.cs
   PairMove.cs
   PartialUndress.cs
-  PenisMode.cs
-  PenisPat.cs
-  PenisSoft.cs
-  PenisSoftEve.cs
-  PenisTipPick.cs
   Phone.cs
   PhoneBack.cs
   PhoneCarry.cs
@@ -727,49 +777,27 @@
   PropBubble.cs
   PropDoings.cs
   PropsMade.cs
-  ReceiverClimax.cs
   RemoteToy.cs
   RpAtTheBar.cs
-  RpBaking.cs
   RpBallGame.cs
   RpBallHold.cs
-  RpBookHold.cs
   RpBreaking.cs
-  RpFeed.cs
   RpGhost.cs
   RpGlass.cs
-  RpGymHold.cs
   RpHitThem.cs
   RpMore.cs
   RpPhone.cs
-  RpPistol.cs
   RpPlaced.cs
-  RpPropCount.cs
-  RpPropTest.cs
-  RpPurseHold.cs
-  RpSharing.cs
-  RpSharingHold.cs
-  RpShoulder.cs
-  RpSync.cs
   RpThrow.cs
-  RpTold.cs
   RpTossing.cs
   RpTumble.cs
   SelfieStick.cs
   SignEdit.cs
-  SignFaces.cs
   SlapBack.cs
   SlapSwing.cs
-  SocialSigns.cs
-  SoftLog.cs
-  SoloClimax.cs
   StrokeFollow.cs
   SurfaceHands.cs
   TailDrag.cs
-  TimelineRec.cs
-  TimelineSequence.cs
-  TipDrawn.cs
-  TipSync.cs
   Tits.cs
   TouchPresets.cs
   Undress.cs
@@ -777,27 +805,65 @@
   Watchers.cs
 5 Edges:
   ArmSync
+  BodyView
   CageWindow
   CharacterListWindow
   CharacterStatus
+  ClimaxHearts
   CommandTable
   CommandWords
   Consents
   CrowdList
   DangleWindow
+  DpsCommands
+  DpsConfigWindow
+  DpsDevFluids
+  DpsDevWindow
+  DpsFrame
+  DpsPick
+  DpsPresets
+  DpsProfiles
   DpsReset
   DpsSoundRows
+  DpsSync
+  DpsWindow
+  FaceCaptureWindow
+  FightWindow
   HiddenNamePlates
+  HolePresets
+  HoleSeeThrough
+  HonorificPage
   IpcFields
   JiggleSync
+  KissControls
+  KnownCodes
+  NearbyPairs
+  NoteStyle
+  OnlineCount
+  PairAudioUi
+  PairList
+  PairListView
+  PairPermissionsWindow
+  PairRow
+  PairSettingsMenu
+  PairState
   PerfWindowView
   PhoneButtons
   PhonePoseBar
   PickList
+  KeyConditions
+  PropOffers
+  PropWords
   KnotRows
+  LeashCommands
   Look
   PluginTip
+  RemoteToyWindow
+  ServerInfoBar
+  ServerLink
+  ShaftTipPick
   SharpFonts
+  SignsWindow
   SoundOptions
   StateIn
   StateList
@@ -805,12 +871,17 @@
   StateText
   StateTrim
   StatusLine
+  StatusNotes
   StatusWindow
   SupportSettings
+  SyncClient
   SyncMessages
+  SyncToolbar
   TargetCircle
+  TimelineWindow
   ToyboxWindow
   ToyPanel
+  ToyRemoteSync
   ToySettings
   Toggles
   UiTidy
@@ -819,31 +890,17 @@
   ZoomDrag
   ZoomWindow
 5 Edges, not yet:
-  AutoPair.cs
-  CodeTrust.cs
-  CommandKeys.cs
   Commands.cs
   DevWindow.cs
-  DpsDev.cs
   DpsSearch.cs
-  DpsWindows.cs
   HoldHandsWindow.cs
-  HonorificPage.cs
   IntroWindow.cs
   Ipc.cs
   IpcAlign.cs
   IpcFields.cs
   IpcGpose.cs
   IpcLive.cs
-  KeyCombos.cs
-  KeyConditions.cs
-  KnownCodes.cs
-  LeashWindow.cs
-  OnlineCount.cs
   OptionsWindow.cs
-  PairAudioUi.cs
-  PairContextMenu.cs
-  PairSettingsMenu.cs
   PhoneBarParts.cs
   PluginLinks.cs
   QuickBar.cs
@@ -853,16 +910,12 @@
   RemoteHands.cs
   RpMake.cs
   RpWindow.cs
-  ServerInfoBar.cs
   SettingsBrowser.cs
   SettingsCatalog.cs
   SettingsControls.cs
   SettingsOverview.cs
   SettingsWindow.cs
   StatsWindow.cs
-  StatusNotes.cs
-  Sync.cs
-  SyncToolbar.cs
   TuningWindow.cs
 6 Plugin:
   Plugin
@@ -892,6 +945,8 @@ plain data, saved: every field is a part of the settings file:
   Settings
   SignPlace
   SyncPair
+  TimelinePin
+  TimelineRecording
   ToyRoute
   UndressPiece
 plain data, read once from a file or a model and then only asked:
@@ -911,6 +966,7 @@ plain data, what is known of a skeleton, a body or a skin (docs/refactor/archite
   CarrySkeleton
   CreatureSkins.CreatureCloud
   DroolMesh.DroolSurface
+  FightSkeleton
   KeptSkin
   Measured
   MeasuredOutfit
@@ -922,6 +978,7 @@ plain data, what is known of a skeleton, a body or a skin (docs/refactor/archite
   RpHandForm
   ShaftAfter.Change
   SkinCloud
+  SkinLibrary.ShaftFit
   TailFit
 plain data, handed from one to another:
   ActorLook
@@ -933,6 +990,7 @@ plain data, handed from one to another:
   DripPool
   FaceMood
   FaceWrite
+  FightRules.FightSide
   GhostScratch
   GhostSkinMesh
   GhostSkinVertex
@@ -945,19 +1003,28 @@ plain data, handed from one to another:
   KeptPoint
   KeptStrand
   KissStance
+  LeashLine
+  LedOne
   MeasuredNeeds
   NpcLook
   OutBody
   PartialLookup
+  PeerInfo
   PerfGraphics
+  RemoteToySide
   ShotPiece
   StrandPoint
   StrapWay
   ToyHeld
+  ToyRun
   ToySent
+  ToySource
   StringPhysics.StringBit
   WantedHold
   WantedLeash
 plain data, kept by the one class it stands in, which nobody else sees:
   Carrying.CarryOne
+  Leading.Retake
+  Shafts.SoftState
   StandIns.StandIn
+  ToyRemote.RemoteSession

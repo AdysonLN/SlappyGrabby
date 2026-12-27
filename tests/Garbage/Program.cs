@@ -113,7 +113,7 @@ internal static class Program {
         var put = scene.GetType().GetMethod("Put", [typeof(long), typeof(Vector3), typeof(float)])!;
         var types = new[] { "rp_highball", "rp_cup", "rp_can_cola", "rp_whiskey", "rp_lighter" };
         for(var i = 0; i < 40; i++) {
-            object?[] a = [me.Address, -1, types[i % types.Length], 1f, null, (nint)Convert.ToInt64(h.Call("RpTestFree"))];
+            object?[] a = [me.Address, -1, types[i % types.Length], 1f, null, (nint)Convert.ToInt64(h.Call("propBench.RpTestFree"))];
             var item = take.Invoke(h.Its("props"), a) ?? throw new InvalidOperationException($"{a[2]}: {a[4]}");
             put.Invoke(scene, [Convert.ToInt64(Of(Of(item, "P"), "Id")), at + new Vector3(i % 8 * .4f, 0, 1 + i / 8 * .4f), 0f]);
             if(i % 2 == 1) { Headless.Set(item, "Test", false); Headless.Set(item, "From", "TESTPAL22"); Headless.Set(item, "Key", $"theirs{i}"); }

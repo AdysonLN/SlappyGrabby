@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using static GrabbySlappy.NoteStyle;
 
 namespace GrabbySlappy;
 

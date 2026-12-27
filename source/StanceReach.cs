@@ -21,6 +21,15 @@ internal readonly unsafe struct StanceReach {
 
     internal static MotionTransform Transform(in hkQsTransformf bone) => new(ToVector(bone.Translation), TurnOf(bone), ToVector(bone.Scale));
 
+    // Both the solve and the moves start here. Take last frame's stance off a paused pose,
+    // keeping what the hands and other poses have already done this frame.
+    internal static hkQsTransformf StartBone(Body body, int index, hkQsTransformf* bone, bool fromStart = false) {
+        var start = StartOf(body, index, *bone);
+        if(fromStart || !Same(start, *bone) && body.Last.TryGetValue(index, out var last) && last.Valid && last.Frame != renderFrame)
+            *bone = start;
+        return start;
+    }
+
     internal static StanceReach Read(Body body, PoseView pose, ref MotionTransform[] scratch) {
         if(pose.None || pose.Skeleton == null) return default;
         var skeleton = pose.Skeleton;

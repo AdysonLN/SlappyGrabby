@@ -67,7 +67,7 @@ public sealed partial class Plugin {
         if(config.Enabled) {
             FaceRoles(facts);
             // (their toys buzzing on a remote: the taking face - RemoteToy.cs)
-            foreach(var run in toyRuns) if(run.Active && run.Receiver != 0) {
+            using(var read = toyRemote.ReadRuns()) foreach(var run in read.Runs) if(run.Active && run.Receiver != 0) {
                 ref var f = ref FactsOf(facts, run.Receiver);
                 f.Buzzed |= !f.InDps;
                 f.Taking = true;
@@ -89,10 +89,10 @@ public sealed partial class Plugin {
     /// <summary>Who gives and who takes, whatever it is.</summary>
     private void FaceRoles(Dictionary<nint, FaceFacts> facts) {
         foreach(var (from, on, which, _) in scene.Dps) {
-            if(!DpsHand(which)) Role(on, false, which == 2);   // (a hand's owner: no face for it)
+            if(!DpsLink.Hand(which)) Role(on, false, which == 2);   // (a hand's owner: no face for it)
             // (a hand on a pussy: she's the one taking it - whether or not the fingers are in her yet)
             // (...or fingering the butthole, whatever's in front)
-            Role(from, !(DpsHand(which) && (scene.Dps.Anal(from, on, which) || Fingered(from) == true)));
+            Role(from, !(DpsLink.Hand(which) && (scene.Dps.Anal(from, on, which) || Fingered(from) == true)));
         }
         // (strokes this game wasn't told the DPS of - a pair on themselves: their face too; fingered: hers is the taking face)
         foreach(var (from, _, _, finger) in scene.Strokes) Role(from, !finger);
@@ -101,7 +101,7 @@ public sealed partial class Plugin {
         // (the test prop in one of your spots: your face as for a pair's)
         if(testToy.Working is >= 0 and <= 2 and var propSpot && SelfActor() is { } propOn) Role(propOn.Address, false, propSpot == 2);
         foreach(var (toyOn, toySpot) in toyPosing.Taken()) Role(toyOn, false, toySpot == 2);
-        FaceClimaxes(facts);
+        climaxes.FaceClimaxes(facts);
         foreach(var (owner, activity) in voices.Activity) {
             ref var f = ref CollectionsMarshal.GetValueRefOrNullRef(facts, owner);
             if(!System.Runtime.CompilerServices.Unsafe.IsNullRef(ref f)) (f.StrokeRate, f.VoiceEnergy) = activity;
@@ -112,26 +112,6 @@ public sealed partial class Plugin {
             ref var f = ref FactsOf(facts, who);
             if(giver) f.Giving = true; else f.Taking = true;
             f.Mouth |= mouth;
-        }
-    }
-
-    // Use the existing body clocks even for a standalone climax, and keep a pair's
-    // timing separate from ours. An existing interaction still owns the role and mouth.
-    private void FaceClimaxes(Dictionary<nint, FaceFacts> facts) {
-        var now = clock.Elapsed.TotalSeconds;
-        if((now - receiverClimaxAt < ReceiverLength || now - climaxAt < ClimaxLength) && SelfActor() is { } self) {
-            Note(self.Address, receiverClimaxAt, false);
-            Note(self.Address, climaxAt, true);
-        }
-        foreach(var other in otherClimaxes) Note(other.Actor, other.At, true);
-        if(!soloRuns.IsEmpty) foreach(var (actor, run) in soloRuns) Note(actor, run.At + (run.SpasmOnly ? 0 : SoloBuild), false);
-
-        void Note(nint actor, double start, bool giver) {
-            if(actor == 0 || start > now || now - start > (giver ? ClimaxLength : ReceiverBuild + ReceiverPeak)) return;
-            if(!facts.ContainsKey(actor) && (!ObjectAlive(actor) || DrawnLalafell(actor))) return;
-            ref var f = ref FactsOf(facts, actor);
-            if(!f.InDps) (f.Giving, f.Taking) = (giver, !giver);
-            if(giver) f.GiverAt = start; else f.ReceiverAt = start;
         }
     }
 
@@ -188,7 +168,7 @@ public sealed partial class Plugin {
         WornIdle face;
         if(SelfActor() is { } me && me.Address == actor) {
             if(phoneUp && heldFaces.Mine != 0) return null;
-            if(FaceCapturing) return null;   // (the game's own face being written down: FaceCapture.cs)
+            if(capturedFaces.Running) return null;   // (the game's own face being written down: FaceCapture.cs)
             var c = mainConfig;
             face = new(c.IdleFace, c.IdleFaceStrength, c.IdleFaceTongue, c.IdleFaceDrool,
                 c.IdleFaceLinked ? ClampIdleStrength(c.IdleFaceStrength) : MouthStrength(c.IdleMouthStrength),
@@ -202,12 +182,12 @@ public sealed partial class Plugin {
             if(remote.Phone.PhoneUp && remote.Expression.Face != 0) return null;
             var its = remote.Expression.IdleFace ?? default;
             face = new(its.Style, its.Strength, its.Tongue, its.Drool, its.Mouth, its.Cheeks, its.MouthStyle, default);
-        } else if(IsActor(actor) || signArms.ContainsKey((actor, 0)) || signArms.ContainsKey((actor, 1)) || propFaces.FaceOf(actor) != null || tipsiness.LidsOf(actor) >= .02f || tipsiness.LevelOf(actor).Wired > .02f) {
+        } else if(IsActor(actor) || signs.HasSignArm(actor, 0) || signs.HasSignArm(actor, 1) || propFaces.FaceOf(actor) != null || tipsiness.LidsOf(actor) >= .02f || tipsiness.LevelOf(actor).Wired > .02f) {
             face = new(0, 0, false, false, 0, 0, -1, default);
         } else return null;
         var tongue = IdleTongueOf(actor);
-        if(MatchingLook(actor) is var match && match > 0) return new(match, 1f, false, false, 1f, 1f, -1, default, tongue);
-        var sign = tipsiness.FaceOf(actor, propFaces.FaceFor(actor) ?? SignFaceFor(actor));
+        if(signs.MatchingLook(actor) is var match && match > 0) return new(match, 1f, false, false, 1f, 1f, -1, default, tongue);
+        var sign = tipsiness.FaceOf(actor, propFaces.FaceFor(actor) ?? signs.SignFaceFor(actor));
         if(IdleLookFor(face.Style) == null && face.MouthStyle <= 0)
             return sign.Weight > 0 ? new(0, 1f, false, false, 1f, 1f, -1, sign, tongue) : null;
         return face with { Strength = ClampIdleStrength(face.Strength), Sign = sign, TongueSet = tongue, Chosen = true };
@@ -235,7 +215,7 @@ public sealed partial class Plugin {
             // (an emote on top - the upper body's, an expression's: not just idling)
             for(var slot = 1; slot < ids.Length; slot++) if(ids[slot] != 0) return false;
             if(sitting || ids[0] == 0) return true;
-            var key = TimelineKey(ids[0]);
+            var key = ledAnimation.TimelineKey(ids[0]);
             return key.Length == 0 || key.Contains("idle", StringComparison.OrdinalIgnoreCase) || key.Contains("pose", StringComparison.OrdinalIgnoreCase);
         } catch(Exception) { return false; }
     }

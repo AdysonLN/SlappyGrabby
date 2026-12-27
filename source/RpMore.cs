@@ -106,7 +106,7 @@ internal sealed partial class PropDoings {
         if(SelfActor() is not { } me || props.Scene is not { } scene) return;
         if(RpPlacedNear(me.Address, q => q.Rig.Kind == "ashtray") is not { } tray) { Say("Put an ashtray down in reach."); return; }
         if(!scene.RestIn(me.Address, held.P.Id, tray.P.Id)) { Say(scene.Reason); return; }
-        held.Said++;
+        Began(held);
     }
 
     /// <summary>A drink stirred: with its straw, with a spoon there is or one lent for it - by itself, if there's no hand for that.</summary>
@@ -135,7 +135,7 @@ internal sealed partial class PropDoings {
             if(!scene.Props.ContainsKey(held.P.Id)) return;
             if(held.P.Placed) Sips.RpHandOff(me.Address, side);
             if(!scene.Start(new Request(me.Address, held.P.Id, Use.Dress, Into: RpHand(side), Top: top, Hold: true))) { if(held.P.Placed) Say(scene.Reason); else scene.SetTop(me.Address, held.P.Id, top, true); return; }
-            held.Said++;
+            Began(held);
         }
         if(held.P.Placed) RpUpTo(held.P.Grip.At, side, Now); else Now();
     }
@@ -223,11 +223,11 @@ public sealed partial class Plugin {
             case "hookah":
                 Line("Take a hose", free >= 0 && PropScene.FreePort(p) >= 0, () => propDoings.RpTakeFrom(item, free));
                 if(!p.Lit) Line("Light the coals", free >= 0 || propDoings.RpHeldAs(me, q => q.Rig.Kind == "lighter", out _), () => propDoings.RpKindle(item, free));
-                else Line("Put the coals out", true, () => { if(RpAdopt(item)) props.Scene?.SetLit(me, p.Id, false); });
+                else Line("Put the coals out", true, () => { if(propOwners.RpAdopt(item)) props.Scene?.SetLit(me, p.Id, false); });
                 break;
             case "crate" or "box" or "matchbox" or "bag":
                 Line("Take one", free >= 0 && p.Count > 0, () => propDoings.RpTakeFrom(item, free));
-                Line("Fill it up", p.Count < p.Rig.Holds, () => { if(RpAdopt(item)) props.Scene?.Refill(p.Id); });
+                Line("Fill it up", p.Count < p.Rig.Holds, () => { if(propOwners.RpAdopt(item)) props.Scene?.Refill(p.Id); });
                 break;
             case "drink": RpDrinkMore(item, me); break;
             case "hoop" or "dartboard": RpStandMenu(item, me); break;
@@ -235,7 +235,7 @@ public sealed partial class Plugin {
                 var smokes = propDoings.RpHeldAs(me, q => q.Rig.Kind == "smoke", out var one);
                 Line("Rest it here", smokes, () => propDoings.RpRest(one));
                 Line("Stub it out", smokes, () => propDoings.RpDo(one, Use.StubOut, p.Id));
-                Line("Empty it", p.Fill > 0 || p.Ends.Length > 0, () => { if(RpAdopt(item)) props.Scene?.EmptyTray(me, p.Id); });
+                Line("Empty it", p.Fill > 0 || p.Ends.Length > 0, () => { if(propOwners.RpAdopt(item)) props.Scene?.EmptyTray(me, p.Id); });
                 break;
         }
     }
@@ -243,11 +243,8 @@ public sealed partial class Plugin {
     // ---- parts of a big one: its glass and what's behind it, the hose a rope of its own
     private Part[] RpManyParts(RpItem item, Vector3 at, Quaternion turn) {
         var p = item.P;
-        if(p.Rig.Kind == "purse") return RpPurseParts(item, at, turn);
-        if(p.Rig.Kind == "towel") return RpTowelParts(item, at, turn);
         if(item.DrinkParts == null) { item.DrinkParts = new Part[DrinkLevel.Bones]; Array.Fill(item.DrinkParts, Part.Identity); }
         Array.Copy(p.Parts, item.DrinkParts, p.Parts.Length);
-        if(p.Rig.Kind == "book") return RpFanParts(item, at, turn);   // (its ribbon hangs as a fan's tassel does)
         if(p.Rig.Kind != "hose") return item.DrinkParts;
         var rope = item.Rope ??= new HoseRope(p.Rig);
         if(p.On == null || p.Pack != null || !props.Find(p.On.Id, out var pipe) || !pipe.Shown) return item.DrinkParts;
@@ -270,7 +267,11 @@ public sealed partial class Plugin {
         item.Under[spot] = (y, renderFrame);
         return y;
     }
+}
 
+internal readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", float Size = 0, bool Lets = false, int Fed = 0, int FedSo = -1, string With = "", float Lasts = 0, float Wakes = 0, DragSaid Drag = default, float[]? Toss = null, string Lies = "", string Flies = "", bool Winds = false, bool Swings = false, Vector2 Aims = default, string Broke = "", string Hits = "", string Pass = "", string Via = "");
+
+internal sealed partial class PropWords {
     // ---- pairs: what there is to say of one that's no drink, after what's said of one that is
     private string RpSayMore(RpItem item, long target) {
         var p = item.P;
@@ -284,7 +285,7 @@ public sealed partial class Plugin {
             if(p.Ash > .05f) Add('a', N(MathF.Round(p.Ash * 5) / 5));
             if(p.Ends.Length > 0) Add('e', p.Ends);
             if(p.Rig.Zones.Length == 4 && item.Dyes.Length > 0) Add('k', item.Dyes);
-            RpTossSay(item, Add);
+            moving.Toss(item, Add);
         }
         if(p.Wakes > 0) Add('Y', N(MathF.Round(p.Wakes * 100) / 100));
         // (a drink's being made in it; lent for one)
@@ -295,7 +296,7 @@ public sealed partial class Plugin {
         // (what's not yours has no number of yours: it's called what it's called everywhere)
         if(target != 0 && props.Find(target, out var at) && at.Key.Length > 0) Add('t', at.Key);
         // (light it, pour into it: they may; who it's done with - an ident)
-        if(config.RpLetIn) Add('n', "1");
+        if(sharing.LetIn) Add('n', "1");
         if(props.Scene?.WithWhom(p.Id) is > 0 and var other && IdentOf((nint)other) is { Length: > 0 } whom) Add('u', whom);
         // (held to their lips: how many sips or puffs so far, how it's held)
         if(props.Scene?.FeedSaid(p.Id) is { } fed) Add('F', string.Create(CultureInfo.InvariantCulture, $"{fed.Goes}:{fed.Pick}"));
@@ -308,11 +309,9 @@ public sealed partial class Plugin {
         if(props.Scene?.TopOf(p.Id) is { } top) Add('p', ((int)top).ToString(CultureInfo.InvariantCulture));
         // (as big as whoever put it there has it: not as big as it'd be for whoever's it is now, or for how they look here)
         if(p.Placed && !PropScene.Fixture(p.Rig.Kind)) Add('S', N(p.Size));
-        RpTumbleSay(item, Add);                              // (fallen: how it lies, how it got there)
+        moving.Tumble(item, Add);                              // (fallen: how it lies, how it got there)
         return text.ToString();
     }
-
-    internal readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", float Size = 0, bool Lets = false, int Fed = 0, int FedSo = -1, string With = "", float Lasts = 0, float Wakes = 0, DragSaid Drag = default, float[]? Toss = null, string Lies = "", string Flies = "", bool Winds = false, bool Swings = false, Vector2 Aims = default, string Broke = "", string Hits = "", string Pass = "", string Via = "");
 
     internal static (string Drink, string More) RpSplit(string said) => said.IndexOf('~') is var i and >= 0 ? (said[..i], said[(i + 1)..]) : (said, string.Empty);
 
@@ -335,7 +334,7 @@ public sealed partial class Plugin {
                 case 't' when v.Length < 24: said = said with { Target = v }; break;
                 case 's': said = said with { Back = true }; break;
                 case 'S' when is_: said = said with { Size = Math.Clamp(n, .3f, 1.8f) }; break;
-                case 'k' when RpDyesFit(v): said = said with { Dyes = v }; break;
+                case 'k' when PropDyes.RpDyesFit(v): said = said with { Dyes = v }; break;
                 case 'b' when is_: said = said with { Made = Math.Clamp((int)n, 0, 2) }; break;
                 case 'g' when is_: said = said with { Gripped = SwingWrap(n) }; break;
                 case 'h' when RpRecipes.Things.ContainsKey(v): said = said with { Of = v }; break;
@@ -359,23 +358,24 @@ public sealed partial class Plugin {
         }
         return said;
     }
+}
 
-    private long RpByKey(string key) {
+internal sealed partial class PropOwners {
+    internal long RpByKey(string key) {
         if(key.Length > 0) foreach(var item in props.All) if(item.Key == key && !item.Going) return item.P.Id;
         return 0;
     }
+}
 
+internal sealed partial class PropWords {
     /// <summary>A pair's, not at anything: as they've said it is.</summary>
-    private void RpHearMore(RpItem item, string more, in RpMoreSaid said) {
+    private void RpHearMore(RpItem item, PropMessages.Heard history, in RpMoreSaid said) {
         if(item.P.Rig.Zones.Length == 4) item.Dyes = said.Dyes;
         if(props.Scene is not { } scene || item.P.Busy) return;
         if(said.Size > 0 && item.P.Placed && MathF.Abs(item.P.Size - said.Size) > .002f) item.P.Size = said.Size;
         // (only what's new: what's been seen done here since is ahead of what was said)
-        if(item.SaidMore != more) {
-            item.SaidMore = more;
-            scene.SetMore(item.P.Id, said.Fill, said.Count, said.Cut, said.Ash, said.Ends);
-        }
-        var on = RpByKey(said.On);
+        if(history.NewMore()) scene.SetMore(item.P.Id, said.Fill, said.Count, said.Cut, said.Ash, said.Ends);
+        var on = owners.RpByKey(said.On);
         if((item.P.On?.Id ?? 0) != on && (on != 0 || said.On.Length == 0)) { if(on != 0) scene.PutIn(item.P.Id, on, said.Notch); else scene.TakeOff(item.P.Id); }
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -14,33 +15,20 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private const float JointLimitRoom = 15f;   // (degrees past the measured range still allowed)
 
-    // (measured - twist round the bone's own X: min, max; the bend left over about Y and Z: min, max)
-    private static readonly (string Bone, float TwistMin, float TwistMax, Vector2 BendMin, Vector2 BendMax)[] JointLimitTable = {
-        ("j_sako_l", -4.7f, 8.3f, new(-32.3f, -10.8f), new(26f, 47.2f)),
-        ("j_sako_r", -9.8f, 10.3f, new(-35.4f, -21.2f), new(28.8f, 44.4f)),
-        ("j_ude_a_l", -123.1f, 96.7f, new(-85.1f, -116.9f), new(55.4f, 67.2f)),
-        ("j_ude_a_r", -107.8f, 135.2f, new(-70.1f, -104.6f), new(85.8f, 68.9f)),
+    // (measured on each side separately: twist round X, then the bend left over about Y and Z)
+    private static JointLimit ShoulderLimit(int side) => side == 0
+        ? new(new(-123.1f, 96.7f), new(-85.1f, 55.4f), new(-116.9f, 67.2f))
+        : new(new(-107.8f, 135.2f), new(-70.1f, 85.8f), new(-104.6f, 68.9f));
+
+    private static readonly (string Bone, JointLimit Limit)[] JointLimitTable = {
+        ("j_sako_l", new(new(-4.7f, 8.3f), new(-32.3f, 26f), new(-10.8f, 47.2f))),
+        ("j_sako_r", new(new(-9.8f, 10.3f), new(-35.4f, 28.8f), new(-21.2f, 44.4f))),
+        ("j_ude_a_l", ShoulderLimit(0)),
+        ("j_ude_a_r", ShoulderLimit(1)),
         // (not the elbow or the wrist here: our arms roll the hand mostly with the forearm - the game twists a helper bone -
         // and the hands' posing holds its own wrist and elbow back (APE: ArmPlacer). Here, held back after, they fought
         // the hand's own turn every frame: the arm shook)
     };
-
-    /// <summary>How far (degrees) a bone's turned past its range and <paramref name="room"/> - its twist or its bend,
-    /// whichever's further out; 0 inside. For the hands: a reach that takes the shoulder past it is let go of for now.</summary>
-    internal static unsafe float JointOver(Body body, PoseView pose, string name, float room) {
-        var entry = Array.FindIndex(JointLimitTable, e => e.Bone == name);
-        if(entry < 0 || pose.None || pose.Skeleton == null) return 0f;
-        var index = BoneIndex(body, pose, name);
-        if(index < 0 || index >= pose.Skeleton->ReferencePose.Length) return 0f;
-        int parent = pose.Skeleton->ParentIndices[index];
-        if(parent < 0 || !Read(pose, index, out _, out var turn) || !Read(pose, parent, out _, out var upTurn)) return 0f;
-        var r = pose.Skeleton->ReferencePose[index].Rotation;
-        var (_, twistMin, twistMax, bendMin, bendMax) = JointLimitTable[entry];
-        var at = Ape.Posing.JointLimits.Angles(Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W)), Quaternion.Inverse(upTurn) * turn);
-        static float Past(float v, float lo, float hi) => v < lo ? lo - v : v > hi ? v - hi : 0f;
-        var over = MathF.Max(Past(at.X, twistMin - room, twistMax + room), MathF.Max(Past(at.Y, bendMin.X - room, bendMax.X + room), Past(at.Z, bendMin.Y - room, bendMax.Y + room)));
-        return float.IsFinite(over) ? over : 0f;
-    }
 
     /// <summary>How near and far a wrist may be from its shoulder, for an arm of these two lengths (pose units): false for
     /// an arm read wrong - a skeleton mid-redraw reads bones kilometres long, and "nearest" came out past "furthest".</summary>
@@ -91,7 +79,7 @@ public sealed partial class Plugin {
         var parents = pose->Skeleton->ParentIndices;
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), pose->Skeleton->ReferencePose.Length);
         // (in this order: the collarbone first, the hand last - each from where its parent's been left)
-        foreach(var (name, twistMin, twistMax, bendMin, bendMax) in JointLimitTable) {
+        foreach(var (name, limit) in JointLimitTable) {
             var index = BoneIndex(hand, pose, name);
             if(index < 0 || index >= count) continue;
             int parent = parents[index];
@@ -116,8 +104,8 @@ public sealed partial class Plugin {
             var rest = Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W));
             // (split as measured: the twist round X, the bend left over)
             var vec = Ape.Posing.JointLimits.Angles(rest, Quaternion.Inverse(upTurn) * turn);
-            var room = JointLimitRoom;
-            var inside = new Vector3(Math.Clamp(vec.X, twistMin - room, twistMax + room), Math.Clamp(vec.Y, bendMin.X - room, bendMax.X + room), Math.Clamp(vec.Z, bendMin.Y - room, bendMax.Y + room));
+            static float Inside(float angle, JointRange range) => Math.Clamp(angle, range.Lo - JointLimitRoom, range.Hi + JointLimitRoom);
+            var inside = new Vector3(Inside(vec.X, limit.Twist), Inside(vec.Y, limit.SwingY), Inside(vec.Z, limit.SwingZ));
             if(!float.IsFinite(inside.X + inside.Y + inside.Z) || Vector3.DistanceSquared(inside, vec) < 0.01f) continue;
             held = true;
             // (back to the edge: the bend, then the twist - round its own joint, what hangs on it along)

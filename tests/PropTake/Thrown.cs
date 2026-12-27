@@ -39,7 +39,7 @@ internal static unsafe class Thrown {
         var put = scene.GetType().GetMethod("Put", [typeof(long), typeof(Vector3), typeof(float)])!;
         var take = h.Its("props").GetType().GetMethod("Equip", Headless.Any)!;
         object Item(Vector3 at, int side = -1, bool test = false) {
-            object?[] a = [me, side, "rp_can_cola", 1f, null, test ? (nint)Convert.ToInt64(h.Call("RpTestFree")) : 0];
+            object?[] a = [me, side, "rp_can_cola", 1f, null, test ? (nint)Convert.ToInt64(h.Call("propBench.RpTestFree")) : 0];
             var item = take.Invoke(h.Its("props"), a) ?? throw new InvalidOperationException($"no can: {a[4]}");
             if(side < 0) put.Invoke(scene, [Id(item), at, 0f]);
             return item;

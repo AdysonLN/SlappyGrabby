@@ -66,7 +66,7 @@ public sealed partial class Plugin {
         // (the grab key held, the mouse on a hand that lies there: lit, it can be taken hold of)
         if(leanSide < 0 && leanOnHand >= 0 && Environment.TickCount64 - leanOnHandAt < 120 && HandleReady(me.Address, leanOnHand, PosePart.Hand)) LightHandle(me.Address, leanOnHand, PosePart.Hand, 0, true, false);
         // (the grab key held: it's a grab that's meant)
-        if(GameGui.GameUiHidden || !config.UseHands || leanSide >= 0 || press != null || ComboDown(config.Key) && footDrag == null || standing.Faces(me.Address) is not var (turned, unit)) { footDrag = null; return; }
+        if(GameGui.GameUiHidden || !config.UseHands || leanSide >= 0 || press != null || keys.Down(config.Key) && footDrag == null || standing.Faces(me.Address) is not var (turned, unit)) { footDrag = null; return; }
         var pose = Pose(me.Address, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) return;
         var bones = HandBody(me.Address);

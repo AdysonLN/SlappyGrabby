@@ -89,6 +89,91 @@ internal static unsafe partial class Program {
         }
     }
 
+    private static void HandDrag() {
+        var two = new Two();
+        h["GrabCrouchOn"] = true;
+        var body = h.Call("HandBody", Me.Address)!;
+        var pose = Pointer.Box(two.Mine.Pose, typeof(hkaPose*));
+        var hands = (Array)h.Get(Headless.OwnHands)!;
+        var hold = Headless.New("HandHold", ("Actor", Pal.Address), ("Zone", -1));
+        hands.SetValue(hold, 0);
+        MotionTransform[] scratch = [];
+        var standing = ReadLegs(body, two.Mine.Pose, false, ref scratch).Frame;
+        Vector3 Bone(string name) => scratch[Enumerable.Range(0, scratch.Length).First(i => two.Mine.Pose->Skeleton->Bones[i].Name.String == name)].Position;
+        var elbow = Bone("j_ude_b_l");
+        var radius = .9f * (Vector3.Distance(Bone("j_ude_a_l"), elbow) + Vector3.Distance(elbow, Bone("j_te_l")) + .07f);
+        var bounds = new ReachBounds(0);
+        ReachState old = default, last = default;
+        var oldMiss = 0f;
+        var firstMiss = 0f;
+        int before = 0, after = 0;
+        two.Go(601, t => {
+            var spot = At(0, .8f, .35f + .001f * t.Frame);
+            var goal = new ReachGoal(ReachPoint.LeftHand, spot - Here, Radius: radius);
+            var frame = standing(MotionTransform.Identity, 1);
+            Span<ReachMove> moves = stackalloc ReachMove[ApeReach.MaxMoves];
+            Span<ReachMiss> ends = stackalloc ReachMiss[1];
+            // The old hand rule on the same upright body. The target stays beyond the knee stop.
+            var trial = old.Posture is { } kept ? ApeReach.SolvePosture(frame, [goal], bounds, kept, moves, ends, old) : default;
+            if(!trial.Found || trial.Remaining.Length() > .002f) {
+                var previous = oldMiss <= .002f ? new ReachState(old.LeftPole, old.RightPole) : old;
+                var fresh = ApeReach.Solve(frame, [goal], bounds, moves, ends, previous);
+                if(fresh.Found && fresh.Remaining.Length() <= .25f) {
+                    if(old.Posture != null && old.Posture != fresh.Next.Posture) before++;
+                    old = fresh.Next;
+                    oldMiss = fresh.Remaining.Length();
+                }
+            } else oldMiss = trial.Remaining.Length();
+
+            Headless.Set(hold, "SurfaceWorld", spot);
+            h.Call("stances.HandsLegs", Me.Address, body, pose, hands, Here, Quaternion.Identity, Vector3.One);
+            var stance = h.Call("scene.Stances.Of", Me.Address)!;
+            var now = (ReachState)Headless.Field(stance.GetType(), "Choice")!.GetValue(stance)!;
+            if(last.Posture is { } was && was != now.Posture) {
+                if(after == 0) firstMiss = ApeReach.SolvePosture(frame, [goal], bounds, was, moves, ends, last).Remaining.Length();
+                after++;
+            }
+            last = now;
+        });
+        Check("a hand dragged 60 cm in ten seconds", after > 0 && after <= before && firstMiss > .022f,
+            $"posture changes before {before}, after {after}, first changed at {firstMiss * 1000:F1} mm short");
+    }
+
+    private static void RecordingHeaders() {
+        var root = Directory.CreateTempSubdirectory();
+        try {
+            var bad = root.CreateSubdirectory("broken").FullName;
+            var good = root.CreateSubdirectory("next").FullName;
+            File.WriteAllText(Path.Combine(bad, "header.json"), "{}");
+            File.WriteAllText(Path.Combine(good, "header.json"), """
+                {"format":"linkik-fixture","version":1,"label":"next","writer":{"name":"test","version":"1"},
+                 "startedUtc":"2026-01-01T00:00:00Z","frames":0,"seconds":0,"stopReason":"stopped",
+                 "caps":{"seconds":1,"megabytes":1,"hit":false},"bodies":[],"files":["frames.jsonl"]}
+                """);
+            File.WriteAllText(Path.Combine(good, "frames.jsonl"), "");
+            List<string> paths = [bad, good];
+            using var log = new StringWriter();
+            var seen = LegRecordings(paths, log).Select(f => f.Folder).ToArray();
+            Check("a bad header is named and skipped for all postures", seen.SequenceEqual([good]) && paths.SequenceEqual([good]) &&
+                log.ToString().Contains("broken"), log.ToString());
+        } finally { root.Delete(true); }
+    }
+
+    // Keep the order of the reference file. A bad header need only be reported on the first posture.
+    private static IEnumerable<Fixture> LegRecordings(List<string> paths, TextWriter log) {
+        foreach(var path in paths.ToArray()) {
+            Fixture recording;
+            try { recording = Fixture.Load(path); }
+            catch(FixtureException e) when(e.Message.StartsWith("header.json:", StringComparison.Ordinal)) {
+                log.WriteLine($"Skipping {Path.GetFileName(Path.TrimEndingDirectorySeparator(path))}: {e.Message}");
+                paths.Remove(path);
+                continue;
+            }
+            using(recording) yield return recording;
+        }
+        if(paths.Count == 0) throw new InvalidDataException("no readable recordings");
+    }
+
     // legs-before <old dll> <recording or parent folder> <new file>   the old stance on every incoming pose
     // legs                 <same folder>               <same file>   the same requests through APE
     private static int RecordedLegs(string folder, string file, bool before) {
@@ -99,17 +184,15 @@ internal static unsafe partial class Program {
         h["inBoneUpdate"] = true;
         using var write = before ? new BinaryWriter(File.Open(file, FileMode.CreateNew)) : null;
         using var read = before ? null : new BinaryReader(File.OpenRead(file));
-        var recordings = File.Exists(Path.Combine(folder, "header.json")) ? new[] { folder } :
-            Directory.GetDirectories(folder).Where(d => File.Exists(Path.Combine(d, "header.json"))).Order(StringComparer.Ordinal).ToArray();
-        if(recordings.Length == 0) throw new InvalidDataException("no recordings");
+        List<string> recordings = File.Exists(Path.Combine(folder, "header.json")) ? [folder] :
+            Directory.GetDirectories(folder).Where(d => File.Exists(Path.Combine(d, "header.json"))).Order(StringComparer.Ordinal).ToList();
         foreach(var (name, posture, wheel) in new (string, ReachPosture, float)[] {
             ("tiptoe", new(Rise: .055f), 0), ("squat", new(Drop: .28f), 0), ("upright kneel", new(Sit: 0, KneeAhead: .12f), 0),
             ("full sit", new(Sit: 68 * MathF.PI / 180, KneeAhead: .12f), 0),
             ("wheel squat", default, 1f), ("wheel sit", new(Sit: 0), 1.4f)
         }) {
             var errors = new LegErrors();
-            foreach(var path in recordings) {
-                using var recording = Fixture.Load(path);
+            foreach(var recording in LegRecordings(recordings, Console.Error)) {
                 foreach(var actor in recording.Bodies) {
                     var key = $"{recording.Header.StartedUtc} {actor.Gen} {actor.Entry.RigHash} {name}";
                     write?.Write(key);
@@ -125,7 +208,8 @@ internal static unsafe partial class Program {
 
     private sealed class LegErrors {
         internal readonly List<float> Hips = [], Knees = [];
-        internal float Slip, Floor, Jump;
+        internal float Slip, Floor, Jump, OldJump;
+        internal readonly List<Vector3> NewHips = [], OldHips = [], NewKnees = [], OldKnees = [], NewSpread = [], OldSpread = [];
         internal string Where = "";
 
         private static string MiddleAndWorst(List<float> mm) {
@@ -135,6 +219,8 @@ internal static unsafe partial class Program {
 
         internal void Report(string name) {
             Console.WriteLine($"{name}, median / worst mm, hips {MiddleAndWorst(Hips)}, knees {MiddleAndWorst(Knees)}, foot {Slip:F2}, floor {Floor:F2}, step {Jump:F2} {Where}");
+            static Vector3 Mean(List<Vector3> all) => 1000 * all.Aggregate(Vector3.Zero, (a, b) => a + b) / Math.Max(1, all.Count);
+            Console.WriteLine($"    settled, from the animation (right, up, ahead): hips new {Mean(NewHips):F0} old {Mean(OldHips):F0}, knees new {Mean(NewKnees):F0} old {Mean(OldKnees):F0}; left knee from the right one new {Mean(NewSpread):F0} old {Mean(OldSpread):F0}; old's worst step of these three {OldJump:F1}");
             Check(name, Slip <= 1 && Floor <= 2 && Jump <= 40, "foot, knee or step outside tolerance");
         }
     }
@@ -158,6 +244,7 @@ internal static unsafe partial class Program {
         if(indices.Contains(-1)) throw new InvalidDataException("incomplete skeleton");
         var last = new Vector3[watch.Length];
         var idle = new Vector3[watch.Length];
+        var oldLast = new Vector3[3];
         var touched = new HashSet<int>();
         var slot = actor.SlotOf("in");
         h.Call("stances.Take", Me.Address);
@@ -169,7 +256,9 @@ internal static unsafe partial class Program {
         // A short recording goes back and forth so the knees have time to settle without a jump at the join.
         int end = actor.Loaded - 1;
         if(end < 1) throw new InvalidDataException("no movement to compare");
-        for(int tick = 0; tick < Math.Max(actor.Loaded, 60); tick++) {
+        var frames = Math.Max(actor.Loaded, posture.Sit.HasValue ? KneelFrames + 1 : 60);
+        var settledFrom = Math.Max(frames * 2 / 3, posture.Sit.HasValue ? KneelFrames : 0);
+        for(int tick = 0; tick < frames; tick++) {
             int i = end - Math.Abs(end - tick % (2 * end));
             var record = actor.Record(i);
             if(!record.Has("in") || !record.InSync("in")) throw new InvalidDataException($"unreadable pose at {i}");
@@ -189,8 +278,22 @@ internal static unsafe partial class Program {
                     if(j < 3) { write.Write(at.X); write.Write(at.Y); write.Write(at.Z); }
                     continue;
                 }
-                if(j < 3) (j == 0 ? errors.Hips : errors.Knees).Add(1000 * Vector3.Distance(at, new(read!.ReadSingle(), read.ReadSingle(), read.ReadSingle())));
                 var animated = root.Apply(record.Bone(slot, indices[j]).T);
+                if(j < 3) {
+                    var was = new Vector3(read!.ReadSingle(), read.ReadSingle(), read.ReadSingle());
+                    (j == 0 ? errors.Hips : errors.Knees).Add(1000 * Vector3.Distance(at, was));
+                    var back = Quaternion.Inverse(root.R);
+                    if(tick >= settledFrom) {
+                        (j == 0 ? errors.NewHips : errors.NewKnees).Add(Vector3.Transform(at - animated, back));
+                        (j == 0 ? errors.OldHips : errors.OldKnees).Add(Vector3.Transform(was - animated, back));
+                    }
+                    if(tick > 0) errors.OldJump = MathF.Max(errors.OldJump, 1000 * (Vector3.Distance(was, oldLast[j]) - Vector3.Distance(animated, idle[j])));
+                    oldLast[j] = was;
+                    if(j == 2 && tick >= settledFrom) {
+                        errors.NewSpread.Add(Vector3.Transform(last[1] - at, back));
+                        errors.OldSpread.Add(Vector3.Transform(oldLast[1] - was, back));
+                    }
+                }
                 if(transfer <= .5f && (j is 5 or 6 || j is 3 or 4 && posture.Rise == 0))
                     errors.Slip = MathF.Max(errors.Slip, 1000 * Vector3.Distance(at, animated));
                 if(transfer >= .5f && j is 1 or 2)

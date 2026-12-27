@@ -65,10 +65,10 @@ public sealed partial class Plugin {
         if(warmStop) return;
         // (each on its own: one that can't be read yet is read when it's asked for, as before)
         void One(Action read) { try { read(); } catch(Exception ex) { Log.Warning($"[warm] a table left for later: {ex}"); } }
-        One(() => TimelineKey(0));
+        One(() => ledAnimation.TimelineKey(0));
         One(() => sweeps.SweepTimelines());
         One(() => heldFaces.All());
-        One(() => KeyJobs());
+        One(keyConditions.Warm);
         One(LoadWearables);
         One(() => { if(mainConfig.Cages.Exists(c => c.On)) Cages.Warm(); });   // (the English names: read only for a cage)
         One(phoneCollision.Find);   // (not a table: where the phone turns the camera's collision off)

@@ -41,7 +41,7 @@ public sealed partial class Plugin {
         if(GposeSelfCopy() is not { } me) return;
         gposeSelfLast = me.Address;
         gposeSceneLast.Clear();
-        gposeSceneLast.AddRange(dpsPose);
+        gposeSceneLast.AddRange(posedDps.All);
     }
 
     /// <summary>True: done - everyone in it found there (or, the last try, whoever was).</summary>
@@ -72,11 +72,10 @@ public sealed partial class Plugin {
         }
         if(missing) return false;
         // (as it was going - every part of it, a mouth and both hands on the one shaft too: put there as it is)
-        dpsPose.Clear();
-        foreach(var one in there) if(dpsPose.Count < 16) dpsPose.Add(one);
+        posedDps.Enter(there);
         animationSync.ReleaseTimedByIpc();   // (another plugin has the timing already: these too)
         // (a mouth or a hand that was on the butthole: on it still - not round the front)
-        foreach(var one in behind) if(dpsPose.Contains(one)) dpsPoseKinds[one] = 2;
+        foreach(var one in behind) if(posedDps.Contains(one)) dpsPoseKinds[one] = 2;
         Log.Event("gpose", $"{there.Count} of {gposeSceneIn.Length} DPS going taken into GPose");
         return true;
     }
@@ -91,12 +90,11 @@ public sealed partial class Plugin {
             var on = receiver == gposeSelfLast ? real : receiver;
             // (between you and your actors only - and not what's yours with one already, started by hand: that goes on by itself)
             if(from == 0 || on == 0 || !(from == real || IsActor(from)) || !(on == real || IsActor(on)) || !ObjectAlive(from) || !ObjectAlive(on)) continue;
-            if(MyDpsOf(from, on, hole) != null || back.Contains((from, on, hole))) continue;
+            if(dps.CanSwitchDps(from, on, hole) || back.Contains((from, on, hole))) continue;
             back.Add((from, on, hole));
         }
         gposeSceneLast.Clear();
         gposeSelfLast = 0;
-        dpsPose.Clear();
-        dpsPose.AddRange(back);
+        posedDps.Leave(back);
     }
 }

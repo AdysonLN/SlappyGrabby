@@ -6,6 +6,8 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 using SlappyProps;
+using static GrabbySlappy.HeldThings;
+using static GrabbySlappy.PropDyes;
 
 namespace GrabbySlappy;
 
@@ -189,7 +191,7 @@ internal sealed partial class PropDoings {
             if(props.Find(target, out var glass)) { into.Fill = .002f; drinkColour.Look(glass); }
         }
         if(!scene.Start(new Request(me.Address, item.P.Id, use, target, Into: RpHand(side), Ml: ml, Fast: fast, Hold: hold))) { Say(scene.Reason); return; }
-        item.Said++;
+        Began(item);
         if(hold && !Drinks.RpAddingFrom(item.P.Id)) Press(item.P.Id);
     }
 
@@ -344,9 +346,9 @@ public sealed partial class Plugin {
             var width = column * 2 + ImGui.GetStyle().ScrollbarSize + gap * 2;
             var half = (width - gap) / 2;
             var lips = p.propDoings.RpInMouth(me.Address);
-            var worn = p.RpWorn(me.Address);
+            var worn = p.heldThings.RpWorn(me.Address);
             if(hand == 2 && lips == null || hand == 3 && worn == null) hand = 1;
-            RpItem? InIt() => hand == 3 ? p.RpWorn(me.Address) : hand == 2 ? p.propDoings.RpInMouth(me.Address) : p.props.Has(me.Address, hand);
+            RpItem? InIt() => hand == 3 ? p.heldThings.RpWorn(me.Address) : hand == 2 ? p.propDoings.RpInMouth(me.Address) : p.props.Has(me.Address, hand);
             var item = InIt();
             var phoneHand = p.phoneUp ? p.PhoneHandSide : -1;
             // (the phone come into the hand picked here: the other one, where what it held is)
@@ -623,7 +625,7 @@ public sealed partial class Plugin {
                     if(zone > 0) ImGui.SameLine();
                     var shown = RpDyeAt(dyes, zone);
                     ImGui.SetNextItemWidth(ImGui.GetFrameHeight());
-                    if(ImGui.ColorEdit3("##rpdye" + zone, ref shown, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoLabel)) p.RpDye(held, RpDyeWith(dyes, zone, shown));
+                    if(ImGui.ColorEdit3("##rpdye" + zone, ref shown, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoLabel)) RpDye(p.config, held, RpDyeWith(dyes, zone, shown));
                     if(ImGui.IsItemDeactivatedAfterEdit()) p.Save();
                     if(ImGui.IsItemHovered()) PluginTip.Text(names[zone]);
                 }
@@ -641,8 +643,8 @@ public sealed partial class Plugin {
                     ImGui.PopID();
                     return picked;
                 }
-                if(Set("As it comes", string.Concat(prop.Rig.Zones))) { p.RpDye(held, string.Concat(prop.Rig.Zones)); p.Save(); }
-                foreach(var (name, of) in sets) if(Set(name, of)) { p.RpDye(held, of); p.Save(); }
+                if(Set("As it comes", string.Concat(prop.Rig.Zones))) { RpDye(p.config, held, string.Concat(prop.Rig.Zones)); p.Save(); }
+                foreach(var (name, of) in sets) if(Set(name, of)) { RpDye(p.config, held, of); p.Save(); }
                 PluginTip.EndPopup();
             }
 
@@ -707,7 +709,7 @@ public sealed partial class Plugin {
                 save |= UiToggle("Pairs can light and pour for me", ref p.mainConfig.RpLetIn);
                 if(ImGui.IsItemHovered()) PluginTip.Text("A light for what you smoke, more in the glass you hold. They can also take what's in your hand without you holding it out.");
                 save |= UiToggle("Catch balls thrown to me", ref p.mainConfig.RpCatch);
-                save |= p.RpFedChoice();
+                save |= p.propOffers.RpFedChoice();
                 if(save) p.Save();
                 PluginTip.EndPopup();
             }
@@ -811,7 +813,7 @@ public sealed partial class Plugin {
                         if(ImGui.IsItemHovered()) PluginTip.Text("On a table, a counter or the ground near you.");
                     }
                     // (somebody near: for them)
-                    foreach(var (forThem, says, sign, tap, held_) in p.RpForThem(held)) {
+                    foreach(var (forThem, says, sign, tap, held_) in p.propOffers.RpForThem(held)) {
                         Next();
                         var pressed = Look.PanelChoice(forThem, third, false, sign);
                         if(held_ != null ? ImGui.IsItemActivated() : pressed) (held_ ?? tap)!();
@@ -943,8 +945,8 @@ public sealed partial class Plugin {
 
     private void DrawRpHandles() {
         RpShoutsDrawn();
-        RpCountDrawn();
-        if(RpTossAims() || RpThrowAims() || RpTheirsHover()) RpPlacedNone(); else RpPlacedHover();
+        propBench.RpCountDrawn();
+        if(RpTossAims() || RpThrowAims() || propOffers.RpTheirsHover(RpPlacing || rpSliding != 0, press != null, rpWindow is { IsOpen: true })) RpPlacedNone(); else RpPlacedHover();
         if(rpEditDirty && rpDrag < 0 && elbowDrag == null) { rpEditDirty = false; Save(); }
         // (being put down: from the bubble too, the window shut)
         if(rpPlacing != 0 && !GameGui.GameUiHidden && SelfActor() is { } placer) { rpDrag = -1; RpPlaceClick(placer.Address); return; }

@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using Ape.Posing;
 using Dalamud.Game.ClientState.Objects.SubKinds;
+using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy.Tests;
 
@@ -55,8 +56,18 @@ internal static partial class Program {
         var file = Path.Combine(Headless.Meta("Here"), "leaning.txt");
         if(args is ["write"]) { File.WriteAllLines(file, said); return 0; }
         TrialLegs();
+        RecordingHeaders();
         KeepKneeling();
+        RunFromKneel();
+        KissWhileHolding();
+        HandDrag();
+        LickSway();
         Wheel();
+        SquatWidth();
+        KissHeight();
+        WheelHeight();
+        WheelFromReach();
+        PausedLegs();
         var was = File.ReadAllLines(file);
         for(var i = 0; i < Math.Min(was.Length, said.Count); i++)
             Check(said[i].Split(" | ")[0], Near(Compare(i, was[i]), Compare(i, said[i])), $"{said[i]}, and was {was[i]}");
@@ -136,6 +147,7 @@ internal static partial class Program {
     // ---------------------------------------------------------------- the leans
 
     private const float Dt = 1 / 60f;
+    private const int KneelFrames = 81;   // 1.35 s at 60 fps
 
     /// <summary>What's asked of a lean in a frame.</summary>
     private sealed record Ask(Vector3 At, Vector3 Facing, float W = 1, Vector2 Tilt = default, float Amount = 1, bool Legs = true, bool Lick = false, Vector3? LegsAt = null, bool Paced = false,
@@ -223,8 +235,185 @@ internal static partial class Program {
         var risen = Height(2.26f);
         Check("the wheel takes the knees at the squat height", MathF.Abs(squat - .4f) < .001f && MathF.Abs(down - squat) < .002f, $"{squat} to {down}");
         Check("sat back, folded and risen on the knees", MathF.Abs(sit - .279f) < .002f && bow < -.95f && risen > .53f, $"{sit}, {folded} at {bow}, {risen}");
-        var up = Height(0, 60);
+        var up = Height(0, KneelFrames + 1);
         Check("letting go leaves the legs standing", MathF.Abs(up - .95f) < .001f && h.Call("scene.Stances.Of", Me.Address) == null, N(up));
+
+        // With the animation still, the whole step is the stance's, including the roll over the toes.
+        string[] watch = ["n_hara", "j_asi_b_l", "j_asi_b_r", "j_asi_d_l", "j_asi_d_r", "j_asi_e_l", "j_asi_e_r"];
+        var was = watch.Select(two.Mine.At).ToArray();
+        h.Put("stances.legStandDrop", Me.Address, 0f);
+        foreach(var level in new[] { 1.4f, 0f }) {
+            var jump = 0f;
+            var where = "";
+            for(var frame = 1; frame <= KneelFrames + 1; frame++) {
+                var height = Height(level, 1);
+                if(level > 0 && frame == 30) {
+                    var ontoKnees = StanceValue(Me.Address, "Transfer");
+                    Check("the wheel finishes squatting at half a second", MathF.Abs(height - .4f) < .001f && ontoKnees < .001f,
+                        $"hips at {height}, transfer {ontoKnees}");
+                }
+                for(var j = 0; j < watch.Length; j++) {
+                    var now = two.Mine.At(watch[j]);
+                    var step = Vector3.Distance(was[j], now);
+                    if(step > jump || !float.IsFinite(step)) { jump = step; where = $"{watch[j]} frame {frame}"; }
+                    was[j] = now;
+                }
+            }
+            var there = level > 0 ? StanceValue(Me.Address, "Transfer") == 1f : h.Call("scene.Stances.Of", Me.Address) == null;
+            Check($"wheel to {level} at 60 fps", there && jump <= .04f, $"worst step {jump * 1000:F1} mm at {where}");
+        }
+
+        Height(2.26f);
+        h.Call("crouching.Turn", 1f);
+        var notch = (float)h.Call("crouching.Level", Me.Address)!;
+        var last = Height(notch, 1);
+        var transfer = StanceValue(Me.Address, "Transfer");
+        var worst = 0f;
+        for(var i = 0; i < KneelFrames + 1; i++) {
+            var now = Height(0, 1);
+            worst = MathF.Max(worst, MathF.Abs(now - last));
+            last = now;
+        }
+        Check("letting go one notch off the knees keeps the hips rising smoothly",
+            notch is > 0 and < 1 && transfer is > 0 and < 1 && worst <= .04f && MathF.Abs(last - .95f) < .001f,
+            $"level {notch}, transfer {transfer}, worst rise {worst * 1000:F1} mm, ended at {last}");
+    }
+
+    private static unsafe void SquatWidth() {
+        var two = new Two();
+        var pose = two.Mine.Pose;
+        int Bone(string name) => Enumerable.Range(0, pose->ModelPose.Length).First(i => pose->Skeleton->Bones[i].Name.String == name);
+        var left = Bone("j_asi_e_l");
+        var right = Bone("j_asi_e_r");
+        var slip = 0f;
+        Crouch(1f);
+        two.Go(160, t => {
+            // Both toes point in, as in the standing idle.
+            pose->ModelPose.Data[left].Translation.X = .07f;
+            pose->ModelPose.Data[right].Translation.X = -.07f;
+            var l = t.Mine.At("j_asi_e_l");
+            var r = t.Mine.At("j_asi_e_r");
+            h.Call("stances.LegsByHand", t.Mine.Address, 1f, false);
+            slip = MathF.Max(slip, Vector3.Distance(l, t.Mine.At("j_asi_e_l")));
+            slip = MathF.Max(slip, Vector3.Distance(r, t.Mine.At("j_asi_e_r")));
+        });
+        var width = two.Mine.At("j_asi_b_l").X - two.Mine.At("j_asi_b_r").X;
+        var height = two.Mine.At("n_hara").Y - Here.Y;
+        Check("squatting with toes turned in keeps the knees hip width apart",
+            MathF.Abs(height - .4f) < .001f && MathF.Abs(width - .17f) < .01f && slip < .001f,
+            $"hips at {height}, knees {width * 1000:F1} mm apart, toes moved {slip * 1000:F1} mm");
+    }
+
+    private static void KissHeight() {
+        var two = new Two(1.12f, .88f);
+        two.Mine.Lower = .04f;
+        two.Go(150, t => {
+            // Lower moves the body. The face has its own skeleton.
+            t.Mine.Mouth(-Vector3.UnitY * t.Mine.Lower);
+            h.Call("kissing.KissPose|KissPose", t.Mine.Address, t.Theirs.Address, -2, MathF.Min(1, t.Time * 3), Vector2.Zero, true);
+        });
+        var gap = Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip());
+        Check("two mouths meet with the taller one idling low", gap < .03f, $"{gap * 1000:F1} mm apart");
+    }
+
+    private static void WheelHeight() {
+        // A kneel left by a kiss, above and below the last squat notch.
+        foreach(var sit in new[] { .65f, 1.05f }) {
+            var two = new Two();
+            two.Mine.Lower = .04f;
+            object choice = default(ReachState);
+            Headless.Set(choice, "Posture", new ReachPosture(Sit: sit, KneeAhead: .12f));
+            h.Put("stances.kissStances", Me.Address, Headless.New("KissStance", ("Choice", choice), ("Held", true), ("At", Here)));
+            two.Go(KneelFrames + 10, _ => h.Call("stances.KissStancesHold"));
+            var held = two.Mine.At("n_hara").Y;
+            var level = (float)h.Get("crouching.legsLevel")!;
+            Crouch(level);
+            two.Go(150, t => h.Call("stances.LegsByHand", t.Mine.Address, level, false));
+            var wheel = two.Mine.At("n_hara").Y;
+            Check($"the wheel takes over a kneel at the same height on a low idle, sit {sit}",
+                (sit < 1 ? level > 2f : level is > 1f and < 1.4f) && MathF.Abs(wheel - held) < .001f,
+                $"level {level}, hips moved {(wheel - held) * 1000:F1} mm");
+        }
+    }
+
+    private static unsafe void WheelFromReach() {
+        string[] watch = ["n_hara", "j_kosi", "j_asi_a_l", "j_asi_a_r", "j_asi_b_l", "j_asi_b_r",
+            "j_asi_d_l", "j_asi_d_r", "j_asi_e_l", "j_asi_e_r"];
+        foreach(var (what, lick, progress) in new[] { ("kiss", false, 1f), ("lick", true, 1f),
+            ("before the knees land", false, .35f), ("after the knees land", true, .65f), ("tiptoe", true, 1f) }) {
+            var two = new Two();
+            var ask = new Ask(lick ? At(0, .8f, .5f) : At(0, .55f, .45f), -Vector3.UnitZ, Lick: lick, Paced: lick);
+            while(two.Frame < 120 && GlideOf(two.Mine).Progress < progress) two.Go(1, t => t.Lean(ask));
+            var down = GlideOf(two.Mine);
+            var last = watch.Select(two.Mine.At).ToArray();
+            Action<Two> next = t => t.Lean(ask);
+            if(what == "tiptoe") {
+                var body = h.Call("HandBody", Me.Address);
+                var pose = Pointer.Box(two.Mine.Pose, typeof(hkaPose*));
+                var hands = (Array)h.Get(Headless.OwnHands)!;
+                h["GrabCrouchOn"] = true;
+                hands.SetValue(Headless.New("HandHold", ("Actor", Pal.Address), ("Zone", -1), ("SurfaceWorld", At(0, 2f, .15f))), 0);
+                next = _ => h.Call("stances.HandsLegs", Me.Address, body, pose, hands, Here, Quaternion.Identity, Vector3.One);
+            } else h.Call("crouching.Turn", -1f);
+            var level = (float)h.Call("crouching.Level", Me.Address)!;
+            var worst = 0f;
+            var where = "";
+            two.Go(160, t => {
+                next(t);
+                for(var i = 0; i < watch.Length; i++) {
+                    var now = t.Mine.At(watch[i]);
+                    var step = Vector3.Distance(last[i], now);
+                    if(step > worst || !float.IsFinite(step)) { worst = step; where = $"{watch[i]} frame {t.Frame}"; }
+                    last[i] = now;
+                }
+            });
+            var height = two.Mine.At("n_hara").Y - Here.Y;
+            var there = what == "tiptoe" ? height > .99f : level > 1f ? StanceValue(Me.Address, "Transfer") == 1f :
+                level > 0f && MathF.Abs(height - (.95f - level * .55f)) < .002f;
+            Check($"taking over a reach, {what}", down.Posture.Sit.HasValue && down.Progress >= progress &&
+                worst <= .04f && GlideOf(two.Mine).Progress == 0 && there,
+                $"{down.Posture} to {level}, hips at {height}, {worst * 1000:F1} mm at {where}");
+        }
+    }
+
+    private static unsafe void PausedLegs() {
+        static void Steady(string what, Two two, Action<Two> apply, bool toes = false) {
+            two.Go(200, apply);
+            string[] watch = ["n_hara", "j_asi_b_l", "j_asi_b_r", "j_asi_d_l", "j_asi_d_r", "j_asi_e_l", "j_asi_e_r"];
+            var start = watch.Select(two.Mine.At).ToArray();
+            var height = start[0].Y - Here.Y;
+            var drift = 0f;
+            two.Go(30, t => {
+                apply(t);
+                for(var i = 0; i < watch.Length; i++)
+                    drift = MathF.Max(drift, Vector3.Distance(t.Mine.At(watch[i]), start[i]));
+            }, posed: false);
+            var there = toes ? height is > .96f and < 1f : MathF.Abs(height - .62f) < .001f;
+            Check($"{what} stays put on a paused pose", there && drift < .0001f, $"hips at {height}, drift {drift * 1000:F3} mm");
+        }
+
+        var wheel = new Two();
+        Crouch(.6f);
+        Steady("a squat", wheel, t => h.Call("stances.LegsByHand", t.Mine.Address, .6f, false));
+        var lean = new Two();
+        Crouch(.6f);
+        var kiss = new Ask(At(0, 1f, .35f), -Vector3.UnitZ);
+        Steady("a squat under a kiss", lean, t => t.Lean(kiss));
+        lean.Go(1, t => {
+            h.Call("stances.LegsByHand", t.Mine.Address, .6f, false);
+            var hips = t.Mine.At("n_hara");
+            t.Lean(kiss);
+            Check("a kiss keeps this frame's squat", t.Leant && t.Mine.At("n_hara") == hips, $"{hips} to {t.Mine.At("n_hara")}");
+        }, posed: false);
+
+        var high = new Two();
+        h["GrabCrouchOn"] = true;
+        var body = h.Call("HandBody", Me.Address);
+        var pose = Pointer.Box(high.Mine.Pose, typeof(hkaPose*));
+        var hands = (Array)h.Get(Headless.OwnHands)!;
+        // Just beyond reach. Measuring from the raised shoulder would lose the lift.
+        hands.SetValue(Headless.New("HandHold", ("Actor", Pal.Address), ("Zone", -1), ("SurfaceWorld", At(.14f, 1.86f, -.03f))), 0);
+        Steady("tiptoe", high, _ => h.Call("stances.HandsLegs", Me.Address, body, pose, hands, Here, Quaternion.Identity, Vector3.One), true);
     }
 
     private static void KeepKneeling() {
@@ -239,7 +428,7 @@ internal static partial class Program {
             Check("asking twice advances the legs once", one.Progress is > 0 and < 1 && twice.Progress == one.Progress,
                 $"{one.Progress} then {twice.Progress}");
         });
-        two.Go(60, t => t.Lean(ask));
+        two.Go(KneelFrames, t => t.Lean(ask));
         var held = GlideOf(two.Mine);
         var stays = held.Progress == 1 && held.Posture.Sit.HasValue;
         var start = two.Frame;
@@ -253,9 +442,107 @@ internal static partial class Program {
         h.Call("stances.KissStancesLetGo", Enum.Parse(Headless.Kind("LeftWhy")!, "TurnedOff"));
         two.Go(12, _ => h.Call("stances.KissStancesHold"));
         var up = GlideOf(two.Mine);
-        Check("the knees come up at their own pace", up.Releasing && MathF.Abs(up.Progress - (1 - 12 * Dt / .9f)) < .001f, N(up.Progress));
-        two.Go(48, _ => h.Call("stances.KissStancesHold"));
+        Check("the knees come up at their own pace", up.Releasing && MathF.Abs(up.Progress - (1 - 12f / KneelFrames)) < .001f, N(up.Progress));
+        two.Go(KneelFrames - 12, _ => h.Call("stances.KissStancesHold"));
         Check("the glide leaves with the stance", h.Call("scene.Stances.Of", Me.Address) == null, N(GlideOf(two.Mine).Progress));
+    }
+
+    private static unsafe void RunFromKneel() {
+        foreach(var wheel in new[] { false, true }) {
+            var two = new Two();
+            if(wheel) {
+                Crouch(1.4f);
+                two.Go(100, t => h.Call("stances.LegsByHand", t.Mine.Address, 1.4f, false));
+                Crouch(0f);
+            } else {
+                var kiss = new Ask(At(0, .55f, .45f), -Vector3.UnitZ);
+                two.Go(100, t => t.Lean(kiss));
+            }
+
+            var actor = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)Me.Address;
+            Vector3 start = actor->Position;
+            var pose = two.Mine.Pose;
+            int Bone(string name) => Enumerable.Range(0, pose->ModelPose.Length).First(i => pose->Skeleton->Bones[i].Name.String == name);
+            int[] leg = [Bone("j_asi_b_l"), Bone("j_asi_d_l"), Bone("j_asi_e_l")];
+            var lift = Quaternion.CreateFromAxisAngle(Vector3.UnitX, 2f);
+            var last = two.Mine.At("n_hara");
+            var foot = two.Mine.At("j_asi_d_l");
+            float worst = 0f, lowest = 0f, left = 0f;
+            var first = two.Frame;
+            actor->Position = start + .05f * Vector3.UnitZ;
+            two.Go(KneelFrames + 1, t => {
+                // Lift the heel too far for this shin to reach the floor, then put it down again.
+                if(t.Frame - first < 10) {
+                    var pivot = Position(pose->ModelPose.Data[leg[0]]);
+                    foreach(var i in leg) {
+                        ref var bone = ref pose->ModelPose.Data[i];
+                        bone = Figure.Bone(pivot + Vector3.Transform(Position(bone) - pivot, lift), lift * Turn(bone));
+                    }
+                }
+                h.Call("stances.KissStancesHold");
+                var now = t.Mine.At("n_hara");
+                if(t.Frame == first) worst = Vector3.Distance(foot, t.Mine.At("j_asi_d_l"));
+                if(t.Frame == first + 9 && h.Call("scene.Stances.Of", Me.Address) != null) left = StanceValue(Me.Address, "W");
+                lowest = MathF.Min(lowest, t.Mine.At("j_asi_e_r").Y - Here.Y);
+                worst = MathF.Max(worst, Vector3.Distance(last, now));
+                last = now;
+            });
+            actor->Position = start;
+            Check($"running out of a {(wheel ? "wheel" : "kiss")} kneel", worst <= .04f && lowest >= -.001f && MathF.Abs(left - (1 - 10f / KneelFrames)) < .001f &&
+                Vector3.Distance(last, two.Standing[(two.Mine, "n_hara")]) < .001f && h.Call("scene.Stances.Of", Me.Address) == null,
+                $"worst step {worst * 1000:F1} mm, toe {N(lowest)}, left {N(left)}, ended at {N(last)}");
+        }
+    }
+
+    private static unsafe void KissWhileHolding() {
+        var two = new Two();
+        h["GrabCrouchOn"] = true;
+        var kiss = new Ask(At(0, .55f, .45f), -Vector3.UnitZ);
+        two.Go(KneelFrames + 8, t => t.Lean(kiss));
+        var down = GlideOf(two.Mine);
+        var body = h.Call("HandBody", Me.Address);
+        var pose = Pointer.Box(two.Mine.Pose, typeof(hkaPose*));
+        var hands = (Array)h.Get(Headless.OwnHands)!;
+        void Hold(int side) {
+            hands.SetValue(null, 1 - side);
+            hands.SetValue(Headless.New("HandHold", ("Side", side), ("Actor", Pal.Address), ("Zone", -1), ("SurfaceWorld", At(0, .75f, .15f))), side);
+        }
+        var stays = down.Progress == 1 && down.Posture.Sit.HasValue;
+        void Reach(Two t) {
+            h.Call("stances.HandsLegs", Me.Address, body, pose, hands, Here, Quaternion.Identity, Vector3.One);
+            stays &= Supports($"holding, frame {t.Frame}", t, t.Mine) && GlideOf(t.Mine).Posture == down.Posture;
+        }
+        Hold(0);
+        two.Go(1, Reach);
+        h.Put("kissing.kissWeight|kissWeight", Me.Address, 1f);
+        // The hands use the mouth's spot from the frame before.
+        two.Go(3, t => { Reach(t); t.Lean(kiss); });
+        h.Put("kissing.kissWeight|kissWeight");
+        two.Go(1, Reach);
+        Hold(1);
+        two.Go(1, Reach);
+        Check("the knees stay down through a kiss and a change of hands", stays && two.Leant && (bool)h.Call("stances.BowingToHands", Me.Address)!,
+            $"{down.Posture} to {GlideOf(two.Mine).Posture}");
+    }
+
+    private static void LickSway() {
+        var two = new Two(apart: .6f);
+        var ask = new Ask(At(0, .8f, .5f), -Vector3.UnitZ, Lick: true, Paced: true);
+        two.Go(120, t => t.Lean(ask));
+        var held = GlideOf(two.Mine);
+        var start = two.Frame;
+        var changed = -1;
+        two.Go(20 * 60, t => {
+            var sway = .02f * MathF.Sin((t.Frame - start) * Dt * MathF.Tau / 4);
+            var spot = ask.At - Vector3.UnitZ * sway;
+            t.Lean(ask with { At = spot, LegsAt = spot });
+            var now = GlideOf(t.Mine);
+            if(changed < 0 && (!t.Leant || now.Releasing || now.Progress != 1 || now.Posture != held.Posture))
+                changed = t.Frame - start;
+        });
+        // At the nearest point a fresh kneel could put the knees only .48 + .11 ahead.
+        Check("a lick keeps the same kneel through twenty seconds of sway",
+            held.Progress == 1 && held.Posture.KneeAhead > .59f && changed < 0, $"{held.Posture}, first change at frame {changed}");
     }
 
     private static bool Supports(string what, Two two, Figure f) {
@@ -407,12 +694,66 @@ internal static partial class Program {
         // ---- mouth to mouth
         foreach(var (what, mine, theirs, legs) in new[] { ("two as tall as each other kiss", 1f, 1f, true), ("a tall one kisses a small one", 1.12f, .88f, true), ("a small one kisses a tall one", .88f, 1.12f, true), ("two kiss, no legs", 1f, .9f, false) }) {
             var two = new Two(mine, theirs);
+            // Only the one starting the kiss has turned off crouching. The other can still rise.
+            float ToeSlip(string toe) => Vector3.Distance(two.Theirs.At(toe), two.Standing[(two.Theirs, toe)]);
+            var slip = 0f;
             Through(what, two, t => {
-                h["kissPosed"] = false;
+                h["kissing.kissPosed|kissPosed"] = false;
                 t.LegsAsked = legs;
-                h.Call("KissPose", t.Mine.Address, t.Theirs.Address, -2, MathF.Min(1, t.Time * 3), new Vector2(4 * MathF.Sin(t.Frame * .1f), 0), legs);
-                t.Leant = (bool)h.Get("kissPosed")!;
+                h.Call("kissing.KissPose|KissPose", t.Mine.Address, t.Theirs.Address, -2, MathF.Min(1, t.Time * 3), new Vector2(4 * MathF.Sin(t.Frame * .1f), 0), legs);
+                t.Leant = (bool)h.Get("kissing.kissPosed|kissPosed")!;
+                if(!legs) slip = MathF.Max(slip, MathF.Max(ToeSlip("j_asi_e_l"), ToeSlip("j_asi_e_r")));
             }, then: w => Held($"{w}: their mouths meet", Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) < .03f, $"{Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) * 1000:0} mm apart"));
+            if(!legs) {
+                var heel = two.Theirs.At("j_asi_d_l").Y - two.Standing[(two.Theirs, "j_asi_d_l")].Y;
+                Held($"{what}: the other rises over planted toes", heel > .02f && slip < .001f,
+                    $"heel up {heel * 1000:F1} mm, toes moved {slip * 1000:F2} mm");
+            }
+        }
+
+        // (down only when the kiss starts, standing again in the very same place)
+        var rise = new Two();
+        rise.Theirs.Lower = .2f;
+        void Kiss(Two t) => h.Call("kissing.KissPose|KissPose", t.Mine.Address, t.Theirs.Address, -2, 1f, Vector2.Zero, true);
+        float Across() => ((Vector3)h.Get("kissing.kissSpotWorld|kissSpotWorld")!).Z - Here.Z;
+        rise.Go(1, Kiss);
+        rise.Theirs.Lower = 0;
+        rise.Go(19, Kiss);
+        var before = Across();
+        rise.Go(1, Kiss);
+        var first = Across();
+        rise.Go(20, Kiss);
+        var after = Across();
+        Held("stood up without moving: after 20 frames the kiss glides back to halfway",
+            before > .30f && first < before && first > .30f && MathF.Abs(after - .25f) < .001f, $"{before}, {first}, {after}");
+
+        if(!show) {
+            var pair = new Two();
+            var lines = new List<string>();
+            Headless.Answer("IPluginLog.Information", args => {
+                if(args.OfType<string>().FirstOrDefault() is { } line && line.StartsWith("[kiss] lips ")) lines.Add(line);
+                return null;
+            });
+            void Hold(int frames) {
+                h.Going("Kisses", "", [new object?[] { Me.Address, Pal.Address, -2, Vector2.Zero, 0 }]);
+                pair.Go(frames, _ => h.Call("ApplyKiss"));
+            }
+            h["LoggingOn|loggingOn"] = true;
+            try {
+                pair.Theirs.Lower = .2f;
+                Hold(25);
+                pair.Theirs.Lower = 0;
+                Hold(35);   // (shared now, still the same kiss)
+                h.Going("Kisses", "");
+                pair.Go(1, _ => h.Call("ApplyKiss"));
+                (h["LipsOffset"], h["LipsOffsetSet"]) = (new Vector3(.01f, 0, 0), true);
+                Hold(20);
+            } finally {
+                h["LoggingOn|loggingOn"] = false;
+                StandIn.Answers.TryRemove("IPluginLog.Information", out _);
+            }
+            Held("one gap per kiss, even when the height is tried again", lines.Count == 2 && lines.All(l => l.Contains("mm apart")) &&
+                lines[0].Contains("lips not shared (lip bones, lip bones)") && lines[1].Contains("lips shared (clicked, lip bones)"), string.Join(" / ", lines));
         }
 
         // ---- where a mouth is

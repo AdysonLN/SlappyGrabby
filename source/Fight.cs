@@ -18,9 +18,9 @@ namespace GrabbySlappy;
 //   which also ends the fight for you.
 //   An actor of yours targeted: a fight with it at once, nobody to ask (FightSparring.cs) - on your screen only.
 // Never in a duty, PvP or real combat.
-public sealed partial class Plugin {
+internal static class FightRules {
     internal const int FightMaxHp = 100;
-    private const int FightHeal = 4, FightBlock = 5;
+    internal const int FightHeal = 4, FightBlock = 5;
 
     /// <summary>The moves: how often, how hard, how far, the chance to stagger - and how long each part of the swing takes.</summary>
     internal static readonly (string Name, float Cooldown, int Damage, float Reach, float Stagger, float Wind, float Out, float Hold, float Back)[] FightMoves = {
@@ -29,9 +29,9 @@ public sealed partial class Plugin {
         ("Heavy Punch", 6f, 18, 2.4f, 0.20f, 0.24f, 0.08f, 0.12f, 0.30f),
         ("Heavy Kick", 10f, 26, 3.0f, 0.25f, 0.30f, 0.10f, 0.14f, 0.35f),
     };
-    private const float FightHealCooldown = 30f;
+    internal const float FightHealCooldown = 30f;
     internal const float FightCritChance = 0.15f, FightCritTimes = 1.5f, FightBlockTimes = 0.4f, FightStaggerTime = 2f;
-    private const int FightHealBy = 20;
+    internal const int FightHealBy = 20;
     internal const double FightReviveWait = 5, FightUpTime = 0.9;
 
     /// <summary>A fighter as drawn here - you, or a pair as they tell it.</summary>
@@ -59,15 +59,25 @@ public sealed partial class Plugin {
         public Vector3 Head;        // (their head, world - for the bar over it)
         public double HeadAt = -100;
     }
+}
 
-    internal sealed class FightMember {
+internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyForTests, Companions companions, Carrying carrying,
+    DpsSession dps, LineUps lineUps, HandPoser handPoser, SoundEngine sounds, Sounds soundPlayer,
+    Dictionary<string, RemotePlayer> remotes, Fight.FightPeople people, Fight.FightActions actions) {
+    internal sealed record FightPeople(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, string> NameOf,
+        CarryPairUid PairUidHere, Func<nint, string?> ActorLabelOf, Func<nint, bool> LocalOne);
+    internal delegate void CountStat(ref int stat);
+    internal sealed record FightActions(Func<bool> Typing, Func<bool> NoFollowHere, Func<bool> IsDev, Action EndGrab, CountStat Count,
+        Func<string, bool> FightToldNo, Action<RemotePlayer, double> AskFight, Func<JsonElement, string, int, int> Int);
+
+    private sealed class FightMember {
         public double AddedAt, SeenAt;
         public bool Confirmed;      // (they've said they fight you too)
     }
 
+    private const double FightKillWindow = 4, FightRejoinWait = 30;
     private readonly FightSide fightMe = new();
-    internal readonly FightSparring fightSparring = new();   // (an actor of yours in it with you, or your test copy)
-    private const string FightCopyUid = "\u0001copy";
+    private readonly FightSparring fightSparring = new();   // (an actor of yours in it with you, or your test copy)
     private bool fightOn;
     private readonly Dictionary<string, FightMember> fightGroup = new();   // by their character's hash
     private readonly Dictionary<string, double> fightInvited = new();      // whom you asked, when
@@ -78,7 +88,7 @@ public sealed partial class Plugin {
     private int fightAttackCount, fightHitCount, fightLastHit, fightLastHitFlags;
     private double fightStaggerUntil, fightBusyUntil, fightReviveAt, fightLeaveAt = -1;
     private readonly double[] fightReadyAt = new double[5];
-    private readonly List<(string Uid, int Kind, double At, bool Reached)> fightComing = new();
+    private readonly List<(int Kind, double At)> copySwings = new();
     // your own swing on its way (lands when it's thrown), and what it hit: sent, so whoever was hit takes it
     private int fightSwingKind = -1;
     private double fightSwingLandsAt;
@@ -92,7 +102,6 @@ public sealed partial class Plugin {
 
     // (the keys: 1-5 and F - read by the window's own state, so one kept from the game still reads as held)
     private static readonly VirtualKey[] FightKeys = { VirtualKey.KEY_1, VirtualKey.KEY_2, VirtualKey.KEY_3, VirtualKey.KEY_4, VirtualKey.KEY_5, VirtualKey.F };
-    private static readonly string[] FightKeyNames = { "1", "2", "3", "4", "5", "F" };
     internal static readonly VirtualKey[] FightMoveKeys = {
         VirtualKey.W, VirtualKey.A, VirtualKey.S, VirtualKey.D, VirtualKey.Q, VirtualKey.E, VirtualKey.SPACE,
         VirtualKey.UP, VirtualKey.DOWN, VirtualKey.LEFT, VirtualKey.RIGHT,
@@ -100,27 +109,37 @@ public sealed partial class Plugin {
     private readonly bool[] fightKeyWas = new bool[6], fightKeyPressed = new bool[6];
     private bool fightBlockKey, fightBlockButton;
 
-    internal bool FightActive => fightOn || fightMe.Down || fightLeaveAt >= 0;
+    internal bool On => fightOn;
+    internal bool Down => fightMe.Down;
+    internal bool ShowBar => fightOn && !fightMe.Down && fightLeaveAt < 0;
+    internal bool Blocking => fightMe.Block;
+    internal double ReviveAt => fightReviveAt;
+    internal double ReadyAt(int which) => fightReadyAt[which];
+    internal void BlockButton(bool held) => fightBlockButton = held;
+    internal bool FightingCopy => fightSparring is { Fighting: true, IsCopy: true };
+    internal bool HitsBack => fightSparring.HitsBack;
+    internal void SetHitsBack(bool on) => fightSparring.HitsBack = on;
+    internal bool Active => fightOn || fightMe.Down || fightLeaveAt >= 0;
     /// <summary>The keys are the fight's: somebody's in it with you, or you're down. (Asked, and nobody's said yes yet: still your hotbars'.)</summary>
     private bool FightTakesKeys => fightMe.Down || fightLeaveAt >= 0 || (fightOn && (fightGroup.Count > 0 || fightSparring.Fighting));
-    private bool FightCantAct => fightMe.Down || fightLeaveAt >= 0 || clock.Elapsed.TotalSeconds < fightStaggerUntil;
+    internal bool FightCantAct => fightMe.Down || fightLeaveAt >= 0 || clock.Elapsed.TotalSeconds < fightStaggerUntil;
 
     /// <summary>Every game tick, before the game reads its keys: the fight's keys read - and kept from the game (your
     /// hotbars don't fire); knocked down or staggered, the movement keys too.</summary>
-    private void FightKeysTick() {
+    internal void FightKeysTick() {
         if(!FightTakesKeys || !config.Enabled) { fightBlockKey = false; Array.Clear(fightKeyWas); return; }
-        if(typingNow || !GameInFront()) { fightBlockKey = false; return; }
+        if(actions.Typing() || !GameInFront()) { fightBlockKey = false; return; }
         try {
             for(var i = 0; i < FightKeys.Length; i++) {
                 var down = (GetAsyncKeyState((int)FightKeys[i]) & 0x8000) != 0;
                 if(down && !fightKeyWas[i]) fightKeyPressed[i] = true;
                 fightKeyWas[i] = down;
                 if(i == FightBlock) fightBlockKey = down;
-                if(Keys.IsVirtualKeyValid(FightKeys[i]) && Keys[FightKeys[i]]) Keys[FightKeys[i]] = false;
+                if(Services.Keys.IsVirtualKeyValid(FightKeys[i]) && Services.Keys[FightKeys[i]]) Services.Keys[FightKeys[i]] = false;
             }
             if(FightCantAct)
                 foreach(var key in FightMoveKeys)
-                    if(Keys.IsVirtualKeyValid(key) && Keys[key]) Keys[key] = false;
+                    if(Services.Keys.IsVirtualKeyValid(key) && Services.Keys[key]) Services.Keys[key] = false;
         } catch(Exception ex) {
             Log.Warning($"[fight] keys: {ex}");
         }
@@ -137,23 +156,23 @@ public sealed partial class Plugin {
             return;
         }
         if(Objects.LocalPlayer is not { } self) return;
-        if(NoFollowHere || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] || Client.IsGPosing) {
+        if(actions.NoFollowHere() || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] || Client.IsGPosing) {
             Say("[Slappy & Grabby] no fights in a duty, PvP, combat or GPose.");
             return;
         }
         if(fightMe.Down || fightLeaveAt >= 0) { Say("[Slappy & Grabby] you're knocked out - get up first."); return; }
-        if(Targets.Target is { } own && IsActor(own.Address)) { FightSpar(own.Address); return; }
+        if(Targets.Target is { } own && scene.IsActor(own.Address)) { FightSpar(own.Address); return; }
         // (dev: your test copy - targeted, or there with nobody else targeted)
-        if(copyForTests.Address != 0 && IsDev() && (Targets.Target is not { } aimed || copyForTests.Is(aimed.Address) || aimed.Address == self.Address)) { FightSpar(copyForTests.Address); return; }
+        if(copyForTests.Address != 0 && actions.IsDev() && (Targets.Target is not { } aimed || copyForTests.Is(aimed.Address) || aimed.Address == self.Address)) { FightSpar(copyForTests.Address); return; }
         if(Targets.Target is not { } target || target.Address == self.Address) { Say("[Slappy & Grabby] target the pair to fight first."); return; }
         var who = companions.PairOfCopy(target.Address) is var real and not 0 ? real : target.Address;
-        if(IdentOf(who) is not { Length: > 0 } ident) { Say("[Slappy & Grabby] that isn't a player - only your pairs can be invited to a fight."); return; }
-        if(RemoteFor(who) is null) {
+        if(people.IdentOf(who) is not { Length: > 0 } ident) { Say("[Slappy & Grabby] that isn't a player - only your pairs can be invited to a fight."); return; }
+        if(people.RemoteFor(who) is null) {
             // (nothing heard from them yet: still a pair if sync says they're here with you - else say what's missing)
-            if(PairUidHere(ident, out var why) is not { } uid) { Say($"[Slappy & Grabby] can't invite {NameOf(who)}: {why}"); return; }
+            if(people.PairUidHere(ident, out var why) is not { } uid) { Say($"[Slappy & Grabby] can't invite {people.NameOf(who)}: {why}"); return; }
             if(!remotes.ContainsKey(uid)) remotes[uid] = new RemotePlayer { Uid = uid };
         }
-        if(fightGroup.ContainsKey(ident)) { Say($"[Slappy & Grabby] {NameOf(who)} is in your fight already."); return; }
+        if(fightGroup.ContainsKey(ident)) { Say($"[Slappy & Grabby] {people.NameOf(who)} is in your fight already."); return; }
         if(fightGroup.Count >= 7) { Say("[Slappy & Grabby] the fight is full."); return; }
         var now = clock.Elapsed.TotalSeconds;
         if(!fightOn) FightStart();
@@ -161,24 +180,7 @@ public sealed partial class Plugin {
         fightInviteCount++;
         fightInviteTo = ident;
         fightInviteAt = now;
-        Say($"[Slappy & Grabby] invited {NameOf(who)} to {(fightGroup.Count > 0 ? "the" : "a")} fight.");
-    }
-
-    /// <summary>The sync code of the pair playing this character (by its hash), if sync has them here with you -
-    /// else why not, in words for the chat.</summary>
-    private string? PairUidHere(string ident, out string why) {
-        why = string.Empty;
-        if(!config.SyncEnabled || sync == null || syncUid.Length == 0) { why = "you aren't connected to sync (the settings' Sync section)."; return null; }
-        var online = 0;
-        foreach(var (uid, peer) in syncPeers) {
-            if(!TryGetAuthorizedOwner(uid, out _)) continue;
-            online++;
-            if(peer.Ident == ident) return uid;
-        }
-        why = online == 0
-            ? "none of your pairs is online with you here. Both of you need the other's code added (or auto-pair on both sides), sync connected, and to be in the same place."
-            : "sync has pairs of yours here, but not on this character. They may not have added your code, be paused, or have only just arrived - give it a few seconds.";
-        return null;
+        Say($"[Slappy & Grabby] invited {people.NameOf(who)} to {(fightGroup.Count > 0 ? "the" : "a")} fight.");
     }
 
     private void FightStart() {
@@ -190,13 +192,18 @@ public sealed partial class Plugin {
         fightStaggerUntil = fightBusyUntil = 0;
         fightLeaveAt = -1;
         Array.Clear(fightReadyAt);
-        fightComing.Clear();
+        copySwings.Clear();
         fightSwingKind = -1;
         fightStrikeOn.Clear();
         Array.Clear(fightKeyPressed);
     }
 
-    private void FightEnd(string why) {
+    internal void Stop() {
+        fightMe.Down = false;
+        FightEnd(string.Empty);
+    }
+
+    internal void FightEnd(string why) {
         if(!fightOn && fightLeaveAt < 0) return;
         fightOn = false;
         fightMe.In = false;
@@ -207,7 +214,7 @@ public sealed partial class Plugin {
         fightInvited.Clear();
         fightGone.Clear();
         fightInviteTo = string.Empty;
-        fightComing.Clear();
+        copySwings.Clear();
         fightStaggerUntil = 0;
         fightSparring.Leave(clock.Elapsed.TotalSeconds);
         if(why.Length > 0) Say($"[Slappy & Grabby] {why}");
@@ -232,21 +239,21 @@ public sealed partial class Plugin {
         Say($"[Slappy & Grabby] fighting {SparringName()} - keys 1-5 and F, or the fight bar. /slappy fight leave ends it.");
     }
 
-    private string SparringName() => fightSparring.IsCopy ? "your test copy" : ActorLabelOf(fightSparring.Who) ?? "your actor";
+    private string SparringName() => fightSparring.IsCopy ? "your test copy" : people.ActorLabelOf(fightSparring.Who) ?? "your actor";
 
     /// <summary>Posed by something else already: carried or carrying, in a DPS or being lined up for one.</summary>
     private bool CarriedOrInDps(nint who) {
         if(carrying.CarryTarget(who, includeAsking: true)) return true;
         if(scene.Carries.Has(who)) return true;
-        foreach(var m in myDps) if(m.Target == who) return true;
+        if(dps.With(who)) return true;
         if(scene.Dps.Has(who)) return true;
         return lineUps.Going && lineUps.Partner == who;
     }
 
     /// <summary>Your actors or the test copy have changed: is the one you fight still one of them? (Told there and then: by the next frame
     /// a new one may be at its address.)</summary>
-    private void SparringStillThere() {
-        if(fightSparring.Who != 0 && !LocalOne(fightSparring.Who)) fightSparring.Gone();
+    internal void SparringStillThere() {
+        if(fightSparring.Who != 0 && !people.LocalOne(fightSparring.Who)) fightSparring.Gone();
     }
 
     private void UpdateSparring(double now, nint self) {
@@ -254,7 +261,7 @@ public sealed partial class Plugin {
         if(s.Who == 0) return;
         // your swings getting there
         while(s.Lands(now, out var kind)) {
-            if(s.Down || !FightReaches(self, s.Who, FightMoves[kind].Reach, true)) continue;
+            if(s.Down || !FightReaches(self, s.Who, FightMoves[kind].Reach)) continue;
             var hit = s.Take(kind, now, random);
             FightHitShown(s.Who, hit.Taken, hit.Crit, hit.Blocked, now);
             if(hit.Staggers) FightNumber(s.Who, "Staggered!", 0xFF40C0FF, now + 0.15, 1f);
@@ -264,36 +271,41 @@ public sealed partial class Plugin {
             else if(fightGroup.Count == 0 && fightInvited.Count == 0 && !fightMe.Down && fightLeaveAt < 0) FightEnd($"you won the fight - {SparringName()} is knocked out!");
             else Say($"[Slappy & Grabby] {SparringName()} is knocked out!");
         }
-        if(s.Tick(now, fightMe.Down || fightLeaveAt >= 0, random) is >= 0 and var swing && fightComing.Count < 16)
-            fightComing.Add((FightCopyUid, swing, now + FightMoves[swing].Wind + FightMoves[swing].Out, false));
+        if(s.Tick(now, fightMe.Down || fightLeaveAt >= 0, random) is >= 0 and var swing && copySwings.Count < 16)
+            copySwings.Add((swing, now + FightMoves[swing].Wind + FightMoves[swing].Out));
     }
 
     private void FightAdd(string ident, double now) {
-        if(ident.Length == 0 || ident.Length > 96 || fightGroup.ContainsKey(ident) || fightGroup.Count >= 7 || ident == MyIdent()) return;
-        if(fightGone.TryGetValue(ident, out var went) && now - went < 30) return;   // (just left: not pulled back in by who still lists them)
+        if(ident.Length == 0 || ident.Length > 96 || fightGroup.ContainsKey(ident) || fightGroup.Count >= 7 || ident == Presence.MyIdent()) return;
+        if(fightGone.TryGetValue(ident, out var went) && now - went < FightRejoinWait) return;   // (just left: not pulled back in by who still lists them)
         fightGroup[ident] = new FightMember { AddedAt = now, SeenAt = now };
     }
 
     // ---------------------------------------------------------------- every frame
 
-    private void UpdateFight() {
-        var now = clock.Elapsed.TotalSeconds;
+    private static void Expire(Dictionary<string, double> times, double now, double keepFor) {
+        foreach(var (ident, at) in times) if(now - at >= keepFor) times.Remove(ident);
+    }
+
+    internal bool UpdateFight(double now, bool asked) {
+        Expire(fightStruckAt, now, FightKillWindow);
+        Expire(fightGone, now, FightRejoinWait);
         var self = Objects.LocalPlayer;
-        if(fightOn && (self == null || NoFollowHere || Client.IsGPosing || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat])) {
+        if(fightOn && (self == null || actions.NoFollowHere() || Client.IsGPosing || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat])) {
             // (knocked out there: up at once - nothing of the fight goes on in a duty)
             fightMe.Down = false;
             FightEnd("the fight's over - not in a duty, PvP, combat or GPose.");
         }
-        if(self == null) { consents.EndFightAsk(); return; }
-        var mine = MyIdent();
+        if(self == null) return false;
+        var mine = Presence.MyIdent();
 
         // who's who (their character's hash -> the pair)
         fightByIdent.Clear();
-        var anyFighting = FightActive || consents.FightAsked;
+        var anyFighting = Active || asked;
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
             if(!anyFighting && !remote.Fight.In) continue;
-            if(IdentOf(remote.Owner) is { Length: > 0 } ident) fightByIdent[ident] = remote;
+            if(people.IdentOf(remote.Owner) is { Length: > 0 } ident) fightByIdent[ident] = remote;
         }
 
         if(fightOn) {
@@ -302,7 +314,7 @@ public sealed partial class Plugin {
                 if(!remote.Fight.In || !remote.Fight.Members.Contains(mine)) continue;
                 if(fightInvited.ContainsKey(ident)) { fightInvited.Remove(ident); fightGone.Remove(ident); FightAdd(ident, now); }
             }
-            var more = new List<string>();
+            using var lentMore = Spare.List(out List<string> more);
             foreach(var (ident, member) in fightGroup) {
                 if(!fightByIdent.TryGetValue(ident, out var remote) || !remote.Fight.In) continue;
                 if(remote.Fight.Members.Contains(mine)) { member.Confirmed = true; member.SeenAt = now; }
@@ -310,14 +322,14 @@ public sealed partial class Plugin {
             }
             foreach(var other in more) FightAdd(other, now);
             // gone: said so (or went) a few seconds ago - or never joined
-            var gone = new List<string>();
+            using var lentGone = Spare.List(out List<string> gone);
             foreach(var (ident, member) in fightGroup)
                 if(member.Confirmed ? now - member.SeenAt > 3 : now - member.AddedAt > 20) gone.Add(ident);
             foreach(var ident in gone) {
                 var joined = fightGroup[ident].Confirmed;
                 fightGroup.Remove(ident);
                 fightGone[ident] = now;
-                if(joined && fightByIdent.TryGetValue(ident, out var left) && left.Owner != 0) Say($"[Slappy & Grabby] {NameOf(left.Owner)} left the fight.");
+                if(joined && fightByIdent.TryGetValue(ident, out var left) && left.Owner != 0) Say($"[Slappy & Grabby] {people.NameOf(left.Owner)} left the fight.");
             }
             // everyone else knocked out (an actor of yours in it too): over at once - you won (they still have to get up themselves)
             if(!fightMe.Down && fightLeaveAt < 0 && fightGroup.Count > 0) {
@@ -348,10 +360,10 @@ public sealed partial class Plugin {
             fightSwingKind = -1;
             if(fightOn && !fightMe.Down && fightLeaveAt < 0) {
                 var crit = random.NextDouble() < FightCritChance;
-                var hit = new List<string>();
+                using var lentHit = Spare.List(out List<string> hit);
                 foreach(var (ident, remote) in fightByIdent) {
                     if(!fightGroup.ContainsKey(ident) || !remote.Fight.In || remote.Fight.Down || hit.Count >= 7) continue;
-                    if(!FightReaches(self.Address, remote.Owner, FightMoves[kind].Reach, false)) continue;
+                    if(!FightReaches(self.Address, remote.Owner, FightMoves[kind].Reach)) continue;
                     hit.Add(ident);
                     // shown at once, as it will count for them (their block as seen here) - their own word of it isn't shown again
                     var blocked = remote.Fight.Block;
@@ -374,16 +386,13 @@ public sealed partial class Plugin {
         }
 
         // (dev) the copy's swings at you: landed (or not) when they get there
-        for(var i = fightComing.Count - 1; i >= 0; i--) {
-            var (uid, kind, at, _) = fightComing[i];
+        for(var i = copySwings.Count - 1; i >= 0; i--) {
+            var (kind, at) = copySwings[i];
             if(now < at) continue;
-            fightComing.RemoveAt(i);
+            copySwings.RemoveAt(i);
             if(!fightOn || fightMe.Down || fightLeaveAt >= 0) continue;
-            if(uid == FightCopyUid) {
-                // (the copy doesn't turn to you: its reach alone)
-                if(fightSparring is { Fighting: true, IsCopy: true } && FightReaches(fightSparring.Who, self.Address, FightMoves[kind].Reach, false)) FightTakeHit(kind, now, random.NextDouble() < FightCritChance);
-                continue;
-            }
+            if(fightSparring is { Fighting: true, IsCopy: true } && FightReaches(fightSparring.Who, self.Address, FightMoves[kind].Reach))
+                FightTakeHit(kind, now, random.NextDouble() < FightCritChance);
         }
 
         UpdateSparring(now, self.Address);
@@ -392,40 +401,36 @@ public sealed partial class Plugin {
         if(fightLeaveAt >= 0 && now >= fightLeaveAt) FightEnd("you're back on your feet - the fight's over for you.");
 
         // (the next who's invited you, once the one before is answered)
-        if(!consents.FightAsked && !fightMe.Down && fightLeaveAt < 0)
+        if(!asked && !fightMe.Down && fightLeaveAt < 0)
             foreach(var remote in remotes.Values)
                 if(remote.Fight.InvitedAt > 0) {
-                    var late = now - remote.Fight.InvitedAt > 30 || !remote.Fight.In || remote.Owner == 0 || (IdentOf(remote.Owner) is { Length: > 0 } them && fightGroup.ContainsKey(them));
+                    var late = now - remote.Fight.InvitedAt > 30 || !remote.Fight.In || remote.Owner == 0 || (people.IdentOf(remote.Owner) is { Length: > 0 } them && fightGroup.ContainsKey(them));
                     remote.Fight.InvitedAt = -100;
                     if(late) continue;
-                    consents.AskFight(remote, now);
+                    actions.AskFight(remote, now);
                     break;
                 }
-        UpdateFightAsk(now);
-        if(fightNumbers.Count > 0) fightNumbers.RemoveAll(n => now - n.At > 1.1);
-        DrawFight(now);
+        return true;
     }
 
-    /// <summary>Close enough, and the attacker roughly facing whoever's hit.</summary>
-    internal static bool FightReaches(nint attacker, nint victim, float reach, bool mustFace) {
-        if(!Root(attacker, out var from, out var turn, out var size) || !Root(victim, out var to, out _, out _)) return false;
-        var facing = Vector3.Transform(Vector3.UnitZ, turn);
-        return FightReachesFrom(from, facing, to, reach * Math.Clamp(size.Y, 0.8f, 1.6f), mustFace);
+    /// <summary>Within the attacker's reach, whichever way they face.</summary>
+    private static bool FightReaches(nint attacker, nint victim, float reach) {
+        if(!Root(attacker, out var from, out _, out var size) || !Root(victim, out var to, out _, out _)) return false;
+        return FightReachesFrom(from, to, reach * Math.Clamp(size.Y, 0.8f, 1.6f));
     }
 
-    /// <summary>The same from a spot: within reach - whichever way the attacker faces.</summary>
-    internal static bool FightReachesFrom(Vector3 from, Vector3 facing, Vector3 to, float reach, bool mustFace) {
+    private static bool FightReachesFrom(Vector3 from, Vector3 to, float reach) {
         var gap = to - from;
         if(!float.IsFinite(gap.X) || !float.IsFinite(gap.Y) || !float.IsFinite(gap.Z)) return false;
         if(MathF.Abs(gap.Y) > 3f) return false;
         gap.Y = 0;
         var far = gap.Length();
         if(far > reach) return false;
-        return true;   // (which way the attacker faces doesn't matter: distance alone)
+        return true;
     }
 
     /// <summary>A move of yours (0-3: the attacks, 4: the heal).</summary>
-    private void FightUse(int which) {
+    internal void FightUse(int which) {
         var now = clock.Elapsed.TotalSeconds;
         if(!fightOn || FightCantAct || which is < 0 or > 4 || now < fightReadyAt[which]) return;
         if(which == FightHeal) {
@@ -474,8 +479,8 @@ public sealed partial class Plugin {
             fightMe.Block = false;
             fightStaggerUntil = 0;
             fightReviveAt = now + FightReviveWait;
-            try { EndGrab(); } catch(Exception) { }   // (nothing held on to)
-            Count(ref config.StatDeaths);
+            try { actions.EndGrab(); } catch(Exception) { }   // (nothing held on to)
+            actions.Count(ref config.StatDeaths);
             Say("[Slappy & Grabby] you're knocked out!");
             return;
         }
@@ -499,7 +504,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>You get up (the knocked-out prompt's button): up off the floor - and out of the fight.</summary>
-    private void FightRevive() {
+    internal void FightRevive() {
         var now = clock.Elapsed.TotalSeconds;
         if(!fightMe.Down || now < fightReviveAt) return;
         fightMe.Down = false;
@@ -509,10 +514,10 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- sync
 
-    private string FightState() {
-        if(!FightActive) return string.Empty;
+    internal void FightState(StringBuilder text) {
+        if(!Active) return;
         var now = clock.Elapsed.TotalSeconds;
-        var text = new StringBuilder(",\"fg\":{\"hp\":").Append(fightMe.Hp).Append(",\"m\":[");
+        text.Append(",\"fg\":{\"hp\":").Append(fightMe.Hp).Append(",\"m\":[");
         var first = true;
         foreach(var ident in fightGroup.Keys) { if(!first) text.Append(','); first = false; text.Append('"').Append(ident).Append('"'); }
         // (whoever you've just asked counts as in it for them: they see your bar and your swings once they accept)
@@ -529,11 +534,11 @@ public sealed partial class Plugin {
         if(down != 0) text.Append(",\"d\":[").Append(down).Append(',').Append(fightMe.DownPose).Append(',').Append(fightMe.DownMirror ? 1 : 0).Append(']');
         text.Append(",\"h\":[").Append(fightHitCount).Append(',').Append(fightLastHit).Append(',').Append(fightLastHitFlags).Append(']');
         if(fightInviteTo.Length > 0 && now - fightInviteAt < 20) text.Append(",\"i\":[").Append(fightInviteCount).Append(",\"").Append(fightInviteTo).Append("\"]");
-        return text.Append('}').ToString();
+        text.Append('}');
     }
 
     /// <summary>(A pair's state:) their side of a fight.</summary>
-    private void ReceiveFight(RemotePlayer remote, JsonElement d) {
+    internal void ReceiveFight(RemotePlayer remote, JsonElement d) {
         var f = remote.Fight;
         var now = clock.Elapsed.TotalSeconds;
         if(!d.TryGetProperty("fg", out var g) || g.ValueKind != JsonValueKind.Object) {
@@ -545,16 +550,16 @@ public sealed partial class Plugin {
             return;
         }
         f.In = true;
-        f.Hp = Math.Clamp(Int(g, "hp", FightMaxHp), 0, FightMaxHp);
+        f.Hp = Math.Clamp(actions.Int(g, "hp", FightMaxHp), 0, FightMaxHp);
         f.Members.Clear();
         if(g.TryGetProperty("m", out var m) && m.ValueKind == JsonValueKind.Array)
             foreach(var one in m.EnumerateArray())
                 // (a character's hash as CharacterIdent makes it, nothing else: it's sent on to your pairs)
                 if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: 24 } ident && !ident.AsSpan().ContainsAnyExcept("0123456789ABCDEF") && f.Members.Count < 8) f.Members.Add(ident);
-        f.Block = Int(g, "b", 0) == 1;
-        f.Stagger = Int(g, "s", 0) == 1;
-        var mine = MyIdent();
-        var inMine = fightOn && remote.Owner != 0 && IdentOf(remote.Owner) is { Length: > 0 } theirs && fightGroup.ContainsKey(theirs);
+        f.Block = actions.Int(g, "b", 0) == 1;
+        f.Stagger = actions.Int(g, "s", 0) == 1;
+        var mine = Presence.MyIdent();
+        var inMine = fightOn && remote.Owner != 0 && people.IdentOf(remote.Owner) is { Length: > 0 } theirs && fightGroup.ContainsKey(theirs);
 
         // a swing (the first heard: only remembered)
         if(g.TryGetProperty("a", out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() >= 2 &&
@@ -588,8 +593,8 @@ public sealed partial class Plugin {
                 f.DownAt = f.HitCount < 0 ? now - 10 : now;   // (already down when you met: lying there, not falling again)
                 f.Down = true;
                 if(!again && inMine && f.HitCount >= 0 && remote.Owner != 0) {
-                    Say($"[Slappy & Grabby] {NameOf(remote.Owner)} is knocked out!");
-                    if(IdentOf(remote.Owner) is { Length: > 0 } downIdent && fightStruckAt.TryGetValue(downIdent, out var hitAt) && now - hitAt < 4) Count(ref config.StatKills);
+                    Say($"[Slappy & Grabby] {people.NameOf(remote.Owner)} is knocked out!");
+                    if(people.IdentOf(remote.Owner) is { Length: > 0 } downIdent && fightStruckAt.TryGetValue(downIdent, out var hitAt) && now - hitAt < FightKillWindow) actions.Count(ref config.StatKills);
                 }
             }
         }
@@ -615,9 +620,9 @@ public sealed partial class Plugin {
            inv[0].NumInt32(out var invites) && inv[1].ValueKind == JsonValueKind.String) {
             var to = inv[1].GetString() ?? string.Empty;
             if(invites != f.InviteCount && to.Length > 0 && to == mine && !inMine && !fightMe.Down && fightLeaveAt < 0 &&
-               !consents.FightToldNo(remote.Uid) &&
-               !NoFollowHere && !Client.IsGPosing) {
-                consents.AskFight(remote, now);
+               !actions.FightToldNo(remote.Uid) &&
+               !actions.NoFollowHere() && !Client.IsGPosing) {
+                actions.AskFight(remote, now);
             }
             f.InviteCount = invites;
         }

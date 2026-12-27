@@ -12,7 +12,7 @@ public sealed partial class Plugin {
     private void PoseRecordCommand(string label) {
         if(PoseRecorder.Now != null) { Chat.Print("[Slappy & Grabby] pose record: still at the last one."); return; }
         var clean = new string(label.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_').Take(40).ToArray());
-        new PoseRecorder(clean.Length > 0 ? clean : "pose", scene, filesAhead, SelfActor, () => hands, () => DpsPoseActors().Select(a => a.Address)).Start();
+        new PoseRecorder(clean.Length > 0 ? clean : "pose", scene, filesAhead, SelfActor, () => hands, () => dpsActors.DpsPoseActors().Select(a => a.Address)).Start();
     }
 
     /// <summary>(Dev) how many stand-in actors the cum has on screen now - and how many pieces they carry.</summary>
@@ -31,20 +31,20 @@ public sealed partial class Plugin {
             switch(call) {
                 case Verb.Tuning: tuningWindow.Toggle(); return;
                 case Verb.Caffeine: CaffeineCommand(rest); return;
-                case Verb.Loose: LooseCommand(rest); return;
+                case Verb.Loose: propBench.LooseCommand(rest); return;
                 case Verb.CumActors: SayCumActors(); return;
                 case Verb.Perf: if(rest.Length == 0) perfWindow.Toggle(); else perf.PerfCommand(rest); return;
                 case Verb.Debug: DebugCommand(); return;
                 case Verb.Mark: MarkCommand(); return;
                 case Verb.Enable: EnabledCommand(arg); return;
-                case Verb.Heart: HeartToggle(); return;
-                case Verb.Climax: ClimaxCommand(); return;
-                case Verb.Aim: CumAimCommand(); return;
+                case Verb.Heart: hearts.HeartToggle(); return;
+                case Verb.Climax: hearts.ClimaxCommand(); return;
+                case Verb.Aim: hearts.CumAimCommand(); return;
                 case Verb.Group: cumGroup.Toggle(); return;
                 case Verb.ClearGroup: cumGroup.Clear(); return;
                 case Verb.Cum: CumNowCommand(); return;
                 case Verb.Floor: floorDebug.Toggle(); return;
-                case Verb.Body: BodyViewToggle(); return;
+                case Verb.Body: bodyView.Toggle(); return;
                 case Verb.TestGpose: GposeSettingsDebug(); return;
                 case Verb.Gape: TestGapeCommand(arg); return;
                 case Verb.Belly: BellyCommand(); return;
@@ -61,7 +61,7 @@ public sealed partial class Plugin {
                 case Verb.Dev: devWindow.Toggle(); return;
                 case Verb.Key: DevKeyCommand(rest); return;
                 case Verb.Stop: StopCommand(arg); return;
-                case Verb.Move: notesMoving = !notesMoving; return;
+                case Verb.Move: statusNotes.ToggleMove(); return;
                 case Verb.Dangle: dangleWindow.Toggle(); return;
                 case Verb.Faces: idleFaceWindow.Toggle(); return;
                 case Verb.Signs: signsWindow.Toggle(); return;
@@ -71,7 +71,7 @@ public sealed partial class Plugin {
                 case Verb.Bar: QuickBarToggle(); return;
                 case Verb.BarSettings: quickBarWindow.OpenFor(-1); return;
                 case Verb.Photo: PhotoCommand(); return;
-                case Verb.SignsOff: LowerSign(); return;
+                case Verb.SignsOff: signs.LowerSign(); return;
                 case Verb.FaceRecord: faceRecorder.Toggle(); return;
                 case Verb.FaceCapture: faceCaptureWindow.Toggle(); return;
                 case Verb.Face: FaceByName(rest); return;
@@ -82,34 +82,34 @@ public sealed partial class Plugin {
                 case Verb.Emote: SignByName(rest); return;
                 case Verb.Timeline: timelineWindow.Toggle(); return;
                 case Verb.DpsDev: dpsDevWindow.Toggle(); return;
-                case Verb.Capture: CaptureCommand(); return;
+                case Verb.Capture: climaxCapture.CaptureCommand(); return;
                 case Verb.Skeletons: SkeletonFinder.Command(); return;
                 case Verb.HandDemo: handDemoWindow.Toggle(); return;
                 case Verb.Redress: RedressCommand(); return;
                 case Verb.DressTarget: RedressTargetCommand(); return;
                 case Verb.Toys: if(ownToys.ToysCommand(rest)) return; continue;
-                case Verb.Remote: RemoteToyCommand(rest); return;
-                case Verb.Dps: if(DpsCommandText(rest)) return; continue;
-                case Verb.Fight: FightCommand(rest); return;
+                case Verb.Remote: remoteToyWindow.RemoteToyCommand(rest); return;
+                case Verb.Dps: if(dpsCommands.DpsCommandText(rest)) return; continue;
+                case Verb.Fight: fight.FightCommand(rest); return;
                 case Verb.Drop: RpDropAll(); return;
-                case Verb.Count: RpCountCommand(); return;
-                case Verb.PropTest: RpPropTest(rest); return;
+                case Verb.Count: propBench.RpCountCommand(); return;
+                case Verb.PropTest: propBench.RpPropTest(rest); return;
                 case Verb.Throw: RpThrowNow(rest); return;
                 case Verb.Gpose: GposeCommand(); return;
                 case Verb.Hold: HoldCommand(); return;
                 case Verb.Yank: YankCommand(); return;
                 case Verb.Unleash: UnleashCommand(); return;
-                case Verb.Leash: LeashCommand(rest.Length == 0 ? null : rest); return;
+                case Verb.Leash: leashCommands.LeashCommand(rest.Length == 0 ? null : rest); return;
                 case Verb.Phone: PhoneCommand(); return;
-                case Verb.ChangePose: ChangePose(); return;
+                case Verb.ChangePose: leashCommands.ChangePose(); return;
                 case Verb.Carry: carrying.CarryCommand(); return;
                 case Verb.Tail: TailDragCommand(); return;
-                case Verb.Kiss: KissCommand(); return;
+                case Verb.Kiss: kissControls.Start(); return;
                 case Verb.Sync: lineUps.SyncAll(); return;
-                case Verb.KissTarget: KissTargetCommand(); return;
-                case Verb.Hug: HugCommand(); return;
+                case Verb.KissTarget: kissControls.Timed(); return;
+                case Verb.Hug: hugging.Start(); return;
                 case Verb.GrabTits: ToggleGrabTits(); return;
-                case Verb.Balloon: BalloonCommand(); return;
+                case Verb.Balloon: leashCommands.BalloonCommand(); return;
                 case Verb.Carries: CarriesCommand(); return;
                 case Verb.Leashes: LeashesCommand(); return;
                 case Verb.Settings: optionsWindow.IsOpen = true; return;
@@ -146,8 +146,8 @@ public sealed partial class Plugin {
     private void CumNowCommand() {
         // (the heart's Cum button)
         if(SelfActor() is null) Chat.Print("[Slappy & Grabby] not in the world right now");
-        else if(ClimaxOn) Chat.Print("[Slappy & Grabby] already coming");
-        else CumCommand();
+        else if(climaxes.ClimaxOn) Chat.Print("[Slappy & Grabby] already coming");
+        else hearts.CumCommand();
     }
 
     private void TestGapeCommand(string arg) {
@@ -161,21 +161,21 @@ public sealed partial class Plugin {
         else if(!config.BellyFills) Chat.Print("[Slappy & Grabby] \"Belly fills up\" is off (DPS window, Anus)");
         else {
             bellies.BellyFillAdd(config); bellies.BellyFillAdd(config); bellies.BellyFillAdd(config);   // (full)
-            holeFilled[1] = true;   // (the heart's Push out)
+            climaxes.SetHoleFilled(1, true);   // (the heart's Push out)
             Chat.Print("[Slappy & Grabby] your belly's full - /slappy test pushout (or the heart's Push out) lets it out");
         }
     }
 
     private void PushOutCommand() {
         if(!flood.FloodStart(1)) Chat.Print("[Slappy & Grabby] can't push out now - is your anus set up (Configure Holes)?");
-        else holeFilled[1] = false;
+        else climaxes.SetHoleFilled(1, false);
     }
 
     private void ClimaxTestCommand() {
-        if(!ReceiverClimaxStart()) Chat.Print("[Slappy & Grabby] can't now");
+        if(!climaxes.StartReceiver()) Chat.Print("[Slappy & Grabby] can't now");
         else {
-            CaptureStart(ReceiverBuild + ReceiverPeak + ReceiverAfter + 1);
-            if(MeHasPenis) receiverShootAt = clock.Elapsed.TotalSeconds + ReceiverBuild;   // (shooting as it hits)
+            climaxCapture.CaptureStart(ReceiverBuild + ReceiverPeak + ReceiverAfter + 1);
+            climaxes.ShootAtPeak();
         }
     }
 
@@ -187,18 +187,18 @@ public sealed partial class Plugin {
 
     private void PenisCommand(string rest) {
         var value = rest.Trim().TrimEnd('%');
-        if(!MeHasPenis) Chat.Print("[Slappy & Grabby] no penis on");
-        else if(PenisModeOf(SelfActor()!.Address) == PenisFlaccid) Chat.Print("[Slappy & Grabby] that one's a flaccid model - it only works on an erect one");
+        if(!penisModes.MeHasPenis) Chat.Print("[Slappy & Grabby] no penis on");
+        else if(penisModes.PenisModeOf(SelfActor()!.Address) == PenisFlaccid) Chat.Print("[Slappy & Grabby] that one's a flaccid model - it only works on an erect one");
         else if(!float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var hard) || !float.IsFinite(hard))
             Chat.Print("[Slappy & Grabby] /slappy penis 0-100 (0 soft, 100 hard)");
-        else { hard = Math.Clamp(hard, 0f, 100f); PenisSetHard(hard / 100f); Chat.Print($"[Slappy & Grabby] penis {hard:0}% hard"); }
+        else { hard = Math.Clamp(hard, 0f, 100f); shafts.PenisSetHard(hard / 100f); Chat.Print($"[Slappy & Grabby] penis {hard:0}% hard"); }
     }
 
     private void FirmCommand(string arg) {
-        if(!MeHasPenis) Chat.Print("[Slappy & Grabby] no penis on");
-        else if(PenisModeOf(SelfActor()!.Address) == PenisFlaccid) Chat.Print("[Slappy & Grabby] that one's a flaccid model - it only works on an erect one");
-        else if(arg.Equals("soft", StringComparison.OrdinalIgnoreCase)) { PenisGoSoft(); Chat.Print("[Slappy & Grabby] soft - touching it (or /slappy hard) firms it up"); }
-        else { PenisGoHard(); Chat.Print("[Slappy & Grabby] hard"); }
+        if(!penisModes.MeHasPenis) Chat.Print("[Slappy & Grabby] no penis on");
+        else if(penisModes.PenisModeOf(SelfActor()!.Address) == PenisFlaccid) Chat.Print("[Slappy & Grabby] that one's a flaccid model - it only works on an erect one");
+        else if(arg.Equals("soft", StringComparison.OrdinalIgnoreCase)) { shafts.PenisGoSoft(); Chat.Print("[Slappy & Grabby] soft - touching it (or /slappy hard) firms it up"); }
+        else { shafts.PenisGoHard(); Chat.Print("[Slappy & Grabby] hard"); }
     }
 
     private void SquirtCommand(string arg) {
@@ -247,7 +247,7 @@ public sealed partial class Plugin {
     }
 
     private void LeashesCommand() {
-        if(leashLines.Count > 0) leashWindow.Toggle();
+        if(leashes.Count > 0) leashCommands.ToggleWindow();
         else Say("[Slappy & Grabby] nobody's on your leash.");
     }
 
@@ -271,12 +271,12 @@ public sealed partial class Plugin {
 
     private void SignByName(string name) {
         var key = CommandWords.NameKey(name);
-        if(key is "none" or "off" or "clear" or "stop") { if(phoneUp) phoneFaces.Pick(Gesture.None); else LowerSign(); return; }
+        if(key is "none" or "off" or "clear" or "stop") { if(phoneUp) phoneFaces.Pick(Gesture.None); else signs.LowerSign(); return; }
         var actor = SelfActor()?.Address ?? 0;
         var found = Gesture.None;
         for(var i = 1; i < GestureNames.Length; i++) {
             var kind = (Gesture)i;
-            if(GestureNames[i].Length == 0 || !SignShown(kind) || !SignAllowed(actor, kind)) continue;
+            if(GestureNames[i].Length == 0 || !signSelection.SignShown(kind) || !SignAllowed(actor, kind)) continue;
             var own = CommandWords.NameKey(GestureNames[i]);
             if(own == key) { found = kind; break; }
             if(found == Gesture.None && own.StartsWith(key, StringComparison.Ordinal) && key.Length >= 3) found = kind;
@@ -288,7 +288,7 @@ public sealed partial class Plugin {
             phoneFaces.Pick(found);
         } else {
             pairEmotes.Stop();
-            characterSign = characterSign with { Kind = found, Height = 0, Width = 0, Reach = 0, Tilt = 0 };
+            signSelection.PickSign(found);
         }
         Say($"[Slappy & Grabby] sign: {GestureNames[(int)found]}.");
     }

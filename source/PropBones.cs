@@ -12,7 +12,7 @@ internal static class PropBones {
         var pose = by.Pose(out var skeleton);
         if(pose == null || skeleton == null || pose->Skeleton == null || !float.IsFinite(grip.LengthSquared() + turn.LengthSquared())) return false;
         // (a plain one: it goes there as a whole - in a hand too, till its own model's there. RpBaking.cs)
-        if(RpPutPlain(by, pose, skeleton, grip, turn, size)) { by.Show(true); return true; }
+        if(PlainModels.RpPutPlain(by, pose, skeleton, grip, turn, size)) { by.Show(true); return true; }
         if(!Know(kept, pose, parts.Length)) return false;
         by.Place(skeleton, rig.Kind == "rope" ? grip + Vector3.UnitY * (.6f * size) : grip, 3f);
         by.Show(true);

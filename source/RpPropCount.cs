@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
@@ -9,7 +8,7 @@ namespace GrabbySlappy;
 
 // (Dev) how many props there are, how many have their model, are in view - and how many of those the game really draws: it calls each model it
 // draws for its material, so those are counted there. In view and not drawn: the game's own limit, not ours. Only looked at while it's shown.
-public sealed partial class Plugin {
+internal sealed partial class PropBench {
     private bool rpCountOn;
     private readonly GameHook<RpDrawsOne> rpDrawHook = new("what the game draws");
     private long rpCountSaid;
@@ -29,11 +28,11 @@ public sealed partial class Plugin {
     }
     private nint RpDrawNoted(nint model, nint what) { rpDrawn[model] = rpDrawFrame; return rpDrawHook.Original is { } draws ? draws(model, what) : 0; }
     /// <summary>Not counted any more. (Only off: a drawing thread may be in it just now. Let go of as the plugin goes.)</summary>
-    private void RpCountStop() { if(!rpDrawHook.IsOn) return; rpDrawHook.Rest(); rpDrawn.Clear(); }
-    private void RpCountGone() => rpDrawHook.Off();
+    internal void RpCountStop() { if(!rpDrawHook.IsOn) return; rpDrawHook.Rest(); rpDrawn.Clear(); }
+    internal void RpCountGone() => rpDrawHook.Off();
 
     /// <summary>(Drawing) the counter: while there are test props, or asked for.</summary>
-    private unsafe void RpCountDrawn() {
+    internal unsafe void RpCountDrawn() {
         if(!rpCountOn && props.Tests() == 0) { RpCountStop(); return; }
         rpDrawFrame = renderFrame;
         if(rpDrawn.Count > 60000) rpDrawn.Clear();
@@ -59,7 +58,7 @@ public sealed partial class Plugin {
             Line("Loaded", far > 0 ? $"{loaded} ({far} too far)" : $"{loaded}", loaded + far < all);
             Line("In view", $"{seen}");
             Line("Drawn", !rpDrawHook.IsOn ? "not known" : $"{drawn}", rpDrawHook.IsOn && drawn < seen);
-            Line("Stand-ins", rpPlainTry ? $"{rpPlainWas}" : "off");
+            Line("Stand-ins", plainModels.Enabled ? $"{plainModels.LastCount}" : "off");
             Line("Game models", $"{ownObjects.SkeletonsNow} of {OwnObjects.SkeletonPlaces}", ownObjects.SkeletonsNow >= OwnObjects.SkeletonsFull);
             Line("FPS", $"{ImGui.GetIO().Framerate:0}");
         }
