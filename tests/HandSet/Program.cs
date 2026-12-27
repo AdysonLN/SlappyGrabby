@@ -471,6 +471,32 @@ internal static unsafe class Program {
         }
     }
 
+    private static void PreviewBesideWaitingArm(int theirHand, int expectedLinks) {
+        // Stop where the preview runs. Calling the marker ourselves would hide a late mark.
+        static string Name(object step) => (string)Headless.Field(step.GetType(), "Name")!.GetValue(step)!;
+        var steps = ((Array)h.Get("frameLists.Bones.steps")!).Cast<object>();
+        foreach(var step in steps.SkipWhile(s => Name(s) != "holds gone").TakeWhile(s => Name(s) != "hand preview"))
+            ((Action)Headless.Field(step.GetType(), "Run")!.GetValue(step)!)();
+
+        (Vector3 Elbow, Vector3 Wrist, int Links) Reach(bool preview) {
+            Rest();
+            // Their animated hand across the reach, until their turn to pose it.
+            ref var hand = ref model[1][theirHand].Translation;
+            (hand.X, hand.Y, hand.Z) = (-.15f, 1.08f, .36f);
+            var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
+            set.SetValue(Hold(0, "Belly", ("Test", true), ("Weight", 1f)), 0);
+            if(preview) h.Call("ghostPoser.PoseGhost", Headless.View(Pointer.Box(ghost, typeof(hkaPose*)), copy: true), people[0].Address, set, new List<nint>(), Headless.New("GhostMesh"), 1 / 60f);
+            else h.Call("handPoser.ApplyHandSet", people[0].Address, set, true, new List<nint>(), false, false, false);
+            Vector3 Point(string name) { var p = model[0][Array.FindIndex(rig, b => b.Name == name)].Translation; return new(p.X, p.Y, p.Z); }
+            return (Point("j_ude_b_l"), Point("j_te_l"), (int)h.Get(preview ? "ghostPoser.obstacles.count" : "handPoser.obstacles.count")!);
+        }
+        var shown = Reach(true);
+        var real = Reach(false);
+        Check("the ghost and the real arm reach the same way beside a waiting arm",
+            shown == real && shown.Links == expectedLinks && shown.Wrist.Z > .1f, (shown, real));
+        Rest();
+    }
+
     private static void ArmObstacles() {
         Begin(false);
         Rest();
@@ -552,7 +578,7 @@ internal static unsafe class Program {
         var right = Hold(1, "Belly", ("Actor", people[0].Address), ("Test", true), ("Weight", 1f));
         other.GetType().GetMethod("Take", Headless.Any)!.Invoke(other, [1, right]);
         h["inBoneUpdate"] = true;
-        h.Call("MarkWaitingArms");
+        PreviewBesideWaitingArm(hand, both - 3);
         Check("only the pair's right arm waits", Gather() == both - 3 && !End(2, before) && End(2, Wrist(free)));
         h.Call("handPoser.ApplyHandSet", people[1].Address, other, false, new List<nint>(), false, false, false);
         Check("the pair's arm comes back where it was posed", Gather() == both && Wrist(hand) != before && End(2, Wrist(hand)));

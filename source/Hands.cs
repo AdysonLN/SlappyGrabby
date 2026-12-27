@@ -1360,9 +1360,13 @@ public sealed partial class Plugin {
         handsPosedNow.Clear();
     }
 
-    private unsafe void ApplyHands() {
+    // The preview and the hands must agree which arms will leave their animated pose this frame.
+    private void PrepareHands() {
         if(!gposeHandAsks.IsEmpty) GposeHandAsksRun();   // (GPose's Action list: a hand held - GposeActions.cs)
         MarkWaitingArms();
+    }
+
+    private unsafe void ApplyHands() {
         for(var i = 0; i < 2; i++) handDebug[i].Valid = false;
         using var lent1 = Spare.List(out List<nint> followed);
         if(AnyHand) {

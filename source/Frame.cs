@@ -161,6 +161,7 @@ public sealed partial class Plugin {
                 // (before the hands: a hand on a soft shaft holds it where it hangs)
                 new("soft", () => { ApplyPenisSoft(); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }),
                 new("holds gone", DropGoneHolds),
+                new("waiting arms", PrepareHands),
                 new("hand preview", DrawHandPreviewRender),
                 new("lean ghost", LeanGhost),
                 new("hands before", () => { held.Begin(); ForgetHandsPosed(); }),   // (each frame, also while the hands themselves are left out)

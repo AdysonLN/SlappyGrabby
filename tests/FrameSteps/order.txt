@@ -34,6 +34,7 @@ Bones | free elbows | SwingFreeElbows
 Bones | dps prop in hand | () => { if(testToy.InHands) testToy.Apply(); }
 Bones | soft | () => { ApplyPenisSoft(); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }
 Bones | holds gone | DropGoneHolds
+Bones | waiting arms | PrepareHands
 Bones | hand preview | DrawHandPreviewRender
 Bones | lean ghost | LeanGhost
 Bones | hands before | () => { held.Begin(); ForgetHandsPosed(); }
