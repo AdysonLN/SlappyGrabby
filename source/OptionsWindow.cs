@@ -1214,12 +1214,12 @@ public sealed partial class Plugin {
             if(ImGui.Button("Add##dpspose", new Vector2(90 * Scale, 0))) {
                 switch(action.Type) {
                     case 0: plugin.posedDps.Add(poseGiver, poseReceiver, action.Hole); break;                      // (the giver's, into the receiver's spot)
-                    case 1: plugin.DpsPoseAddHand(poseGiver, poseReceiver, action.Hole, action.Kind); break;      // (the giver's hand, on the receiver)
+                    case 1: plugin.posedDps.DpsPoseAddHand(poseGiver, poseReceiver, action.Hole, action.Kind); break;      // (the giver's hand, on the receiver)
                     case 2: plugin.carrying.SceneCarryAdd(poseGiver, poseReceiver); break;
-                    case 3: plugin.GposeHandHold(poseGiver, poseReceiver); break;
-                    case 4: plugin.GposeLeashAdd(poseGiver, poseReceiver, false); break;
-                    case 5: plugin.GposeLeashAdd(poseGiver, poseReceiver, true); break;
-                    case 6: plugin.DpsPoseAddRim(poseGiver, poseReceiver); break;                                 // (the giver's mouth, on the receiver's anus)
+                    case 3: plugin.holds.GposeHandHold(poseGiver, poseReceiver); break;
+                    case 4: plugin.leashes.GposeLeashAdd(poseGiver, poseReceiver, false); break;
+                    case 5: plugin.leashes.GposeLeashAdd(poseGiver, poseReceiver, true); break;
+                    case 6: plugin.posedDps.DpsPoseAddRim(poseGiver, poseReceiver); break;                                 // (the giver's mouth, on the receiver's anus)
                 }
             }
             if(!ok) ImGui.EndDisabled();

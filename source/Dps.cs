@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
@@ -21,6 +22,9 @@ public sealed class DpsHole {
                              // up (+y) / forward (+z) in the body's own axes, m
 }
 
+// GPose's "Action" list (the DPS window there): besides a shaft in a spot - a hand's stroke, a hand fingering her pussy or
+// the butthole (which, said outright - not worked out from the body), and the other things two actors do: one carried,
+// a hand held, a leash, a balloon. Each between the giver and the receiver picked there.
 internal static class GposeActions {
     // (Type: 0 a shaft in a spot (Hole: which); 1 a hand (Hole: 0 left, 1 right - Kind: 0 a stroke, 1 fingering her pussy, 2 the butthole);
     // 2 carried; 3 a hand held; 4 a leash; 5 a balloon; 6 a rimjob - the giver's mouth)
@@ -71,12 +75,47 @@ internal sealed class DpsSide {
 // GPose: givers and receivers picked by hand (the DPS tab) - any number of givers on a receiver, a giver a
 // receiver too; each giver's one shaft goes to one place
 internal sealed class PosedDps(HoleSpots holeSpots, ActorSettings settings, SceneAligns sceneAligns, AnimationSync animationSync,
-    Dictionary<(nint Giver, nint Receiver, int Hole), int> dpsPoseKinds, Func<bool> timedByIpc, Action<nint, nint> unmark, Action prune) {
+    Func<bool> timedByIpc, Action<nint, nint> unmark, Action prune, Action save) {
     private readonly List<(nint Giver, nint Receiver, int Hole)> dpsPose = new();
+    // (a posed hand: 1 - fingering her pussy whatever the body has; 2 - the butthole. None: a stroke - or, no shaft there, fingering)
+    private readonly Dictionary<(nint Giver, nint Receiver, int Hole), int> dpsPoseKinds = ByAddress.Map<(nint Giver, nint Receiver, int Hole), int>(k => k.Giver, k => k.Receiver);
     internal IReadOnlyList<(nint Giver, nint Receiver, int Hole)> All => dpsPose;
     internal void Clear() => dpsPose.Clear();
     internal void ClearWithKinds() { Clear(); dpsPoseKinds.Clear(); }
     internal int KindOf((nint Giver, nint Receiver, int Hole) link) => dpsPoseKinds.GetValueOrDefault(link);
+    internal void ForgetKind((nint Giver, nint Receiver, int Hole) link) => dpsPoseKinds.Remove(link);
+    internal void MarkAnal((nint Giver, nint Receiver, int Hole) link) { if(Contains(link)) dpsPoseKinds[link] = 2; }
+
+    /// <summary>A hand's: the doer's hand (left 0 / right 1) on the other one - kind 0 a stroke, 1 fingering her pussy, 2 the butthole.</summary>
+    internal void DpsPoseAddHand(nint doer, nint other, int side, int kind) {
+        if(doer == 0 || other == 0) return;
+        var hole = side == 0 ? DpsLeftHand : DpsRightHand;
+        // (as the list has a hand's: the one touched first, then whose hand it is)
+        Add(other, doer, hole);
+        dpsPoseKinds.Remove((other, doer, hole));
+        if(kind is 1 or 2) dpsPoseKinds[(other, doer, hole)] = kind;
+    }
+
+    /// <summary>A rimjob: the doer's mouth on the other one's butthole.</summary>
+    internal void DpsPoseAddRim(nint doer, nint other) {
+        if(doer == 0 || other == 0 || doer == other) return;
+        // (as the list has a mouth's: the one licked first, then whose mouth it is)
+        Add(other, doer, 2);
+        MarkAnal((other, doer, 2));
+    }
+
+    /// <summary>(The rows) a posed mouth that's on the butthole.</summary>
+    internal bool DpsPoseRim(nint from, nint on, int which) => which == 2 && KindOf((from, on, which)) == 2;
+
+    internal bool AutoAlign => settings.Yours().AutoAlign;
+    internal void SetAutoAlign(bool on) { settings.Yours().AutoAlign = on; save(); }
+
+    internal void AddFromPanel(nint giver, nint receiver, int spot) {
+        var config = settings.Yours();
+        if(!config.DpsOn) { config.DpsOn = true; save(); }   // (used: on)
+        Add(giver, receiver, spot);
+    }
+
     internal void AddFromPreset(nint giver, nint receiver, int spot, int kind) {
         Add(giver, receiver, spot);
         if(kind is 1 or 2 && Contains((giver, receiver, spot))) dpsPoseKinds[(giver, receiver, spot)] = kind;
@@ -657,6 +696,33 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
 }
 
 internal sealed class DpsActors(IReadOnlyList<ActorOne> actors, StandIns standIns, Func<nint, string?> actorLabelOf, Func<nint, string> nameOf) {
+    // (the same names in every row. Only the names are kept - who can take part is checked when asked)
+    private readonly Dictionary<nint, string> gposeNames = ByAddress.Map<string>();
+    private int namesAsOf = -1;
+
+    private string? ListedName(nint actor) {
+        if(!Client.IsGPosing) {
+            foreach(var (address, name) in DpsPoseActors()) if(address == actor) return name;
+            return null;
+        }
+        if(namesAsOf != Presence.AsOf) {
+            gposeNames.Clear();
+            foreach(var (address, name) in DpsPoseActors()) gposeNames.TryAdd(address, name);
+            namesAsOf = Presence.AsOf;
+        }
+        return gposeNames.GetValueOrDefault(actor);
+    }
+
+    /// <summary>(GPose) An actor's name as the DPS lists show it - one with none: "Actor 206".</summary>
+    internal string GposeActorName(nint actor) {
+        if(ListedName(actor) is { } name) return name;
+        foreach(var o in Objects) if(o.Address == actor) return UnlistedName(o);
+        return "-";
+    }
+
+    internal string GposeRowName(IGameObject actor) => ListedName(actor.Address) ?? UnlistedName(actor);
+    private static string UnlistedName(IGameObject actor) => actor.Name.TextValue is { Length: > 0 } name ? name : $"Actor {actor.ObjectIndex}";
+
     /// <summary>The characters standing in GPose (not Lalafell), with their names - a number added where two share one.</summary>
     internal unsafe List<(nint Address, string Name)> DpsPoseActors() {
         var list = new List<(nint, string)>();
@@ -682,7 +748,7 @@ internal sealed class DpsActors(IReadOnlyList<ActorOne> actors, StandIns standIn
     }
 
     /// <summary>Someone as the lists call them: an actor of yours by its panel's name; in GPose, an actor by its name there.</summary>
-    internal string ShownNameOf(nint who) => actorLabelOf(who) ?? nameOf(who);
+    internal string ShownNameOf(nint who) => actorLabelOf(who) ?? (Client.IsGPosing ? GposeActorName(who) : nameOf(who));
 }
 
 internal sealed class DpsCommands(ActorSettings settings, DpsSession dps, PosedDps posedDps, LineUps lineUps, DpsRecording dpsRecording,

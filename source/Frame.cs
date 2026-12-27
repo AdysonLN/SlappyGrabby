@@ -58,7 +58,7 @@ public sealed partial class Plugin {
             drips.ForgetFills();
         }
         actorSettings.Update(posing);
-        if(posing) GposePairsFind();
+        if(posing) gposeSession.GposePairsFind();
         else if(actorSettings.WasPosing || actorSettings.HasSnapshot) actorSettings.Leave(Save);
     }
 
@@ -145,7 +145,7 @@ public sealed partial class Plugin {
                 new("trace: start", () => { jitterWatch.LegTrace("start"); headWatch.Trace("start"); }),
                 new("hair start", hairFalls.HairStart),      // (first: the hair as the game left it)
                 new("test copy", copyForTests.Lay),
-                new("actors", LayActors),
+                new("actors", ownActors.LayActors),
                 new("trace: lay", () => headWatch.Trace("lay")),
                 new("balloon", balloons.ApplyBalloons),      // (first: everything after poses the body where it's drawn)
                 new("lineup: bodies", () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }),
@@ -156,7 +156,7 @@ public sealed partial class Plugin {
                 new("tipsy", standing.PoseBeforeHands),
                 new("passed out bodies", passedOut.Pose),
                 new("trace: crouch-first", () => headWatch.Trace("crouch-first")),
-                new("free elbows", () => grabbing.SwingFreeElbows(actorHandsShown, grabOverlayUp)),   // (before the hands: whatever poses an arm starts from it - FreeElbow.cs)
+                new("free elbows", () => grabbing.SwingFreeElbows(ownActors.HandsShown, grabOverlayUp)),   // (before the hands: whatever poses an arm starts from it - FreeElbow.cs)
                 // (the test toy in your hands: placed first - the hands hold it where it is this frame)
                 new("dps prop in hand", () => { if(testToy.InHands) testToy.Apply(); }),
                 // (before the hands: a hand on a soft shaft holds it where it hangs)
@@ -191,7 +191,7 @@ public sealed partial class Plugin {
                 new("remote toys: pose", () => { using var read = toyRemote.ReadRuns(buzzingOnly: true); toysOnBodies.PoseToys(read.Runs, toyPosing.WandOn, clock.Elapsed.TotalSeconds); }),
                 new("toybox: pose", toybox.PoseHeld),
                 new("rp props: pose", propsFrame.Pose),
-                new("free elbows seen", () => grabbing.SeeFreeElbows(actorHandsShown, grabOverlayUp)),
+                new("free elbows seen", () => grabbing.SeeFreeElbows(ownActors.HandsShown, grabOverlayUp)),
                 new("trace: dps", () => headWatch.Trace("dps")),
                 new("belly", ApplyBellyFill),
                 new("jiggle", () => {
@@ -238,7 +238,7 @@ public sealed partial class Plugin {
                 new("climax capture", () => climaxCapture.Frame(sequence.Now, climaxes.Mine)),
                 new("sound demo: frame", climaxes.SoundThrobs),
                 new("trace: climax", () => headWatch.Trace("climax")),
-                new("gpose export", GposeExportFrame),
+                new("gpose export", poseExport.Frame),
                 new("snap watch", snapWatch.Check),
                 new("trace: legs", () => jitterWatch.LegTrace("dps")),
                 new("held facing", heldPlayers.HoldHeldFacing),
@@ -323,7 +323,7 @@ public sealed partial class Plugin {
                 new("receiver shoot", climaxes.UpdateReceiverShoot),
                 new("carry", UpdateCarry),
                 new("tail drag", tailDrag.Tick),
-                new("kiss", () => kissControls.UpdateKiss(actorsShown)),
+                new("kiss", () => kissControls.UpdateKiss(ownActors.Shown)),
                 new("hug", hugging.Update),
                 new("dps rest hands", UpdateDpsRest),
                 new("crouch", UpdateCrouch),
@@ -335,7 +335,7 @@ public sealed partial class Plugin {
                 new("hold hands window", holdHandsWindow.Tick),
                 new("parked hands", ParkedHandsTick),
                 new("slap back", SlapBackTick),
-                new("gpose", GposeTick),
+                new("gpose", gposeSession.GposeTick),
                 new("late hands", following.LateHandsTick),
                 // (it failed: nothing of a moment ago goes on steering you / holding your keys)
                 new("walk with pair", following.Tick, () => following.End(Following.EndWhy.FrameFailed)),
@@ -357,7 +357,7 @@ public sealed partial class Plugin {
                 new("soft spacing profile", shafts.SoftProfileUpdate),
                 new("held faces", () => heldFaces.Apply(phoneUp || faceCaptureWindow.IsOpen)),               // (the face poses held - yours and pairs')
                 new("test copy kept", copyForTests.Update),
-                new("actors kept", UpdateActors),
+                new("actors kept", ownActors.UpdateActors),
                 new("phone crowd", () => phoneCrowd.Find(phoneUp)),
                 new("scene align", () => sceneAligns.Update(TimingIsTheirs)),        // (the actors of your own - Actors.cs)
                 new("standard movement", StandardMovementTick),   // (legacy movement: standard while you follow, carry, fight or have the phone out - StandardMovement.cs)
@@ -374,7 +374,7 @@ public sealed partial class Plugin {
                 new("face pose export", facePose.Update),
                 new("interaction", () => {
                     selfTargeting = Targets.Target != null || Targets.SoftTarget != null;
-                    if(!fight.Down && !PassedOut.Me && !drool.UpdateDroolPick() && !mouseOwner.BlocksGrab && !dpsPick.UpdateDpsPick(mainConfig) && !shaftTipPick.UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !kissControls.UpdateLipsPick() && !cumAim.UpdateCumAim() && !leashMouse.Update(grabOverlayUp)) UpdateInteractionAs();
+                    if(!fight.Down && !PassedOut.Me && !drool.UpdateDroolPick() && !mouseOwner.BlocksGrab && !dpsPick.UpdateDpsPick(mainConfig) && !shaftTipPick.UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !kissControls.UpdateLipsPick() && !cumAim.UpdateCumAim() && !leashMouse.Update(grabOverlayUp)) ownActors.UpdateInteractionAs(handLock, kissControls.Mine);
                     else if(mouseOwner.ByHand) UpdateHandButtons();   // (even over another picker the hand can let go)
                 }, grabbing.EndGrab),
                 new("zoom lock", leashMouse.UpdateZoomLock),
@@ -424,7 +424,7 @@ public sealed partial class Plugin {
     private void LinksAgain() {
         if(Objects.LocalPlayer is { } self) {
             companions.LinkAgain(copyForTests.Address, self.Address);
-            foreach(var a in actors) if(a is { Name.Length: 0, Look: null }) companions.LinkAgain(a.Address, self.Address);
+            foreach(var a in ownActors.All) if(a is { Name.Length: 0, Look: null }) companions.LinkAgain(a.Address, self.Address);
         }
         companions.LinkPairsAgain();
     }
@@ -608,15 +608,15 @@ public sealed partial class Plugin {
     private void UpdateCrouch() {
         if(Objects.LocalPlayer is not { } self || !config.Enabled || InPvPMatch) { crouching.Stand(); phoneMouse.WheelForCrouch(false); return; }
         var who = SelfActor()?.Address ?? 0;
-        crouching.Whose(self.Address, who, Client.IsGPosing ? GposeSelfCopy()?.Address ?? 0 : 0);
+        crouching.Whose(self.Address, who, Client.IsGPosing ? actorSettings.GposeSelfCopy()?.Address ?? 0 : 0);
         // (the wheel: taken from the game's window itself while the key's held - never the camera's then)
         var held = keys.Capturing == 0 && config.CrouchKey != 0 && keys.Down(config.CrouchKey);
         phoneMouse.WheelForCrouch(held);
         var notches = phoneMouse.TakeCrouchWheel();
         if(!held) notches = 0f;
         // (Actor Controls: the wheel has the actor you control - yours stays as it is)
-        if(notches != 0f && ActorHandsNow() is { } controlled) {
-            if(!ActorLed(controlled.Address)) controlled.Crouch = Crouching.Wheel(controlled.Crouch, -notches * Crouching.Step);
+        if(notches != 0f && ownActors.Controlled is { } controlled) {
+            if(!ownActors.Led(controlled.Address)) Crouching.TurnActor(controlled, notches);
             return;
         }
         // (a hand on a counter, a wall: how far you're bent over it - SurfaceBody.cs)
@@ -632,7 +632,7 @@ public sealed partial class Plugin {
     private void CrouchBeforeHands() {
         crouching.Begin();
         stances.BeginStances();   // (whose legs are posed this frame: listed again as they are - KissLegs.cs)
-        if(!stanceMoves.IsEmpty) StanceMovesRun();   // (into GPose / out: the legs as they were, onto the actors - GposeStance.cs)
+        gposeSession.StanceMovesRun();   // (into GPose / out: the legs as they were, onto the actors - GposeStance.cs)
         static bool Stroking(Holds.Slots? set) { if(set != null) foreach(var h in set) if(h is { Stroking: true, Releasing: false }) return true; return false; }
         var you = SelfActor()?.Address ?? 0;
         if(you != 0 && Stroking(hands)) crouching.First(you, crouching.Yours);
