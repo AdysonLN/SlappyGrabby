@@ -2246,6 +2246,38 @@ Step 4.7, and the solvers' lane S4. Commits `4bbc07be` to `211bc1b6`. Suites: `S
 - **A palm's measured depth** is kept by skin and by the setting `FlipPalm`.
 - `tests/run.ps1` runs APE's offline checks beside ours, by the names `Ape.<group>`.
 
+### 5.106 The main window
+
+Step 7.3j. Commits up to `47324a1f`. Suites: `Contracts` (the tiles against the keys and commands, DPS settings that can be reset), `StopAll`, `PluginStarts`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `SettingsWindow` | `SettingsWindow.cs` | The window itself: its size, position and title |
+| `MainPanel` | same | The sections and their layout. Draws, decides nothing about a feature |
+| `MainTiles` (`mainTiles`) | same | One table of every tile: its icon, text, key, command and what it does. The Quick Bar reads the same one |
+| `RightNow` | same | What goes on right now, a row for each, and how each is ended |
+| `InteractionStop` (`interactionStop`) | same | STOP ALL, for the button, the key and the command |
+| `KeyBindings` | same | A key shown, set and cleared in a window |
+| `DpsPanel`, `DpsButtons` | `DpsPanel.cs` | The DPS row and panel. The buttons are shared with the toy window, the hearts and the intro |
+
+- **A new tile** is one row in `MainTiles`. The Quick Bar has it at once.
+- **A new thing that can go on** gets a row in `RightNow` and an entry in `LetGoOfAll` (5.103), so STOP ALL ends it.
+
+### 5.107 Chains that swing: simulation here, geometry in APE
+
+Solvers' lane S24. Commits `38793814`, `4953e591`. Suites: `Skeleton` (`Chains.cs`: old sums against new), `SoftSpacing`, `ShaftsDrawn`. Not tried in the game.
+
+`Bodies`, `Physics`, `LooseChains`, `Dangle`, `TailFit`, `TailDrag` and `PenisSoft` keep their springs: weight, damping, what drives them, what they remember. Everything about where a joint may go is asked of APE:
+
+| Asked | APE |
+|---|---|
+| A joint within its ranges, a dangling knee's side | `JointLimits.ClampRotationVector`, `KneeDirection`, `Clamp` |
+| A line bent so that a spot on it comes to the hand, a spot along a line | `PinSolver.BendAt`, `PathPoint` |
+| A soft arc that clears what lies under it | `PinSolver.ClearArc` |
+| Pushed out of balls, legs and skin | `Clearance.Separate` with `Sweep`s |
+
+`TailFit` keeps its own weighting of the rings round a tail: APE's `Ring` needs six samples and weights them by their square, a tail often has fewer.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:

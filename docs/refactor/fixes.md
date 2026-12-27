@@ -622,6 +622,7 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 73. **A shaft keeps its measured thickness over a redraw** in the same clothes (`6484cb88`), where the thickness setting was used till it was measured again.
 74. **Skins of a crowd take 256 MB at most** beyond those in use (`40e5f0a0`).
 75. **The palm sits right again after Flip palm is changed** (`21de02d0`). It kept the depth measured for the other side until the next skin.
+76. **Every DPS setting is found by Modified and by a section's reset** (`tests/Contracts`, the DPS settings' names). Some were missing from both.
 
 What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
 
