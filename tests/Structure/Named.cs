@@ -53,7 +53,7 @@ internal static class Named {
                 var fromPlugin = FromPlugin.Contains(how) && node is not InvocationExpressionSyntax { Expression: IdentifierNameSyntax };
                 if(name.Split('|').Any(way => Leads(way.Split('.', '+'), fromPlugin))) continue;
                 needed.Add(name);
-                if(!known.Contains(name)) said.Add(("a suite looks for a name the plugin hasn't got: correct it, or if it isn't meant to be there write it into othernames.txt", false, $"{path}:{Counter.LineOf(node)} {name}"));
+                if(!known.Contains(name)) said.Add(("a suite looks for a name the plugin hasn't got: was it renamed or moved into a class, write the new way (\"holds.slots\", or beside the old one, \"slots|holds.slots\"). Isn't it meant to be there, write it into othernames.txt (docs/refactor/testing.md, section 4)", false, $"{path}:{Counter.LineOf(node)} {name}"));
             }
         foreach(var gone in known.Except(needed).Order()) said.Add(("in othernames.txt, but no suite needs it there: take it off", false, gone));
         said.Add(("what the suites look up by name is there", said.Count == 0, $"{asked} looked up, {known.Count} not meant to be"));

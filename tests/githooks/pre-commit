@@ -1,0 +1,9 @@
+#!/bin/sh
+# Checks the structure before a commit that touches source or the checks themselves (tests/Structure, a minute at most, no build needed).
+# Off until you switch it on for this clone: git config core.hooksPath tests/githooks
+# It looks at the files as they are on the disk, also at what isn't staged.
+git diff --cached --quiet -- source tests/Structure && exit 0
+said=$(dotnet run --project "$(git rev-parse --show-toplevel)/tests/Structure" -- plain 2>&1) && exit 0
+echo "$said" | grep -v '^ok ' >&2
+echo "Not committed: the structure doesn't hold. Each line above says what to do instead." >&2
+exit 1
