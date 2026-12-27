@@ -229,11 +229,11 @@ internal sealed class PhoneDevPage(Settings config, PhoneDevPage.PhoneNow phone)
                 System.FormattableString.Invariant($"shoulder {q.ShoulderShare:0.##}/{q.ShoulderMost:0} me {q.MeX:0.###}/{q.MeY:0.###}/{q.MeZ:0.###} shift {q.ShiftX:0.###}/{q.ShiftY:0.###}/{q.ShiftZ:0.###} far {q.Distance:0.##} held {q.HoldUp:0.###}/{q.HoldForward:0.###} stretch {q.ArmStretch:0.##} reach {q.Reach:0.###} backOut {q.BackOut:0.###} ") +
                 System.FormattableString.Invariant($"look {(q.Look ? 1 : 0)} chest {q.ChestShare:0.##} neck {q.NeckShare:0.##} most {q.LookMost:0} eyesAt {q.EyesUp:0.###}/{q.EyesForward:0.###} eyes {(q.Eyes ? 1 : 0)} eyesMost {q.EyesMost:0}\n");
             ImGui.SetClipboardText(
-                Pose("Selfie", c.PhoneSelfie) + Pose("Back", c.PhoneBack) + Pose("Me", c.PhoneMe) + Pose("Seen", c.PhoneSeen) +
+                Pose("Selfie", c.PhoneSelfie) + Pose("Back", c.PhoneBack) + Pose("Me", c.PhoneMe) + Pose("Seen", c.PhoneSeen) + Pose("Remote", c.PhoneRemote) +
                 System.FormattableString.Invariant($"[shared] size {c.PhoneSize:0.###} cam {c.PhoneCamToward:0.###}/{c.PhoneCamUp:0.###}/{c.PhoneCamSide:0.###} height {c.PhoneCamHeight:0.###} limits L{c.PhoneSelfieLeft:0}/R{c.PhoneSelfieRight:0}/U{c.PhoneSelfieUp:0}/D{c.PhoneSelfieDown:0} lowFar {c.PhoneSelfieLowFar:0.##} hideHand {(c.PhoneHideHand ? 1 : 0)} ") +
-                System.FormattableString.Invariant($"case {colour.X:0.###}/{colour.Y:0.###}/{colour.Z:0.###}"));
+                System.FormattableString.Invariant($"zoom {c.PhoneFovStart:0.###}/{c.PhoneFovLeast:0.###}/{c.PhoneFovMost:0.###} sitDown {c.PhoneSitDown:0.###} case {colour.X:0.###}/{colour.Y:0.###}/{colour.Z:0.###}"));
         }
-        if(ImGui.IsItemHovered()) PluginTip.Text("Copies every phone setting - all four sets - paste them to me to make them the defaults.");
+        if(ImGui.IsItemHovered()) PluginTip.Text("Copies every phone setting - all five sets - paste them to me to make them the defaults.");
         return changed;
     }
 }
