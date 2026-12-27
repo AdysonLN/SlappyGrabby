@@ -102,7 +102,7 @@ internal sealed class PeerInfo {
 
 internal enum PairAccess { None, Direct, Auto }
 
-internal sealed partial class PairRoster(Settings config, AutoPairs autoPairs, Dictionary<string, nint> byIdent, Func<nint, RemotePlayer?> RemoteFor, Func<nint, nint> pairOfCopy) {
+internal sealed partial class PairRoster(Settings config, AutoPairs autoPairs, Pairs pairs) {
     private string syncUid = string.Empty;                       // ours, from the server
     private readonly Dictionary<string, PeerInfo> syncPeers = new();
 
@@ -136,7 +136,7 @@ internal sealed partial class PairRoster(Settings config, AutoPairs autoPairs, D
         owner = 0;
         var access = AccessOf(uid);
         if(access == PairAccess.None || !syncPeers.TryGetValue(uid, out var peer) || !peer.Online ||
-           peer.Ident.Length == 0 || !byIdent.TryGetValue(peer.Ident, out var actor) || actor == 0) return false;
+           peer.Ident.Length == 0 || !pairs.ByIdent.TryGetValue(peer.Ident, out var actor) || actor == 0) return false;
         if(access == PairAccess.Auto && !autoPairs.IsLocalAutoPair(peer.Ident, actor)) return false;
         owner = actor;
         return true;
@@ -144,10 +144,27 @@ internal sealed partial class PairRoster(Settings config, AutoPairs autoPairs, D
 
     /// <summary>A paired player (sync) - they follow you for real.</summary>
     internal bool IsPair(nint actor) {
-        if(pairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
+        actor = pairs.RealOf(actor);
         foreach(var (uid, peer) in syncPeers)
-            if(byIdent.TryGetValue(peer.Ident, out var here) && here == actor && OwnerOf(uid, out _)) return true;
+            if(pairs.ByIdent.TryGetValue(peer.Ident, out var here) && here == actor && OwnerOf(uid, out _)) return true;
         return false;
+    }
+
+    /// <summary>The sync code of the pair playing this character (by its hash), if sync has them here with you -
+    /// else why not, in words for the chat.</summary>
+    internal string? UidHere(string ident, out string why) {
+        why = string.Empty;
+        if(!config.SyncEnabled || syncUid.Length == 0) { why = "you aren't connected to sync (the settings' Sync section)."; return null; }
+        var online = 0;
+        foreach(var (uid, peer) in syncPeers) {
+            if(!OwnerOf(uid, out _)) continue;
+            online++;
+            if(peer.Ident == ident) return uid;
+        }
+        why = online == 0
+            ? "none of your pairs is online with you here. Both of you need the other's code added (or auto-pair on both sides), sync connected, and to be in the same place."
+            : "sync has pairs of yours here, but not on this character. They may not have added your code, be paused, or have only just arrived - give it a few seconds.";
+        return null;
     }
 }
 
@@ -325,8 +342,7 @@ internal sealed partial class KnownCodes {
 /// one when the other is connected and where (only to pairs), and passes on what each one's hands hold (RemoteHands.cs).
 /// </summary>
 internal sealed partial class ServerLink(Settings config, PairRoster roster, AutoPairs autoPairs, KnownCodes knownCodes, PairList pairList,
-    PairSounds pairSounds, Consents consents, Dictionary<string, nint> byIdent, StateIn stateIn, StateOut stateOut, SyncEndpoint? initialEndpoint,
-    Action<string> DropRemote, Action DropAllRemotes, Action<string, nint, JsonElement> ReceiveState) {
+    PairSounds pairSounds, Consents consents, Pairs pairs, RemoteStates remoteStates, StateIn stateIn, StateOut stateOut, SyncEndpoint? initialEndpoint) {
     private volatile SyncEndpoint? syncEndpoint = initialEndpoint;
     internal string SyncStatus => syncEndpoint == null ? "Invalid sync server" : sync?.Status ?? "Waiting for your character";
 
@@ -348,6 +364,10 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
     internal bool Replaying => autoReplaying || directReplaying;
     internal bool SaidHere => lastHere.Length > 0;
     internal void Send(string json) => sync?.Send(json);
+
+    /// <summary>Your state, if there's something new in it or its time has come.</summary>
+    /// <returns>It went out.</returns>
+    internal bool SendState(Holds.Slots hands) => Active && roster.Uid.Length > 0 && stateOut.Send((hands[0], hands[1], hands[0]?.Releasing, hands[1]?.Releasing));
 
     internal SyncClient? ConnectSync() {
         // (the code is the character's: none logged in - not connected; another one - their own code and pairs)
@@ -420,7 +440,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         syncSession = NewSyncSession();
         roster.ClearPeers();
         directWaiting.Clear();
-        DropAllRemotes();
+        remoteStates.DropAll();
         SayAutoOff();
     }
 
@@ -428,7 +448,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
 
     /// <summary>A pair's state, and the connection it's from: a new one has nothing of yours yet. (Someone new to you gets
     /// it anyway if they're an auto pair - ReceiveAutoPairs.)</summary>
-    internal bool NotePairSession(string uid, int session) {
+    private bool NotePairSession(string uid, int session) {
         var known = pairSessions.TryGetValue(uid, out var last);
         if(known ? last != session : roster.AccessOf(uid) == PairAccess.Direct) hereAgain = true;
         if(!known && pairSessions.Count >= 500) pairSessions.Clear();
@@ -439,7 +459,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
     private void ForgetPeer(string uid) {
         roster.Forget(uid);
         directWaiting.Remove(uid);
-        DropRemote(uid);
+        remoteStates.Drop(uid);
     }
 
     // A direct pair's state that came while their character wasn't here yet (still loading in, out of sight): the newest
@@ -533,7 +553,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         var ident = Str(root, "ident");
         var zone = Str(root, "zone");
         var valid = ident.Length == 24 && ident.All(char.IsAsciiHexDigitUpper);
-        if(!valid || (access == PairAccess.Auto && (!byIdent.TryGetValue(ident, out var actor) || !autoPairs.IsLocalAutoPair(ident, actor))) ||
+        if(!valid || (access == PairAccess.Auto && (!pairs.ByIdent.TryGetValue(ident, out var actor) || !autoPairs.IsLocalAutoPair(ident, actor))) ||
            knownCodes.PinnedIdent(uid, ident).Length == 0) {
             ForgetPeer(uid);
             knownCodes.TrustHeard(uid, ident, text);
@@ -544,9 +564,9 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         // (an auto pair just come in: where you are sent again, so theirs has you too - had yours come too early)
         if(!peer.Online && access == PairAccess.Auto) hereAt = hereSentAt = DateTime.MinValue;
         if(ident != peer.Ident || zone != peer.Zone) {
-            DropRemote(uid);
+            remoteStates.Drop(uid);
             directWaiting.Remove(uid);   // (what they had where they were: theirs from here comes after this)
-            Log.Trace("sync", $"{APair(uid)} is here: zone {zone}, character {(byIdent.ContainsKey(ident) ? "around you" : "not around you")}");
+            Log.Trace("sync", $"{APair(uid)} is here: zone {zone}, character {(pairs.ByIdent.ContainsKey(ident) ? "around you" : "not around you")}");
         }
         peer.Online = true;
         if(peer.Ident != ident) peer.AnimReady = false;
@@ -569,7 +589,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
     private void TakePairState(JsonElement root, string text) {
         var uid = Str(root, "from");
         if(!roster.OwnerOf(uid, out var owner)) {
-            DropRemote(uid);
+            remoteStates.Drop(uid);
             AutoHold(uid, text, true);
             DirectHold(uid, text);
             return;
@@ -584,6 +604,13 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         catch(Exception ex) when(ex is InvalidOperationException or FormatException or ArgumentException or OverflowException or KeyNotFoundException) {
             stateIn.Skipped(uid, ex);
         }
+    }
+
+    private void ReceiveState(string uid, nint owner, JsonElement root) {
+        if(uid.Length == 0 || !root.TryGetProperty("d", out var d) || d.ValueKind != JsonValueKind.Object) return;
+        if(!d.TryGetProperty("h", out var list) || list.ValueKind != JsonValueKind.Array) return;
+        if(NotePairSession(uid, Int(d, "ses", 0))) remoteStates.Restarted(uid);
+        remoteStates.Take(uid, owner, d);
     }
 
     private void SendPairs() {
@@ -622,7 +649,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         consents.ForgetOnce(pair.Uid);
         if(paused) {
             roster.RemoveAuto(pair.Uid);
-            DropRemote(pair.Uid);
+            remoteStates.Drop(pair.Uid);
             consents.ForgetOnce(pair.Uid);   // (nothing you'd said yes to once outlasts that)
             if(roster.Peers.TryGetValue(pair.Uid, out var peer)) peer.Online = false;
         } else ForgetPeer(pair.Uid);   // resume needs a fresh presence

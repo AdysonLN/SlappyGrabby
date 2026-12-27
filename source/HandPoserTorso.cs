@@ -12,7 +12,7 @@ internal sealed unsafe partial class HandPoser {
     /// <summary>Is the upper body free to go with a hand: stood on their own, no one's hands, phone, kiss or DPS on it.</summary>
     internal unsafe bool UpperBodyFree(nint actor, Body body, PoseView pose, int side) {
         var mine = SelfActor()?.Address == actor;
-        var remote = mine ? null : old.RemoteFor(actor);
+        var remote = mine ? null : old.pairs.For(actor);
         if(!(mine ? config.GrabTwist : remote?.Grabs.GrabTwist ?? true) || !phoneBodies.PhoneHipsFree(actor)) return false;
         if((mine ? old.FightActive || phone.IsOut : remote?.Fight.In == true || remote?.Phone.PhoneUp == true) || phoneBodies.InPhonePose(actor)) return false;
         var back = BoneIndex(body, pose, TwistJoints[0]);
@@ -129,7 +129,7 @@ internal sealed unsafe partial class HandPoser {
     /// before the arms are posed. True: turned some.</summary>
     private unsafe bool HandsTwist(nint actor, Body body, PoseView pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, bool may) {
         using var timing = old.Time("hands: twist");
-        var on = SelfActor() is { } me && me.Address == actor ? config.GrabTwist : old.RemoteFor(actor)?.Grabs.GrabTwist ?? true;
+        var on = SelfActor() is { } me && me.Address == actor ? config.GrabTwist : old.pairs.For(actor)?.Grabs.GrabTwist ?? true;
         if(!may || scene.InCarryPose(actor) || old.kissing.InPose(actor)) on = false;
         // how far round it wants: from each hand's spot, by how much that hand's on
         Span<Vector3> spots = stackalloc Vector3[2];
@@ -144,7 +144,7 @@ internal sealed unsafe partial class HandPoser {
                 var spot = stances.HoldSpotNow(hold);
                 if(float.IsFinite(spot.LengthSquared())) (spots[held], weights[held++]) = (spot, hold.Weight);
             }
-        var lean = local && Objects.LocalPlayer?.Address == actor ? arms.ArmTrunkNow(hands, actor, on && leans.ArmsOf(actor) == 0, dt) : arms.ToldLeanNow(hands, actor, old.RemoteFor(actor)?.Grabs.Lean ?? default, on, dt);
+        var lean = local && Objects.LocalPlayer?.Address == actor ? arms.ArmTrunkNow(hands, actor, on && leans.ArmsOf(actor) == 0, dt) : arms.ToldLeanNow(hands, actor, old.pairs.For(actor)?.Grabs.Lean ?? default, on, dt);
         if(!handsTwist.TryGetValue(actor, out var yaw) && held == 0 && lean == default) { twistWritten.Remove(actor); return false; }
         // (eased toward it; on only as much as the hands are - let go, it comes back with the arm, never left behind)
         Span<Quaternion> leaning = stackalloc Quaternion[lean == default ? 0 : 3];

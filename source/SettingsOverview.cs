@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text;
+using System.Linq;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using static GrabbySlappy.Look;
@@ -10,11 +11,15 @@ using static GrabbySlappy.PluginInfo;
 namespace GrabbySlappy;
 
 internal sealed class SettingsConnection(PairRoster pairRoster, AutoPairs autoPairs, Dictionary<string, RemotePlayer>.ValueCollection remotes,
-    ServerLink serverLink, OnlineCount onlineCount, Func<nint, string> nameOf, Func<string, string> supportHeader) {
+    ServerLink serverLink, OnlineCount onlineCount, Func<nint, string> nameOf, Settings config, PluginLinks pluginLinks) {
     private string? nearbyNames;
     internal string SyncStatus => serverLink.SyncStatus;
     internal AutoPairs.AutoReport Report => autoPairs.Report;
-    internal string SupportHeader(string summary) => supportHeader(summary);
+    internal string SupportHeader(string summary) => HeaderOf(summary, config, pluginLinks, remotes.Count(r => r.Owner != 0));
+
+    /// <summary>What an exported support log starts with.</summary>
+    internal static string HeaderOf(string summary, Settings config, PluginLinks pluginLinks, int nearby) =>
+        SupportSessions.Header(summary, SupportSessions.Versions(), pluginLinks.PluginsSaid(), config.SyncPairs.Count, nearby, SupportSettings.Changed(config, SettingsDefaults));
 
     internal string? RecentCount() {
         var count = onlineCount.Text;

@@ -228,7 +228,7 @@ internal static class ConsentAnswers {
                 return;
             }
             Expect(wrong, kind + " at first", Headless.PairValue(Read(), "Lewd"), false);
-            var me = (string)h.Call("MyIdent")!;
+            var me = Headless.MyIdent();
             Wire.Hear(h, Uid, $$"""{"v":1,"h":[],"cys":[["{{me}}",14,0]],"ll":[{"to":"{{me}}","cr":1}]}""");
             if(!direct) Answer(h, "Lewd", "Once");   // (taking it back ends an earlier once too)
             foreach(var on in new[] { true, false }) {
@@ -282,7 +282,7 @@ internal static class ConsentAnswers {
             Expect(wrong, "paired with both " + i, holder.Call("LeashTakenBy", actor, lines[i], Uid), i == 0);
             Expect(wrong, "holder sees " + i, Visible(i), i == 0);
         }
-        holder.Call("DropRemote", Wire.OtherUid);
+        holder.Call("remoteStates.Drop|DropRemote", Wire.OtherUid);
         for(var i = 0; i < 3; i++)
             Expect(wrong, "holder sees through sync gap " + i, Visible(i), i == 0);
         Expect(wrong, "drawing alone gives no consent", holder.Call("LeashAcceptedBy", mine[0]), false);
@@ -349,7 +349,7 @@ internal static class ConsentAnswers {
             h.Going("Dps", "dpsNow", links);
             for(var side = 0; side < 2; side++)
                 hands.SetValue(Headless.New("HandHold", ("Side", side), ("Actor", me), ("Zone", zone)), side);
-            h.Call("UpdateRemotes");
+            h.Call("remoteHands.Update|UpdateRemotes");
             for(var side = 0; side < 2; side++)
                 Expect(wrong, $"{what}, hand {side} released", Headless.HandValue(hands.GetValue(side)!, "Releasing"), side != kept);
         }
@@ -421,7 +421,7 @@ internal static class ConsentAnswers {
 
     private static void Requests(List<string> wrong) {
         var h = Wire.Start();
-        var me = (string)h.Call("MyIdent")!;
+        var me = Headless.MyIdent();
         var invite = $"{{\"v\":1,\"h\":[],\"fg\":{{\"i\":[1,\"{me}\"]}}}}";
         Wire.Hear(h, Uid, invite);
         Wire.Hear(h, Wire.OtherUid, invite);

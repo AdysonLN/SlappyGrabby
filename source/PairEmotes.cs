@@ -51,6 +51,9 @@ internal sealed partial class PairEmotes(Settings settings, Leaning leaning, Pai
     internal bool DuoOn => duoState != null;
     internal void Stop() => duoState = null;
 
+    /// <summary>The moment your state goes out, for whoever plays along with it.</summary>
+    internal string DuoStamp() => duoState is { Preview: null } && settings.Enabled ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty;
+
     // State snapshots repeat. Trace only transitions addressed to this client,
     // including packets rejected before the consent prompt.
     internal void TraceDuoReceived(RemotePlayer remote, JsonElement data)
