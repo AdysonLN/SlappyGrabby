@@ -752,6 +752,18 @@ internal static unsafe class Program {
         var shouts = (IList)h.Get("ballGame.rpShouts")!;
         Check(rounds.Count == 0 && shouts.Count > 0 && Of(shouts[^1]!, "Says") is "Total 27", "a miss counts towards the three, with no points");
         Clear();
+
+        var board = Down(Taken(me, -1, "rp_dartboard"), Stood + Vector3.UnitZ * 6);
+        var thrown = Taken(me, 0, "rp_dart");
+        var bull = (Vector3)Do("ballGame.RpBullOf", P(board)).Gave!;
+        var goal = Headless.New("BallGame+RpGoal", ("What", Enum.Parse(Headless.Kind("BallGame+RpAt")!, "Board")), ("At", bull), ("Item", Id(board)));
+        Do("ballGame.RpHowFast", thrown, Stood, bull, goal, 0f, null);
+        Do("ballGame.RpDartIn", Down(thrown, Stood));
+        Check(shouts.Count > 0 && Of(shouts[^1]!, "Says") is "Missed", "aimed at a board, even a wide miss counts");
+        Do("ballGame.RpDartIn", Down(thrown, There));
+        Score(thrown, 8); Score(thrown, 9);
+        Check(rounds.Count == 0 && shouts.Count > 0 && Of(shouts[^1]!, "Says") is "Total 17", "dropping the same dart far from the board costs no extra throw");
+        Clear();
     }
 
     private static void Baskets() {

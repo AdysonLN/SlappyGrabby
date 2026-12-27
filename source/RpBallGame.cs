@@ -247,6 +247,8 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
     }
     /// <summary>One's come down somewhere: in a board, what it's worth - and what all of theirs in it are.</summary>
     private void RpDartIn(RpItem dart) {
+        var aimed = dart.ForBoard;
+        dart.ForBoard = 0;   // (picked up and dropped later, it isn't aimed at that board again)
         foreach(var board in props.All) {
             if(board.P.Rig.Kind != "dartboard" || !board.P.Placed || RpDartOn(dart, board) is not { } at) continue;
             var (points, says) = BallShapes.Worth(at.X, at.Y); props.Flights.HitBoard(dart.P.Id, RpClock);
@@ -256,7 +258,7 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
             return;
         }
         // (beside it: a miss, if there's a board it was meant for)
-        foreach(var board in props.All) if(board.P.Rig.Kind == "dartboard" && board.P.Placed && (dart.ForBoard == board.P.Id || Vector3.Distance(board.P.Grip.At with { Y = 0 }, dart.P.Grip.At with { Y = 0 }) < 3)) { var top = RpBullOf(board.P) + Vector3.UnitY * (.36f * board.P.Size); RpShoutAt(top, "Missed"); RpRound(dart, top, 0); return; }
+        foreach(var board in props.All) if(board.P.Rig.Kind == "dartboard" && board.P.Placed && (aimed == board.P.Id || Vector3.Distance(board.P.Grip.At with { Y = 0 }, dart.P.Grip.At with { Y = 0 }) < 3)) { var top = RpBullOf(board.P) + Vector3.UnitY * (.36f * board.P.Size); RpShoutAt(top, "Missed"); RpRound(dart, top, 0); return; }
     }
     private Vector2? RpDartOn(RpItem dart, RpItem board) => RpShape(dart.P) is { } s ? BallShapes.OnBoard(RpMiddle(dart.P, s, dart.P.Grip), dart.P.Grip.Turn, s.Tip, board.P.Grip.At, board.P.Grip.Turn, board.P.Size) : null;
     internal int RpDartsOf(nint me) => props.All.Count(i => i.P.Rig.Kind == "dart" && !i.Going && i.From.Length == 0 && i.P.Owner == me && i.P.Placed);
