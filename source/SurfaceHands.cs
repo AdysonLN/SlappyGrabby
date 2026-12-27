@@ -864,7 +864,7 @@ public sealed partial class Plugin {
             }
         }
         lean.SwingBy((want - lean.Swing) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 9)));
-        return MathF.Abs(lean.Swing) < .003f ? pole : ElbowSwung(pole, line, lean.Swing, arm.Left ? 1 : -1);
+        return MathF.Abs(lean.Swing) < .003f ? pole : Vector3.Transform(pole, (now with { Wrist = spot }).SwingTurn(arm, lean.Swing * 180 / MathF.PI));
     }
 }
 
