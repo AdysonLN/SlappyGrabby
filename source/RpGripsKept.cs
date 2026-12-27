@@ -61,7 +61,8 @@ internal sealed class Grips(bool atOnce = false) {
             if(RpGripWork(how, hand, palm, size, spot) is { } found) return found;   // (null: no way was any good - a hand that can't be measured)
             Log.Warning($"[props] no grip found ({how.Kind}): a plain one");
         } catch(Exception ex) { Log.Warning(ex, $"[props] a grip couldn't be worked out ({how.Kind}): a plain one"); }
-        return Plain(how, hand, palm, size, spot);
+        // (never none: what's to be held would wait for it for good. A hand even that doesn't go with: as on any other)
+        try { return Plain(how, hand, palm, size, spot); } catch(Exception) { return Plain(how, new RpHandForm(), palm, size, spot); }
     }
 
     /// <summary>A hold with nothing looked for: what's held from under lies on the open palm, round all else the hand's half closed.</summary>
