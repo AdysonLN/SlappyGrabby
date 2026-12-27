@@ -17,6 +17,7 @@ namespace GrabbySlappy.Tests;
 //   dotnet run                          today's Debug build
 //   dotnet run -- write <dll> <folder>  a reference, from the build of what it's called after (never from today's)
 //   dotnet run -- gates <dll> <file>    what each IPC gate answers when (Gates.cs), from a build of before
+//   dotnet run -- promises              only what's saved, sent and refused, against the references: run.ps1 -Quick
 //   dotnet run -- settings              write settings.txt from the Debug build (neither.txt is kept by hand)
 internal static class Program {
     private static readonly string Here = Headless.Meta("Here"), References = Path.Combine(Here, "reference"), Shapes = Path.Combine(References, "states.txt"), Newer = Path.Combine(References, "states-1933.txt");
@@ -48,8 +49,8 @@ internal static class Program {
             return 0;
         }
         var source = Path.Combine(Here, "..", "..", "source");
-        var writeSettings = args is ["settings"];
-        Headless.Load(args.Length > 0 && !writeSettings ? args[0] : Path.Combine(source, "bin", "Debug", "GrabbySlappy.dll"));
+        bool writeSettings = args is ["settings"], promises = args is ["promises"];
+        Headless.Load(args.Length > 0 && !writeSettings && !promises ? args[0] : Path.Combine(source, "bin", "Debug", "GrabbySlappy.dll"));
         if(args is [_, "skin", var cases]) { Hover.RaceSpots(cases, Check); return failed; }
         if(writeSettings) { SettingsNames.Run(Here, source, true, Check); return failed; }
         var now = Collect(source);
@@ -70,6 +71,7 @@ internal static class Program {
         Check("nothing explained that isn't so any more", explained.Keys.Except(used).ToArray(), $"{explained.Count} lines");
         Writers.Run(Check, now["wire-out"]);
         Gates.Run(Check, Read(Path.Combine(References, "gates.txt")), Read(Path.Combine(References, "03bfa75", "ipc.txt")));
+        if(promises) { SettingsNames.Run(Here, source, false, Check); QuickIds.Run(Here, Check); return failed; }
         Arrive.Run(Check);
         ConsentAnswers.Run(Check);
         Gone.Run(Check);
@@ -87,7 +89,9 @@ internal static class Program {
         PairChoices.Run(Check);
         Wire.CarryConsent(Check);
         SyncOff.Run(Check);
-        Looks.Run(Check);
+        // (a stand-in's look is written from these: they aren't in the repository, and the plugin builds without)
+        if(Headless.Dll.GetManifestResourceNames().Any(n => n.Contains("m8146b0001"))) Looks.Run(Check);
+        else Console.WriteLine("     (stand-ins' looks not tried: source/LeashFiles is missing)");
         Clothes.Run(Check);
         ArmAnew.Run(Check);
         Tried();

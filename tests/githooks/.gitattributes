@@ -1,0 +1,2 @@
+# (sh stops at a line that ends as Windows has it)
+* text eol=lf
