@@ -15,8 +15,6 @@ public sealed partial class Plugin {
     // it was (10 cm, 5 for fingering, a quarter turn) - an older version still holds a pair's to its own. The elbow: as far
     // as the wheel turns a hold's, and a pair takes it)
     internal const float HandEditReach = 0.3f, HandEditTurn = 180f, HandEditThick = 0.1f, HandEditElbow = 150f;
-    private int handGizmoDrag = -1;
-    private bool handGizmoTurning;
     private bool handEditDirty;
 
     /// <summary>(Each frame, after the sign handles) the handles on your hands in a hand DPS - and the drags on them.</summary>
@@ -35,13 +33,14 @@ public sealed partial class Plugin {
             // (your own hands: the key's whose hands - the shaft or pussy is the other's, From)
             if(key.On != me.Address || key.Side is not (0 or 1) || going.Hold.Releasing) continue;
             var side = key.Side;
+            var handle = new MouseOwner.Handle(MouseOwner.Kind.HandDps, key.On, side);
             var hold = going.Hold;
             if(!ModelPoint(me.Address, body, $"j_te_{SideName[side]}", out var wristModel)) continue;
             var world = rootAt + Vector3.Transform(wristModel * rootScale, rootTurn);
             var modeNow = hold.Pat ? 2 : hold.Finger ? 1 : 0;
             // (the elbow's handle: dragged round the arm's line - shoulder to wrist - the elbow swung round it)
             if(ModelPoint(me.Address, body, $"j_ude_a_{SideName[side]}", out var shoulderModel) && ModelPoint(me.Address, body, $"j_ude_b_{SideName[side]}", out var elbowModel))
-                anyHeld |= ElbowHandle(side, modeNow, rootAt + Vector3.Transform(shoulderModel * rootScale, rootTurn),
+                anyHeld |= ElbowHandle(handle with { Of = "elbow" }, modeNow, rootAt + Vector3.Transform(shoulderModel * rootScale, rootTurn),
                     rootAt + Vector3.Transform(elbowModel * rootScale, rootTurn), world, io, scale);
             if(!GameGui.WorldToScreen(world, out var screen)) continue;
             var mode = modeNow;
@@ -54,16 +53,13 @@ public sealed partial class Plugin {
                         ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse;
             var held = false;
             var hovered = false;
-            if(ImGui.Begin($"##dpshandgizmo{side}", flags)) {
+            if(ImGui.Begin($"##dpshandgizmo{side}", flags) && mouseOwner.Allows(handle)) {
                 ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
                 hovered = ImGui.IsItemHovered();
-                if(ImGui.IsItemActivated()) {
-                    handGizmoDrag = side;
-                    handGizmoTurning = ImGui.IsMouseDown(ImGuiMouseButton.Right);
-                }
-                held = ImGui.IsItemActive() && handGizmoDrag == side;
+                if(ImGui.IsItemActivated()) mouseOwner.TryTake(handle, ImGui.IsMouseDown(ImGuiMouseButton.Right));
+                held = ImGui.IsItemActive() && mouseOwner.Owns(handle);
                 if(hovered || held) {
-                    signGizmoBusy = true;
+                    mouseOwner.BlockGrab();
                     PluginTip.Text(mode switch {
                         0 => "Drag: move round the shaft  -  wheel: thicker / thinner  -  Ctrl: the other hand mirrored",
                         1 => "Drag: move the fingers  -  wheel: nearer / further  -  Ctrl: the other hand mirrored",
@@ -72,7 +68,7 @@ public sealed partial class Plugin {
                 }
                 var set = HandStrokeOf(side);
                 if(held && io.MouseDelta != Vector2.Zero) {
-                    if(handGizmoTurning) {
+                    if(mouseOwner.Right) {
                         if(mode == 2) TurnPat(set, io.MouseDelta, io.KeyShift);
                     } else if(handleScreen.ScreenMove(world, io.MouseDelta, out var move)) MoveHandEdit(set, mode, move, a, b, c);
                     if(io.KeyCtrl) MirrorHandEdit(set, HandStrokeOf(1 - side), mode);
@@ -97,10 +93,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>An elbow's handle: dragged, the elbow swung round the line from the shoulder to the wrist - the hand stays.</summary>
-    private bool ElbowHandle(int side, int mode, Vector3 shoulder, Vector3 elbow, Vector3 wrist, ImGuiIOPtr io, float scale) {
+    private bool ElbowHandle(MouseOwner.Handle handle, int mode, Vector3 shoulder, Vector3 elbow, Vector3 wrist, ImGuiIOPtr io, float scale) {
         if(!GameGui.WorldToScreen(elbow, out var screen)) return false;
         var radius = 17f * scale;
-        var id = side + 2;   // (the drags' own number: the hands are 0 and 1)
+        var side = handle.Side;
         ImGui.SetNextWindowPos(screen - new Vector2(radius), ImGuiCond.Always);
         ImGui.SetNextWindowSize(new Vector2(radius * 2), ImGuiCond.Always);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
@@ -108,13 +104,13 @@ public sealed partial class Plugin {
                     ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse;
         var held = false;
         var hovered = false;
-        if(ImGui.Begin($"##dpselbowgizmo{side}", flags)) {
+        if(ImGui.Begin($"##dpselbowgizmo{side}", flags) && mouseOwner.Allows(handle)) {
             ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             hovered = ImGui.IsItemHovered();
-            if(ImGui.IsItemActivated()) handGizmoDrag = id;
-            held = ImGui.IsItemActive() && handGizmoDrag == id;
+            if(ImGui.IsItemActivated()) mouseOwner.TryTake(handle, ImGui.IsMouseDown(ImGuiMouseButton.Right));
+            held = ImGui.IsItemActive() && mouseOwner.Owns(handle);
             if(hovered || held) {
-                signGizmoBusy = true;
+                mouseOwner.BlockGrab();
                 PluginTip.Text("Drag: swing the elbow round  -  Ctrl: the other arm mirrored");
             }
             if(held && io.MouseDelta != Vector2.Zero && handleScreen.ScreenMove(elbow, io.MouseDelta, out var move)) {
@@ -149,7 +145,7 @@ public sealed partial class Plugin {
     }
 
     private void EndHandDrag() {
-        handGizmoDrag = -1;
+        mouseOwner.End(MouseOwner.Kind.HandDps);
         if(!handEditDirty) return;
         handEditDirty = false;
         Save();

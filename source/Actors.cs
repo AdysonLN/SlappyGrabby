@@ -120,11 +120,11 @@ public sealed partial class Plugin {
         actorHandsObject = obj;
         actorHandsShown = a.Address;
         actorHandsLast = a;
-        (press, a.Press) = (a.Press, press);
+        grabbing.SwapPress(ref a.Press);
         holds.ActorHandsTogether(a);
         try { UpdateInteraction(new(a.Hands, obj), a.Lips); }
         finally {
-            (press, a.Press) = (a.Press, press);
+            grabbing.SwapPress(ref a.Press);
             holds.KeepActorHands(a);
         }
     }
@@ -280,7 +280,7 @@ public sealed partial class Plugin {
         if(ActorOfMine(who) is not { } actor) return;
         ActorHandsDrop(actor);
         holds.ForgetOther(actor.Address);
-        othersSwing.TryRemove(actor.Address, out _);
+        grabbing.ForgetFreeSwing(actor.Address);
         ownObjects.LetGo(actor.Own);
         actorLooks.Off(actor);
         actors.Remove(actor);

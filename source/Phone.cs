@@ -111,7 +111,7 @@ public sealed partial class Plugin {
 
     internal void PutPhoneAway() {
         if(!phoneUp) return;
-        EndSignDrag();
+        signEdits.SignOver();
         if(selfieStickDirty) { selfieStickDirty = false; Save(); }
         phoneFaces.Forget();
         phoneUp = false;
@@ -198,13 +198,13 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (UI): the camera held as the phone's, where the phone is, you turned to it.</summary>
     private unsafe void UpdatePhone() {
-        phoneMouse.KeepRight(phoneUp && phoneCam == 0 && !signGizmoBusy);   // (a sign's handle under the mouse: the right button's its own)
+        phoneMouse.KeepRight(phoneUp && phoneCam == 0 && !mouseOwner.BlocksGrab);   // (a sign's handle under the mouse: the right button's its own)
         phoneShape.ScreenIs(ImGui.GetIO().DisplaySize);
         // (and a right click there swaps the phone's hand - not over the plugin's own windows, nor with the grab keys
         // held: that's a grab with your right hand)
         var rightClicks = phoneMouse.TakeRightClicks();
         if(phoneUp) FreePhoneHand();   // (nothing's held in the hand the phone's in)
-        if(rightClicks > 0 && phoneUp && phoneCam == 0 && PhoneHandCanSwap && !signGizmoBusy && !selfieAiming && !ImGui.GetIO().WantCaptureMouse && !keys.Down(config.Key) && !keys.Down(config.GroupKey)) propDoings.SwapPhoneHand();
+        if(rightClicks > 0 && phoneUp && phoneCam == 0 && PhoneHandCanSwap && !mouseOwner.BlocksGrab && !selfieAiming && !ImGui.GetIO().WantCaptureMouse && !keys.Down(config.Key) && !keys.Down(config.GroupKey)) propDoings.SwapPhoneHand();
         if(phoneUp && (Objects.LocalPlayer == null || BetweenAreas || Client.IsGPosing)) PutPhoneAway();
         phoneCollision.Set(phoneUp);   // (nothing in the camera's way while the phone's out - PhoneCollision.cs)
         if(!phoneUp) { GiveCameraBack(); phoneLight.Off(); return; }
@@ -375,7 +375,7 @@ public sealed partial class Plugin {
         var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
         var camera = manager != null ? manager->GetActiveCamera() : null;
         keys.Claim(config.PhoneAimKey);   // (in Selfie: the aim key's own - the other keys on it off)
-        var aimDown = !signGizmoBusy && (phoneStickHeld || config.PhoneAimKey != 0 && keys.Capturing == 0 && keys.Down(config.PhoneAimKey));
+        var aimDown = !mouseOwner.BlocksGrab && (phoneStickHeld || config.PhoneAimKey != 0 && keys.Capturing == 0 && keys.Down(config.PhoneAimKey));
         if(!selfieStarted) {
             selfieStarted = true; selfieFar = 1; selfieTurnStarted = false; selfieRound = 0;
             selfieAiming = selfieAimReturning = false; selfieAimYaw = selfieAimPitch = 0;   // (each selfie starts on your face)

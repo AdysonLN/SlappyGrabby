@@ -144,19 +144,27 @@
   FingerShape
   FirstTouch
   FluidSlots
+  FreeArms
   GameCamera
   GhostKept
   GhostHandMesh
+  GhostMesh
+  GhostPicture
   GhostScratch
   GhostSkin
   GhostSkinMesh
   GhostSkinPose
   GhostSkins
   GhostSkinVertex
+  GhostVertex
+  GrabMath
   GrabRules
   HandleLens
   HandleScreen
   HandPoint
+  HandPreviewMeshes
+  HandPreviewRequest
+  HandPreviewResult
   HandSeat
   HiddenHead
   IOverlayFrame
@@ -176,6 +184,8 @@
   MeasuredTold
   ModelShelf
   MouthPlace
+  NativeGhostFrame
+  NativeGhostGeometry
   NativeGhostGpu
   OpeningPlace
   Overlay
@@ -191,6 +201,7 @@
   PictureFrames
   PictureView
   PosedBones
+  PosePart
   PourFrame
   PoseView
   RaceDeformer
@@ -234,6 +245,8 @@
   SurfaceWish
   TailFit
   TailFits
+  TitsData
+  Target
   TouchArea
   Unseen
   WornLooks
@@ -241,9 +254,7 @@
   Written
   WrittenOn
 3 Body, not yet:
-  Bodies.cs
   JointLimits.cs
-  LooseChains.cs
   SkinPoints.cs
   SkinSurfaceGame.cs
   SkinTrack.cs
@@ -285,6 +296,8 @@
   BodyProjection
   BodyRoom
   BoxedGlass
+  BreastGrips
+  BreastShape
   Cages
   CameraHold
   CameraWay
@@ -379,12 +392,18 @@
   FluidLooks
   FluidPick
   FluidTypes
+  Following
   FxKey
   GhostRun
   GlassIce
   GlassTops
+  GrabbedBreasts
+  GrabTits
   GripRow
   GposeActions
+  Grabbing
+  GrabCircles
+  GrabMesh
   Grips
   GripState
   GripTables
@@ -394,10 +413,14 @@
   HairStrands
   Hand
   HandHold
+  HandInHand
+  HandleGhost
   HandLife
   HandPlace
   HandPlaceArm
   HandPoser
+  HandPreview
+  HandPreviewPlan
   HandRelease
   HandSet
   HandSolve
@@ -411,6 +434,7 @@
   HeldPlayers
   HeldStandIns
   HeldThings
+  HoldHandsKey
   HoldPoseData
   HoldPoses
   Holds
@@ -447,6 +471,7 @@
   KissBones
   Kissing
   Knots
+  LeadInfo
   Leading
   Lean
   Leaning
@@ -465,6 +490,7 @@
   Lips
   LiveLook
   LookMaterials
+  LooseChains
   LooseGrip
   LooseLooks
   McdfLook
@@ -474,9 +500,11 @@
   MetaEdit
   MetaGroup
   MetaOption
+  MilkKey
   MoanVoice
   ModMeta
   ModOptions
+  MouseOwner
   MouthSounds
   MovingStyles
   Names
@@ -490,6 +518,7 @@
   OwnPoint
   OwnToys
   PairEmotes
+  PairHand
   PairHolds
   PairRoster
   PairSounds
@@ -533,6 +562,7 @@
   PoseRecorder
   PourState
   PovHead
+  Press
   Prop
   PropArms
   PropBaker
@@ -633,12 +663,16 @@
   ShotPiece
   Shots
   SignArm
+  SignEditData
+  SignEdits
+  SignEditTarget
   SignExpression
   Signs
   SignSelection
   SignTables
   SignText
   SkeletonFinder
+  SlapImpacts
   SlapQueue
   SlapRun
   Slosh
@@ -649,6 +683,7 @@
   SoundFx
   Sounds
   SpotShifts
+  Springs
   Stances
   StandardMovement
   StandardWhy
@@ -664,6 +699,7 @@
   SurfaceSpots
   Sweeps
   SweptSpots
+  TailDrag
   Tally
   TestCopy
   TestToy
@@ -673,7 +709,7 @@
   Tipsiness
   TipsyScreen
   TitleTurns
-  TitsData
+  Tits
   TongueRig
   Top
   TopHold
@@ -726,28 +762,18 @@
   ArmAnswers.cs
   Doings.cs
   DpsRestHands.cs
-  ElbowHandle.cs
   FaceFacts.cs
-  FollowNatural.cs
   Forward/Names.cs
   Forward/Perf.cs
   Forward/PropModels.cs
-  FreeElbow.cs
   GPose.cs
   GposeActions.cs
   GposeScene.cs
   GposeStance.cs
-  GrabTits.cs
   HandDemo.cs
   HandDps.cs
   HandDpsEdit.cs
-  HandHolding.cs
-  HandleGhost.cs
-  HandPreview.cs
-  HandPreviewNative.cs
   Hands.cs
-  HoldElbow.cs
-  HoldHandsKey.cs
   IdleFace.cs
   Interaction.cs
   LeadSwap.cs
@@ -759,9 +785,7 @@
   LeashSkins.cs
   LeashSpot.cs
   LegHandle.cs
-  MilkKey.cs
   PairEmotes.cs
-  PairMove.cs
   PartialUndress.cs
   Phone.cs
   PhoneBack.cs
@@ -792,13 +816,10 @@
   RpTossing.cs
   RpTumble.cs
   SelfieStick.cs
-  SignEdit.cs
   SlapBack.cs
   SlapSwing.cs
   StrokeFollow.cs
   SurfaceHands.cs
-  TailDrag.cs
-  Tits.cs
   TouchPresets.cs
   Undress.cs
   WalkWithPair.cs
@@ -830,6 +851,7 @@
   FaceCaptureWindow
   FightWindow
   HiddenNamePlates
+  HoldHandsWindow
   HolePresets
   HoleSeeThrough
   HonorificPage
@@ -863,6 +885,7 @@
   ServerLink
   ShaftTipPick
   SharpFonts
+  SignHandles
   SignsWindow
   SoundOptions
   StateIn
@@ -885,6 +908,7 @@
   ToySettings
   Toggles
   UiTidy
+  WalkSync
   WindowScale
   Zoom
   ZoomDrag
@@ -893,7 +917,6 @@
   Commands.cs
   DevWindow.cs
   DpsSearch.cs
-  HoldHandsWindow.cs
   IntroWindow.cs
   Ipc.cs
   IpcAlign.cs
@@ -1003,6 +1026,7 @@ plain data, handed from one to another:
   KeptPoint
   KeptStrand
   KissStance
+  LeadInfo
   LeashLine
   LedOne
   MeasuredNeeds
@@ -1012,6 +1036,7 @@ plain data, handed from one to another:
   PeerInfo
   PerfGraphics
   RemoteToySide
+  Press
   ShotPiece
   StrandPoint
   StrapWay
@@ -1027,4 +1052,5 @@ plain data, kept by the one class it stands in, which nobody else sees:
   Leading.Retake
   Shafts.SoftState
   StandIns.StandIn
+  TailDrag.TailDragOne
   ToyRemote.RemoteSession

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -10,9 +11,7 @@ using Dalamud.Game.ClientState.Objects.Types;
 
 namespace GrabbySlappy {
     /// <summary>(Stand in for the plugin's: what a click keeps, SlapQueue.cs.)</summary>
-    internal static class Plugin {
-        internal readonly record struct Target(nint Actor);
-    }
+    internal readonly record struct Target(nint Actor);
     internal sealed class HandHold;
     internal readonly record struct SurfaceHit;
 }
@@ -35,6 +34,8 @@ internal static class Program {
         ByItself();
         NotWanted();
         OnItsWay();
+        SpringPulls();
+        SpringSlap();
         InTurn();
         Dropped();
         Rolled();
@@ -115,18 +116,18 @@ internal static class Program {
     private static int Slaps => (int)Headless.Field(Headless.SettingsType, "StatSlapsGiven")!.GetValue(h.Settings)!;
 
     /// <summary>A click let go of at that moment.</summary>
-    private static void Click(int side, object on, double now) { h["press"] = Press(side, on, at: now); h.Call("Release", now); }
+    private static void Click(int side, object on, double now) { h["grabbing.press"] = Press(side, on, at: now); h.Call("grabbing.Release", now); }
 
     /// <summary>A click is only a slap if it still may be one as the button comes up.</summary>
     private static void NotWanted() {
         Fresh();
         Click(Left, On(other), 1);
-        Check("a click: a slap", Slaps == 1 && h.Get("press") == null, Slaps);
+        Check("a click: a slap", Slaps == 1 && h.Get("grabbing.press") == null, Slaps);
         var denies = Headless.PairValue(pair, "TouchDenies")!;
         var mine = Headless.PluginType.GetMethod("MyIdent", Headless.Any)!.Invoke(null, null);
         denies.GetType().GetMethod("Add")!.Invoke(denies, [mine]);
         Click(Left, On(other), 2);
-        Check("their Touch off for you with the button down: none", Slaps == 1 && h.Get("press") == null, Slaps);
+        Check("their Touch off for you with the button down: none", Slaps == 1 && h.Get("grabbing.press") == null, Slaps);
         denies.GetType().GetMethod("Clear")!.Invoke(denies, null);
         Headless.Set(pair, "HairOff", true);
         Click(Left, On(other, "Hair"), 3);
@@ -147,16 +148,16 @@ internal static class Program {
     private static void OnItsWay() {
         Fresh();
         Hands(Hold(Left, slap: false), Hold(Right, slap: true));
-        h["press"] = Press(Left, On(other), grabbing: true, hands: true, at: 1);
+        h["grabbing.press"] = Press(Left, On(other), grabbing: true, hands: true, at: 1);
         h.Call("ReleaseHands", false, false);
         Check("the left let go of: the right's slap still lands", Going(Left) && !Going(Right));
         h.Call("ReleaseHands", false, true);
         Check("everything let go of: that too", Going(Right));
         // (a slap lands on what the other hand has hold of, and that hand goes on to something else)
         Fresh();
-        var spring = h.Call("SpringFor", h.Call("BodyFor", other.Address), Zone("Butt"))!;
+        var spring = h.Call("springs.Of", h.Call("BodyFor", other.Address), Zone("Butt"))!;
         bool Held() => (bool)Headless.Field(spring.GetType(), "Held")!.GetValue(spring)!;
-        Headless.Set(spring, "Held", true);
+        spring.GetType().GetMethod("Grab", Headless.Any)!.Invoke(spring, [1f, 1f]);
         var letGo = Headless.Kind("HandHold")!.GetMethod("LetPartGo", Headless.Any)!;
         letGo.Invoke(Hold(Right, slap: true, landed: true), [false]);
         Check("a slap over: the part the other hand holds stays held", Held());
@@ -164,8 +165,91 @@ internal static class Program {
         Check("...let go of by the hand that has it: not any more", !Held());
     }
 
-    private static void Tick(double now) => h.Call("SlapsWaitingTick", now);
-    private static object? Waiting(int side) { var q = h.Get("slaps")!; return q.GetType().GetMethod("Waiting")!.Invoke(q, [side]); }
+    private static void SpringPulls() {
+        Fresh();
+        var zone = Zone("Breasts");
+        var spring = h.Call("springs.Of", h.Call("BodyFor", me.Address), zone)!;
+        object Hand(string kind) => Headless.New("HandHold", ("Actor", me.Address), ("Zone", zone), (kind, true));
+        void Pull() => spring.GetType().GetMethod("Hold", Headless.Any)!.Invoke(spring, [-Vector3.UnitY, Vector3.UnitX, -.03f]);
+        object Read(string name) => Headless.Field(spring.GetType(), name)!.GetValue(spring)!;
+        bool Held() => (bool)Read("Held") && (Vector3)Read("OffsetTarget") == -Vector3.UnitY;
+        bool Free() => !(bool)Read("Held") && (Vector3)Read("OffsetTarget") == default && (Vector3)Read("TurnTarget") == default && (float)Read("BulgeTarget") == 0;
+
+        Hands(Hand("Titjob"), null);
+        Pull();
+        h.Call("springs.Step");
+        Check("a titjob keeps its pull", Held());
+        h.Call("LetGoOfEverything", "test");
+        Check("let go of everything: the breast is free at once", Free());
+        Hands(Hand("Titjob"), null);
+        Pull();
+        h.Call("tits.UpdateTitsHands");
+        Check("the titjob's own end lets go too", Free());
+
+        Hands(Hand("Fondle"), null);
+        Pull();
+        h.Setting("PhoneRightHand", false);
+        h.Call("FreePhoneHand");
+        h.Call("springs.Step");
+        Check("the phone takes a hand from Grab Tits: the pull goes", Going(Left) && Free());
+
+        var own = h.Get("holds.handsOwn");
+        Hands(Hand("Test"), null);
+        Pull();
+        h.Call("holds.GposeSaveHands", own, new bool[2]);
+        h.Call("springs.Step");
+        Check("a test hold kept for after GPose stays pulled", Held());
+        h.Call("holds.GposeGiveHandsBack", own);
+        h.Call("holds.LeaveTarget", other.Address, own);
+        Hands(null, null);
+        h.Call("springs.Step");
+        Check("another GPose actor's hand keeps the pull too", Held());
+        h.Call("holds.ForgetOther", other.Address);
+        h.Call("springs.Step");
+        Check("the last hand gone: free", Free());
+
+        Headless.HandItems(pair).SetValue(Hand("Fondle"), Left);
+        Pull();
+        h.Call("springs.Step");
+        Check("a pair's hand still on it: held", Held());
+        Headless.Around(me);
+        h.Call("springs.Step");
+        Check("the pair gone, even before the hand is dropped: free", Free());
+
+        var grab = Press(Left, Headless.New("Target", ("Actor", me.Address), ("Zone", h.Call("PartnerZone", zone))), grabbing: true);
+        Headless.Set(grab, "Pair", On(me, "Breasts"));
+        h["grabbing.press"] = grab;
+        Pull();
+        h.Call("springs.Step");
+        Check("the other half of a mouse grab stays pulled without a hand", Held());
+        h.Call("LetGoOfEverything", "test");
+        Check("let go of everything ends the mouse grab too", Free() && h.Get("grabbing.press") == null);
+    }
+
+    private sealed class EvenSlap : Random {
+        public override float NextSingle() => .5f;
+        public override int Next(int maxValue) => 0;
+    }
+
+    private static void SpringSlap() {
+        Fresh();
+        var spring = h.Call("springs.Of", h.Call("BodyFor", me.Address), Zone("Breasts"))!;
+        void Act(string name, params object[] args) => spring.GetType().GetMethod(name, Headless.Any)!.Invoke(spring, args);
+        object Read(string name) => Headless.Field(spring.GetType(), name)!.GetValue(spring)!;
+        Act("Hold", .02f * Vector3.UnitX, .1f * Vector3.UnitY, -.03f);
+        Act("Step", 1f / 60, 1f);
+        Act("LetGo", false);
+        Act("Step", 1f / 60, 1f);
+        // The swing and twist both add to the turn already under way.
+        Headless.Kind("GrabRules")!.GetMethod("Slap", Headless.Any)!.Invoke(null,
+            [spring, Vector3.UnitX, Vector3.UnitZ, Vector3.UnitY, 1f, 1f, new EvenSlap()]);
+        Act("Step", 1f / 60, 1f);
+        var got = new Vector3(((Vector3)Read("Offset")).X, ((Vector3)Read("Turn")).Y, (float)Read("Bulge"));
+        Check("held, let go and slapped: push, turn and squash", Vector3.Distance(got, new(.01913371f, .05103421f, -.01179932f)) < 1e-6f, got);
+    }
+
+    private static void Tick(double now) => h.Call("grabbing.SlapsWaitingTick", now);
+    private static object? Waiting(int side) { var q = h.Get("grabbing.slaps")!; return q.GetType().GetMethod("Waiting")!.Invoke(q, [side]); }
 
     private static void InTurn() {
         Fresh();
@@ -189,7 +273,7 @@ internal static class Program {
         Check("...landed: it goes, that hand still on its way home", Slaps == 5, Slaps);
         // (no hand of yours reaches anybody here)
         var brief = Headless.New("SlapQueue+Click", ("Target", On(other)), ("Side", Left), ("Vertex", -1), ("Brief", true));
-        h.Call("SlapNow", brief, 9.0);
+        h.Call("grabbing.SlapNow", brief, 9.0);
         Check("a short touch no hand can slap: nothing", Slaps == 5, Slaps);
     }
 
@@ -215,18 +299,18 @@ internal static class Program {
         Headless.Answer("IClientState.IsGPosing", _ => false);
         Case("the plugin's off", () => h.Setting("Enabled", false));
         Case("everything's let go of", () => h.Call("LetGoOfEverything", "test"));
-        Case("that hand's grabbing", () => h["press"] = Press(Left, On(other), grabbing: true));
-        Case("the other hand's grabbing", () => h["press"] = Press(Right, On(other), grabbing: true), goes: true);
+        Case("that hand's grabbing", () => h["grabbing.press"] = Press(Left, On(other), grabbing: true));
+        Case("the other hand's grabbing", () => h["grabbing.press"] = Press(Right, On(other), grabbing: true), goes: true);
         Case("that hand has taken hold of something", () => Hands(Hold(Left, slap: false), null));
         Case("the other hand has", () => Hands(null, Hold(Right, slap: false)), goes: true);
         Case("the phone's in that hand", () => { h["phoneUp"] = true; h.Setting("PhoneRightHand", false); });
     }
 
-    private static void Clicked(int side) { var c = (bool[])h.Get("handClicked")!; (c[Left], c[Right]) = (side == Left, side == Right); }
+    private static void Clicked(int side) { var c = (bool[])h.Get("grabbing.handClicked")!; (c[Left], c[Right]) = (side == Left, side == Right); }
 
     private static void Rolled() {
         Fresh();
-        bool Is(object press, double now) => (bool)h.Call("SlapRolled", press, now)!;
+        bool Is(object press, double now) => (bool)h.Call("grabbing.SlapRolled", press, now)!;
         Clicked(Right);
         Check("the other button within half a second of this press: a slap of its own", Is(Press(Left, On(other), at: 1), 1.1) && Is(Press(Left, On(other), grabbing: true, hands: true, at: 1), 1.49));
         Check("...later: this one's elbow, as ever", !Is(Press(Left, On(other), grabbing: true, hands: true, at: 1), 1.51));
@@ -234,9 +318,9 @@ internal static class Program {
         Clicked(-1);
         Check("...none: no", !Is(Press(Left, On(other), at: 1), 1.1));
         var grab = Press(Left, On(other), grabbing: true, hands: true, at: 1);
-        h["press"] = grab;
-        h.Call("SlapOther", grab, On(other), -1, Activator.CreateInstance(Headless.Dll.GetType("GrabbySlappy.SurfaceHit", true)!), 1.2);
-        Check("the other hand slaps, this one's grab goes on", Slaps == 1 && h.Get("press") == grab, Slaps);
+        h["grabbing.press"] = grab;
+        h.Call("grabbing.SlapOther", grab, On(other), -1, Activator.CreateInstance(Headless.Dll.GetType("GrabbySlappy.SurfaceHit", true)!), 1.2);
+        Check("the other hand slaps, this one's grab goes on", Slaps == 1 && h.Get("grabbing.press") == grab, Slaps);
         Click(Left, On(other), 1.25);
         Check("...with that hand's own wait, not this one's", Slaps == 2, Slaps);
     }
@@ -282,7 +366,7 @@ internal static class Program {
     /// <summary>Both ways of picking go by this.</summary>
     private static void Arms() {
         Fresh();
-        int Gone(int pick) => (int)h.Call("ArmsNotThere", pick)!;
+        int Gone(int pick) => (int)h.Call("grabbing.ArmsNotThere", pick)!;
         Check("nothing in hand: both arms there", Gone(-1) == 0 && Gone(Left) == 0);
         Hands(Hold(Left, slap: false), null);
         Check("a hand holding: not there to its own button only", Gone(Left) == 1 && Gone(Right) == 0 && Gone(-1) == 0);
@@ -290,10 +374,10 @@ internal static class Program {
         Check("one that's slapping: there to neither", Gone(Left) == 2 && Gone(Right) == 2 && Gone(-1) == 2);
         Hands(Hold(Left, slap: false), null);
         var now = ((System.Diagnostics.Stopwatch)h.Get("clock")!).Elapsed.TotalSeconds;
-        h["press"] = Press(Left, On(other), grabbing: true, hands: true, at: now);
+        h["grabbing.press"] = Press(Left, On(other), grabbing: true, hands: true, at: now);
         Clicked(Right);
         Check("a grab only just begun, the other button: that arm isn't either", Gone(Right) == 1);
-        h["press"] = Press(Left, On(other), grabbing: true, hands: true, at: now - 5);
+        h["grabbing.press"] = Press(Left, On(other), grabbing: true, hands: true, at: now - 5);
         Check("...held for longer: the other hand can take it", Gone(Right) == 0);
     }
 }

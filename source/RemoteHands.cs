@@ -524,7 +524,7 @@ public sealed partial class Plugin {
         new("grabs turn you", text => { if(!config.GrabTwist) text.Append(",\"gtw\":0"); }),   // ("gtw": "gt" is Grab Tits' too - sent after this, it was the one read)
         new("lean", () => arms.ArmLeanState(hands)),
         new("held hands' place", leading.HoldNudgeState),
-        new("chain swap", HoldChainState),
+        new("chain swap", handInHand.HoldChainState),
         new("pair emote", pairEmotes.DuoPacket),
         new("status", characterStatus.State),
         new("animation", animationSync.AnimState),
@@ -534,20 +534,20 @@ public sealed partial class Plugin {
             if(config.GrabCrouchOn) text.Append(",\"gc\":1");   // (you crouch and kneel to reach a grab: pairs see you do it)
         }),
         new("ways of holding hands", holdPoses.State),
-        new("lead", LeadState),
-        new("claims", text => text.Append(",\"lc\":").Append(leading.ClaimCount)),
+        new("lead", walkSync.LeadState),
+        new("claims", walkSync.Claims),
         new("hands' consent", HandConsentState),
         new("leashes' consent", consents.LeashConsentState),
         new("letting go", text => text.Append(",\"lg\":").Append(letGoCount)),
         new("leash carried", text => { if(leashes.Carrying) text.Append(",\"lo\":1,\"lks\":\"").Append(leashes.CarrySkin).Append('"'); }),
-        new("own spot", SelfSpotState),
+        new("own spot", walkSync.SelfSpotState),
         new("phone", PhoneState),
         new("sign", signs.SignState),
-        new("elbows", FreeElbowState),
+        new("elbows", () => grabbing.FreeElbowState(wasGposing)),
         new("face", () => heldFaces.State(phoneUp)),
         new("crouch", crouching.State),
         new("dangle", () => DangleState(config)),
-        new("follow", FollowState),
+        new("follow", walkSync.FollowState),
         new("undressing", UndressState),
         new("hug", hugging.State),
         new("fight", fight.FightState),
@@ -693,7 +693,7 @@ public sealed partial class Plugin {
     private string HairHoldState(HandHold hold) {
         var text = new StringBuilder(",\"g\":").Append(F(MathF.Round(hold.Grip.GripT * 50) / 50));
         // (the hand's own lock - out of reach for now too; else the one being pulled)
-        var hairLock = hold.Wrap.HairLock ?? (hairPicked.TryGetValue(hold.Actor, out var pulled) ? pulled : null);
+        var hairLock = hold.Wrap.HairLock ?? looseChains.PickedHair(hold.Actor);
         if(hairLock != null && hairLock.Length <= 64 && hairLock.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_'))
             text.Append(",\"hb\":\"").Append(hairLock).Append('"');
         return text.Append(LooseSpotState(hold)).ToString();
@@ -703,7 +703,7 @@ public sealed partial class Plugin {
     /// LooseBase) - their screen bends it there too. "hk": the hand has it (not let go of for now, out of reach) - their screen
     /// leaves letting go of it to yours.</summary>
     private string LooseSpotState(HandHold hold) {
-        if(!hold.Loose || !Root(hold.Actor, out var at, out var turn, out var scale) || !LooseBase(hold.Actor, hold.Zone, out var baseAt, out var baseTurn))
+        if(!hold.Loose || !Root(hold.Actor, out var at, out var turn, out var scale) || !looseChains.Base(hold.Actor, hold.Zone, out var baseAt, out var baseTurn))
             return string.Empty;
         var model = Vector3.Transform(hold.Grip.GripPointWorld - at, Quaternion.Inverse(turn)) / scale;
         // (to 5 mm: a hand resting on it sends nothing new)
@@ -716,7 +716,7 @@ public sealed partial class Plugin {
     /// (model space).</summary>
     private bool LooseSpotHere(nint actor, int zone, Vector3 onBase, out Vector3 model) {
         model = default;
-        if(!LooseBase(actor, zone, out var baseAt, out var baseTurn)) return false;
+        if(!looseChains.Base(actor, zone, out var baseAt, out var baseTurn)) return false;
         model = baseAt + Vector3.Transform(onBase, baseTurn);
         return true;
     }
@@ -754,7 +754,7 @@ public sealed partial class Plugin {
         new("ways of holding hands", HoldPoses.Receive),
         new("phone", ReceivePhone),
         new("sign", Signs.ReceiveSign),
-        new("elbows", ReceiveFreeElbow),
+        new("elbows", Grabbing.ReceiveFreeElbow),
         new("face", heldFaces.Receive),
         new("crouch", static (r, d) => r.Crouching.Crouch = Crouching.Read(d)),
         new("dangle", ReceiveDangle),
@@ -798,12 +798,12 @@ public sealed partial class Plugin {
             r.Kiss.KissCrouch = Int(d, "kc", 1) != 0;
         }),
         new("held hands' place", ReceiveHoldNudge),
-        new("chain swap", ReceiveHoldChain),
+        new("chain swap", handInHand.ReceiveHoldChain),
         new("fight", fight.ReceiveFight),
         new("yank", ReceiveYank),
         new("leash on you", (r, _) => LeashedLetsGo(r)),
-        new("lead", ReceiveLead),
-        new("walk", ReceiveWalk),
+        new("lead", walkSync.ReceiveLead),
+        new("walk", WalkSync.ReceiveWalk),
     ]);
 
     private void ReceiveHolds(RemotePlayer remote, JsonElement d) {
@@ -864,7 +864,7 @@ public sealed partial class Plugin {
             wanted[side] = w;
         }
         // (their hand holding yours changing over while you follow late: shown when you've got there too - FollowNatural.cs)
-        var swapLate = HandSwapLate(remote, wanted);
+        var swapLate = following.HandSwapLate(remote, wanted);
         if(swapLate > 0 && remote.Grabs.WantedLate == null) { remote.Grabs.WantedLate = wanted; remote.Grabs.WantedLateDue = Environment.TickCount64 / 1000.0 + swapLate; }
         else if(remote.Grabs.WantedLate != null && Array.Exists(wanted, w => w != null && w.To == MyIdent() && ZoneDef.All[w.Zone].Kind == ZoneKind.Hand)) remote.Grabs.WantedLate = wanted;   // (still waiting: the newest, when its moment comes)
         else { remote.Grabs.Wanted = wanted; remote.Grabs.WantedLate = null; }   // (...let go of meanwhile: at once)
@@ -927,7 +927,7 @@ public sealed partial class Plugin {
                 if(w.To == mine && consents.IAcceptLeash(remote.Uid, w)) {
                     var real = companions.PairOfCopy(remote.Owner) is var lr and not 0 ? lr : remote.Owner;
                     if(leading.IHoldHandOf(real)) { ReleaseHandsOn(remote.Owner); Log.Event("leash", $"{APair(remote.Uid)} put you on their leash - your hand lets go"); }
-                    if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }
+                    holdHandsKey.Stop(real);
                 }
     }
 
@@ -939,7 +939,7 @@ public sealed partial class Plugin {
                 ReleaseHandsOn(remote.Owner);
                 // (your hold hands key on toggle, holding hands with them: off too)
                 var real = companions.PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
-                if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }
+                holdHandsKey.Stop(real);
                 // (on your leash: they slipped off it)
                 foreach(var line in leashes.Mine.ToList())
                     if(RemoteFor(line.Actor) == remote) {
@@ -951,7 +951,9 @@ public sealed partial class Plugin {
             remote.Grabs.LetGoCount = letGo;
         }
     }
+}
 
+internal sealed partial class WalkSync {
     internal static void ReceiveWalk(RemotePlayer remote, JsonElement d) {
         // (where they really are - sent while they follow: the one leading them holds their character on screen, so the
         // game's own idea of it isn't it)
@@ -965,7 +967,9 @@ public sealed partial class Plugin {
             remote.Walk.ClaimCount = claims;
         }
     }
+}
 
+public sealed partial class Plugin {
     internal static int Int(JsonElement e, string name, int fallback) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.NumInt32(out var i) ? i : fallback;
 
@@ -978,7 +982,7 @@ public sealed partial class Plugin {
         consents.DropConsent(uid, remote);
         remote.Soft.PenisSoftTransfer = false;   // (their copy in GPose still goes by this one)
         keptFluidSync.Forget(uid);   // (gone and back between two sends - a reconnect, a new body: new to you all the same - CumKeepSync.cs)
-        leadFrom.Remove(uid);
+        following.Forget(uid);
         foreach(var item in props.All) item.Refused?.Remove(uid);
         ReleaseRemoteHands(remote);
     }
@@ -1061,7 +1065,7 @@ public sealed partial class Plugin {
                 // (the one before is just about to land here - theirs has: that first. Far from it yet: it lands now)
                 if(newSlap && hold is { Slap: true, Strike.SlapHit: false } landing) {
                     if((landing.Strike.Swing?.Kind.Takes ?? SlapNormal.Takes) - landing.Strike.SlapT < .16f) continue;
-                    SlapLandsNow(landing);
+                    SlapImpacts.SlapLandsNow(landing);
                 }
                 if(hold is { Releasing: true } && !newSlap) continue;
                 nint target = 0;
@@ -1089,8 +1093,8 @@ public sealed partial class Plugin {
                     // a new hold (or moved to another part, or from stroking to fingering): like yours start
                     ReleaseRemoteHold(hold);
                     // (a lock of hair: the one they took - not here by that name: the one nearest where they hold it)
-                    if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && !PickHair(target, w.HairLock) && w.HeldSpot is { } onHead && LooseSpotHere(target, w.Zone, onHead, out var hairAt))
-                        PickHair(target, HairNearest(target, hairAt));
+                    if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && !looseChains.PickHair(target, w.HairLock) && w.HeldSpot is { } onHead && LooseSpotHere(target, w.Zone, onHead, out var hairAt))
+                        looseChains.PickHair(target, looseChains.HairNearest(target, hairAt));
                     Target t;
                     if(ZoneDef.All[w.Zone].Kind is ZoneKind.Skin or ZoneKind.Hand || w.Finger) {
                         // resting on the skin: lands on their spot (below) - till then, at the character
@@ -1109,7 +1113,7 @@ public sealed partial class Plugin {
                         SlapAfter(hold, remote.Hands[side]);
                         var slapping = hold;
                         var by = remote;
-                        hold.Strike.SlapImpact = () => RemoteSlapHit(by, slapping);
+                        hold.Strike.SlapImpact = () => slapImpacts.RemoteSlapHit(by, slapping);
                     }
                     if(w.Finger) {
                         hold.Finger = true;
@@ -1157,18 +1161,18 @@ public sealed partial class Plugin {
                 if(w.Stroking) hold.Stroking = true;   // (stroking on their screen: stroking here too - not left to whether this DPS is known here)
                 hold.Grip.GripTilt = w.Tilt;
                 // (a lock of hair: their hand gone over to another lock - that one's pulled now, unless another hand has this one)
-                if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && w.HairLock.Length > 0 && PickHair(target, w.HairLock, hold)) hold.Wrap.HairLock = w.HairLock;
+                if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && w.HairLock.Length > 0 && looseChains.PickHair(target, w.HairLock, hold)) hold.Wrap.HairLock = w.HairLock;
                 // the clicked spot: the nearest skin point of that part here (their skin and ours are the same models)
                 if(w.Clicked != hold.Spot.ClickedRest) { hold.Spot.ClickedRest = w.Clicked; hold.Spot.ClickedCloud = null; hold.Spot.ClickedVertex = -1; hold.Spot.ClickedHit = default; }
                 // (slid onto a breast or the butt, and one of them is a Lalafell now, or you: looked up again, on plain skin)
-                if(SlidOnto(hold) != ZoneKind.Skin && (LalaGuard(target) || DrawnLalafell(owner))) {
+                if(GrabMesh.SlidOnto(hold) != ZoneKind.Skin && (LalaGuard(target) || DrawnLalafell(owner))) {
                     hold.Spot.ClickedCloud = null;
                     hold.Spot.ClickedVertex = -1;
                     hold.Spot.ClickedHit = default;
                 }
                 if(hold.Spot.ClickedRest is { } rest && hold.Spot.ClickedCloud == null && Skin(target) is { } cloud) {
                     var kind = ZoneDef.All[hold.Zone].Kind;
-                    var sideOfPart = SideOf(hold.Zone);
+                    var sideOfPart = GrabMath.SideOf(hold.Zone);
                     var best = -1;
                     var bestDistance = float.MaxValue;
                     var lalaSkin = DrawnLalafell(target) || DrawnLalafell(owner);
@@ -1201,19 +1205,15 @@ public sealed partial class Plugin {
                 var heldAt = Vector3.Zero;
                 var spotHere = pulls && (ZoneDef.All[w.Zone].Kind is ZoneKind.Tail or ZoneKind.Hair) && !pairHasPart.Contains(partKey) &&
                     w.HeldSpot is { } held && LooseSpotHere(target, w.Zone, held, out heldAt) &&
-                    !(w.HairLock.Length > 0 && HairChains(target).Exists(c => c.Key == w.HairLock) && !(hairPicked.TryGetValue(target, out var pulled) && pulled == w.HairLock));
+                    !(w.HairLock.Length > 0 && looseChains.HairChains(target).Exists(c => c.Key == w.HairLock) && looseChains.PickedHair(target) != w.HairLock);
                 // (...and their hand has it on their screen: it's let go of there, not here - Hands.cs. Not while you drag it about
                 // with the mouse: it isn't at their spot then)
                 // (and only from where an arm and a tail between you can be: further off than that it's judged here, as any)
-                hold.Wrap.PairHolds = spotHere && w.HasIt && PairNearEnough(remote.Owner, target) && !(press is { Grabbing: true } yours && yours.Target.Actor == target && yours.Target.Zone == w.Zone);
+                hold.Wrap.PairHolds = spotHere && w.HasIt && PairNearEnough(remote.Owner, target) && !(grabbing.PressedPart is { Grabbing: true } yours && yours.Actor == target && yours.Zone == w.Zone);
                 if(hold.Wrap.PairHolds) pairHasPart.Add(partKey);
                 if(!hold.Away && pulls) {
-                    var spring = SpringFor(BodyFor(target), w.Zone);
-                    spring.Held = true;
-                    spring.OffsetTarget = w.PullOffset;
-                    spring.TurnTarget = w.PullTurn;
-                    spring.BulgeTarget = w.PullBulge;
-                    if(spotHere) looseDrag[partKey] = (hold.Grip.GripT, heldAt, true);
+                    springs.Of(BodyFor(target), w.Zone).Hold(w.PullOffset, w.PullTurn, w.PullBulge);
+                    if(spotHere) looseChains.Drag(partKey, hold.Grip.GripT, heldAt, pair: true);
                 }
             }
         }
@@ -1223,7 +1223,7 @@ public sealed partial class Plugin {
     private bool IAskHands(RemotePlayer remote) {
         if(remote.Owner == 0) return false;
         if(leading.IHoldHandOf(remote.Owner)) return true;
-        return holdHandsDown && holdHandsWith != 0 && RemoteFor(holdHandsWith) == remote;
+        return holdHandsKey.Down && holdHandsKey.With != 0 && RemoteFor(holdHandsKey.With) == remote;
     }
 
     /// <summary>Added to your hands' state: who you accept, who you just denied (pairs around only - it's kept short).</summary>
@@ -1247,7 +1247,7 @@ public sealed partial class Plugin {
         var now = DateTime.UtcNow;
         consents.WriteHandUnticks(text, now);
         // (the hold hands key on a pair not agreed yet: asking them - their prompt comes up)
-        if(holdHandsDown && holdHandsWith != 0 && RemoteFor(holdHandsWith) is { } asked && !consents.HandsAgreed(asked))
+        if(holdHandsKey.Down && holdHandsKey.With != 0 && RemoteFor(holdHandsKey.With) is { } asked && !consents.HandsAgreed(asked))
             text.Append(",\"hq\":[\"").Append(asked.Uid).Append("\"]");
         consents.WriteHandDenials(text, now);
     }
@@ -1274,7 +1274,7 @@ public sealed partial class Plugin {
                 ReleaseHandsOn(remote.Owner);
                 // (your hold hands key asking them: off)
                 var real = companions.PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
-                if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; Say($"[Slappy & Grabby] {NameOf(real)} said no to holding hands."); }
+                if(holdHandsKey.Stop(real)) Say($"[Slappy & Grabby] {NameOf(real)} said no to holding hands.");
             }
         }
         remote.Consent.DeniesMe = denies;
@@ -1299,7 +1299,7 @@ public sealed partial class Plugin {
             if(hold is not { Releasing: false } || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand || !Refused(hold.Actor, hold.Zone)) continue;
             hold.LetGo(HandRelease.Refused);
         }
-        if(press is { } pressed && ZoneDef.All[pressed.Target.Zone].Kind != ZoneKind.Hand && Refused(pressed.Target.Actor, pressed.Target.Zone)) Release(clock.Elapsed.TotalSeconds);
+        if(grabbing.PressedPart is { } pressed && ZoneDef.All[pressed.Zone].Kind != ZoneKind.Hand && Refused(pressed.Actor, pressed.Zone)) grabbing.Release(clock.Elapsed.TotalSeconds);
     }
 
     private double handNoSaidAt = -100;
@@ -1324,7 +1324,7 @@ public sealed partial class Plugin {
             if(remote.Consent.DeniesMe && leading.IHoldHandOf(remote.Owner)) {
                 ReleaseHandsOn(remote.Owner);
                 // (the key still held: not taken again and again, and told once)
-                if(RemoteFor(holdHandsWith) == remote) { holdHandsMode.On = false; holdHandsWith = 0; }
+                if(RemoteFor(holdHandsKey.With) == remote) holdHandsKey.Stop(holdHandsKey.With);
                 if(clock.Elapsed.TotalSeconds - handNoSaidAt > 5) Say($"[Slappy & Grabby] {NameOf(remote.Owner)} said no to holding hands a moment ago.");
                 handNoSaidAt = clock.Elapsed.TotalSeconds;
             }
@@ -1358,7 +1358,7 @@ public sealed partial class Plugin {
     private bool WalkAgreed(RemotePlayer remote) {
         if(consents.HandsAgreed(remote)) return true;
         if(carrying.ICarry(remote) || carrying.CarriesMe(remote)) return true;   // (carrying: said yes to - Carry.cs)
-        if(TailDragAgreed(remote)) return true;                 // (dragged by the tail: said yes to as carrying is - TailDrag.cs)
+        if(tailDrag.Agreed(remote)) return true;                // (dragged by the tail: said yes to as carrying is - TailDrag.cs)
         if(remote.Owner == 0 || Objects.LocalPlayer is not { } self) return false;
         foreach(var line in remote.Leashes.LeashLines) if(line.Actor == self.Address) return true;   // (only there once you accepted)
         foreach(var line in leashes.Mine) if(RemoteFor(line.Actor) == remote && consents.LeashAcceptedBy(line)) return true;

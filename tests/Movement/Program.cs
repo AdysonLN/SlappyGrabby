@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 
 namespace GrabbySlappy {
     /// <summary>(Stands in for the plugin's: StandardMovement.cs only writes down in it what's to be put back.)</summary>
@@ -32,6 +33,7 @@ namespace GrabbySlappy.Tests {
             Built();
             Reasons();
             PendingJump();
+            LeaderOffset();
             FightKeys();
             Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
             return failed;
@@ -171,9 +173,9 @@ namespace GrabbySlappy.Tests {
             h["phoneUp"] = true;
             Check("...the phone out", Now() == "Phone", Now());
             h["fightOn"] = true;
-            h["followingPair"] = true;
+            h["followingPair|following.followingPair"] = true;
             Check("...following and in a fight with it", Now() == "Following, Phone, Fight", Now());
-            h["phoneUp"] = h["fightOn"] = h["followingPair"] = false;
+            h["phoneUp"] = h["fightOn"] = h["followingPair|following.followingPair"] = false;
             h.Put("carries|carrying.carries", Headless.New("CarryOne", ("On", true)));
             Check("...carrying alone", Now() == "Carrying", Now());
         }
@@ -184,6 +186,21 @@ namespace GrabbySlappy.Tests {
             h["walker.softJumpAt"] = DateTime.UtcNow.AddMilliseconds(200);
             h.Call("walker.End");
             Check("turned off: no hop waiting when you walk again", h.Get("walker.softJump") is false && h.Get("walker.softJumpAt") == null);
+        }
+
+        private static void LeaderOffset() {
+            var h = Headless.Start();
+            const string offset = "following.leaderOffset.";
+            h[offset + "lastWritten"] = Vector3.UnitZ;
+            h[offset + "writtenFacing"] = MathF.PI / 2;
+            void Read(float seen, float step) => h.Call(offset + "LearnLeader", Vector3.UnitX * seen, step);
+            Read(0.2f, 0);
+            Read(1, 0.02f);
+            Read(1, 0);
+            Read(1, 0);
+            Check("readings on either limit don't count for the leader", h.Get(offset + "mode") is 0);
+            Read(1, 0);
+            Check("three clear readings show the offset turns with the leader", h.Get(offset + "mode") is 2);
         }
 
         /// <summary>1 to 5 and F are the fight's only once somebody's in it.</summary>

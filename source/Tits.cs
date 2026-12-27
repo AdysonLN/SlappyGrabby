@@ -12,12 +12,9 @@ namespace GrabbySlappy;
 // breasts from the sides (the grab system) and work them up and down the shaft, pressed together; the shaft bends into
 // the cleavage - found from the breasts' skin as it's drawn - and runs up between them (Dps.cs). A second one on the
 // same shaft: from the other side, the shaft bent into the first one's.
-public sealed partial class Plugin {
-    internal const int DpsTits = DpsLink.Tits;
-    // (the point between the spot and the inside one almost at the inside one: the shaft only bunches up past that - 30 cm and
-    // more up the cleavage, never reached - so the tip goes on out the top as it is)
-    internal static readonly DpsHole DpsTitsSpot = new() { Set = true, At = TitsData.SpotAt, Way = TitsData.SpotWay, MidAlong = 0.95f };
-
+internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsBender dpsBender, HoleSpots holeSpots, DpsSpeeds dpsSpeeds,
+    Crouching crouching, Leaning leaning, Kissing kissing, Oral oral, HandPoser handPoser, Holds holds, BreastGrips grips, Springs springs, OwnToys ownToys,
+    Func<nint, RemotePlayer?> RemoteFor, Func<nint, double, bool> TitsComingFor) {
     // (bobs a minute at 100% DPS speed; how far up the shaft the cleavage's bottom goes - from, to, of its length;
     // s to ease in and out, knelt: longer; the breasts' own push with each stroke, degrees)
     private const float TitsBobPerMinute = 40f, TitsFrom = 0.12f, TitsTo = 0.55f, TitsEase = 0.5f, TitsKneelEase = 1.0f;
@@ -29,7 +26,7 @@ public sealed partial class Plugin {
     // (each one's breasts as pushed this frame - model, from where the chest has them: the shaft's bend goes by it, Dps.cs)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, Vector3> titsShift = ByAddress.Shared<Vector3>();
 
-    internal sealed class TitsRun {
+    private sealed class TitsRun {
         public nint From;
         public float Phase, Weight;
         public float Stroke;        // (where the breasts are in their stroke: 1 down at the base, -1 up at the tip)
@@ -42,28 +39,9 @@ public sealed partial class Plugin {
     }
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, TitsRun> titsRuns = ByAddress.Shared<TitsRun>();   // (render's - the UI reads it: UpdateTitsHands)
     private readonly HashSet<int> titsTouched = new();
-    private readonly HashSet<nint> titsBent = new();   // (shafts already bent into a cleavage this frame - the first one's)
-    // (a shaft between several pairs of breasts: whose were there first - it's bent into theirs, and how deep between
-    // them it sits is as they have it set, for everyone on it; they stop: the next one's)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, nint> titsLead = ByAddress.Shared<nint>();
 
-    /// <summary>(Every frame, UI - after what's going is worked out) each shaft's first pair of breasts kept, while it's still on it.</summary>
-    private void TitsLeadsFind() {
-        var list = scene.Dps;
-        foreach(var (from, was) in titsLead) {
-            var still = false;
-            foreach(var d in list) if(d.Which == DpsTits && d.From == from && d.On == was) { still = true; break; }
-            if(!still) titsLead.TryRemove(from, out _);
-        }
-        foreach(var d in list) if(d.Which == DpsTits && d.From != 0 && d.On != 0) titsLead.TryAdd(d.From, d.On);
-    }
+    internal bool TitsRunning(nint on) => titsRuns.ContainsKey(on);
 
-    /// <summary>The one whose settings a pair of breasts on a shaft goes by: the first on that shaft - alone on it, or on none: their own.</summary>
-    private nint TitsLeadFor(nint on) {
-        if(titsLead.IsEmpty) return on;
-        foreach(var d in scene.Dps) if(d.Which == DpsTits && d.On == on) return titsLead.TryGetValue(d.From, out var lead) ? lead : on;
-        return on;
-    }
     private string titsMiss = "";
     private DateTime titsTickLogged;
     private string? titsPullLogged;   // (the hands' pull last set, for the log - UpdateTitsHands)
@@ -79,7 +57,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Every frame, UI) the shaft between your breasts: once, as it starts - stood up, not down by hand already -
     /// down to it.</summary>
-    private void UpdateTitsCrouch() {
+    internal void UpdateTitsCrouch() {
         var me = SelfActor()?.Address ?? 0;
         nint from = 0;
         if(me != 0 && config.Enabled && !Client.IsGPosing && !SelfLalafell)
@@ -140,8 +118,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Render, with the kisses' leans - before the shafts are bent: they bend to where the cleavage's gone.)</summary>
-    private void ApplyTits() {
-        titsBent.Clear();
+    internal void ApplyTits() {
+        shape.BeginBends();
         var list = scene.Dps;
         if(titsRuns.Count == 0 && !list.Into(DpsTits)) return;
         var dt = Math.Clamp(lastDt, 0f, 0.1f);
@@ -195,7 +173,7 @@ public sealed partial class Plugin {
                     titsTickLogged = DateTime.UtcNow;
                     var shaft = dpsBender.Metres(run.From, out var len) ? len : -1f;
                     var spotOk = holeSpots.World(on, DpsTits, DpsTitsSpot, out var spotW, out var wayW, out _, out var insideW);
-                    var skin = titsCleavage.TryGetValue(on, out var cl) ? $"{cl.X * 100:0.0}/{cl.Y * 100:0.0}/{cl.Z * 100:0.0}" : "none (bones)";
+                    var skin = shape.TitsFromSkin(on, out var cl) ? $"{cl.X * 100:0.0}/{cl.Y * 100:0.0}/{cl.Z * 100:0.0}" : "none (bones)";
                     Log.Trace("tits", $"tick on={on:X} w={w:0.00} phase={run.Phase:0.00} reach={run.Reach * 100:0.0}cm shaft={shaft * 100:0.0}cm torso={bobbed} spot={(spotOk ? $"{spotW.X:0.000}/{spotW.Y:0.000}/{spotW.Z:0.000}" : "none")} way={wayW.X:0.00}/{wayW.Y:0.00}/{wayW.Z:0.00} inside={insideW.X:0.000}/{insideW.Y:0.000}/{insideW.Z:0.000} cleavage(chest axes,cm)={skin} pulled={(titsPullLogged ?? "-")}");
                 }
                 // (the hands and breasts: your own - your hands grab them (the grab system, synced to your pairs: UpdateTitsHands);
@@ -254,7 +232,7 @@ public sealed partial class Plugin {
         goal = lips + (baseAt + along * middle - spot);
         // (the body rocks a little of it; the breasts, pushed by the hands, the rest - TitsArms)
         stroke = along * ((depth - middle) * TitsBodyShare);
-        run.Reach = MathF.Min(length * 0.5f * (TitsTo - TitsFrom) * (1f - TitsBodyShare), TitsBreastMost * themScale.Y) * TitsSetOf(on).Move;
+        run.Reach = MathF.Min(length * 0.5f * (TitsTo - TitsFrom) * (1f - TitsBodyShare), TitsBreastMost * themScale.Y) * shape.TitsSetOf(on).Move;
         depth = middle + (depth - middle) * TitsBodyShare;
         facing = along;
         if(run.Kneel) legsAt = goal;
@@ -295,14 +273,14 @@ public sealed partial class Plugin {
         }
         titsShift[actor] = shift;
         // the hands: each palm on the outside of its breast as it is now, pressing it in toward the other
-        if(!TitsBreasts(actor, body, pose, out var left, out var right, out var size)) return;
+        if(!shape.TitsBreasts(actor, body, pose, out var left, out var right, out var size)) return;
         var middle = (left + right) * 0.5f;
         for(var side = 0; side < 2; side++) {
             var centre = side == 0 ? left : right;
             var outward = SafeNormal(centre - middle, side == 0 ? Vector3.UnitX : -Vector3.UnitX);
             var palmAt = centre + outward * (size * 0.55f);
             // (on the skin as it's drawn, where that's known: the breast's bone as it is now, and out to its side from there)
-            if(titsSides.TryGetValue((actor, side), out var onSkin) && Read(pose, BoneIndex(body, pose, side == 0 ? "j_mune_l" : "j_mune_r"), out var boneNow, out _)) {
+            if(shape.SideFromSkin(actor, side, out var onSkin) && Read(pose, BoneIndex(body, pose, side == 0 ? "j_mune_l" : "j_mune_r"), out var boneNow, out _)) {
                 palmAt = boneNow + Vector3.Transform(onSkin, chestTurn);
                 outward = SafeNormal(palmAt - middle, outward);
             }
@@ -313,41 +291,6 @@ public sealed partial class Plugin {
             if(hand >= 0 && Read(pose, hand, out var wrist, out _) && handPoser.PalmNormal(body, pose, side, out var palm, out _, out _))
                 RotateSubtree(body, pose, hand, wrist, Quaternion.Slerp(Quaternion.Identity, FromTo(palm, -outward), 0.8f * w), titsTouched);
         }
-    }
-
-    // (each breast's front from its bone, in the bone's own axes - with its size: m at scale 1, as the pose's body has it)
-    internal static readonly Vector3 TitsFrontL = new(0.991f, 0.055f, -0.121f), TitsFrontR = new(0.991f, 0.055f, 0.121f);
-    internal const float TitsBreastLength = 0.1193f;
-
-    /// <summary>The middle of each breast as it is now (model), and how far a breast reaches from its bone (model) - as
-    /// measured (MeasuredBreasts): the balls they are, on their bones as pushed this frame, and how big across.</summary>
-    private unsafe bool TitsBreasts(nint actor, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, out Vector3 left, out Vector3 right, out float size) {
-        left = right = default;
-        size = 0f;
-        int l = BoneIndex(body, pose, "j_mune_l"), r = BoneIndex(body, pose, "j_mune_r"), back = BoneIndex(body, pose, "j_sebo_b");
-        if(l < 0 || r < 0 || !Read(pose, l, out var lAt, out var lTurn) || !Read(pose, r, out var rAt, out var rTurn)) return false;
-        if(MeasuredBreasts(actor, out left, out right, out size)) return true;
-        // (how big: the breast bones' own scale, against the chest's)
-        static float Mean(FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf t) => (MathF.Abs(t.Scale.X) + MathF.Abs(t.Scale.Y) + MathF.Abs(t.Scale.Z)) / 3f;
-        var grow = 1f;
-        if(PeekModel(pose, l, out var lm) && PeekModel(pose, r, out var rm)) {
-            var against = back >= 0 && PeekModel(pose, back, out var bm) && Mean(bm) > 0.05f ? Mean(bm) : 1f;
-            grow = Math.Clamp((Mean(lm) + Mean(rm)) * 0.5f / against, 0.5f, 3f);
-        }
-        size = TitsBreastLength * grow;
-        left = lAt + Vector3.Transform(TitsFrontL, lTurn) * (size * 0.5f);
-        right = rAt + Vector3.Transform(TitsFrontR, rTurn) * (size * 0.5f);
-        return float.IsFinite(left.X + left.Y + left.Z + right.X + right.Y + right.Z);
-    }
-
-    /// <summary>The cleavage's bottom (model): between the two breasts' middles, down the breastbone's way by half a
-    /// breast - where the shaft comes in under them; and that way, up the cleavage (model).</summary>
-    private unsafe bool TitsCleavage(nint actor, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Quaternion chestTurn, out Vector3 at, out Vector3 way) {
-        at = default;
-        way = SafeNormal(Vector3.Transform(TitsData.SpotWay, chestTurn), Vector3.UnitY);
-        if(!TitsBreasts(actor, body, pose, out var left, out var right, out var size)) return false;
-        at = (left + right) * 0.5f - way * (size * 0.45f);
-        return float.IsFinite(at.X + at.Y + at.Z);
     }
 
     /// <summary>One arm bent (shoulder and elbow, bending the way it already bends) so its wrist moves by <paramref name="by"/> (model).</summary>
@@ -363,15 +306,6 @@ public sealed partial class Plugin {
     /// <summary>A slight bob of the torso with each stroke: the lower and upper back tipped forward and back about the
     /// body's left-right line - the neck and head going with it, as part of the body.</summary>
     private readonly Dictionary<int, hkQsTransformf> titsBefore = new();
-
-    /// <summary>How far one's breasts go, how much their torso bobs (of what's usual): yours as set, a pair's as they
-    /// sent it (none sent: as usual), anyone else's as you have it.</summary>
-    private (float Move, float Bob, float Depth, bool Mirror) TitsSetOf(nint actor) {
-        static float In(float v, float most, float otherwise) => float.IsFinite(v) ? Math.Clamp(v, 0f, most) : otherwise;
-        // (posed in GPose with settings of its own: those)
-        if(!MineFor(actor) && StyleFor(actor) is { } remote) return remote.Breasts.Tits ?? (0.5f, 0.25f, 0f, false);
-        return (In(config.TitsMove, 2f, 0.5f), In(config.TitsBob, 3f, 0.25f), float.IsFinite(config.TitsDepth) ? Math.Clamp(config.TitsDepth, -0.1f, 0.04f) : 0f, config.TitsMirror);
-    }
 
     private unsafe string TitsTorsoBob(nint actor, float w, float strokeNow) {
         var pose = Pose(actor, out _);
@@ -392,7 +326,7 @@ public sealed partial class Plugin {
         if(!Read(pose, BoneIndex(body, pose, "j_sako_l"), out var shoulderL, out _) || !Read(pose, BoneIndex(body, pose, "j_sako_r"), out var shoulderR, out _)) return "no shoulders";
         var across = SafeNormal(shoulderL - shoulderR, Vector3.UnitX);
         // (with the breasts: tipped forward as they're pushed down the shaft, back as they come up - the head nodding along)
-        var s = strokeNow * w * TitsSetOf(actor).Bob * MathF.PI / 180f;
+        var s = strokeNow * w * shape.TitsSetOf(actor).Bob * MathF.PI / 180f;
         RotateSubtree(body, pose, a, aAt, Quaternion.CreateFromAxisAngle(across, s * TitsTorsoLow), titsTouched);
         if(Read(pose, b, out var bAt, out _)) RotateSubtree(body, pose, b, bAt, Quaternion.CreateFromAxisAngle(across, s * TitsTorsoHigh), titsTouched);
         var neck = BoneIndex(body, pose, "j_kubi");
@@ -408,9 +342,10 @@ public sealed partial class Plugin {
     /// <summary>(Every frame, UI) your breasts on a shaft: each hand takes hold of its breast (the grab system - as a
     /// grab by the mouse, sent to your pairs), and pulls it up and down the shaft with the stroke, pressed in toward
     /// the other. Over: let go.</summary>
-    private void UpdateTitsHands() {
+    internal void UpdateTitsHands() {
+        shape.UpdateTitsCleavage();
         var me = SelfActor()?.Address ?? 0;
-        TitsHandsFor(me, hands, true);
+        TitsHandsFor(me, holds.ActingNow.Hands, true);
         // (your copy, a GPose actor - no game of their own to grab for them: theirs kept with the other actors' grabs, and
         // posed with those. A pair's: their own game grabs, as synced)
         titsOthers.Clear();
@@ -425,29 +360,28 @@ public sealed partial class Plugin {
                 if(!titsOthers.Contains(who))
                     foreach(var hold in set) if(hold is { Titjob: true, Releasing: false }) hold.LetGo(HandRelease.GrabEnded);
         } catch(InvalidOperationException) { }   // (changed under us this frame: next frame)
+        UpdateTitsCome();
     }
 
     private readonly HashSet<nint> titsOthers = new();
 
     // ---------------------------------------------------------------- the shaft's owner coming
 
-    private const double TitsBuildFor = 1.6;   // (s: the Cum button to the first shot - the breasts quicker and quicker)
-    private readonly List<(double At, Action Fire)> titsComeDue = new();
+    internal const double TitsBuildFor = 1.6;   // (s: the Cum button to the first shot - the breasts quicker and quicker)
+    private readonly Dictionary<nint, (double At, Action Fire)> titsComeDue = ByAddress.Map<(double, Action)>();
     private bool titsComeFiring;
-
-    /// <summary>Whether this one's coming now (yours; anyone else's as shown here) - a little past the last shot.</summary>
-    private bool TitsComingFor(nint from, double now) => climaxes.Of(from).Shot(now, after: 0.5) != null;
 
     /// <summary>(The Cum button, UI) this one's between someone's breasts: not yet - the breasts go quicker first, then it
     /// comes (<paramref name="fire"/> called then). False: not between any - now, as ever.</summary>
-    private bool TitsComeLater(nint from, Action fire) {
+    internal bool TitsComeLater(nint from, Action fire) {
         if(titsComeFiring || from == 0) return false;
         var now = clock.Elapsed.TotalSeconds;
+        var until = titsComeDue.TryGetValue(from, out var due) ? due.At : now + TitsBuildFor;
         var any = false;
         foreach(var run in titsRuns.Values)
-            if(run.From == from && run.Weight > 0.5f) { any = true; if(run.BuildUntil < now) run.BuildUntil = now + TitsBuildFor; }
+            if(run.From == from && run.Weight > 0.5f) { any = true; if(run.BuildUntil < now) run.BuildUntil = until; }
         if(!any) return false;
-        if(!titsComeDue.Exists(d => d.At > now)) titsComeDue.Add((now + TitsBuildFor, fire));
+        titsComeDue.TryAdd(from, (until, fire));
         return true;
     }
 
@@ -455,10 +389,9 @@ public sealed partial class Plugin {
     private void UpdateTitsCome() {
         if(titsComeDue.Count == 0) return;
         var now = clock.Elapsed.TotalSeconds;
-        for(var i = titsComeDue.Count - 1; i >= 0; i--) {
-            if(now < titsComeDue[i].At) continue;
-            var fire = titsComeDue[i].Fire;
-            titsComeDue.RemoveAt(i);
+        foreach(var (from, (at, fire)) in titsComeDue) {
+            if(now < at) continue;
+            titsComeDue.Remove(from);
             titsComeFiring = true;
             try { fire(); } finally { titsComeFiring = false; }
         }
@@ -481,52 +414,119 @@ public sealed partial class Plugin {
                 if(hold is { Titjob: true, Releasing: false }) hold.LetGo(HandRelease.GrabEnded);
                 continue;
             }
-            var zone = TitsZone(side);
-            if(zone < 0 || !TargetFor(me, zone, out var t)) continue;
+            var zone = BreastShape.GrabTitsZone(side);
+            if(zone < 0 || !grips.TargetFor(me, zone, out var t)) continue;
             // (a hand busy with something else of yours: left to it)
             if(hold is { Releasing: false, Titjob: false }) continue;
             if(hold is not { Titjob: true, Releasing: false }) {
                 // (the skin point it lands on: the outside of that breast, at its middle - none yet: next frame)
-                if(!TitsSideVertex(me, side, out var cloud, out var vertex)) continue;
+                if(!shape.TitsSideVertex(me, side, out var cloud, out var vertex)) continue;
                 // (from the side: the palm on the outside of the breast, facing in toward the other one - a little to the front)
                 var front = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation));
                 var at = t.Centre;
                 var outward = front;
-                if(TitsSideWorld(me, side, out var sideAt, out var sideWay)) { at = sideAt; outward = SafeNormal(sideWay * 0.9f + front * 0.3f, front); }
+                if(shape.TitsSideWorld(me, side, out var sideAt, out var sideWay)) { at = sideAt; outward = SafeNormal(sideWay * 0.9f + front * 0.3f, front); }
                 hold = HandHold.ForTitjob(side, me, zone,
                     new(at, outward, Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)), t.Size), hold?.Weight ?? 0);
                 hands.Take(side, hold);
                 hold.Spot.ClickedVertex = vertex;
                 hold.Spot.ClickedCloud = cloud;
-                StartGrip(hold, at);
+                grips.StartGrip(hold, at);
             }
             // the pull: up and down the cleavage's way with the stroke (a beat ahead of the body), pressed in to the middle
             if(!holeSpots.World(me, DpsTits, DpsTitsSpot, out _, out var way)) continue;
             // (mirrored: the right one the other way - up as the left goes down; held at the end, both together still)
-            var strokeNow = side == 1 && TitsSetOf(me).Mirror ? 2f * run.Hold - run.Stroke : run.Stroke;
+            var strokeNow = side == 1 && shape.TitsSetOf(me).Mirror ? 2f * run.Hold - run.Stroke : run.Stroke;
             var stroke = way * (run.Reach * -strokeNow);
-            var spring = SpringFor(BodyFor(me), zone);
-            spring.Held = true;
+            var spring = springs.Of(BodyFor(me), zone);
             // (the grab gives a breast only so much of a pull - about 0.43 of what's asked: asked for more, so it really goes)
-            var local = ToModel(stroke, t) * 2.3f;
+            var local = GrabMath.ToModel(stroke, t) * 2.3f;
             local.X += (side == 0 ? -1f : 1f) * (0.012f + 0.014f * run.Hold);   // (model X: the body's left - each pressed in toward the other)
-            var (offset, turn) = GrabRules.GrabTargets(spring.Zone, local, t.Outward, t.SpinAxis, t.Size, Strength * MathF.Max(config.PullLimit, 3f), t.Lever);
-            spring.OffsetTarget = offset;
-            spring.TurnTarget = turn;
-            spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze * (1f + 0.6f * run.Hold);
+            var (offset, turn) = GrabRules.GrabTargets(spring.Zone, local, t.Outward, t.SpinAxis, t.Size, GrabMath.Strength(config) * MathF.Max(config.PullLimit, 3f), t.Lever);
+            spring.Hold(offset, turn, -spring.Zone.Squeeze * GrabMath.Strength(config) * config.GrabSqueeze * (1f + 0.6f * run.Hold));
             if(LoggingOn && side == 0 && mine) titsPullLogged = FormattableString.Invariant($"asked {local.X * 100:0.0}/{local.Y * 100:0.0}/{local.Z * 100:0.0}cm got {offset.X * 100:0.0}/{offset.Y * 100:0.0}/{offset.Z * 100:0.0}cm");
         }
     }
+}
 
-    /// <summary>The breast zone each hand takes: the left hand the left one.</summary>
-    internal static int TitsZone(int side) {
-        for(var i = 0; i < ZoneDef.All.Length; i++)
-            if(ZoneDef.All[i].Kind == ZoneKind.Breasts && SideOf(i) == side) return i;
-        return -1;
+// The bender and the hands go by the same measurements, whichever is posed first.
+internal sealed partial class BreastShape(Scene scene, ActorSettings actorSettings, BreastShape.Points SkinPointsNow) {
+    internal delegate bool Points(nint actor, SkinCloud cloud, List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> output,
+        ZoneKind only, List<SkinVertex>? which = null);
+    private Settings config => actorSettings.Yours();
+
+    private readonly HashSet<nint> titsBent = new();   // (shafts already bent into a cleavage this frame - the first one's)
+    // (a shaft between several pairs of breasts: whose were there first - it's bent into theirs, and how deep between
+    // them it sits is as they have it set, for everyone on it; they stop: the next one's)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, nint> titsLead = ByAddress.Shared<nint>();
+
+    /// <summary>(Every frame, UI - after what's going is worked out) each shaft's first pair of breasts kept, while it's still on it.</summary>
+    internal void TitsLeadsFind() {
+        var list = scene.Dps;
+        foreach(var (from, was) in titsLead) {
+            var still = false;
+            foreach(var d in list) if(d.Which == DpsTits && d.From == from && d.On == was) { still = true; break; }
+            if(!still) titsLead.TryRemove(from, out _);
+        }
+        foreach(var d in list) if(d.Which == DpsTits && d.From != 0 && d.On != 0) titsLead.TryAdd(d.From, d.On);
+    }
+
+    /// <summary>The one whose settings a pair of breasts on a shaft goes by: the first on that shaft - alone on it, or on none: their own.</summary>
+    private nint TitsLeadFor(nint on) {
+        if(titsLead.IsEmpty) return on;
+        foreach(var d in scene.Dps) if(d.Which == DpsTits && d.On == on) return titsLead.TryGetValue(d.From, out var lead) ? lead : on;
+        return on;
+    }
+
+    internal float TitsDepthFor(nint on) => TitsSetOf(TitsLeadFor(on)).Depth;
+
+    internal bool TitsTakeBend(nint from, nint on) =>
+        (!titsLead.TryGetValue(from, out var lead) || lead == on) && titsBent.Add(from);
+
+    internal void BeginBends() => titsBent.Clear();
+
+    /// <summary>The middle of each breast as it is now (model), and how far a breast reaches from its bone (model) - as
+    /// measured (MeasuredBreasts): the balls they are, on their bones as pushed this frame, and how big across.</summary>
+    internal unsafe bool TitsBreasts(nint actor, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, out Vector3 left, out Vector3 right, out float size) {
+        left = right = default;
+        size = 0f;
+        int l = BoneIndex(body, pose, "j_mune_l"), r = BoneIndex(body, pose, "j_mune_r"), back = BoneIndex(body, pose, "j_sebo_b");
+        if(l < 0 || r < 0 || !Read(pose, l, out var lAt, out var lTurn) || !Read(pose, r, out var rAt, out var rTurn)) return false;
+        if(MeasuredBreasts(actor, out left, out right, out size)) return true;
+        // (how big: the breast bones' own scale, against the chest's)
+        static float Mean(FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf t) => (MathF.Abs(t.Scale.X) + MathF.Abs(t.Scale.Y) + MathF.Abs(t.Scale.Z)) / 3f;
+        var grow = 1f;
+        if(PeekModel(pose, l, out var lm) && PeekModel(pose, r, out var rm)) {
+            var against = back >= 0 && PeekModel(pose, back, out var bm) && Mean(bm) > 0.05f ? Mean(bm) : 1f;
+            grow = Math.Clamp((Mean(lm) + Mean(rm)) * 0.5f / against, 0.5f, 3f);
+        }
+        size = TitsBreastLength * grow;
+        left = lAt + Vector3.Transform(TitsFrontL, lTurn) * (size * 0.5f);
+        right = rAt + Vector3.Transform(TitsFrontR, rTurn) * (size * 0.5f);
+        return float.IsFinite(left.X + left.Y + left.Z + right.X + right.Y + right.Z);
+    }
+
+    /// <summary>The cleavage's bottom (model): between the two breasts' middles, down the breastbone's way by half a
+    /// breast - where the shaft comes in under them; and that way, up the cleavage (model).</summary>
+    internal unsafe bool TitsCleavage(nint actor, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Quaternion chestTurn, out Vector3 at, out Vector3 way) {
+        at = default;
+        way = SafeNormal(Vector3.Transform(TitsData.SpotWay, chestTurn), Vector3.UnitY);
+        if(!TitsBreasts(actor, body, pose, out var left, out var right, out var size)) return false;
+        at = (left + right) * 0.5f - way * (size * 0.45f);
+        return float.IsFinite(at.X + at.Y + at.Z);
+    }
+
+    /// <summary>How far one's breasts go, how much their torso bobs (of what's usual): yours as set, a pair's as they
+    /// sent it (none sent: as usual), anyone else's as you have it.</summary>
+    internal (float Move, float Bob, float Depth, bool Mirror) TitsSetOf(nint actor) {
+        static float In(float v, float most, float otherwise) => float.IsFinite(v) ? Math.Clamp(v, 0f, most) : otherwise;
+        // (posed in GPose with settings of its own: those)
+        if(!actorSettings.Mine(actor) && actorSettings.StyleOf(actor) is { } remote) return remote.Breasts.Tits ?? (0.5f, 0.25f, 0f, false);
+        return (In(config.TitsMove, 2f, 0.5f), In(config.TitsBob, 3f, 0.25f), float.IsFinite(config.TitsDepth) ? Math.Clamp(config.TitsDepth, -0.1f, 0.04f) : 0f, config.TitsMirror);
     }
 
     /// <summary>The outside of a breast (world): its middle, out away from the other one by most of its size - and that way out.</summary>
-    private unsafe bool TitsSideWorld(nint actor, int side, out Vector3 at, out Vector3 way) {
+    internal unsafe bool TitsSideWorld(nint actor, int side, out Vector3 at, out Vector3 way) {
         at = way = default;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
@@ -551,7 +551,10 @@ public sealed partial class Plugin {
     private readonly List<float> titsFwd = new(), titsUp = new();
     private readonly List<SkinVertex> titsSkinVerts = new();
 
-    private unsafe void UpdateTitsCleavage() {
+    internal bool SideFromSkin(nint actor, int side, out Vector3 local) => titsSides.TryGetValue((actor, side), out local);
+    internal bool TitsFromSkin(nint actor, out Vector3 local) => titsCleavage.TryGetValue(actor, out local);
+
+    internal unsafe void UpdateTitsCleavage() {
         var now = clock.Elapsed.TotalSeconds;
         foreach(var (_, on, which, _) in scene.Dps) {
             if(which != DpsTits || on == 0) continue;
@@ -629,7 +632,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The skin point on the outside of a breast at its middle (a little to the front): where that hand grabs it.</summary>
-    private unsafe bool TitsSideVertex(nint actor, int side, out SkinCloud? cloud, out int vertex) {
+    internal unsafe bool TitsSideVertex(nint actor, int side, out SkinCloud? cloud, out int vertex) {
         vertex = -1;
         RequestSkin(actor);
         if((cloud = Skin(actor)!) == null || !SkinPointsNow(actor, cloud, titsSkin, ZoneKind.Breasts, which: titsSkinVerts) || titsSkin.Count != titsSkinVerts.Count) return false;
@@ -655,4 +658,11 @@ public sealed partial class Plugin {
         }
         return vertex >= 0;
     }
+}
+
+internal sealed class BreastGrips {
+    internal delegate bool Find(nint actor, int zone, out Target target);
+    internal required Find TargetFor { get; init; }
+    internal required Action<HandHold, Vector3> StartGrip { get; init; }
+    internal required Func<Target, Target?, int?, int, bool> TryStartHands { get; init; }
 }

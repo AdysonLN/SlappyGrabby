@@ -688,8 +688,7 @@ internal sealed class DpsActors(IReadOnlyList<ActorOne> actors, StandIns standIn
 internal sealed class DpsCommands(ActorSettings settings, DpsSession dps, PosedDps posedDps, LineUps lineUps, DpsRecording dpsRecording,
     OpenMouths openMouths, OpenHoles openHoles, Shafts shafts, Toybox toybox, Consents consents, Window dpsWindow,
     Dictionary<string, RemotePlayer> remotes, ToyRemote toyRemote,
-    List<(string Uid, int Spot, bool Receive, double At)> dpsLiveAsks, Func<bool> noFollowHere, Action save, DpsCommands.Others others) {
-    internal sealed record Others(Action StopGrabTits);
+    List<(string Uid, int Spot, bool Receive, double At)> dpsLiveAsks, GrabTits grabTits, Func<bool> noFollowHere, Action save) {
     private Settings config => settings.Yours();
 
     /// <summary>The DPS settings opened: the DPS window - in GPose, the GPose window at its DPS tab.</summary>
@@ -781,7 +780,7 @@ internal sealed class DpsCommands(ActorSettings settings, DpsSession dps, PosedD
         dpsLiveAsks.Clear();   // (an animation's you haven't answered: not asked any more)
         toybox.StopMotion();   // (the Toybox: yours stops going - it stays in your hand)
         lineUps.Cancel(false);   // (being lined up for one: it doesn't start after all)
-        others.StopGrabTits();   // (Grab Tits too)
+        if(grabTits.GrabbingTits) grabTits.StopGrabTits("stopped.");   // (Grab Tits too)
         dps.Stop(string.Empty);
         var mine = Presence.MyIdent();
         foreach(var remote in remotes.Values) {
@@ -798,9 +797,9 @@ internal sealed class DpsCommands(ActorSettings settings, DpsSession dps, PosedD
 }
 
 internal sealed class DpsFrame(Scene scene, ActorSettings settings, DpsSession dps, PosedDps posedDps, Consents consents, DpsPick dpsPick,
-    DpsBender dpsBender, OpenMouths openMouths, DpsRecording dpsRecording, Shafts shafts, Dictionary<string, RemotePlayer> remotes,
+    DpsBender dpsBender, OpenMouths openMouths, DpsRecording dpsRecording, Shafts shafts, BreastShape breastShape, Dictionary<string, RemotePlayer> remotes,
     DpsSession.People people, DpsSession.BodyOf body, DpsWindow window, DpsProfiles profiles, Func<bool> noFollowHere, DpsFrame.Others others) {
-    internal sealed record Others(Action TitsLeadsFind, Action<DpsLinks> BeforeGpose, Action LiveAsks);
+    internal sealed record Others(Action<DpsLinks> BeforeGpose, Action LiveAsks);
     private Settings config => settings.Yours();
 
     internal void UpdateDps() {
@@ -822,7 +821,7 @@ internal sealed class DpsFrame(Scene scene, ActorSettings settings, DpsSession d
         var (asking, askingHole, askingBottom) = dps.Theirs(self.Address, mine, off, small, occupied, active, analNow);
         var fingerNow = posedDps.Collect(active, analNow);
         dps.Publish(active, analNow, fingerNow);
-        others.TitsLeadsFind();
+        breastShape.TitsLeadsFind();
         if(!Client.IsGPosing) others.BeforeGpose(scene.Dps);   // (what's going, should GPose come next - GposeScene.cs)
         window.Follow(self.Address);
         foreach(var (shaft, on, which, _) in active) { dpsBender.Learn(shaft); if(which == 2) openMouths.MeasureRoom(on); }

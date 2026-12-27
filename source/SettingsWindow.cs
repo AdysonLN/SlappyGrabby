@@ -18,10 +18,10 @@ public sealed partial class Plugin {
     internal static class MainTiles {
         // (the rows' buttons: the Quick Bar reads them here too - one added to a row can go on it, nothing else to do)
         internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] TogetherTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-            ("hold", FontAwesomeIcon.HandHoldingHeart, "Hands", plugin.AnyHandHeld(), plugin.HoldCommand, "Your target's hand taken (within 5 m) - their hand again: let go. Nobody targeted: let go of everyone.  (/slappy hold)"),
+            ("hold", FontAwesomeIcon.HandHoldingHeart, "Hands", plugin.holdHandsKey.AnyHandHeld(), plugin.holdHandsKey.Command, "Your target's hand taken (within 5 m) - their hand again: let go. Nobody targeted: let go of everyone.  (/slappy hold)"),
             ("carry", FontAwesomeIcon.PeopleCarry, "Carry", plugin.carrying.CarryingNow, () => plugin.carrying.CarryCommand(), "Pick up your target (stand right by them) - a pair, who's asked first, or an NPC. Up to four at once.\nOn someone you carry: puts them down. Nobody targeted: the list of who you carry.  (/slappy carry)"),
             // (Tail Drag: hidden from the main window for now - /slappy tail and its keybind still work)
-            // ("tail", FontAwesomeIcon.Paw, "Tail Drag", plugin.tailDrag != null, plugin.TailDragCommand, "A hand takes your target's tail (stand right by them) - walking off, you drag them along behind you by it.\nA pair is asked first (as for carrying), an NPC isn't. On them again: let go. Nobody targeted: who you drag.  (/slappy tail)"),
+            // ("tail", FontAwesomeIcon.Paw, "Tail Drag", plugin.tailDrag.Dragged != null, plugin.tailDrag.Command, "A hand takes your target's tail (stand right by them) - walking off, you drag them along behind you by it.\nA pair is asked first (as for carrying), an NPC isn't. On them again: let go. Nobody targeted: who you drag.  (/slappy tail)"),
             ("kiss", FontAwesomeIcon.Kiss, "Kiss", plugin.kissControls.TimedKissLanded, plugin.kissControls.Timed, "A short kiss on your target, right by you - a pair is asked first, unless they always allow you.  (/slappy kiss target)"),
             ("hug", FontAwesomeIcon.Heart, "Hug", plugin.hugging.Target != 0, plugin.hugging.Start, "Your arms round your target, from wherever you stand by them - again: let go.  (/slappy hug)"),
             ("leash", FontAwesomeIcon.Link, "Leash", plugin.leashes.Count > 0 || plugin.leashes.Carrying, () => plugin.leashCommands.LeashCommand(null), "Pick a leash and take it in your hands, then hold Ctrl or Alt and click someone close to clip it on.  (/slappy leash)"),
@@ -146,7 +146,7 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemClicked()) crash.Closed = string.Empty;
                 ImGui.Spacing();
             }
-            plugin.PictureOffNotice();
+            plugin.Ghosts.PictureOffNotice();
             // ---- the window: as wide as it's dragged - what fits shows more (icons; their names too; then Together
             // and Fun side by side), as tall as what's in it. The text: Dalamud's own size - and Ctrl + the wheel on top, kept
             // (none kept yet: the size last picked for any window, as the other windows open)
@@ -345,7 +345,7 @@ public sealed partial class Plugin {
                 foreach(var (label, stop) in plugin.toyRemote.RemoteToyRows()) { if(NowRow(FontAwesomeIcon.Bolt, "Toy remote", label, null, $"remotenow{remoteRow++}")) stop(); anything = true; }
                 if((config.DangleParts & LooseAll) != 0) { if(NowRow(FontAwesomeIcon.Feather, "Dangle", "your limbs hang loose", null, "danglenow")) { config.DangleParts = 0; changed = true; } anything = true; }
                 if(!anything) {
-                    var dps = plugin.GrabbingTits;
+                    var dps = plugin.grabTits.GrabbingTits;
                     if(plugin.scene.Dps.Count > 0 && SelfActor() is { } me && plugin.scene.Dps.Has(me.Address)) dps = true;
                     if(dps || !animShown) {
                         ImGui.AlignTextToFramePadding();
@@ -707,7 +707,7 @@ public sealed partial class Plugin {
                 var cell = (width - DpsControls - DpsRight - (CompactSpots.Length - 1) * gap) / CompactSpots.Length;
                 for(var i = 0; i < CompactSpots.Length; i++) {
                     var (which, letter, name) = CompactSpots[i];
-                    var lit = (bottom ? plugin.dps.ReceivingIn(which) : plugin.dps.GivingIn(which)) || (which == DpsTits && plugin.GrabbingTits);
+                    var lit = (bottom ? plugin.dps.ReceivingIn(which) : plugin.dps.GivingIn(which)) || (which == DpsTits && plugin.grabTits.GrabbingTits);
                     ImGui.SetCursorScreenPos(new Vector2(rowAt.X + DpsControls + i * (cell + gap), top));
                     if(ActionTile($"dps{key}{which}", null, names ? DpsShortSpots[which] : letter, new Vector2(cell, height), lit, Amber, AmberLit) && plugin.quickDrag == null)
                         DpsSpotClicked(which, bottom);
@@ -866,8 +866,8 @@ public sealed partial class Plugin {
             if(which == DpsTits) {
                 ImGui.TextDisabled("Tits");
                 var titjob = partPickBottom ? plugin.dps.ReceivingIn(DpsTits) : plugin.dps.GivingIn(DpsTits);
-                if(ImGui.Selectable("Grab Tits##titsgrab", plugin.GrabbingTits)) { plugin.ToggleGrabTits(); ImGui.CloseCurrentPopup(); }
-                if(ImGui.IsItemHovered()) PluginTip.Text(plugin.GrabbingTits ? "Let go." : "Both your hands on your target's breasts - nobody targeted: your own -\nsqueezing, rolling, pulling and lifting them.");
+                if(ImGui.Selectable("Grab Tits##titsgrab", plugin.grabTits.GrabbingTits)) { plugin.grabTits.ToggleGrabTits(); ImGui.CloseCurrentPopup(); }
+                if(ImGui.IsItemHovered()) PluginTip.Text(plugin.grabTits.GrabbingTits ? "Let go." : "Both your hands on your target's breasts - nobody targeted: your own -\nsqueezing, rolling, pulling and lifting them.");
                 if(ImGui.Selectable("Titjob##titsjob", titjob)) { plugin.dpsCommands.DpsCommand(DpsTits, partPickBottom); ImGui.CloseCurrentPopup(); }
                 PluginTip.EndPopup();
                 return;
@@ -1421,9 +1421,9 @@ public sealed partial class Plugin {
             rowCogs.Clear();
             rowModes.Clear();
             // (Grab Tits: your hands on them - what they do, picked where the depth would be)
-            if(plugin.GrabbingTits) {
-                rowModes[rows.Count] = (Plugin.GrabTitsModeNames, plugin.config.GrabTitsMode, to => { plugin.SetGrabTitsMode(to); });
-                rows.Add((plugin.GrabTitsWho, Amber, -1, null, null, null, () => plugin.ToggleGrabTits(), null, "Grab Tits"));
+            if(plugin.grabTits.GrabbingTits) {
+                rowModes[rows.Count] = (GrabTits.GrabTitsModeNames, plugin.config.GrabTitsMode, to => { plugin.grabTits.SetGrabTitsMode(to); });
+                rows.Add((plugin.grabTits.GrabTitsWho, Amber, -1, null, null, null, () => plugin.grabTits.ToggleGrabTits(), null, "Grab Tits"));
             }
             // (the toy remote: yours on someone's toys, a pair's on yours - RemoteToy.cs)
             foreach(var (remoteLabel, remoteStop) in plugin.toyRemote.RemoteToyRows()) rows.Add((remoteLabel, DpsPink, -1, null, null, null, remoteStop, null, "Toy remote"));
@@ -1707,7 +1707,7 @@ public sealed partial class Plugin {
                     var column = k % across;
                     var row = k / across;
                     ImGui.SetCursorScreenPos(spotsAt + new Vector2(column * (tile + gap), row * (tileHeight + gap)));
-                    var lit = (bottom ? plugin.dps.ReceivingIn(which) : plugin.dps.GivingIn(which)) || (which == DpsTits && plugin.GrabbingTits);   // (as the main window's)
+                    var lit = (bottom ? plugin.dps.ReceivingIn(which) : plugin.dps.GivingIn(which)) || (which == DpsTits && plugin.grabTits.GrabbingTits);   // (as the main window's)
                     if(TextTile($"dpsgo{(bottom ? "r" : "g")}{which}", DpsShortSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) DpsSpotClicked(which, bottom);
                     BindPopup($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], null, DpsCommandText(which, bottom));
                 }

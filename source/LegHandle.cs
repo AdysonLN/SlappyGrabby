@@ -37,17 +37,15 @@ public sealed partial class Plugin {
     internal const float LegReach = .62f, LegLift = .85f;
 
     private readonly LegPose[] legPoses = { LegPose.None, LegPose.None };   // (yours, as put)
-    private (int Side, bool Turning)? footDrag;
     private Vector3 footStood, footOff;                          // (held: where it'd stand if it weren't put anywhere; how far off the mouse it was taken hold of)
-    private int footHeld = -1;
-    private (Vector3 Eye, Matrix4x4 Through)? footView;          // (held: the camera as it was then)
+    private (Vector3 Eye, Matrix4x4 Through) footView;           // (held: the camera as it was then)
 
     /// <summary>The mouse's way through the camera as it was when the foot was taken hold of. A camera that goes with your head goes with the foot,
     /// the hips over it: the place under the mouse went off with that, the foot after it, and round and round. moved: turned well away since, on purpose.</summary>
-    private bool FootRay(Vector2 mouse, out Vector3 camera, out Vector3 way, out bool moved) {
+    private bool FootRay(MouseOwner.Handle handle, Vector2 mouse, out Vector3 camera, out Vector3 way, out bool moved) {
         (way, moved) = (default, false);
         if(!CameraPosition(out camera) || RpViewNow() is not { } now) return false;
-        if(footView is { } was) { moved = FootLooksAway(was.Eye, was.Through, camera, now); if(!moved) (camera, now) = was; }
+        if(mouseOwner.HasMoved(handle)) { moved = FootLooksAway(footView.Eye, footView.Through, camera, now); if(!moved) (camera, now) = footView; }
         footView = (camera, now);
         var view = ImGui.GetMainViewport();
         return ViewRay((mouse - view.Pos) / view.Size, camera, now, out way);
@@ -58,15 +56,19 @@ public sealed partial class Plugin {
     }
 
     private LegPose LegWanted(nint who, int side) => RemoteFor(who) is { } pair ? pair.Standing.Legs?[side] ?? LegPose.None : legPoses[side];
-    private void LegsBack() { legPoses[0] = legPoses[1] = LegPose.None; footDrag = null; }
+    private bool FootDragged() => mouseOwner.Dragging == MouseOwner.Kind.Foot;
+    private void LegsBack() { legPoses[0] = legPoses[1] = LegPose.None; mouseOwner.End(MouseOwner.Kind.Foot); }
 
     /// <summary>(The UI, with the other handles) your feet and knees, while you're stood at something.</summary>
     private unsafe void DrawLegHandles() {
-        if(SelfActor() is not { } me || !(standing.On(me.Address) || standing.There(me.Address))) { if(legPoses[0].Any || legPoses[1].Any) LegsBack(); return; }
+        if(SelfActor() is not { } me || !(standing.On(me.Address) || standing.There(me.Address))) { if(legPoses[0].Any || legPoses[1].Any || FootDragged()) LegsBack(); return; }
         // (the grab key held, the mouse on a hand that lies there: lit, it can be taken hold of)
-        if(leanSide < 0 && leanOnHand >= 0 && Environment.TickCount64 - leanOnHandAt < 120 && HandleReady(me.Address, leanOnHand, PosePart.Hand)) LightHandle(me.Address, leanOnHand, PosePart.Hand, 0, true, false);
+        if(LeanSide() < 0 && leanOnHand >= 0 && Environment.TickCount64 - leanOnHandAt < 120 && handleGhost.HandleReady(me.Address, leanOnHand, PosePart.Hand)) handleGhost.LightHandle(me.Address, leanOnHand, PosePart.Hand, 0, true, false);
         // (the grab key held: it's a grab that's meant)
-        if(GameGui.GameUiHidden || !config.UseHands || leanSide >= 0 || press != null || keys.Down(config.Key) && footDrag == null || standing.Faces(me.Address) is not var (turned, unit)) { footDrag = null; return; }
+        if(GameGui.GameUiHidden || !config.UseHands || LeanSide() >= 0 || grabbing.GrabPressed || keys.Down(config.Key) && !FootDragged() || standing.Faces(me.Address) is not var (turned, unit)) {
+            mouseOwner.End(MouseOwner.Kind.Foot);
+            return;
+        }
         var pose = Pose(me.Address, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) return;
         var bones = HandBody(me.Address);
@@ -80,38 +82,36 @@ public sealed partial class Plugin {
             FootHandle(me.Address, side, hip, knee, ankle, toe, facing, size);
             var joints = new ArmJoints(Model(hip), Model(knee), Model(ankle), default, renderFrame, standing.LegOf(me.Address, side)!.Knee, null);
             var had = legPoses[side];
-            if(footDrag != null) continue;
-            if(ElbowHandle("leg", me.Address, side, joints, had.Knee, true, out var swing, PosePart.Knee)) SetLeg(side, had = swing == 0 ? had with { Knee = 0, Pitch = 0 } : had with { Knee = swing });
+            if(FootDragged()) continue;
+            if(grabbing.ElbowHandle("leg", me.Address, side, joints, had.Knee, true, out var swing, PosePart.Knee)) SetLeg(side, had = swing == 0 ? had with { Knee = 0, Pitch = 0 } : had with { Knee = swing });
 
             bool Joint(string name, out Vector3 at) { var ok = Read(pose, BoneIndex(bones, pose, name + s), out at, out _); at = rootAt + Vector3.Transform(at * rootScale, rootTurn); return ok; }
             Vector3 Model(Vector3 world) => Vector3.Transform(world - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
         }
     }
 
-    private int leanGlide = -1;                                  // (that hand of yours is slid along by its handle, not by the grab key)
-
     /// <summary>A hand of yours on something, and its elbow: the hand slid along what it's on, the elbow swung about it.</summary>
     private void LeanHandHandles(nint who, int side) {
-        if(!leans.TryGetValue((who, side), out var lean) || lean.Going || propHands.RpArmOf(who, side) is not { } arm || renderFrame - arm.Joints.Frame > 3 || footDrag != null) return;
-        if(elbowDrag == null && lean.Bar == 0) LeanHandHandle(who, side, lean, arm);
-        if(leanSide >= 0) return;
-        if(ElbowHandle("lean", who, side, arm.Joints with { Swing = lean.Elbow != 0 ? lean.Elbow : lean.Swing, Room = null }, lean.Elbow, false, out var swing)) lean.Elbow = swing;
+        if(!leans.TryGetValue((who, side), out var lean) || lean.Going || propHands.RpArmOf(who, side) is not { } arm || renderFrame - arm.Joints.Frame > 3 || FootDragged()) return;
+        if(mouseOwner.Dragging == null && lean.Bar == 0) LeanHandHandle(who, side, lean, arm);
+        if(LeanSide() >= 0) return;
+        if(grabbing.ElbowHandle("lean", who, side, arm.Joints with { Swing = lean.Elbow != 0 ? lean.Elbow : lean.Swing, Room = null }, lean.Elbow, false, out var swing)) lean.Elbow = swing;
     }
 
     private void LeanHandHandle(nint who, int side, LeanHand lean, in RpArmView arm) {
-        if(signGizmoBusy) return;
+        if(mouseOwner.BlocksGrab) return;
         var world = arm.WristWorld + arm.FingersWorld * (.5f * arm.HandLength * arm.WorldScale);
         if(!GameGui.WorldToScreen(world, out var at)) return;
         var io = ImGui.GetIO();
         var scale = UiScale;
         var radius = 20 * scale;
         var off = Vector2.Distance(io.MousePos, at) - radius;
-        var lit = HandleReady(who, side, PosePart.Hand) && MouseOffHand(who, side, io.MousePos, out off);
-        var circle = !lit || !HandleSeen(who, side, PosePart.Hand);
+        var lit = handleGhost.HandleReady(who, side, PosePart.Hand) && handleGhost.MouseOffHand(who, side, io.MousePos, out off);
+        var circle = !lit || !handleGhost.HandleSeen(who, side, PosePart.Hand);
         var over = off <= 3 * scale;
         if(off > 50 * scale) return;
         if(lit) {
-            LightHandle(who, side, PosePart.Hand, off, over, false);
+            handleGhost.LightHandle(who, side, PosePart.Hand, off, over, false);
             if(!over && !circle) return;
         }
         ImGui.SetNextWindowPos((lit && over ? io.MousePos : at) - new Vector2(radius), ImGuiCond.Always);
@@ -123,11 +123,11 @@ public sealed partial class Plugin {
             ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             hovered = ImGui.IsItemHovered();
             if(hovered) {
-                signGizmoBusy = true;
+                mouseOwner.BlockGrab();
                 PluginTip.Show("Hand", "It stays on what it's touching.", ("Slide", "LMB + drag"), ("Turn while sliding", "Wheel"), ("Take it off", "RMB"));
                 if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) lean.Going = true;
                 // (from here on by UpdateLeans, as with the grab key: as it lies, by as much as the mouse goes)
-                else if(ImGui.IsMouseClicked(ImGuiMouseButton.Left)) LeanGlideFrom(side, lean);
+                else if(ImGui.IsMouseClicked(ImGuiMouseButton.Left) && mouseOwner.TryTake(new(MouseOwner.Kind.Lean, who, side))) LeanGlideFrom(lean.At);
             }
         }
         ImGui.End();
@@ -139,9 +139,9 @@ public sealed partial class Plugin {
         }
     }
 
-    private void LeanGlideFrom(int side, LeanHand lean) {
-        (leanSide, leanGlide, leanTries) = (side, side, -1);
-        (leanAt, leanMouse, leanMoved, leanTurned) = (lean.At, ImGui.GetMousePos(), 0, false);
+    private void LeanGlideFrom(Vector3 at) {
+        leanTries = -1;
+        (leanAt, leanMouse, leanMoved, leanTurned) = (at, ImGui.GetMousePos(), 0, false);
         leanWish = null;
     }
 
@@ -151,8 +151,9 @@ public sealed partial class Plugin {
     }
 
     private void FootHandle(nint who, int side, Vector3 hip, Vector3 knee, Vector3 ankle, Vector3 toe, Quaternion facing, float size) {
-        var mine = footDrag is { } drag && drag.Side == side;
-        if((signGizmoBusy || elbowDrag != null || footDrag != null) && !mine) return;
+        var handle = new MouseOwner.Handle(MouseOwner.Kind.Foot, who, side);
+        if(!mouseOwner.AllowsHover(handle)) return;
+        var mine = mouseOwner.Owns(handle);
         Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || handleScreen.PhoneHandleProjection(world, out at, out _, out _) ? at : null;
         if(Screen(ankle) is not { } at) return;
         var io = ImGui.GetIO();
@@ -160,14 +161,14 @@ public sealed partial class Plugin {
         var radius = 17 * scale;
         // (a toe's length on from its joint, a hand's breadth up the shin)
         var off = Vector2.Distance(io.MousePos, at) - radius;
-        var lit = HandleReady(who, side, PosePart.Foot) && handleScreen.ScreenWays(ankle, out var ways, out _);
+        var lit = handleGhost.HandleReady(who, side, PosePart.Foot) && handleScreen.ScreenWays(ankle, out var ways, out _);
         if(lit && Screen(toe + (toe - ankle) * .45f) is { } tip && Screen(Vector3.Lerp(ankle, knee, FootBand)) is { } shin && handleScreen.ScreenWays(ankle, out ways, out _))
             off = MathF.Min(DistanceToSegment(io.MousePos, at, tip), DistanceToSegment(io.MousePos, at, shin)) - ways.Length() * .055f * size;
-        var circle = !lit || !HandleSeen(who, side, PosePart.Foot);
+        var circle = !lit || !handleGhost.HandleSeen(who, side, PosePart.Foot);
         var over = off <= 0;
         if(!mine && off > 50 * scale) return;
         if(lit) {
-            LightHandle(who, side, PosePart.Foot, off, over, mine);
+            handleGhost.LightHandle(who, side, PosePart.Foot, off, over, mine);
             if(!mine && !over && !circle) return;
         }
         ImGui.SetNextWindowPos((lit && (mine || over) ? io.MousePos : at) - new Vector2(radius), ImGuiCond.Always);
@@ -178,23 +179,22 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse)) {
             ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             hovered = ImGui.IsItemHovered();
-            if(ImGui.IsItemActivated()) footDrag = (side, ImGui.IsMouseDown(ImGuiMouseButton.Right));
-            held = ImGui.IsItemActive() && footDrag != null;
+            if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, ImGui.IsMouseDown(ImGuiMouseButton.Right))) mine = true;
+            held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
-                signGizmoBusy = true;
+                mouseOwner.BlockGrab();
                 PluginTip.Show("Foot", null, ("Move", "LMB + drag"), ("Lift", "Wheel"), ("Turn", "RMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other leg", "Ctrl"));
                 var had = legPoses[side];
                 if(hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) SetLeg(side, had with { Foot = Vector3.Zero, Yaw = 0, Pitch = 0 });
-                else if(held && footDrag is { Turning: true }) {
+                else if(held && mouseOwner.Right) {
                     // (flat on the floor, round itself only)
                     if(io.MouseDelta.X != 0) SetLeg(side, had with { Yaw = had.Yaw + io.MouseDelta.X * .45f });
-                } else if(held && FootRay(io.MousePos, out var camera, out var way, out var looked)) {
+                } else if(held && FootRay(handle, io.MousePos, out var camera, out var way, out var looked)) {
                     // (to where the mouse is on the floor, held by the bit of it that was taken: not so much on from where it's got to by now)
-                    var shown = standing.LegOf(who, side) ?? had;
-                    if(footHeld != side) {
+                    var shown = standing.LegOf(who, side);
+                    if(mouseOwner.TakeFirstMove(handle)) {
                         footStood = ankle - Vector3.Transform(shown.Foot + Vector3.UnitY * shown.Rises, facing) * size;
                         footOff = ankle - FootUnder(ankle.Y, ankle, camera, way);
-                        footHeld = side;
                     } else if(looked) footOff = ankle - FootUnder(ankle.Y, ankle, camera, way);   // (from there on as it's seen now)
                     else if(io.MouseDelta != Vector2.Zero) SetLeg(side, had with { Foot = FootFor(footStood, footOff, footStood.Y + (had.Foot.Y + had.Rises) * size, camera, way, facing, size) with { Y = had.Foot.Y } });
                 }
@@ -203,14 +203,13 @@ public sealed partial class Plugin {
                     SetLeg(side, had with { Foot = had.Foot + Vector3.UnitY * (io.MouseWheel * .025f) });
                     // (straight up: held from there on)
                     var up = legPoses[side];
-                    if(held && footHeld == side && FootRay(io.MousePos, out var eye, out var there, out _) && footStood + Vector3.Transform(up.Foot + Vector3.UnitY * up.Rises, facing) * size is var now) footOff = now - FootUnder(now.Y, now, eye, there);
+                    if(held && mouseOwner.HasMoved(handle) && FootRay(handle, io.MousePos, out var eye, out var there, out _) && footStood + Vector3.Transform(up.Foot + Vector3.UnitY * up.Rises, facing) * size is var now) footOff = now - FootUnder(now.Y, now, eye, there);
                 }
             }
         }
         ImGui.End();
         ImGui.PopStyleVar();
-        if(footDrag is { } was && was.Side == side && !held) footDrag = null;
-        if(footHeld == side && !held) (footHeld, footView) = (-1, null);
+        if(mine && !held) mouseOwner.End(handle);
         if(circle) {
             var draw = ImGui.GetForegroundDrawList();
             draw.AddCircleFilled(at, radius, held ? 0x7040B0FFu : hovered ? 0x50FFFFFFu : 0x30FFFFFFu);

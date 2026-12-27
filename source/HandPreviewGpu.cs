@@ -75,7 +75,7 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
         if(frame.Through is not { } through) return false;
         D3D11_TEXTURE2D_DESC back;
         backbuffer->GetDesc(&back);
-        if(back.SampleDesc.Count != 1) throw new InvalidOperationException(GhostNoSmoothing);
+        if(back.SampleDesc.Count != 1) throw new InvalidOperationException(NativeGhostFrame.GhostNoSmoothing);
         var geometry = frame.Geometry;
         var mesh = OnCard(geometry.Skin.Mesh);
         if(mesh == null) {

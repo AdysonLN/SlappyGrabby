@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Common.Component.BGCollision;
 using SlappyProps;
@@ -13,7 +12,7 @@ namespace GrabbySlappy;
 // A prop being put down: a ghost of it - the hand previews' own - where the mouse is, as it'll stand or lie there. On anything
 // flat: a wall or a table's edge goes to what's under it. The wheel turns it, a click puts it down, a right-click doesn't.
 public sealed partial class Plugin {
-    private readonly Dictionary<string, Task<GhostSkinMesh?>> rpGhosts = new();
+    private readonly Dictionary<(string Type, bool Open), GhostKept.Shape> rpGhosts = new();
     private float rpPlaceYaw;
     private long rpGhostSince;
 
@@ -69,24 +68,26 @@ public sealed partial class Plugin {
             Vertices = points.ToArray(), Indices = triangles.ToArray() };
     }
 
-    private GhostSkinMesh? RpGhostOf(string type, bool open = false) {
-        var key = open ? type + ".open" : type;
-        if(!rpGhosts.TryGetValue(key, out var work)) {
+    private GhostKept.Shape? RpGhostOf(string type, bool open = false) {
+        var key = (type, open);
+        if(!rpGhosts.TryGetValue(key, out var shape)) {
             if(propPack.Rigs is not { } rigs || !rigs.TryGetValue(type, out var rig)) return null;
             var file = Path.Combine(propPack.Folder, "assets", type, $"m8146b0001_{type}.mdl");
-            rpGhosts[key] = work = Background.Run("prop's ghost", _ => RpGhostFrom(File.ReadAllBytes(file), rig, open: open));
+            var bookOpen = open;   // (capture only locals from here, so a kept shape needs no closure)
+            rpGhosts[key] = shape = new GhostKept.Shape("prop's ghost", _ => RpGhostFrom(File.ReadAllBytes(file), rig, open: bookOpen));
         }
-        return work.IsCompletedSuccessfully ? work.Result : null;
+        return shape;
     }
 
     /// <summary>The ghost where the prop would be. False: it can't be drawn (yet) - a ring, then.</summary>
     private bool ShowRpGhost(Prop p, Pose at, bool can) {
         var now = Environment.TickCount64;
-        if(!(config.ShowPosePreview || config.ShowHandPreview) || !GhostHostReady(now, PictureFor.Preview) || RpGhostOf(p.Type, p.Rig.Kind == "book" && p.Pose == 2) is not { } mesh) return false;
+        if(!(config.ShowPosePreview || config.ShowHandPreview) || !Ghosts.GhostHostReady(now, PictureFor.Preview) || RpGhostOf(p.Type, p.Rig.Kind == "book" && p.Pose == 2) is not { } shape) return false;
+        var bone = Matrix4x4.CreateTranslation(-p.Rig.Anchor) * Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateFromQuaternion(at.Turn);
+        if(shape.OnBone(bone) is not { } skin) return false;
         if(rpGhostSince == 0) rpGhostSince = now;
-        var bones = new[] { Matrix4x4.CreateTranslation(-p.Rig.Anchor) * Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateFromQuaternion(at.Turn) };
         var colour = can ? config.HandPreviewColor : new Vector3(1, .32f, .28f);
-        ShowGhost(OverlayLayer.Prop, new NativeGhostGeometry(HandlePose, -1, new GhostSkinPose(mesh, bones)), at.At, new Vector4(colour, .62f), now, atOnce: true);
+        Ghosts.ShowGhost(OverlayLayer.Prop, new NativeGhostGeometry(-1, skin), at.At, new Vector4(colour, .62f), now, atOnce: true);
         return now - overlay.LastDraw < 300 || now - rpGhostSince < 300;
     }
 
@@ -132,7 +133,7 @@ public sealed partial class Plugin {
         if(!mouse.Over) { DropRpGhost(); return; }
         if(io.KeyShift && RpThrowAim(me, p, mouse.Click)) return;   // (thrown there instead: RpTumble.cs)
         rpPlaceYaw += mouse.Wheel * 15 * MathF.PI / 180;
-        signGizmoBusy = true;
+        mouseOwner.BlockGrab();
         if(!Root(me, out var rootAt, out _, out _)) return;
         var flat = surfaceLook.SpotFor(tipsyScreen.Mouse(io.MousePos), rootAt, p, false, out var spot, out var why);
         var near = Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f;

@@ -182,7 +182,7 @@ public sealed partial class Plugin {
                 gposeDrawerOpen = true;
                 actorDrawerOpen = true;   // (...and the actors' panel)
                 gposeLockWas = handLock;
-                TailDragStop("GPose - you let go of their tail.");   // (not taken in: its hand lets go - TailDrag.cs)
+                tailDrag.Stop("GPose - you let go of their tail.");   // (not taken in: its hand lets go - TailDrag.cs)
                 handLock = true; GposeSaveHands(); GposeSceneEnter();
             } else {
                 if(gposeOpenedDps) dpsWindow.IsOpen = false;   // (up only for GPose: away with it)
@@ -213,7 +213,7 @@ public sealed partial class Plugin {
         gposePuppet = want;
         var now = SelfActor()?.Address ?? 0;
         holds.TakeTarget(now, hands);
-        press = null;
+        grabbing.ForgetGrabPress();
         if(now != was) kissControls.Mine.End();   // (the same one still - your own actor, named as the target: its kiss stays)
         Log.Trace("gpose", $"your hands are {(now == 0 ? "nobody's" : NameOf(now))} now");
     }
@@ -242,7 +242,7 @@ public sealed partial class Plugin {
         holds.GposeSaveHands(hands, gposeHandTaken);
         preGposeLips.CopyFrom(kissControls.Mine);
         gposeKissTaken = false;
-        preGposeSwing = (freeSwing[0], freeSwing[1]);
+        grabbing.GposeSaveElbows();
         gposeOthersTaken.Clear();
         gposeRetargeted.Clear();
         // (every grab, hand held and kiss going - yours, your pairs', your actors': taken in, tried for a while)
@@ -374,7 +374,7 @@ public sealed partial class Plugin {
         holds.GposeGiveHandsBack(hands);
         foreach(var (hold, was) in gposeRetargeted) if(ObjectAlive(was)) hold.Actor = was;
         gposeRetargeted.Clear();
-        (freeSwing[0], freeSwing[1]) = preGposeSwing;
+        grabbing.GposeGiveElbowsBack();
         // (the kiss you were in: back in it)
         if(preGposeLips.Spot is { } kiss && ObjectAlive(kiss.Actor)) kissControls.Mine.CopyFrom(preGposeLips);
         preGposeLips.ForgetSpot();
@@ -385,7 +385,7 @@ public sealed partial class Plugin {
         holds.ClearOthers();
         exportAsked.Clear();
         hands.Clear();
-        press = null;
+        grabbing.ForgetGrabPress();
     }
 
     /// <summary>The other actors' kept grabs, posed.</summary>
