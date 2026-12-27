@@ -584,7 +584,19 @@ internal static unsafe class Program {
         Check("the pair's arm comes back where it was posed", Gather() == both && Wrist(hand) != before && End(2, Wrist(hand)));
         h["inBoneUpdate"] = false;
 
+        Rest();
+        Headless.Set(right, "Away", true);
+        foreach(var weight in new[] { .25f, 0f }) {
+            h.Call("BoneUpdate");
+            Headless.Set(right, "Weight", weight);
+            h.Call("MarkWaitingArms");
+            Check($"out of reach at weight {weight}: the arm waits only while easing back",
+                Gather() == (weight > 0 ? both - 3 : both) && End(2, before) == (weight == 0));
+        }
+
         h.Call("BoneUpdate");
+        Headless.Set(right, "Away", false);
+        Headless.Set(right, "Weight", 1f);
         Headless.Set(right, "Leash", true);
         h.Call("holds.handsOwn.Take", 0, Hold(0, "Hand"));
         h.Call("MarkWaitingArms");
@@ -592,6 +604,21 @@ internal static unsafe class Program {
             Gather() == both - 3 && !End(2, Wrist(free)) && End(2, Wrist(hand)));
         h.Call("BoneUpdate");
         Check("nothing stays marked into the next frame", Gather() == both);
+
+        h.Call("holdPoses.SceneHoldPickSet", people[0].Address, people[1].Address, 3);   // (by the neck)
+        model[1][free].Translation.Y -= .05f;
+        h.Call("MarkWaitingArms");
+        Check("their longer arm leads the neck hold even though you started it", Gather() == both - 3 && !End(2, Wrist(free)));
+        Rest();
+        h.Call("BoneUpdate");
+        h.Call("MarkWaitingArms");
+        Check("held by the neck, their hand hangs free from the first frame", Gather() == both && End(2, Wrist(free)));
+        h.Call("holds.UpdatePartners", h.Call("holds.get_ActingNow"), h.Get("remotes"));
+        h.Call("BoneUpdate");
+        h.Call("MarkWaitingArms");
+        Check("their hand still hangs free once it has its own hold",
+            ((IDictionary)h.Get("holds.partners")!).Contains(people[1].Address) && Gather() == both && End(2, Wrist(free)));
+
         Headless.Set(left, "Zone", Zone("Hand"));
         Headless.Set(solve, "Def", zones.GetValue(Zone("Hand")));
         Check("holding hands leaves the chosen elbow alone", Gather() == 0);
