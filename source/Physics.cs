@@ -113,6 +113,28 @@ public sealed record ZoneDef(
     };
 }
 
+/// <summary>One of a part's numbers, for the tuning window: what it's called, how far it goes, and the part with another one.</summary>
+/// <param name="Shown">it's shown this much bigger (100: in cm, in percent)</param>
+public sealed record ZoneNumber(string Group, string Label, float Least, float Most, string Format, string Tip,
+    Func<ZoneDef, float> Get, Func<ZoneDef, float, ZoneDef> With, float Shown = 1f) {
+    public static readonly ZoneNumber[] All = {
+        new("Feel", "Bounce speed (Hz)", 0.3f, 8f, "%.2f", "How fast it wobbles (before the Bounce speed setting).", z => z.Frequency, (z, to) => z with { Frequency = to }),
+        new("Feel", "Damping", 0.02f, 1f, "%.2f", "0 = wobbles forever, 1 = no wobble at all.", z => z.Damping, (z, to) => z with { Damping = to }),
+        new("Grab", "Pull limit (%)", 5f, 300f, "%.0f", "This part's share of the Pull limit setting.", z => z.PullLimit, (z, to) => z with { PullLimit = to }, 100f),
+        new("Grab", "Max slide (cm)", 0f, 20f, "%.1f", "How far the bone itself can be moved.", z => z.MaxPull, (z, to) => z with { MaxPull = to }, 100f),
+        new("Grab", "Max angle (deg)", 0f, 120f, "%.0f", "How far it can tilt / twist / bend.", z => z.MaxAngle, (z, to) => z with { MaxAngle = to }),
+        new("Grab", "Slide share", 0f, 2f, "%.2f", "How much of a drag moves it.", z => z.MoveShare, (z, to) => z with { MoveShare = to }),
+        new("Grab", "Tilt share", 0f, 3f, "%.2f", "How much of a drag tilts / twists / bends it.", z => z.TiltShare, (z, to) => z with { TiltShare = to }),
+        new("Grab", "Squeeze (%)", 0f, 20f, "%.1f", "How much it squashes while held.", z => z.Squeeze, (z, to) => z with { Squeeze = to }, 100f),
+        new("Slap", "Push (m/s)", 0f, 5f, "%.2f", "How hard a slap pushes it.", z => z.SlapKick, (z, to) => z with { SlapKick = to }),
+        new("Slap", "Swing (deg)", 0f, 60f, "%.0f", "How much a slap swings / twists it.", z => z.SlapSpin, (z, to) => z with { SlapSpin = to }),
+        new("Slap", "Bulge (%)", 0f, 30f, "%.1f", "How much a slap squashes it (it springs back out).", z => z.SlapBulge, (z, to) => z with { SlapBulge = to }, 100f),
+        new("Hand grab", "Finger direction (deg)", -180f, 180f, "%.0f", "Where the fingers point when a hand grabs this part: 0 = up the body, 90 = toward the middle, 180 = down.",
+            z => z.FingerAngle, (z, to) => z with { FingerAngle = to }),
+        new("Circle", "Circle size (m)", 0.02f, 0.3f, "%.3f", "The circle's radius on a normal-sized character.", z => z.Radius, (z, to) => z with { Radius = to }),
+    };
+}
+
 public static class GrabRules {
     /// <summary>
     /// Where a grab dragged to (model space, from where it was grabbed) becomes the bone's targets: a location

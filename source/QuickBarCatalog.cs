@@ -90,7 +90,7 @@ internal sealed class QuickTiles(Settings config, MainTiles tiles) {
 }
 
 /// <summary>The props: held, used and put away.</summary>
-internal sealed class QuickProps(Settings config, PropPack propPack, Props props, PropDoings propDoings, PropWaits propWaits, Holds holds, Func<bool> IsDev,
+internal sealed class QuickProps(Settings config, PropPack propPack, Props props, PropDoings propDoings, PropWaits propWaits, Holds holds, DevKey devKey,
     Action<string> RpSetUp, Action<long> RpTogglePlacing) {
     private bool quickHandFree;
 
@@ -102,11 +102,11 @@ internal sealed class QuickProps(Settings config, PropPack propPack, Props props
     private IEnumerable<QuickAction> QuickPropsAll() {
         foreach(var (_, _, icon, props) in RpGroups)
             foreach(var (type, name) in props)
-                if(!RpDevOnly(type) || IsDev()) yield return QuickProp(type, name, icon);
+                if(!RpDevOnly(type) || devKey.IsDev()) yield return QuickProp(type, name, icon);
     }
 
     private QuickAction? QuickPropFind(string id) {
-        if(QuickRest(id, "prop:") is not { } wanted || RpDevOnly(wanted) && !IsDev()) return null;
+        if(QuickRest(id, "prop:") is not { } wanted || RpDevOnly(wanted) && !devKey.IsDev()) return null;
         foreach(var (_, _, icon, props) in RpGroups)
             foreach(var (type, name) in props)
                 if(type == wanted) return QuickProp(type, name, icon);

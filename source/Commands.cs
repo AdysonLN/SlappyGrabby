@@ -26,8 +26,8 @@ public sealed partial class Plugin {
         var arg = args.Trim();
         Log.Act("command", $"/slappy {new OurText(CommandWords.Known(arg))}");
         foreach(var (call, who, rest) in CommandTable.Matches(arg)) {
-            if(who == CommandTable.Gate.Dev && !IsDev()) return;
-            if(who == CommandTable.Gate.Tuning && !TuningAllowed()) return;
+            if(who == CommandTable.Gate.Dev && !devKey.IsDev()) return;
+            if(who == CommandTable.Gate.Tuning && !devKey.TuningAllowed()) return;
             switch(call) {
                 case Verb.Tuning: tuningWindow.Toggle(); return;
                 case Verb.Caffeine: CaffeineCommand(rest); return;
@@ -146,7 +146,7 @@ public sealed partial class Plugin {
     private void DevKeyCommand(string key) {
         config.DevKey = key;
         Save();
-        if(IsDev()) Chat.Print("[Slappy & Grabby] dev tools on (/slappy dev).");
+        if(devKey.IsDev()) Chat.Print("[Slappy & Grabby] dev tools on (/slappy dev).");
     }
 
     private void StopCommand(string arg) {
