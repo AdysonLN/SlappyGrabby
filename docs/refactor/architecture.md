@@ -868,7 +868,7 @@ What a glass, a cigarette or a bite does to whoever has it. `Plugin` has one fie
 |---|---|---|
 | `PropFaces` (`propFaces`) | `RpFaces.cs` | What the scene says a face does now (`FaceOf`), as a sign's face (`FaceFor`), and over a DPS's own (`FaceOver`). Holds the other three. `Forget(who)` and `Clear()` are for all of it |
 | `PropMouths` (`propFaces.Mouths`) | `RpMouth.cs` | Where a face's lips meet, read once from its model in the background, and where they are drawn now: `Measured` is told once a frame by `RpTrack`, `LipsOf` asks |
-| `PropHeads` (`propFaces.Heads`) | `RpHead.cs` | The head tipped back to drink, or turned to something with the eyes: `Tilt` each frame before the arms, `LookAt`, `Leant` |
+| `PropHeads` (`propFaces.Heads`) | `RpHead.cs` | The head tipped back to drink, or turned to something with the eyes: `Tilt` each frame before the arms, `LookAt`, `Leant`. What's looked at and how much of it is said here; how neck and head turn for it is APE's (`GazeHistory`, `HeadSolver.Follow`), and so is where a head will be (`Predict`) and how far one tips for a sip (`PitchNeeded`) |
 | `PropThroats` | `RpThroat.cs` | A swallow, on the neck: the step `throats` |
 
 - **Who else has a hand in the same bones comes in as functions** (`PropHeads.Others`, `PropThroats.Others`), made where `Plugin` makes `propFaces`. What the phone and the hands have posed this frame is asked that way.
