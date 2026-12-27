@@ -19,14 +19,12 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 68 offline suites. **All pass.** The whole run was on `815c2810`, a Debug build with 17 warnings, the first since `ee883714`. Six failed at first: five looked for something that had moved or were wrong by chance, and `Structure` for limits. No fault of the plugin's was found by them. After the mending (`a1956bb9`, `88b92a0f`) those six ran again, and `Contracts`, `FrameSteps`, `Garbage`, `Gone`, `PropFaces`, `StopAll`, `SupportLog` and `Tumble`, which ask what was changed; the rest didn't. `limits.txt` and `garbage.txt` are counted anew.
-- **After that, with a pair's state, every yes and no, partner animations and the timings (`18b13104`, `e85780b0`), only five suites ran:** `Contracts`, `FrameSteps`, `StopAll` and `Gone` pass. `Structure` fails for its numbers alone: ten are above their limits, or new, and weren't counted anew (partial files in Forward, static members, open fields and those another class uses, functions handed over, circles, and four `ThreadStatic` fields of `Perf`). All other suites were compiled, not run; `Garbage` may fail for its numbers too.
-- On a busy machine a time check can fail: `FilesAhead` did on `f3100855`, where the frame that asks first was held up 108 ms. Run the suites before you start.
-- `tests/Garbage/garbage.txt` says that 217 steps run. The suite only fails when fewer do, so write it again whenever you add one.
-- Five builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b`, `36fe582` and, only for slaps and a part of 3.6, `6aadc4c` (section 8). **Nothing after `6aadc4c` was, so nothing of 0.1.1933 either.**
-- No check with a second player, a real pair or an older version on the other side has been made.
-- The maintainer looked at the arm and liked it. Nobody has judged by eye the scripted checks below.
-- `.github/workflows/checks.yml` runs the structure and the suites for pull requests and on `main` ([What GitHub checks](#what-github-checks)). It has never run yet. Run them yourself before you push.
+- 89 suites, APE's own among them. **All passed** in one run on `44a4c3dc` (2026-12-27). After it only how far a hand reaches out changed (`2b73112a`): `HandPlace`, `Contracts` and `Structure` ran again and pass, and it was seen in the game.
+- On a busy machine a time check can fail. Run the suites before you start, so you know which.
+- `tests/Garbage/garbage.txt` says how many steps run. The suite only fails when fewer do, so write it again whenever you add one.
+- The finished build was gone through in the game by script, on copies of a character: hands, leans, kisses, crouching, props, phone, signs, slaps, leash, carrying, turning it off and on. Nothing failed.
+- No check with a second player, a real pair or an older version on the other side has been made, and none of 18+ scenes since the features became classes.
+- `.github/workflows/checks.yml` runs the structure and the suites for pull requests and on `main` ([What GitHub checks](#what-github-checks)). It has never run on GitHub yet. Run them yourself before you push.
 
 ## 2. What you need
 
