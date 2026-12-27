@@ -50,7 +50,7 @@ internal sealed partial class Climaxes {
     /// <summary>Pose the body before the final hand and effect attachments.</summary>
     internal unsafe void ApplyReceiverClimax() {
         var now = clock.Elapsed.TotalSeconds;
-        clearCaptureTargets();
+        others.ClearCaptureTargets();
         climaxMoved.Clear();
         if(receiverClimaxAsked) { receiverClimaxAsked = false; receiverClimaxAt = now; }
         // (fingering yourself, the heart pressed: the build-up's own moving first - SoloClimax.cs; pairs' too)
@@ -106,7 +106,7 @@ internal sealed partial class Climaxes {
             if(side >= 0 && handSet?[side] is { } held && !OnAnother(held, me)) continue;   // (a hand on their own body goes with it, one stroking is brought back by StrokeFollow)
             if(!Read(pose, BoneIndex(body, pose, end), out var endAt, out var endTurn)) continue;
             if(side >= 0) hold.Add((side, endAt, endTurn));
-            if(mine) captureThis(end, endAt);
+            if(mine) others.CaptureThis(end, endAt);
         }
         var stood = new Footing(body, pose, scene.Stances.Of(me));
         var kao = BoneIndex(body, pose, "j_kao");

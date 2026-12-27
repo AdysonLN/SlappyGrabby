@@ -764,7 +764,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         climaxCapture = new ClimaxCapture(scene, copyForTests, faces, SelfActor);
         climaxes = new Climaxes(mainConfig, scene, copyForTests, holds, faces, toyPosing, penisModes, cages, shafts, shaftOpening,
             dpsSpeeds, dpsBender, dpsSounds, oral, openHoles, bellies, skinNow, shots, shotHits, cumAim, cumGroup, keptFluid, flood, drips, jets, strings, tits, grabbedBreasts, milkKey,
-            pairs, dpsFingers, statCounts, climaxCapture.ClearCaptureTargets, climaxCapture.CaptureThis, () => grabTits!.GrabTitsState());
+            new(pairs, dpsFingers, statCounts, climaxCapture.ClearCaptureTargets, climaxCapture.CaptureThis, () => grabTits!.GrabTitsState()));
         dpsHands = new HandDps(actorSettings, scene, holds, handPoser, dps, dpsRates, dpsFingers, holeSpots, testToy, patHands, shafts, springs, climaxes,
             oral, openMouths, voices, tally, ownToys, names, pairs, handPlans, handGrips);
         toybox = new Toybox(() => config, Save, pairs, props, toyPosing, dpsFingers, penisModes, localOne, consents, keys);
