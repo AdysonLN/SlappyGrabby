@@ -1979,6 +1979,36 @@ A hand that closes round something measured is held by APE's `ArmGrasp`; `HandGr
 - Fingers over or under the shaft are chosen before the palm is turned (`TubeToward`), so a stroke keeps them.
 - `HandDps` and sounds ask if the fingers touch, not if the arm is on its way.
 
+### 5.91 Springs, hair, ears and tails
+
+Step 6.5k. Commits `021dd4c6` to `9dfbd9f1`. Suites: `SlapQueue` (springs held and let go), `Skeleton`, `Swaying`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Springs` (`springs`) | `Bodies.cs` | Every part that swings: found with `Of(body, zone)`, moved on once a bone update with `Step` |
+| `BoneSpring` | `Bodies.cs` | One of them |
+| `LooseChains` (`looseChains`) | `LooseChains.cs` | Hair, ears and tails: which bones, where a hand holds them, how far they bend towards it |
+
+- **A spring is told what happens to it**, its fields can't be set: `Grab` (pressed together), `Pull` (where to), `Hold` (both), `BendFrom` (which way is out), `Squeeze`, `LetGo`.
+- **A spring nobody holds any more is let go by `Springs.Step`**, which looks each time who still has a hand on it: yours, a pair's, or the mouse. Whoever takes a hand away needn't think of it.
+- Springs are physics, not posing: they stay here. What a hand or arm does is APE's.
+
+### 5.92 Leaning on tables and walls, drunk and on caffeine
+
+Steps L16 and L17. Commits `cf4c3ff5` to `25a1d961`. Suites: `Swaying` (with `surfaces`, on recorded idles), `LegsDrawn`, `LeanPreview`. Not tried in the game.
+
+- **One solve for the preview and for the body.** `SurfaceBody.cs` gives APE the planted feet, where the hands lie, the sway and the turn of the hips together. What the ghost shows is what you get.
+- **`StandingBody` keeps each body's step, legs and feet** over the frames. `LeanStep` says when a foot goes. Legs are solved once a frame, from the hips as they are after sway and turn.
+- A knee leaves the floor only once the feet carry the weight. Long strides take longer than short ones.
+- No joint goes more than 40 mm a frame at 60 fps beyond the animation; `surfaces` checks ten cases on each recording.
+
+To compare two builds, one recording a run:
+
+```
+Swaying.Tests.exe surfaces-before <old GrabbySlappy.dll> <recording> <new file>
+Swaying.Tests.exe surfaces <recording> <the same file>
+```
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:
@@ -1990,7 +2020,7 @@ Every arm is worked out by the submodule `Ape`. All that calls it is the class `
 
 - If a placed arm isn't sound (`ArmSound`), the arm stays as animated (`ArmAsAnimated`).
 - `BendArm`, `ReachArm`, `ReachInPlane` and `ReachLimb` bend a limb to a spot, with APE's maths.
-- No arm is worked out by hand any more. The last, `TitsHandBy` in `Tits.cs`, asks `ReachArm` since `e5a45faf`. `LeanElbow` and `PhoneArmSolver` only say where an elbow would be. Legs and backs are still bent by sums of ours: `KissLegs.cs`, `RpTipsyBody.cs`, `Kiss.cs`.
+- No arm is worked out by hand any more. The last, `TitsHandBy` in `Tits.cs`, asks `ReachArm` since `e5a45faf`. `LeanElbow` and `PhoneArmSolver` only say where an elbow would be. Backs are still bent by sums of ours: `RpTipsyBody.cs`, `Kiss.cs`.
 - **What `Arms` is handed:** `SkinNow`, and `ArmNeeds`, five questions about somebody: `Free` (nothing else poses that arm), `MayLean`, `Kissing`, `Holding`, `Riding`. It knows no `Plugin`. The answers are in `ArmAnswers.cs`, a part of `Plugin`, with whose bodies are to be got ready (`UpdateArmBody`) and which hold may go by its grasp (`GraspFor`). Something new that poses an arm is added to `ArmFree` there. Planned: steps 4.4 to 4.6 take that file apart.
 - **Its state is private.** What an arm keeps from frame to frame is told, not set: `PutArm.Afresh()`, `Reset()`, `ArmRise.To(at)`, `ToldArm.On(cloud, vertex)`, `arms.ArmLegsTook()`, `UseMoreArmExamples(on)`.
 - `ArmBody`, what is prepared of a body for APE, goes by its `Rig`: another skeleton at the same address gets one of its own (`e5a2e855`).

@@ -656,7 +656,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
                 }
             }
             else if(hold.Pat) ExactHand(body, pose, side, side == 0 ? PatHands.PatShapeLeft : PatHands.PatShapeRight, touched);   // (tapping: the example's flat hand)
-            else if(def.Kind == ZoneKind.Hand) ExactHand(body, pose, side, hold.Joined.MeetShape ?? HoldShape(hold.Joined.MeetLead, side), touched);
+            else if(def.Kind == ZoneKind.Hand) ExactHand(body, pose, side, hold.Joined.MeetShape ?? HandInHand.HoldShape(hold.Joined.MeetLead, side), touched);
             else if(def.Kind == ZoneKind.Skin) {
                 // resting on the skin: the area's hand shape (else the open hand), then each finger (and the thumb)
                 // curls until it lies on it
