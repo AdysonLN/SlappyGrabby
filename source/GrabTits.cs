@@ -196,12 +196,9 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
             // what the hand does to it now (model space: X the body's left, Y up; out: the way the breast faces)
             var (pull, squeeze) = GrabTitsNow(now, breast, SafeNormal(t.Outward, Vector3.UnitZ));
             var spring = grips.SpringFor(BodyFor(who), zone);
-            spring.Held = true;
             // (a grab gives a breast only about 0.43 of the pull asked: asked for more, so it really moves)
             var (offset, turn) = GrabRules.GrabTargets(spring.Zone, pull * 2.3f, t.Outward, t.SpinAxis, t.Size, grips.Strength() * MathF.Max(config.PullLimit, 3f), t.Lever);
-            spring.OffsetTarget = offset;
-            spring.TurnTarget = turn;
-            spring.BulgeTarget = -spring.Zone.Squeeze * grips.Strength() * config.GrabSqueeze * squeeze;
+            spring.Hold(offset, turn, -spring.Zone.Squeeze * grips.Strength() * config.GrabSqueeze * squeeze);
         }
         if(placed > 0) grabTitsPlaced = true;
     }

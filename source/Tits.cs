@@ -439,14 +439,11 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
             var strokeNow = side == 1 && shape.TitsSetOf(me).Mirror ? 2f * run.Hold - run.Stroke : run.Stroke;
             var stroke = way * (run.Reach * -strokeNow);
             var spring = grips.SpringFor(BodyFor(me), zone);
-            spring.Held = true;
             // (the grab gives a breast only so much of a pull - about 0.43 of what's asked: asked for more, so it really goes)
             var local = ToModel(stroke, t) * 2.3f;
             local.X += (side == 0 ? -1f : 1f) * (0.012f + 0.014f * run.Hold);   // (model X: the body's left - each pressed in toward the other)
             var (offset, turn) = GrabRules.GrabTargets(spring.Zone, local, t.Outward, t.SpinAxis, t.Size, grips.Strength() * MathF.Max(config.PullLimit, 3f), t.Lever);
-            spring.OffsetTarget = offset;
-            spring.TurnTarget = turn;
-            spring.BulgeTarget = -spring.Zone.Squeeze * grips.Strength() * config.GrabSqueeze * (1f + 0.6f * run.Hold);
+            spring.Hold(offset, turn, -spring.Zone.Squeeze * grips.Strength() * config.GrabSqueeze * (1f + 0.6f * run.Hold));
             if(LoggingOn && side == 0 && mine) titsPullLogged = FormattableString.Invariant($"asked {local.X * 100:0.0}/{local.Y * 100:0.0}/{local.Z * 100:0.0}cm got {offset.X * 100:0.0}/{offset.Y * 100:0.0}/{offset.Z * 100:0.0}cm");
         }
     }

@@ -693,7 +693,7 @@ public sealed partial class Plugin {
     private string HairHoldState(HandHold hold) {
         var text = new StringBuilder(",\"g\":").Append(F(MathF.Round(hold.Grip.GripT * 50) / 50));
         // (the hand's own lock - out of reach for now too; else the one being pulled)
-        var hairLock = hold.Wrap.HairLock ?? (hairPicked.TryGetValue(hold.Actor, out var pulled) ? pulled : null);
+        var hairLock = hold.Wrap.HairLock ?? PickedHair(hold.Actor);
         if(hairLock != null && hairLock.Length <= 64 && hairLock.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_'))
             text.Append(",\"hb\":\"").Append(hairLock).Append('"');
         return text.Append(LooseSpotState(hold)).ToString();
@@ -1201,19 +1201,15 @@ public sealed partial class Plugin {
                 var heldAt = Vector3.Zero;
                 var spotHere = pulls && (ZoneDef.All[w.Zone].Kind is ZoneKind.Tail or ZoneKind.Hair) && !pairHasPart.Contains(partKey) &&
                     w.HeldSpot is { } held && LooseSpotHere(target, w.Zone, held, out heldAt) &&
-                    !(w.HairLock.Length > 0 && HairChains(target).Exists(c => c.Key == w.HairLock) && !(hairPicked.TryGetValue(target, out var pulled) && pulled == w.HairLock));
+                    !(w.HairLock.Length > 0 && HairChains(target).Exists(c => c.Key == w.HairLock) && PickedHair(target) != w.HairLock);
                 // (...and their hand has it on their screen: it's let go of there, not here - Hands.cs. Not while you drag it about
                 // with the mouse: it isn't at their spot then)
                 // (and only from where an arm and a tail between you can be: further off than that it's judged here, as any)
                 hold.Wrap.PairHolds = spotHere && w.HasIt && PairNearEnough(remote.Owner, target) && !(press is { Grabbing: true } yours && yours.Target.Actor == target && yours.Target.Zone == w.Zone);
                 if(hold.Wrap.PairHolds) pairHasPart.Add(partKey);
                 if(!hold.Away && pulls) {
-                    var spring = SpringFor(BodyFor(target), w.Zone);
-                    spring.Held = true;
-                    spring.OffsetTarget = w.PullOffset;
-                    spring.TurnTarget = w.PullTurn;
-                    spring.BulgeTarget = w.PullBulge;
-                    if(spotHere) looseDrag[partKey] = (hold.Grip.GripT, heldAt, true);
+                    SpringFor(BodyFor(target), w.Zone).Hold(w.PullOffset, w.PullTurn, w.PullBulge);
+                    if(spotHere) DragLoose(partKey, hold.Grip.GripT, heldAt, pair: true);
                 }
             }
         }

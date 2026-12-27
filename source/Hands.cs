@@ -482,9 +482,7 @@ internal sealed class HandHold {
     internal void LetPartGo(bool squeezeOnly = false) {
         if(!squeezeOnly && Slap) return;   // (a slap pulls nothing: held there, it's the other hand's)
         if(!bodies.TryGetValue(Actor, out var body) || body.Springs[Zone] is not { } spring) return;
-        spring.Held = false;
-        if(!squeezeOnly) spring.OffsetTarget = spring.TurnTarget = Vector3.Zero;
-        spring.BulgeTarget = 0;
+        spring.LetGo(squeezeOnly);
     }
 
     internal void TakeBack() => Releasing = false;
@@ -723,7 +721,7 @@ public sealed partial class Plugin {
                 var takenAgain = looseReach * (1 + config.LetGoPast / 100f - 0.13f);
                 var fits = looseReach > 0 && (looseDistance - lineLength * nearT * 0.8f <= MathF.Min(looseReach + 0.06f, takenAgain) ||
                     reachFactor >= 1f && looseDistance <= MathF.Min(looseReach * GrabStretch + 0.06f, takenAgain));
-                if(!preview && looseSaid.Add($"hand {zoneDef.Name} {fits}"))
+                if(!preview && FirstLooseLog($"hand {zoneDef.Name} {fits}"))
                     Log.Trace("zones", $"{new OurText(zoneDef.Name)}: hand {(fits ? "reaches" : "doesn't reach")} it ({looseDistance:0.00} of {looseReach:0.00} - at {nearT:0.00} along)");
                 if(!fits && !anyReach) return false;
             }
@@ -869,13 +867,10 @@ public sealed partial class Plugin {
         hold.Grip.GripT = Math.Clamp(hold.Grip.StartT + along / MathF.Max(hold.Grip.ShaftLength, 0.02f), HandPoser.GripMin, HandPoser.GripMax);
         // across it: the shaft bends like a normal grab (its own spring) - the hand just rides it
         var spring = SpringFor(BodyFor(t.Actor), t.Zone);
-        spring.Held = true;
         var (offset, turn) = GrabRules.GrabTargets(spring.Zone, ToModel(move - dir * along, t), t.Outward, t.SpinAxis, t.Size, Strength * config.PullLimit);
-        spring.BendDir = t.Outward;
-        spring.BendUp = t.BodyUp;
+        spring.BendFrom(t.Outward, t.BodyUp);
         GrabRules.ClampBend(ref turn, t.Outward, t.BodyUp);
-        spring.OffsetTarget = offset;
-        spring.TurnTarget = turn;
+        spring.Hold(offset, turn);
     }
 
     private void ReleaseHands(bool tests = false, bool locked = false) => holds.ReleaseHands(holds.ActingNow, handLock, tests, locked);
@@ -894,18 +889,12 @@ public sealed partial class Plugin {
         hold.Part.KeptOffset = spring.OffsetTarget;
         hold.Part.KeptTurn = spring.TurnTarget;
         hold.Part.KeptBulge = spring.BulgeTarget;
-        spring.Held = false;
-        spring.OffsetTarget = spring.TurnTarget = Vector3.Zero;
-        spring.BulgeTarget = 0;
+        spring.LetGo();
     }
 
     /// <summary>Back in reach: the part is held and pulled again as it was.</summary>
     private void TakePartAgain(HandHold hold) {
-        var spring = SpringFor(BodyFor(hold.Actor), hold.Zone);
-        spring.Held = true;
-        spring.OffsetTarget = hold.Part.KeptOffset;
-        spring.TurnTarget = hold.Part.KeptTurn;
-        spring.BulgeTarget = hold.Part.KeptBulge;
+        SpringFor(BodyFor(hold.Actor), hold.Zone).Hold(hold.Part.KeptOffset, hold.Part.KeptTurn, hold.Part.KeptBulge);
         // (a lock of hair: that one pulled again - the one this hand has)
         if(hold.Wrap.HairLock != null && hold.Zone == HairZone) PickHair(hold.Actor, hold.Wrap.HairLock, hold);
     }
@@ -1014,9 +1003,7 @@ public sealed partial class Plugin {
         if(sideOfPart >= 0) side = sideOfPart;
         hands.Take(side, HandHold.ForTest(side, self.Address, zone, t, hands[side]?.Weight ?? 0));
         StartGrip(hands[side]!, t.Centre);
-        var spring = SpringFor(BodyFor(t.Actor), zone);
-        spring.Held = true;
-        spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze;
+        SpringFor(BodyFor(t.Actor), zone).Grab(Strength, config.GrabSqueeze);
     }
 
     /// <summary>The main window's x on a hand: that hand lets go - a hand DPS it's in over (else it'd take hold again), the
@@ -1135,10 +1122,10 @@ public sealed partial class Plugin {
             // the hand's out of reach and the lock has settled)
             if(hold.Zone == HairZone) {
                 var locks = HairChains(hold.Actor);
-                var requested = preview ? hoverLock : hairPicked.GetValueOrDefault(hold.Actor);
+                var requested = preview ? hoverLock : PickedHair(hold.Actor);
                 var key = requested != null && locks.Exists(c => c.Key == requested) ? requested : locks.Count > 0 ? locks[0].Key : null;
                 hold.Wrap.HairLock = key;
-                if(!preview && key != null) hairPicked[hold.Actor] = key;
+                if(!preview && key != null) RememberHair(hold.Actor, key);
             }
             LooseGripFromPose(hold);
             if(!preview && config.SnapToSkin && SelfActor() is { } self) { RequestSkin(self.Address); RequestSurface(self.Address); }

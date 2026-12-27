@@ -433,9 +433,7 @@ public sealed partial class Plugin {
                     Log.Trace("hands", $"out of reach - walking over to {Who(press.Target.Actor)}");
                 }
                 foreach(var t in press.Pair is { } both ? new[] { press.Target, both } : new[] { press.Target }) {
-                    var spring = SpringFor(BodyFor(t.Actor), t.Zone);
-                    spring.Held = true;
-                    spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze;
+                    SpringFor(BodyFor(t.Actor), t.Zone).Grab(Strength, config.GrabSqueeze);
                 }
             }
             // (with hands too: the part follows the mouse and the hand follows the part - except the penis in a hand:
@@ -581,9 +579,9 @@ public sealed partial class Plugin {
         target = default;
         if(HairZone < 0) return false;
         hairAimTargets.Clear();
-        hairAim = (actor, key, along);
+        AimHair((actor, key, along));
         try { AddTargets(actor, camera, hairAimTargets); }
-        finally { hairAim = null; }
+        finally { AimHair(null); }
         var found = hairAimTargets.FindIndex(t => t.Zone == HairZone);
         if(found < 0) return false;
         target = hairAimTargets[found];
@@ -655,8 +653,8 @@ public sealed partial class Plugin {
                     if(loose) {
                         // an ear / the tail: a circle on each of its bones (near each one's end), so it can be taken
                         // anywhere along it
-                        if(!LooseLine(actor, zone, looseLine)) {
-                            if(looseSaid.Add($"circle {zone.Name}")) Log.Debug($"[zones] {new OurText(zone.Name)}: none of its bones found - no circle");
+                        if(CircleLine(actor, zone) is not { } looseLine) {
+                            if(FirstLooseLog($"circle {zone.Name}")) Log.Debug($"[zones] {new OurText(zone.Name)}: none of its bones found - no circle");
                             continue;
                         }
                         // (the tail: only where one's drawn - not tail bones with no tail on them, a tail a mod hides. A hand
@@ -674,7 +672,7 @@ public sealed partial class Plugin {
                             AddCircle(z, zone, looseLine[k - 1] + dirHere * piece * share, dirHere, dirHere, Vector3.Zero, at / total, at);
                             sofar += piece;
                         }
-                        if(looseSaid.Add($"circle {zone.Name}")) Log.Debug($"[zones] {new OurText(zone.Name)}: {looseLine.Count - 1} circles");
+                        if(FirstLooseLog($"circle {zone.Name}")) Log.Debug($"[zones] {new OurText(zone.Name)}: {looseLine.Count - 1} circles");
                         continue;
                     }
                     var placed = false;
@@ -768,8 +766,8 @@ public sealed partial class Plugin {
         if(spring.Zone.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair && !float.IsNaN(t.Along) && !mirror &&
             Root(t.Actor, out var partAt, out var partTurn, out var partScale)) {
             var to = Vector3.Transform(t.Centre + move - partAt, Quaternion.Inverse(partTurn)) / partScale;
-            looseDrag[(t.Actor, spring.Zone.Name)] = (t.Along, to, false);
-            spring.OffsetTarget = spring.TurnTarget = Vector3.Zero;
+            DragLoose((t.Actor, spring.Zone.Name), t.Along, to, pair: false);
+            spring.Pull(Vector3.Zero, Vector3.Zero);
             return;
         }
         var local = ToModel(move, t);
@@ -777,12 +775,10 @@ public sealed partial class Plugin {
         if(mirror && upDownMirror) local.Y = -local.Y;   // (up / down mirrored too: one up, the other down)
         var (offset, turn) = GrabRules.GrabTargets(spring.Zone, local, t.Outward, t.SpinAxis, t.Size, Strength * config.PullLimit, t.Lever);
         if(spring.Zone.Chains != null) {
-            spring.BendDir = t.Outward;
-            spring.BendUp = t.BodyUp;
+            spring.BendFrom(t.Outward, t.BodyUp);
             if(spring.Zone.Kind == ZoneKind.Penis) GrabRules.ClampBend(ref turn, t.Outward, t.BodyUp);
         }
-        spring.OffsetTarget = offset;
-        spring.TurnTarget = turn;
+        spring.Pull(offset, turn);
     }
 
     private void Release(double now) {
@@ -801,10 +797,7 @@ public sealed partial class Plugin {
         if(press.Grabbing) {
             // let go: it springs back on its own (the pull it had becomes the wobble)
             foreach(var one in press.Pair is { } both ? new[] { t, both } : new[] { t }) {
-                var s = SpringFor(BodyFor(one.Actor), one.Zone);
-                s.Held = false;
-                s.OffsetTarget = s.TurnTarget = Vector3.Zero;
-                s.BulgeTarget = 0;
+                SpringFor(BodyFor(one.Actor), one.Zone).LetGo();
             }
         }
         // (a click on the tail you drag them by, with that hand's button: it lets go - TailDrag.cs)
@@ -989,7 +982,7 @@ public sealed partial class Plugin {
         var spring = SpringFor(BodyFor(hold.Actor), hold.Zone);
         var into = t.SlapWay != Vector3.Zero ? t.SlapWay
             : ToModel(SafeNormal(t.Centre - SlapCameFrom(hold, t.Centre), -Vector3.Transform(t.Outward, t.RootRotation)), t);
-        if(spring.Zone.Chains != null) { spring.BendDir = t.Outward; spring.BendUp = t.BodyUp; }
+        if(spring.Zone.Chains != null) spring.BendFrom(t.Outward, t.BodyUp);
         GrabRules.Slap(spring, into, t.Outward, t.SpinAxis, t.Size, Strength * HandSlapBoost, random);
         var partner = PartnerZone(t.Zone);
         if(!hold.Strike.SlapGroup && partner >= 0 && config.ZoneOn(ZoneDef.All[partner].Kind))
@@ -1090,7 +1083,7 @@ public sealed partial class Plugin {
         ownToys.ToyHitNote(ToyHit.Slap, SelfActor()?.Address ?? 0, t.Actor, config.Strength * boost);
         var spring = SpringFor(BodyFor(t.Actor), t.Zone);
         var into = SlapInto(t);
-        if(spring.Zone.Chains != null) { spring.BendDir = t.Outward; spring.BendUp = t.BodyUp; }   // its limits for the swing
+        if(spring.Zone.Chains != null) spring.BendFrom(t.Outward, t.BodyUp);   // its limits for the swing
         GrabRules.Slap(spring, into, t.Outward, t.SpinAxis, t.Size, Strength * boost, random);
         var partner = PartnerZone(t.Zone);
         if(partner >= 0 && config.ZoneOn(ZoneDef.All[partner].Kind))
@@ -1266,9 +1259,7 @@ public sealed partial class Plugin {
         if(press.Hands) ReleaseHands();
         foreach(var one in press.Pair is { } both ? new[] { press.Target, both } : new[] { press.Target }) {
             if(!bodies.TryGetValue(one.Actor, out var body) || body.Springs[one.Zone] is not { } spring) continue;
-            spring.Held = false;
-            spring.OffsetTarget = spring.TurnTarget = Vector3.Zero;
-            spring.BulgeTarget = 0;
+            spring.LetGo();
         }
         press = null;
     }

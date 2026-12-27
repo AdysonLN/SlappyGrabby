@@ -14,7 +14,12 @@ namespace GrabbySlappy;
 // bends toward the pull, shared along its links (the tip turns the most), and everything hanging off it goes along.
 public sealed partial class Plugin {
     private readonly HashSet<string> looseSaid = new();
-    private readonly List<Vector3> looseLine = new();   // (scratch: an ear / tail as a line)
+    private readonly List<Vector3> circlePoints = new();   // (scratch: an ear / tail as a line)
+
+    private bool FirstLooseLog(string key) => looseSaid.Add(key);
+
+    // Used up before the next part's circles are asked for.
+    private IReadOnlyList<Vector3>? CircleLine(nint actor, ZoneDef zone) => LooseLine(actor, zone, circlePoints) ? circlePoints : null;
 
     /// <summary>The bones of the character's other skeletons (face, hair, tail...) that the body's doesn't have, with
     /// their rest transforms (model space): each from the nearest bone above it the body's skeleton does have.</summary>
@@ -210,7 +215,7 @@ public sealed partial class Plugin {
             var chosen = hairPicked.TryGetValue(actor, out var picked) ? locks.Find(c => c.Key == picked) : null;
             if(chosen == null && HeldHairLock(actor) is { } held && locks.Find(c => c.Key == held) is { } heldChain) {
                 chosen = heldChain;
-                hairPicked[actor] = held;
+                RememberHair(actor, held);
             }
             chosen ??= locks[0];
             pose = (hkaPose*)chosen.Pose;
@@ -264,6 +269,12 @@ public sealed partial class Plugin {
     // dragged with the mouse: the spot taken (how far along) and where it's dragged to (the part's model space) - Pair: a
     // pair's hand has it there (RemoteHands.cs)
     private readonly Dictionary<(nint Actor, string Zone), (float Along, Vector3 To, bool Pair)> looseDrag = ByAddress.Map<(nint Actor, string Zone), (float Along, Vector3 To, bool Pair)>(k => k.Actor);
+
+    private void DragLoose((nint Actor, string Zone) part, float along, Vector3 to, bool pair) => looseDrag[part] = (along, to, pair);
+    private void EndLooseDrag((nint Actor, string Zone) part) => looseDrag.Remove(part);
+
+    private (nint Pose, List<int>? Under) PulledHair(nint actor) =>
+        looseSims.TryGetValue((actor, ZoneDef.All[HairZone].Name), out var pulled) ? (pulled.Pose, pulled.Under) : default;
 
     /// <summary>How a part swings: joint stiffness at the base (Hz), how much looser the tip is (0..1), damping, drag.</summary>
     internal static (float Hz, float TipLoose, float Damping, float Drag) LooseFeel(ZoneKind kind) => kind switch {
@@ -330,7 +341,7 @@ public sealed partial class Plugin {
         // more, or yours has it: yours wins)
         var pairHold = zone >= 0 ? PairHandOn(actor, zone) : null;
         if(looseDrag.TryGetValue(key, out var was) && (was.Pair ? pairHold == null || hold != null
-               : hold == null && !(press is { } p && p.Target.Actor == actor && p.Target.Zone == zone))) looseDrag.Remove(key);
+               : hold == null && !(press is { } p && p.Target.Actor == actor && p.Target.Zone == zone))) EndLooseDrag(key);
         var dragged = looseDrag.TryGetValue(key, out var drag);
         if((hold == null && !dragged) || !Root(actor, out var tAt, out var tTurn, out var tScale)) {
             sim.Reach *= MathF.Exp(-dt * 6);
@@ -447,7 +458,7 @@ public sealed partial class Plugin {
     private unsafe bool BendLooseChain(nint actor, BoneSpring driver, float dt) {
         var key = (actor, driver.Zone.Name);
         if(!LooseChain(actor, driver.Zone, out var pose, out var links, out var names) || links.Count == 0) {
-            if(looseSaid.Add($"{driver.Zone.Name}?")) Log.Warning($"[zones] {new OurText(driver.Zone.Name)}: none of its bones are in this character's skeletons");
+            if(FirstLooseLog($"{driver.Zone.Name}?")) Log.Warning($"[zones] {new OurText(driver.Zone.Name)}: none of its bones are in this character's skeletons");
             looseSims.Remove(key);
             if(driver.Zone.Kind == ZoneKind.Hair) hairPicked.TryRemove(actor, out _);
             return false;
@@ -482,7 +493,7 @@ public sealed partial class Plugin {
         var sim = looseSims.TryGetValue(key, out var was) ? was : null;
         if(sim == null || !ReferenceEquals(sim.Names, names) || sim.Angle.Length != links.Count) {
             var chainKey = string.Join(",", names!);
-            if(looseSaid.Add($"{driver.Zone.Name}:{chainKey}")) Log.Trace("zones", $"{new OurText(driver.Zone.Name)}: bending {string.Join(" > ", names![..links.Count])}");
+            if(FirstLooseLog($"{driver.Zone.Name}:{chainKey}")) Log.Trace("zones", $"{new OurText(driver.Zone.Name)}: bending {string.Join(" > ", names![..links.Count])}");
             if(sim != null && sim.Chain != chainKey) { LoosePutBack(actor, sim); sim = null; }
             if(sim == null || sim.Angle.Length != links.Count) {
                 sim = new LooseSim { Angle = new Vector3[links.Count], Speed = new Vector3[links.Count], Chain = chainKey };
@@ -579,6 +590,11 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, string> hairPicked = ByAddress.Shared<string>();     // whose hair: the lock being pulled
     internal static readonly int HairZone = Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Hair);
     private (nint Actor, string Key, float Along)? hairAim;   // (the hair mesh under the mouse: the lock and spot HairSpot gives - see HairTarget)
+
+    private void AimHair((nint Actor, string Key, float Along)? aim) => hairAim = aim;
+    private void ForgetHairSet(nint actor) => hairSets.TryRemove(actor, out _);
+    private string? PickedHair(nint actor) => hairPicked.GetValueOrDefault(actor);
+    private void RememberHair(nint actor, string key) => hairPicked[actor] = key;
 
     internal static bool HairBone(string name) => name.StartsWith("j_kami", StringComparison.Ordinal) || name.StartsWith("j_ex_h", StringComparison.Ordinal);
 
@@ -686,9 +702,9 @@ public sealed partial class Plugin {
     /// hand gone over to another lock). False: not taken.</summary>
     private bool PickHair(nint actor, string? key, HandHold? mover = null) {
         if(string.IsNullOrEmpty(key) || !HairChains(actor).Exists(c => c.Key == key)) return false;
-        if(hairPicked.TryGetValue(actor, out var was) && was == key) return true;
+        if(PickedHair(actor) == key) return true;
         if(hairPicked.ContainsKey(actor) && HandOnHairBut(actor, mover)) return false;
-        hairPicked[actor] = key;
+        RememberHair(actor, key);
         return true;
     }
 

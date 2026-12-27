@@ -41,7 +41,7 @@ internal sealed class MilkKey(Settings config, ActorSettings actorSettings, Hold
                 // (squeezed a little more with each: on top of the grab's own squeeze - Grab Tits': as it has it this frame)
                 var spring = grips.SpringFor(BodyFor(h.Actor), h.Zone);
                 var grabs = h.Fondle ? spring.BulgeTarget : -spring.Zone.Squeeze * grips.Strength() * config.GrabSqueeze;
-                spring.BulgeTarget = grabs - spring.Zone.Squeeze * grips.Strength() * MilkHandSqueeze * pulse;
+                spring.Squeeze(grabs - spring.Zone.Squeeze * grips.Strength() * MilkHandSqueeze * pulse);
             }
         } else milkKeyAt = -1;
         // (let go of - the key, or the breast: back to the grab's own squeeze, if the hand's still on it)
@@ -50,7 +50,7 @@ internal sealed class MilkKey(Settings config, ActorSettings actorSettings, Hold
             foreach(var h in hands)
                 if(h is { Releasing: false, Fondle: false } && h.Actor == was.Actor && h.Zone == was.Zone) {
                     var spring = grips.SpringFor(BodyFor(was.Actor), was.Zone);
-                    spring.BulgeTarget = -spring.Zone.Squeeze * grips.Strength() * config.GrabSqueeze;
+                    spring.Squeeze(-spring.Zone.Squeeze * grips.Strength() * config.GrabSqueeze);
                 }
         }
         milkSqueezed.Clear();

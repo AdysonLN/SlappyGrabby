@@ -118,26 +118,75 @@ public sealed record ZoneDef(
 /// Everything is in the character's model space.
 /// </summary>
 public sealed class BoneSpring {
-    public readonly ZoneDef Zone;
-    public Vector3 Offset, Velocity;          // location (model space, metres)
-    public Vector3 Turn, Spin;                 // rotation as axis * angle (radians), and its speed
-    public float Bulge, BulgeSpeed;            // scale: 0 = normal, 0.1 = 10% bigger
-    public Vector3 OffsetTarget, TurnTarget;
-    public float BulgeTarget;
-    public bool Held;
-    public Vector3 BendDir, BendUp;           // chains: which way it points and the body's up, for its up / down / side limits
+    public ZoneDef Zone { get; }
+    public Vector3 Offset { get; private set; }    // location (model space, metres)
+    public Vector3 Turn { get; private set; }      // rotation as axis * angle (radians)
+    public float Bulge { get; private set; }       // scale: 0 = normal, 0.1 = 10% bigger
+    private Vector3 velocity, spin;
+    private float bulgeSpeed;
+    public Vector3 OffsetTarget { get; private set; }
+    public Vector3 TurnTarget { get; private set; }
+    public float BulgeTarget { get; private set; }
+    public bool Held { get; private set; }
+    // chains: which way it points and the body's up, for its up / down / side limits
+    internal Vector3 BendDir { get; private set; }
+    internal Vector3 BendUp { get; private set; }
 
     public BoneSpring(ZoneDef zone) => Zone = zone;
 
-    internal void LetGo() {
+    internal void Grab(float strength, float squeeze) {
+        Held = true;
+        BulgeTarget = -Zone.Squeeze * strength * squeeze;
+    }
+
+    internal void Hold(Vector3 offset, Vector3 turn, float? bulge = null) {
+        Held = true;
+        Pull(offset, turn);
+        if(bulge is { } size) BulgeTarget = size;
+    }
+
+    internal void Pull(Vector3 offset, Vector3 turn) => (OffsetTarget, TurnTarget) = (offset, turn);
+    internal void Squeeze(float bulge) => BulgeTarget = bulge;
+    internal void BendFrom(Vector3 dir, Vector3 up) => (BendDir, BendUp) = (dir, up);
+
+    // A stroke still tugs at it, but the bones go on moving with the animation.
+    internal void Unpin() => Held = false;
+
+    internal void LetGo(bool squeezeOnly = false) {
         Held = false;
-        OffsetTarget = TurnTarget = Vector3.Zero;
+        if(!squeezeOnly) OffsetTarget = TurnTarget = Vector3.Zero;
         BulgeTarget = 0;
     }
 
+    internal void Slap(Vector3 push, Vector3 swing, Vector3 twist, float squash) {
+        velocity += push;
+        spin += swing;
+        spin += twist;
+        bulgeSpeed -= squash;
+    }
+
+    // A hand holds it: no bounce (the hand would shake with it).
+    internal void FollowHand(float dt) {
+        var ease = 1 - MathF.Exp(-dt * 12);
+        Turn += (TurnTarget - Turn) * ease;
+        Offset += (OffsetTarget - Offset) * ease;
+        spin = velocity = Vector3.Zero;
+    }
+
+    internal void HitLimit(Vector3 turn) {
+        Turn = turn;
+        spin *= 0.3f;
+    }
+
+    internal void StepLink(Vector3 turn, bool held, float dt, float softness) {
+        TurnTarget = turn;
+        if(held) { Turn = turn; spin = Vector3.Zero; }
+        else if(dt > 0) Step(dt, softness);
+    }
+
     public bool Resting =>
-        !Held && Offset.LengthSquared() < 1e-8f && Velocity.LengthSquared() < 1e-6f &&
-        Turn.LengthSquared() < 1e-7f && Spin.LengthSquared() < 1e-5f && MathF.Abs(Bulge) < 1e-4f && MathF.Abs(BulgeSpeed) < 1e-3f;
+        !Held && Offset.LengthSquared() < 1e-8f && velocity.LengthSquared() < 1e-6f &&
+        Turn.LengthSquared() < 1e-7f && spin.LengthSquared() < 1e-5f && MathF.Abs(Bulge) < 1e-4f && MathF.Abs(bulgeSpeed) < 1e-3f;
 
     /// <summary>Moves the spring on by <paramref name="dt"/> seconds (in small steps, so it stays steady at low frame rates).</summary>
     public void Step(float dt, float softness) {
@@ -152,18 +201,18 @@ public sealed class BoneSpring {
         // (a chain's bend has its own up / down / side limits instead)
         var maxTurn = (Zone.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair ? Zone.MaxAngle / 1.6f : Zone.Chains != null ? 179f / 1.6f : Zone.MaxAngle) * MathF.PI / 180;
         for(var i = 0; i < steps; i++) {
-            Velocity += (-w * w * (Offset - OffsetTarget) - c * Velocity) * h;
-            Offset += Velocity * h;
-            Spin += (-w * w * (Turn - TurnTarget) - c * Spin) * h;
-            Turn += Spin * h;
-            BulgeSpeed += (-bw * bw * (Bulge - BulgeTarget) - bc * BulgeSpeed) * h;
-            Bulge += BulgeSpeed * h;
+            velocity += (-w * w * (Offset - OffsetTarget) - c * velocity) * h;
+            Offset += velocity * h;
+            spin += (-w * w * (Turn - TurnTarget) - c * spin) * h;
+            Turn += spin * h;
+            bulgeSpeed += (-bw * bw * (Bulge - BulgeTarget) - bc * bulgeSpeed) * h;
+            Bulge += bulgeSpeed * h;
         }
         // hard stops well past the soft limit, so nothing can ever fly off
         Offset = Limit(Offset, Zone.MaxPull * 1.6f);
         Turn = Limit(Turn, maxTurn * 1.6f);
         Bulge = Math.Clamp(Bulge, -0.25f, 0.35f);
-        if(!Held && Resting) { Offset = Velocity = Turn = Spin = Vector3.Zero; Bulge = BulgeSpeed = 0; }
+        if(!Held && Resting) { Offset = velocity = Turn = spin = Vector3.Zero; Bulge = bulgeSpeed = 0; }
     }
 
     public static Vector3 Limit(Vector3 v, float max) {
@@ -220,27 +269,27 @@ public static class GrabRules {
         if(into.LengthSquared() < 1e-8f) into = -outward;
         into = Vector3.Normalize(into);
         var kick = zone.SlapKick * size * strength * (0.85f + 0.3f * random.NextSingle());
-        spring.Velocity += into * kick;
+        var push = into * kick;
         var spin = zone.SlapSpin * MathF.PI / 180 * strength * 2 * MathF.PI * zone.Frequency * (0.8f + 0.4f * random.NextSingle());
+        var squash = zone.SlapBulge * strength * 2 * MathF.PI * zone.Frequency;
         if(zone.Twist && spinAxis.LengthSquared() > 1e-6f) {
             // a thigh (or the belly) only twists round itself, the way the slap pushes its surface
             var axis = Vector3.Normalize(spinAxis);
             var across = Vector3.Cross(axis, outward);
             var way = across.LengthSquared() > 1e-6f ? MathF.Sign(Vector3.Dot(into, across)) : 0;
             if(way == 0) way = random.Next(2) == 0 ? 1 : -1;
-            spring.Spin += axis * spin * way;
-            spring.BulgeSpeed -= zone.SlapBulge * strength * 2 * MathF.PI * zone.Frequency;
+            spring.Slap(push, default, axis * spin * way, squash);
             return;
         }
         var lean = Vector3.Cross(outward, into);
         if(zone.Chains != null) {
             // a chain only swings away from the slap (its links whip after it)
-            if(lean.LengthSquared() > 1e-6f) spring.Spin += Vector3.Normalize(lean) * spin;
+            spring.Slap(push, lean.LengthSquared() > 1e-6f ? Vector3.Normalize(lean) * spin : default, default, 0);
             return;
         }
-        if(lean.LengthSquared() > 1e-6f) spring.Spin += Vector3.Normalize(lean) * spin * 0.6f;
-        if(spinAxis.LengthSquared() > 1e-6f) spring.Spin += Vector3.Normalize(spinAxis) * spin * (random.Next(2) == 0 ? 1 : -1);
-        spring.BulgeSpeed -= zone.SlapBulge * strength * 2 * MathF.PI * zone.Frequency;
+        var swing = lean.LengthSquared() > 1e-6f ? Vector3.Normalize(lean) * spin * 0.6f : default;
+        var twist = spinAxis.LengthSquared() > 1e-6f ? Vector3.Normalize(spinAxis) * spin * (random.Next(2) == 0 ? 1 : -1) : default;
+        spring.Slap(push, swing, twist, squash);
     }
 
     /// <summary>How far a chain (the penis) may bend each way, degrees: barely up (it would go into the belly),

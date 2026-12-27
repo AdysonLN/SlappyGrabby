@@ -75,13 +75,8 @@ public sealed partial class Plugin {
             for(var z = 0; z < body.Springs.Length; z++) {
                 if(body.Springs[z] is not { } spring) continue;
                 if(dt > 0) {
-                    if(spring.Zone.Chains != null && AnyHandOn(actor, z) != null) {
-                        // a hand holds it: it goes where it's pulled, smoothly - no bounce (the hand would shake with it)
-                        var ease = 1 - MathF.Exp(-dt * 12);
-                        spring.Turn += (spring.TurnTarget - spring.Turn) * ease;
-                        spring.Offset += (spring.OffsetTarget - spring.Offset) * ease;
-                        spring.Spin = spring.Velocity = Vector3.Zero;
-                    } else spring.Step(dt, config.Bounce * BounceScale);
+                    if(spring.Zone.Chains != null && AnyHandOn(actor, z) != null) spring.FollowHand(dt);
+                    else spring.Step(dt, config.Bounce * BounceScale);
                 }
                 // ears, tail, hair: their bones are in the other skeletons (face, tail, hair...)
                 if(spring.Zone.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair) {
@@ -154,9 +149,11 @@ public sealed partial class Plugin {
         if(driver.Zone.Kind != ZoneKind.Penis) {
             var most = driver.Zone.MaxAngle * MathF.PI / 180;
             var angle = driver.Turn.Length();
-            if(angle > most) { driver.Turn *= most / angle; driver.Spin *= 0.3f; }
+            if(angle > most) driver.HitLimit(driver.Turn * (most / angle));
+        } else {
+            var turn = driver.Turn;
+            if(GrabRules.ClampBend(ref turn, driver.BendDir, driver.BendUp)) driver.HitLimit(turn);
         }
-        else if(GrabRules.ClampBend(ref driver.Turn, driver.BendDir, driver.BendUp)) driver.Spin *= 0.3f;
         var moving = !driver.Resting || driver.Held;
         // held in a hand: the shaft up to the hand follows the hand, the rest wiggles on past it
         var grip = AnyHandOn(body.Actor, zone);
@@ -228,9 +225,7 @@ public sealed partial class Plugin {
                 var heldLinks = grip != null && ReferenceEquals(names, gripChain ?? chains[0]) && !grip.Stroking ? Math.Clamp((int)MathF.Ceiling(grip.Grip.GripT * names.Length), 0, names.Length) : 0;
                 for(var i = 0; i < springs.Length; i++) {
                     var link = springs[i];
-                    link.TurnTarget = driver.Turn * share;
-                    if(i < heldLinks) { link.Turn = link.TurnTarget; link.Spin = Vector3.Zero; }
-                    else if(dt > 0) link.Step(dt, config.Bounce * BounceScale);
+                    link.StepLink(driver.Turn * share, i < heldLinks, dt, config.Bounce * BounceScale);
                     if(!link.Resting) moving = true;
                 }
             }
