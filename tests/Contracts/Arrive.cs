@@ -264,6 +264,10 @@ internal static class Arrive {
         (text, _) = Fit("{" + Counts + Of(900, no.Except(["tx", "ntw", "nfl"]).ToArray()) + Of(8, "tx", "ntw", "nfl") + "}", 7840);
         using(var d = JsonDocument.Parse(text)) foreach(var word in no) if(!d.RootElement.TryGetProperty(word, out var list) || list.GetArrayLength() < 8) wrong.Add($"\"{word}\" gone with many refused"); else if(word is not ("tx" or "ntw" or "nfl")) Is(wrong, $"the newest in \"{word}\"", list[list.GetArrayLength() - 1].GetString(), "INVENTED0899");
         using(var d = JsonDocument.Parse("{" + Counts + "}")) foreach(var word in d.RootElement.EnumerateObject()) if(!text.Contains($"\"{word.Name}\":{word.Value.GetRawText()}")) wrong.Add($"\"{word.Name}\" gone with many refused");
+        // (a shared animation without its word is over for good: shorter ones go before it)
+        var (kept, went) = Fit("{" + Counts + ",\"anim\":\"" + new string('a', 2000) + "\",\"pm\":\"" + new string('p', 900) + "\"," + "\"sg\":\"" + new string('s', 900) + "\"}", 3500);
+        Is(wrong, "an animation beside shorter ones", string.Join(' ', went), "pm");
+        if(!kept.Contains("\"anim\"")) wrong.Add("the animation went first");
         // (whose hands you refuse, too many to say: everybody's, not fewer)
         using(var d = JsonDocument.Parse(Fit("{" + Counts + Of(400, "tx") + "}", 3000).Text)) Is(wrong, "too many whose hands are refused", d.RootElement.GetProperty("tx").GetRawText(), "[\"*\"]");
         using(var d = JsonDocument.Parse(Fit("{" + Counts + Of(400, "ntw") + ",\"nfl\":[]}", 3000).Text)) Is(wrong, "too many whose throws are refused, nobody's fluids", d.RootElement.GetProperty("ntw").GetRawText() + d.RootElement.GetProperty("nfl").GetRawText(), "[\"*\"][]");

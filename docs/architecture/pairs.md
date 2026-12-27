@@ -84,7 +84,7 @@ The relay takes a message of 8 KB. `StateOut.MostBytes` stays a little below. If
 | `StateOut.FarYes` | Your yes to hands and leashes, for pairs who aren't near |
 | `StateTrim.Fit` | The longest words of the rest |
 
-`StateTrim` knows three kinds of words. `Must` words are never left out: hands, refusals, letting go, and everything that is counted. A count that is missing reads as 0, and when it comes back the thing would be done again. `Yes` words are what you agree to. They go after everything else that may go, because without a yes something merely ends. `Refused` are lists of people, which are shortened only as the last resort. If even that isn't enough, `tx`, `ntw` and `nfl`, the lists of those whose touch, thrown items and fluids you refuse, become `*`, which refuses everybody's.
+`StateTrim` knows three kinds of words. `Must` words are never left out: hands, refusals, letting go, and everything that is counted. A count that is missing reads as 0, and when it comes back the thing would be done again. Of the words that may go, `anim` stays if it is enough to leave out others: without it a shared animation ends for good, while the others come back by themselves. `Yes` words are what you agree to. They go after everything else that may go, because without a yes something merely ends. `Refused` are lists of people, which are shortened only as the last resort. If even that isn't enough, `tx`, `ntw` and `nfl`, the lists of those whose touch, thrown items and fluids you refuse, become `*`, which refuses everybody's.
 
 The reason behind the order: **a no and a letting go must arrive whatever else is going on.**
 

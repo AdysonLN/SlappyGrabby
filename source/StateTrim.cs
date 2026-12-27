@@ -43,7 +43,10 @@ internal static class StateTrim {
                 gone.Add(w.Name);
             }
         }
-        Drop(name => !Must.Contains(name) && !Yes.Contains(name));
+        static bool MayGo(string name) => !Must.Contains(name) && !Yes.Contains(name);
+        // (a shared animation: not there it's over for good, all the others come back by themselves. So it stays, if it's enough that they go)
+        if(size - words.Where(w => MayGo(w.Name) && w.Name != "anim").Sum(Size) <= most) Drop(name => MayGo(name) && name != "anim");
+        else Drop(MayGo);
         Drop(Yes.Contains);
         for(var people = 32; size > most && people >= 8; people /= 2) {
             for(var i = 0; i < words.Count; i++) if(Refused.Contains(words[i].Name)) words[i] = (words[i].Name, Last(words[i].Text, people));
