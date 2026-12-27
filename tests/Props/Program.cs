@@ -624,10 +624,10 @@ internal static unsafe class Program {
         Headless.Set(p, "Goal", null);
         Headless.Set(item, "Going", true);
         Rate("put away", -1, -1.6f);
-        h.Put("phoneWeight", me, 1f);
+        h.Put("phoneBodies.holders|phoneWeight", me, 1f);
         Rate("phone taking over", -2, -4);
         Rate("phone while rising", 1, -1.4f);
-        h.Put("phoneWeight");
+        h.Put("phoneBodies.holders|phoneWeight");
         Headless.Set(item, "Going", false);
 
         var key = new object[] { (long)me, Of(p, "Side")! };

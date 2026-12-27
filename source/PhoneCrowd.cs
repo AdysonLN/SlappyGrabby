@@ -200,7 +200,7 @@ internal sealed class PhoneCrowd(Settings mine, Func<nint, bool> isStandIn) {
 internal sealed unsafe class CrowdLooks(PhoneCrowd crowd, Scene scene, CrowdLooks.Needs needs) {
     /// <summary>What's asked of somebody, and how they're turned: as whoever holds a phone is (PhoneTurn.cs).</summary>
     internal sealed class Needs {
-        internal delegate void HipsTurn(Body body, hkaPose* pose, int hips, float turn, HashSet<int> touched);
+        internal delegate bool HipsTurn(Body body, hkaPose* pose, int hips, float turn, HashSet<int> touched);
         internal delegate void FaceTurn(nint actor, Body body, hkaPose* pose, int neck, int head, Vector3 lens, Quaternion chest, HashSet<int> touched, float share);
         internal delegate void EyesTurn(nint actor, Vector3 at, float weight, PhonePose held, Quaternion skull, Quaternion restHead);
         /// <summary>Something else has their body.</summary>
@@ -326,7 +326,7 @@ internal sealed unsafe class CrowdLooks(PhoneCrowd crowd, Scene scene, CrowdLook
         }
         var w = SmoothStep(look.Weight);
         var touched = new HashSet<int>();
-        if(hips >= 0 && MathF.Abs(look.Hips) >= little) needs.TurnHips(body, pose, hips, look.Hips, touched);
+        if(MathF.Abs(look.Hips) >= little && (hips < 0 || !needs.TurnHips(body, pose, hips, look.Hips, touched))) look.Hips = 0;
         if(MathF.Abs(look.Back) >= little)
             for(var j = 0; j < TwistJoints.Length; j++) {
                 var joint = BoneIndex(body, pose, TwistJoints[j]);

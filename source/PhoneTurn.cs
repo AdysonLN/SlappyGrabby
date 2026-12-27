@@ -2,60 +2,80 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
 // Turning to the phone's lens (PhoneHeadSolver.cs says how much of what): the hips with the feet left planted, the back,
 // the neck and the head.
-public sealed partial class Plugin {
-    private readonly Dictionary<nint, float> phoneHips = ByAddress.Map<float>();      // (each phone holder's hips turned toward the lens: radians, + to the left, eased)
-    private readonly Dictionary<nint, (float Yaw, float Pitch)> phoneFace = ByAddress.Map<(float Yaw, float Pitch)>();   // (...and their face, off the chest)
-
+internal sealed partial class PhoneBodies {
     /// <summary>Standing there with the legs their own: free to turn the hips. Not sat, crouched, kissing, in a DPS, carried
     /// or carrying - those have the hips themselves.</summary>
     internal bool PhoneHipsFree(nint actor) => crouching.Level(actor) <= .01f && PhoneFeetFree(actor);
 
     /// <summary>On their own feet: not sat, asleep, in an emote's loop, kissing, in a DPS, carried or carrying.</summary>
-    private unsafe bool PhoneFeetFree(nint actor) {
+    internal unsafe bool PhoneFeetFree(nint actor) {
         if(((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->Mode != FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.Normal) return false;
-        if(kissing.InPose(actor) || scene.Stances.Has(actor) || scene.InCarryPose(actor)) return false;
+        if(kissed(actor) || scene.Stances.Has(actor) || scene.InCarryPose(actor)) return false;
         return !scene.Dps.Has(actor);
     }
 
     /// <summary>...crouched: the crouch key's legs don't count.</summary>
-    private bool CrowdBusy(nint who, bool crouched = false, bool handsToo = true) {
-        if(phoneWeight.ContainsKey(who) || kissing.InPose(who) || !crouched && scene.Stances.Has(who) || scene.InCarryPose(who)) return true;
+    internal bool CrowdBusy(nint who, bool crouched = false, bool handsToo = true) {
+        if(InPhonePose(who) || kissed(who) || !crouched && scene.Stances.Has(who) || scene.InCarryPose(who)) return true;
         if(scene.Dps.Has(who, handsToo)) return true;
         return scene.Mouths.Has(who);
     }
 
+    private readonly Dictionary<nint, (float Yaw, float Pitch)> crowdFaces = ByAddress.Map<(float, float)>();
+
+    internal (float Yaw, float Pitch)? FaceTurn(nint who) {
+        if(holders.TryGetValue(who, out var holder)) return holder.Face;
+        return crowdFaces.TryGetValue(who, out var face) ? face : null;
+    }
+
+    internal void NoteFaceTurn(nint who, (float Yaw, float Pitch) face) {
+        if(holders.TryGetValue(who, out var holder)) holder.Face = face;
+        else {
+            ByAddress.MakeRoom(crowdFaces, 64, who);
+            crowdFaces[who] = face;
+        }
+    }
+
+    internal void ForgetCrowdFace(nint who) => crowdFaces.Remove(who);
+}
+
+internal sealed partial class PhonePoser {
     /// <summary>The whole body turned round at the hips, and each foot put back where it was, turned a little with it.</summary>
-    private unsafe void TurnHips(Body body, hkaPose* pose, int hips, float turn, HashSet<int> touched) {
-        if(!Read(pose, hips, out var pivot, out _)) return;
-        Span<(int Thigh, int Knee, int Foot, Vector3 KneeAt, Vector3 FootAt, Quaternion FootTurn, bool Known)> legs = stackalloc (int, int, int, Vector3, Vector3, Quaternion, bool)[2];
-        for(var side = 0; side < 2; side++) {
-            var s = SideName[side];
-            int thigh = BoneIndex(body, pose, $"j_asi_a_{s}"), knee = BoneIndex(body, pose, $"j_asi_c_{s}"), foot = BoneIndex(body, pose, $"j_asi_d_{s}");
-            var known = Read(pose, knee, out var kneeAt, out _) & Read(pose, foot, out var footAt, out var footTurn) && thigh >= 0;
-            legs[side] = (thigh, knee, foot, kneeAt, footAt, footTurn, known);
+    internal unsafe bool TurnHips(Body body, hkaPose* pose, int hips, float turn, HashSet<int> touched) {
+        // A turn easing out can outlast the frame the legs were free.
+        if(Lowered(body.Actor, hips) || scene.Posed.Has(body.Actor, hips) || PhoneBodyTaken(body.Actor)) return false;
+        if(pose->Skeleton == null || pose->Skeleton->Bones.Length is <= 0 or > 4096) return false;
+        using var lent = Spare.Array(pose->Skeleton->Bones.Length, out MotionTransform[] model);
+        var reach = StanceReach.Read(body, pose, ref model);
+        if(!reach.Frame(MotionTransform.Identity, 1).Valid) return false;
+        var names = BoneNames(body, pose);
+        var pivot = model[hips].Position;
+        var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn);
+        var half = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn * .5f);
+        var toes = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn * .2f);
+        FootTarget Pin(string knee, string foot) {
+            var ankle = model[names[foot]];
+            // Halfway round, a little ahead so a straight leg still has a way to bend.
+            var ahead = model[names[knee]].Position + Vector3.UnitZ * .06f;
+            return new(ankle.Position, toes * ankle.Rotation, pivot + Vector3.Transform(ahead - pivot, half) - ankle.Position);
         }
-        RotateSubtree(body, pose, hips, pivot, Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn), touched);
-        foreach(var leg in legs) {
-            if(!leg.Known || !Read(pose, leg.Thigh, out var hipAt, out _)) continue;
-            // (the knee over the foot, turned half of the way)
-            var half = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn * .5f);
-            var middle = Vector3.Lerp(hipAt, leg.FootAt, .5f);
-            var forward = Vector3.Transform(leg.KneeAt - pivot, half) + pivot - middle;
-            var line = SafeNormal(leg.FootAt - hipAt, -Vector3.UnitY);
-            forward -= line * Vector3.Dot(forward, line);
-            // (a leg near straight: its knee's own way says little - ahead, half turned)
-            var ahead = Vector3.Transform(Vector3.UnitZ, half);
-            ReachArm(body, pose, leg.Thigh, leg.Knee, leg.Foot, leg.FootAt, forward + ahead * .06f, touched);
-            if(!Read(pose, leg.Foot, out var footNow, out var footTurnNow)) continue;
-            var goes = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn * .2f) * leg.FootTurn;
-            RotateSubtree(body, pose, leg.Foot, footNow, Quaternion.Normalize(goes * Quaternion.Inverse(footTurnNow)), touched);
-        }
+
+        // Try the turn about n_hara in the actor's axes. Both feet have to fit before the live pose changes.
+        var frame = reach.Frame(new(pivot - Vector3.Transform(pivot, yaw), yaw, Vector3.One), 1,
+            Pin("j_asi_b_l", "j_asi_d_l"), Pin("j_asi_b_r", "j_asi_d_r"));
+        Span<ReachMove> moves = stackalloc ReachMove[BodyReach.LegMoves];
+        var result = BodyReach.PlaceHips(frame, pivot, moves);
+        if(!result.Found) return false;
+        reach.Put(moves[..result.MoveCount], touched);
+        RotateSubtree(body, pose, hips, pivot, yaw, touched);
+        return true;
     }
 
     // (where the eyes are off the head's joint, at rest: each face's own)
@@ -80,7 +100,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The neck and the head turned, off the chest as it's been left, for the face to be square to the lens.</summary>
-    private unsafe void FaceLens(nint actor, Body body, hkaPose* pose, int neck, int head, Vector3 lens, Quaternion chest, HashSet<int> touched, float share = 1f) {
+    internal unsafe void FaceLens(nint actor, Body body, hkaPose* pose, int neck, int head, Vector3 lens, Quaternion chest, HashSet<int> touched, float share = 1f) {
         if(!Read(pose, head, out var headAt, out _)) return;
         var eyes = PhoneEyes(actor);
         var toChest = Quaternion.Inverse(chest);
@@ -95,12 +115,11 @@ public sealed partial class Plugin {
             want = Want(neckAt + Vector3.Transform(headAt - neckAt, neckGoes * Quaternion.Inverse(neckTurn)));
         }
         // (eased: a lens going over the top, a side it's on changing - no snap)
-        if(phoneFace.TryGetValue(actor, out var was)) {
+        if(phoneBodies.FaceTurn(actor) is { } was) {
             var k = 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 14);
             want = (was.Yaw + (want.Yaw - was.Yaw) * k, was.Pitch + (want.Pitch - was.Pitch) * k);
         }
-        ByAddress.MakeRoom(phoneFace, 64, actor);
-        phoneFace[actor] = want;
+        phoneBodies.NoteFaceTurn(actor, want);
         if(share <= .001f) return;   // (a kiss, a DPS has the head)
         Quaternion Some(Quaternion turn) => share >= .999f ? turn : Quaternion.Slerp(Quaternion.Identity, turn, share);
         if(neck >= 0 && Read(pose, neck, out var pivot, out var neckNow))

@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
+using FFXIVClientStructs.Havok.Animation.Rig;
 using SceneCamera = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Camera;
 using SceneCameraManager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager;
 using SceneObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object;
@@ -112,11 +114,23 @@ internal static class Looking {
             if(mode == CharacterModes.InPositionLoop && at.Z < 0) Check($"{what}: too far round, she stays as she is", Off(one.Body.Faces("j_kao"), rest) < .1f && one.Weight == 0, one.Weight);
             else {
                 Check($"{what}: her face is to it", far < 16 && one.Weight == 1, $"{far:0.0} degrees off, {one.Weight}");
-                Check($"{what}: her feet stay", Vector3.Distance(one.Feet, feet) < .02f, Vector3.Distance(one.Feet, feet));
+                var hips = one.Body.Faces("n_hara");
+                var toes = Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(hips.X, hips.Z) * .2f));
+                foreach(var side in new[] { "l", "r" }) {
+                    var ankle = "j_asi_d_" + side;
+                    var miss = Vector3.Distance(one.Body.At(ankle), still.At(ankle));
+                    Check($"{what}: {side} foot stays and turns a fifth of the way", miss < .0001f && Off(one.Body.Faces(ankle), toes) < .1f, miss);
+                    Check($"{what}: {side} calf keeps its bend", Off(one.Body.Faces("j_asi_b_" + side), one.Body.Faces("j_asi_c_" + side)) < .1f);
+                }
             }
         }
 
         var her = new One(Here + new Vector3(1.5f, 1.7f, 0)).Go(8);
+        her.Go(Dt, also: () => H.Call("NoteLowered", Her.Address, new HashSet<int> { 1 }));   // (n_hara)
+        Check("a crouch takes the hips even mid-turn", Off(her.Body.Faces("n_hara"), rest) < .1f && her.Weight == 1);
+        her.Go(Dt, also: () => her.Body.Unreadable("j_asi_b_l"));
+        Check("an unreadable knee leaves the hips and both feet alone", Off(her.Body.Faces("n_hara"), rest) < .1f && Vector3.Distance(her.Feet, feet) < 1e-4f);
+        her.Go(8);
         her.Drop();
         her.Go(.1f);
         Check("let go of: she turns back, not at once", her.Weight is > .5f and < 1, her.Weight);
@@ -129,9 +143,17 @@ internal static class Looking {
         Check("the phone put away: she turns back too", Off(her.Body.Faces("j_kao"), rest) < .1f && her.Weight == 0);
 
         her = new One(Here + new Vector3(1.5f, 1.7f, 0)).Go(8);
-        ((System.Collections.IDictionary)H.Get("kissing.kissWeight|kissWeight")!)[Her.Address] = 1f;
+        var kissed = (System.Collections.IDictionary)H.Get("kissing.kissWeight|kissWeight")!;
+        kissed[Her.Address] = 1f;
         her.Go(Dt);
         Check("kissed meanwhile: hers is the kiss's body", her.Weight == 0 && Off(her.Body.Faces("j_kao"), rest) < .1f, her.Weight);
+
+        (float, float) Turn(nint who) => ((float, float))H.Call("PhoneLookShare", who, H.Call("phoneBodies.Want", who))!;
+        Turn(Her.Address);
+        for(nint i = 1; i <= 65; i++) Turn(i);
+        kissed.Remove(Her.Address);
+        var (head, back) = Turn(Her.Address);
+        Check("after a kiss, the head and back still ease into the turn in a crowd", head is > 0 and < 1 && back == head, (head, back));
 
         // (what one of them leaves for the garbage collector, a frame: nothing here is made for each)
         her = new One(Here + new Vector3(1.5f, 1.7f, 0)).Go(8);
@@ -146,6 +168,44 @@ internal static class Looking {
         }
         Console.WriteLine($"     somebody looking leaves {most} bytes a frame");
         Check("somebody looking leaves little", most <= Bytes, $"{most} bytes, {Bytes} at most");
+        HungShifts(her.Body);
+        HolderInCrowd();
+    }
+
+    private static unsafe void HolderInCrowd() {
+        var one = new One(Here + new Vector3(0, 1.5f, 1));
+        H.Put("phoneBodies.holders|phoneWeight", Her.Address, 1f);
+        var body = H.Call("HandBody", Her.Address);
+        var pose = Pointer.Box(one.Body.Pose, typeof(hkaPose*));
+        int Index(string name) => (int)H.Call("BoneIndex", body, pose, name)!;
+        int neck = Index("j_kubi"), head = Index("j_kao");
+        void Aim(float x) => H.Call("FaceLens", Her.Address, body, pose, neck, head, new Vector3(x, 1.5f, 1), Quaternion.Identity, new HashSet<int>(), 1f);
+
+        one.Go(Dt, also: () => Aim(1));
+        var before = one.Body.Faces("j_kao").X;
+        one.Go(Dt, also: () => Aim(-1));
+        var after = one.Body.Faces("j_kao").X;
+        Check("picked in the crowd, she still eases toward her own phone", after > 0 && after < before, (before, after));
+    }
+
+    private static unsafe void HungShifts(Figure body) {
+        H.Call("Follow", body.Address);
+        H.Call("BodyFor", body.Address);
+        body.Drawn(Headless.Field(Headless.Kind("Skeletons")!, "bodies")!);
+        Matrix4x4 Shift(hkaPose* pose) => (Matrix4x4)H.Call("PhoneHungShift", body.Address, Pointer.Box(pose, typeof(hkaPose*)))!;
+
+        // Different poses sharing the same bones. Only the first saw them before they moved.
+        hkaPose* poses = stackalloc hkaPose[66];
+        for(var i = 0; i < 66; i++) poses[i] = *body.Pose;
+        var first = Shift(poses);
+        body.Lower = .1f;
+        body.Stand();
+        for(var i = 1; i < 66; i++) Shift(poses + i);
+        var moved = Shift(poses + 1);
+        Check("the first pose keeps its shift past 64 poses", first != moved && Shift(poses) == first);
+        H.Call("BoneUpdate");
+        H.Call("Follow", body.Address);
+        Check("the first pose is measured again next frame", Shift(poses) == moved);
     }
 
     private const long Bytes = 6000;
