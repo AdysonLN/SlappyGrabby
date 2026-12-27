@@ -1058,6 +1058,7 @@ public sealed partial class Plugin {
                 var newSlap = w is { SlapId: not 0 } && hold?.Strike.SlapId != w.SlapId;
                 // (let go, and only kept till their body's back up: the next one goes on from there)
                 if(w != null && hold is { Releasing: true, Arm.Told: not null, Weight: <= 0 }) { remote.Hands.Drop(side); hold = null; }
+                if(w != null && TakesOverGrasp(hold, w.Grasp)) hold = null;
                 // (the one before is just about to land here - theirs has: that first. Far from it yet: it lands now)
                 if(newSlap && hold is { Slap: true, Strike.SlapHit: false } landing) {
                     if((landing.Strike.Swing?.Kind.Takes ?? SlapNormal.Takes) - landing.Strike.SlapT < .16f) continue;

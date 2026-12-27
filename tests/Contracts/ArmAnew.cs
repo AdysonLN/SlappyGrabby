@@ -155,6 +155,17 @@ internal static class ArmAnew {
             for(var i = 0; i < 240 && over != ArmProgress.There; i++) over = Pair(.65f);
             if(over != ArmProgress.There || Headless.HandValue(pair, "Grasp") is not true || Vector3.Distance(copy[wrist].Translation, last[wrist].Translation) < .02f)
                 wrong.Add("the pair never reached the new grip");
+            // Let go and take hold again before the ordinary fade is over.
+            bool TakesOver(object? next) => h.Call("arms.TakesOverGrasp", pair, next) is true;
+            if(TakesOver(read)) wrong.Add("the pair started the same hold over while still holding");
+            Headless.Set(pair, "Releasing", true);
+            if(Pair(.65f) != ArmProgress.Moving || !TakesOver(waiting) || !TakesOver(read) || TakesOver(null))
+                wrong.Add("on the way back only another grasp should take over at once");
+            copy.CopyTo(last, 0);
+            pair = Headless.New("HandHold", ("Stroking", true), ("GraspTold", read));
+            draw = Receive(pair);
+            if(Pair() != ArmProgress.Moving || Vector3.Distance(copy[wrist].Translation, last[wrist].Translation) > .03f)
+                wrong.Add("the pair's next grip didn't start from the returning hand");
             for(var i = 0; i < 240 && Pair() != ArmProgress.There; i++) { }
             float low = float.MaxValue, high = float.MinValue, near = float.MaxValue, far = float.MinValue;
             for(var i = 0; i < 120; i++) {
@@ -177,6 +188,7 @@ internal static class ArmAnew {
             Headless.Set(pair, "Releasing", true);
             Headless.Set(pair, "Weight", 0f);
             if(Pair() != ArmProgress.Moving || Headless.HandValue(pair, "Grasp") is not true) wrong.Add("the pair let go in one frame");
+            if(!TakesOver(null)) wrong.Add("a plain hold waited for the arm after the fade");
             for(var i = 0; i < 120 && Pair() != ArmProgress.Home; i++) { }
             if(!copy.AsSpan().SequenceEqual(rest) || Headless.HandValue(pair, "Grasp") != null) wrong.Add("the pair didn't finish at home");
         }

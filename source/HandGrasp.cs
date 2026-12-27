@@ -187,6 +187,10 @@ internal sealed partial class Arms {
         toldPeople.Clear();
     }
 
+    // Another grasp takes the driver on its way back. A plain hand still waits for the ordinary fade.
+    internal static bool TakesOverGrasp(HandHold? hand, ToldGrasp? next) =>
+        hand is { Releasing: true, Arm.Grasp: true } && (next != null || hand.Weight <= 0);
+
     /// <summary>A pair's hand DPS to be made from the grasp they told.</summary>
     internal static bool GoesToldGrasp(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) {
         if(afterKiss || hold.Arm.GraspTold is not { } told || hold.Slap || hold.Pat) return false;
