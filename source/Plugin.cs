@@ -367,7 +367,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             () => handPoser!, FightRestBones);
         var leashLines = new List<LeashLine>();
         Func<nint, bool> localOne = who => ownActors!.IsLocal(who);
-        var participants = new Consents.Participants(RemoteFor, who => companions!.PairOfCopy(who), NameOf, IdentOf, Who, IsPlayer, pairRoster.IsPair, localOne, () => StrangersTest, IAskHands, ReleaseHandsOn);
+        var participants = new Consents.Participants(RemoteFor, who => companions!.PairOfCopy(who), NameOf, IdentOf, Who, IsPlayer, pairRoster.IsPair, localOne, () => devKey.StrangersTest, IAskHands, ReleaseHandsOn);
         consents = new Consents(mainConfig, remotes,
             new(() => pairRoster.Uid, pairRoster.Peers, byIdent, KnownCodes.PinDays, pairList.AutoPrefFor, pairList.AutoPrefMake, pairList.AutoPrefAs, pairList.AutoPrefForUid, pairList.AutoPrefMakeForUid),
             participants,
@@ -492,7 +492,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             (who, yours) => { if(!yours && EditingAnActor) actorStyles!.RebuildStyle(actorSettings, who); else Save(); });
         var (lists, droolSpots) = (new PickList(), drool.ForPhone());
         wornFace = new WornFace(mainConfig, Save, droolSpots.Drop);
-        signSelection = new SignSelection(IsDev);
+        signSelection = new SignSelection(devKey.IsDev);
         signEdits = new SignEdits(mainConfig, holds, phoneCrowd, mouseOwner, RemoteFor, Save);
         phoneFaces = new PhoneFaces(mainConfig, wornFace, heldFaces, signSelection, signEdits, Save);
         crowdList = new CrowdList(mainConfig, phoneCrowd, wornFace, lists, droolSpots, signSelection, signEdits, Save);
@@ -521,13 +521,13 @@ public sealed partial class Plugin : IDalamudPlugin {
                 leashRopes!.FistDrawn(holder, side, phoneBodies.PhoneTurned(holder) || phonePoser!.InCarry(holder), out hand) || leashArms!.FistPoint(holder, side, out hand, out _));
         leashCommands = new LeashCommands(mainConfig, leashes, balloons, carrying, holds, holdPoses, consents, companions, remotes.Values,
             names, NameOf, soundPlayer, Save, () => phone!.PutAway(), (holder, leashed) => leashRopes!.SayIfNoLeashMinion(holder, leashed));
-        var leadPeople = new Leading.People(RemoteFor, pairRoster.IsPair, localOne, IdentOf, NameOf, IsPlayer, () => StrangersTest, WalkAgreedWith,
+        var leadPeople = new Leading.People(RemoteFor, pairRoster.IsPair, localOne, IdentOf, NameOf, IsPlayer, () => devKey.StrangersTest, WalkAgreedWith,
             WalkAgreed, consents.LeashCrossed, () => following!.Owner);
         handPlans = new HandPlans(mainConfig, holds, previewPlan, looseChains, side => propDoings!.RpHandFull(side));
         var handActions = new Leading.HandActions((hold, at) => handGrips!.StartGrip(hold, at), real => holdHandsKey!.Stop(real),
             handPlans.HandReaches, () => tailDrag!.Dragged, why => tailDrag!.Stop(why));
         leading = new Leading(mainConfig, holds, holdPoses, carrying, companions, heldPlayers, ledAnimation, perf, remotes, byIdent, leadPeople, handActions,
-            leashes, looseChains, () => config.LeashPlaceNow && IsDev());
+            leashes, looseChains, () => config.LeashPlaceNow && devKey.IsDev());
         walker = new Walker(mainConfig, Save, new(() => config, () => grabbing!.GrabApproaching(), leading.ClaimLead), ledAnimation.SelfSwim, companions.CloneSay);
         measuredSpots = new MeasuredSpots(() => config.MeasuredSpots, (actor, which) => holeSpots!.For(actor, which),
             (nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 mid, out Vector3 inside, out Vector3 midBy, out Vector3 insideBy) =>
@@ -556,7 +556,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(ownToys.ToyDepthNote, ownToys.ToyStrokeNote, ownToys.ToyHitNote), actor => toyPosing!.IsStandIn(actor), who => shaftWear.Of(who).BulgeBone, CarryLooseWithin);
         placedHands = new PlacedHands(handFrame, NoteLowered);
         springs = new Springs(config, holds, placedHands, looseChains, (actor, zone) => grabbing!.MousePulls(actor, zone));
-        grabCircles = new GrabCircles(config, companions, looseChains, holds, NearYou, who => pairRoster.IsPair(who) || StrangersTest || localOne(who), consents.HairRefused, () => grabbing!.PressedPart?.Actor ?? 0);
+        grabCircles = new GrabCircles(config, companions, looseChains, holds, NearYou, who => pairRoster.IsPair(who) || devKey.StrangersTest || localOne(who), consents.HairRefused, () => grabbing!.PressedPart?.Actor ?? 0);
         grabMesh = new GrabMesh(config, perf, () => UiScale, skinPicker.MeshPick, skinPicker.SkinTarget);
         skinDots = new SkinDots(holds, grabMesh, skinNow);
         var slapsFelt = new System.Collections.Concurrent.ConcurrentQueue<Action>();   // (felt in the bone update, with the rest that jiggles)
@@ -636,7 +636,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         gposeHandPoser = new GposeHandPoser(holds, ownActors, handPoser, liveHands, handGrips);
         fight = new Fight(mainConfig, scene, copyForTests, companions, carrying, dps, lineUps, handPoser, sounds, soundPlayer, remotes,
             new(RemoteFor, IdentOf, NameOf, PairUidHere, ownActors.LabelOf, localOne),
-            new(() => keys.Typing, () => NoFollowHere, IsDev, () => grabbing!.EndGrab(), statCounts.Count, consents.FightToldNo, consents.AskFight, Int));
+            new(() => keys.Typing, () => NoFollowHere, devKey.IsDev, () => grabbing!.EndGrab(), statCounts.Count, consents.FightToldNo, consents.AskFight, Int));
         fightWindow = new FightWindow(fight, consents, mainConfig, Save, NameOf);
         // (a pose added between frames already counts for timing)
         var scenePoses = new List<(nint Giver, nint Receiver, int Hole)>();
@@ -722,7 +722,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             IdentOf, new(id => rpSliding == id || rpLifted == id, RpTumbleWaits, RpTossSay, RpTumbleSay, RpTumbleHears));
         plainModels = new PlainModels(mainConfig, props, propPack, propModels, looseModels, ownObjects, standInLooks, propMessages, id => rpSliding == id);
         propsFrame = MakePropsFrame();
-        propBench = new PropBench(mainConfig, props, propPack, propModels, looseModels, ownObjects, propsFrame, plainModels, SelfActor, IsDev, Save,
+        propBench = new PropBench(mainConfig, props, propPack, propModels, looseModels, ownObjects, propsFrame, plainModels, SelfActor, devKey.IsDev, Save,
             RpGroups.Select(g => (g.Tab.ToString(), g.Title, g.Props)), RpName, RpHits, p => RpShape(p));
         HearProps();
         unsafe {
@@ -760,7 +760,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         tailDrag = new TailDrag(mainConfig, holds, carrying, carryPoser, carryPeople, leashes, leading, looseChains, grabbing, handPlans, handGrips,
             consents.TouchRefused, consents.TailDragAccepted);
         following = new Following(mainConfig, walker, holds, holdHandsKey, leading, leadPeople, companions, carrying, leashes, grabbing, names, remotes, consents, letGo,
-            new(IsDev, () => NoFollowHere, statCounts.Count, () => { knownCodes.SaveKnownCodes(false, false); statCounts.Save(); }));
+            new(devKey.IsDev, () => NoFollowHere, statCounts.Count, () => { knownCodes.SaveKnownCodes(false, false); statCounts.Save(); }));
         walkSync = new WalkSync(following, leading, leadPeople, ledAnimation, holds, holdHandsKey, consents);
         legHandles = new LegHandles(mouseOwner, handleScreen, handleGhost, grabbing, RemoteFor, () => UiScale, PluginTip.Show);
         leanPicker = new LeanPicker(config, leans, leanAgain, leanPlans, leanView, standing, props, propPack, propHands, handPreview, surfaceLook, overlay, Ghosts,
@@ -849,10 +849,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         timeline = new TimelineRecorder(scene, copyForTests, playing, dpsSpeeds, lineUps, openHoles, filesAhead);
         var sharedClimax = new SharedClimax();   // (what of the sequence's climax is yours, and the wait after it)
         sequence = new Sequence(mainConfig, scene, timeline, sharedClimax, climaxes, dpsSpeeds, dpsSounds, faces, voices, penisModes,
-            new(animationSync.HoldsSpeed, animationSync.AnimPaceOf, localOne, dpsFingers.HandFingers, dpsFingers.Fingered, statCounts.CountClimax, IsDev, climaxCapture.CaptureStart));
+            new(animationSync.HoldsSpeed, animationSync.AnimPaceOf, localOne, dpsFingers.HandFingers, dpsFingers.Fingered, statCounts.CountClimax, devKey.IsDev, climaxCapture.CaptureStart));
         grabTits = new GrabTits(mainConfig, whose, scene, holds, breastShape, handGrips, handGrabs, springs, propDoings, jets, climaxes, sequence, grabbedBreasts, names, dpsActors,
-            remotes, byIdent, new(RemoteFor, IdentOf, NameOf, who => !pairRoster.IsPair(who) && !localOne(who) && !StrangersTest),
-            new(consents.TouchRefused, consents.DpsOkFrom, consents.PairTouchAllowed), Save, () => NoFollowHere, IsDev);
+            remotes, byIdent, new(RemoteFor, IdentOf, NameOf, who => !pairRoster.IsPair(who) && !localOne(who) && !devKey.StrangersTest),
+            new(consents.TouchRefused, consents.DpsOkFrom, consents.PairTouchAllowed), Save, () => NoFollowHere, devKey.IsDev);
         dpsCommands = new DpsCommands(actorSettings, dps, posedDps, lineUps, dpsRecording, openMouths, openHoles, shafts, toybox, consents,
             dpsWindow, remotes, toyRemote, grabTits, () => NoFollowHere, Save);
         // (who lets go when everything's let go of, in this order: tests/StopAll/order.txt)
@@ -933,7 +933,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             remotes, RemoteFor, phone);
         faceReasons = new FaceReasons(mainConfig, scene, actorSettings, faces, idleWearers, drool, voices, climaxes, dpsFingers, grabbedBreasts, testToy, toyPosing, toyRemote,
             propFaces, phoneCrowd, crowdLooks, handFrame, RemoteFor, phone);
-        signsWindow = new SignsWindow(signs, signSelection, pairEmotes, mainConfig, width => optionsWindow.EmoteSwitch(ref mainConfig.PairEmotes, width), IsDev, Save,
+        signsWindow = new SignsWindow(signs, signSelection, pairEmotes, mainConfig, width => optionsWindow.EmoteSwitch(ref mainConfig.PairEmotes, width), devKey.IsDev, Save,
             new(() => quickDrag != null, QuickDragSource), signEdits);
         windows.AddWindow(signsWindow);
         interactionStop = new InteractionStop(mainConfig, consents, propDoings, signs, wornFace, fight, letGo.Now, phone, Save);
@@ -993,7 +993,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Presence.Left += SkinsLeft;
         UseMeasured(new() {
             Wanted = () => config.MeasuredSpots, On = () => config.Enabled, Ready = () => LibrariesReady, Tied = MeasuredTied,
-            MayGrab = who => pairRoster.IsPair(who) || localOne(who) || StrangersTest, ShotAt = MeasuredShotAt, Who = Who,
+            MayGrab = who => pairRoster.IsPair(who) || localOne(who) || devKey.StrangersTest, ShotAt = MeasuredShotAt, Who = Who,
         });
         SkinPrepared += skinNow.Prepare;
         SkinPrepared += ghostSkin.Prepare;
