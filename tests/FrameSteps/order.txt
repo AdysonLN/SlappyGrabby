@@ -24,7 +24,7 @@ Bones | trace: lay | () => headWatch.Trace("lay")
 Bones | balloon | balloons.ApplyBalloons
 Bones | lineup: bodies | () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }
 Bones | dangle: penis | () => dangles.ApplyDangle(true, config, balloons)
-Bones | physics | StepAndApply
+Bones | physics | springs.Step
 Bones | trace: physics | () => { jitterWatch.LegTrace("physics"); headWatch.Trace("physics"); }
 Bones | crouch before hands | CrouchBeforeHands
 Bones | tipsy | standing.PoseBeforeHands

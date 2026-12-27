@@ -254,9 +254,7 @@
   Written
   WrittenOn
 3 Body, not yet:
-  Bodies.cs
   JointLimits.cs
-  LooseChains.cs
   SkinPoints.cs
   SkinSurfaceGame.cs
   SkinTrack.cs
@@ -488,6 +486,7 @@
   Lips
   LiveLook
   LookMaterials
+  LooseChains
   LooseGrip
   LooseLooks
   McdfLook
@@ -676,6 +675,7 @@
   SoundFx
   Sounds
   SpotShifts
+  Springs
   Stances
   StandardMovement
   StandardWhy

@@ -66,26 +66,26 @@ public sealed partial class Plugin {
             else Say($"[Slappy & Grabby] {NameOf(who)} has no tail to grab.");
             return;
         }
-        if(TailZone < 0) return;
+        if(LooseChains.TailZone < 0) return;
         var along = TailDragAlong(shown);
         // a hand on their tail already: that one, slid to its spot - else your free hand (the right one first), if it reaches
         HandHold? hold = null;
         foreach(var h in hands)
-            if(h is { Releasing: false } && h.Zone == TailZone && (h.Actor == who || h.Actor == shown || companions.PairOfCopy(h.Actor) == who)) hold = h;
+            if(h is { Releasing: false } && h.Zone == LooseChains.TailZone && (h.Actor == who || h.Actor == shown || companions.PairOfCopy(h.Actor) == who)) hold = h;
         if(hold != null) {
             hold.Grip.GripGoal = along;
             // (the mouse still on it: it lets go of it - the hand's kept, but the tail bends to the hand now, not to where
             // the mouse dragged it)
-            if(grabbing.PressedPart is { } p && p.Zone == TailZone && p.Actor == hold.Actor) grabbing.ForgetGrabPress();
-            looseDrag.Remove((hold.Actor, ZoneDef.All[TailZone].Name));
+            if(grabbing.PressedPart is { } p && p.Zone == LooseChains.TailZone && p.Actor == hold.Actor) grabbing.ForgetGrabPress();
+            looseChains.EndDrag((hold.Actor, ZoneDef.All[LooseChains.TailZone].Name));
         } else {
             var anyFree = false;
             foreach(var side in new[] { 1, 0 }) {
                 if(hands[side] is { Releasing: false }) continue;
                 anyFree = true;
                 if(!TailDragReaches(self.Address, side, shown, along, out var at)) continue;
-                hold = HandHold.ForTail(side, shown, TailZone, at, hands[side]?.Weight ?? 0);
-                if(TargetFor(shown, TailZone, out var t)) {
+                hold = HandHold.ForTail(side, shown, LooseChains.TailZone, at, hands[side]?.Weight ?? 0);
+                if(TargetFor(shown, LooseChains.TailZone, out var t)) {
                     hold.Part.OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation));
                     hold.Part.UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation));
                     hold.Part.Size = t.Size;
@@ -94,7 +94,7 @@ public sealed partial class Plugin {
                 hands.Take(side, hold);
                 StartGrip(hold, at);
                 hold.Grip.GripT = hold.Grip.StartT = along;
-                LooseGripFromPose(hold);
+                looseChains.GripFromPose(hold);
                 break;
             }
             if(hold == null) {
@@ -122,7 +122,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Interaction.cs) A click on the tail you drag them by, with that hand's button: let go. False: not that.</summary>
     private bool TailDragClicked(Target t, ImGuiMouseButton button) {
-        if(tailDrag is not { } drag || t.Zone != TailZone || drag.Hold.Side != (button == ImGuiMouseButton.Right ? 1 : 0)) return false;
+        if(tailDrag is not { } drag || t.Zone != LooseChains.TailZone || drag.Hold.Side != (button == ImGuiMouseButton.Right ? 1 : 0)) return false;
         if(t.Actor != drag.Hold.Actor && (companions.PairOfCopy(t.Actor) is var real and not 0 ? real : t.Actor) != drag.Real) return false;
         TailDragStop("let go of their tail.");
         return true;
@@ -175,9 +175,9 @@ public sealed partial class Plugin {
     /// <summary>How far along their tail its D bone is (0 base .. 1 tip, as the hand's grip counts it: along the chain's
     /// line to its tip) - a chain that stops short of it: TailDragAlongElse.</summary>
     private unsafe float TailDragAlong(nint actor) {
-        if(TailZone < 0 || !LooseChain(actor, ZoneDef.All[TailZone], out var pose, out var links, out _) || links.Count < 4) return TailDragAlongElse;
+        if(LooseChains.TailZone < 0 || !looseChains.Chain(actor, ZoneDef.All[LooseChains.TailZone], out var pose, out var links, out _) || links.Count < 4) return TailDragAlongElse;
         var line = new List<Vector3>();
-        if(!ChainLine(actor, pose, links, ZoneKind.Tail, line) || line.Count < 5) return TailDragAlongElse;
+        if(!looseChains.ChainLine(actor, pose, links, ZoneKind.Tail, line) || line.Count < 5) return TailDragAlongElse;
         float toD = 0, total = 0;
         for(var i = 1; i < line.Count; i++) {
             var piece = Vector3.Distance(line[i - 1], line[i]);
@@ -190,7 +190,7 @@ public sealed partial class Plugin {
     /// <summary>That hand reaches their tail's spot that far along it (as a grab of it is let reach - Hands.cs TryStartHands):
     /// the tail bends to meet the hand, so a bit out of reach is fine.</summary>
     private bool TailDragReaches(nint self, int side, nint actor, float along, out Vector3 at) {
-        if(!LoosePointWorld(actor, ZoneDef.All[TailZone], along, out at, out var lineLength)) return false;
+        if(!looseChains.PointWorld(actor, ZoneDef.All[LooseChains.TailZone], along, out at, out var lineLength)) return false;
         HandReaches(self, side, at, out var reach, out var distance);
         var takenAgain = reach * (1 + config.LetGoPast / 100f - 0.13f);
         return reach > 0 && (distance - lineLength * along * 0.8f <= MathF.Min(reach + 0.06f, takenAgain) || distance <= MathF.Min(reach * GrabStretch + 0.06f, takenAgain));

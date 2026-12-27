@@ -693,7 +693,7 @@ public sealed partial class Plugin {
     private string HairHoldState(HandHold hold) {
         var text = new StringBuilder(",\"g\":").Append(F(MathF.Round(hold.Grip.GripT * 50) / 50));
         // (the hand's own lock - out of reach for now too; else the one being pulled)
-        var hairLock = hold.Wrap.HairLock ?? (hairPicked.TryGetValue(hold.Actor, out var pulled) ? pulled : null);
+        var hairLock = hold.Wrap.HairLock ?? looseChains.PickedHair(hold.Actor);
         if(hairLock != null && hairLock.Length <= 64 && hairLock.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_'))
             text.Append(",\"hb\":\"").Append(hairLock).Append('"');
         return text.Append(LooseSpotState(hold)).ToString();
@@ -703,7 +703,7 @@ public sealed partial class Plugin {
     /// LooseBase) - their screen bends it there too. "hk": the hand has it (not let go of for now, out of reach) - their screen
     /// leaves letting go of it to yours.</summary>
     private string LooseSpotState(HandHold hold) {
-        if(!hold.Loose || !Root(hold.Actor, out var at, out var turn, out var scale) || !LooseBase(hold.Actor, hold.Zone, out var baseAt, out var baseTurn))
+        if(!hold.Loose || !Root(hold.Actor, out var at, out var turn, out var scale) || !looseChains.Base(hold.Actor, hold.Zone, out var baseAt, out var baseTurn))
             return string.Empty;
         var model = Vector3.Transform(hold.Grip.GripPointWorld - at, Quaternion.Inverse(turn)) / scale;
         // (to 5 mm: a hand resting on it sends nothing new)
@@ -716,7 +716,7 @@ public sealed partial class Plugin {
     /// (model space).</summary>
     private bool LooseSpotHere(nint actor, int zone, Vector3 onBase, out Vector3 model) {
         model = default;
-        if(!LooseBase(actor, zone, out var baseAt, out var baseTurn)) return false;
+        if(!looseChains.Base(actor, zone, out var baseAt, out var baseTurn)) return false;
         model = baseAt + Vector3.Transform(onBase, baseTurn);
         return true;
     }
@@ -1089,8 +1089,8 @@ public sealed partial class Plugin {
                     // a new hold (or moved to another part, or from stroking to fingering): like yours start
                     ReleaseRemoteHold(hold);
                     // (a lock of hair: the one they took - not here by that name: the one nearest where they hold it)
-                    if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && !PickHair(target, w.HairLock) && w.HeldSpot is { } onHead && LooseSpotHere(target, w.Zone, onHead, out var hairAt))
-                        PickHair(target, HairNearest(target, hairAt));
+                    if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && !looseChains.PickHair(target, w.HairLock) && w.HeldSpot is { } onHead && LooseSpotHere(target, w.Zone, onHead, out var hairAt))
+                        looseChains.PickHair(target, looseChains.HairNearest(target, hairAt));
                     Target t;
                     if(ZoneDef.All[w.Zone].Kind is ZoneKind.Skin or ZoneKind.Hand || w.Finger) {
                         // resting on the skin: lands on their spot (below) - till then, at the character
@@ -1157,7 +1157,7 @@ public sealed partial class Plugin {
                 if(w.Stroking) hold.Stroking = true;   // (stroking on their screen: stroking here too - not left to whether this DPS is known here)
                 hold.Grip.GripTilt = w.Tilt;
                 // (a lock of hair: their hand gone over to another lock - that one's pulled now, unless another hand has this one)
-                if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && w.HairLock.Length > 0 && PickHair(target, w.HairLock, hold)) hold.Wrap.HairLock = w.HairLock;
+                if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && w.HairLock.Length > 0 && looseChains.PickHair(target, w.HairLock, hold)) hold.Wrap.HairLock = w.HairLock;
                 // the clicked spot: the nearest skin point of that part here (their skin and ours are the same models)
                 if(w.Clicked != hold.Spot.ClickedRest) { hold.Spot.ClickedRest = w.Clicked; hold.Spot.ClickedCloud = null; hold.Spot.ClickedVertex = -1; hold.Spot.ClickedHit = default; }
                 // (slid onto a breast or the butt, and one of them is a Lalafell now, or you: looked up again, on plain skin)
@@ -1201,19 +1201,15 @@ public sealed partial class Plugin {
                 var heldAt = Vector3.Zero;
                 var spotHere = pulls && (ZoneDef.All[w.Zone].Kind is ZoneKind.Tail or ZoneKind.Hair) && !pairHasPart.Contains(partKey) &&
                     w.HeldSpot is { } held && LooseSpotHere(target, w.Zone, held, out heldAt) &&
-                    !(w.HairLock.Length > 0 && HairChains(target).Exists(c => c.Key == w.HairLock) && !(hairPicked.TryGetValue(target, out var pulled) && pulled == w.HairLock));
+                    !(w.HairLock.Length > 0 && looseChains.HairChains(target).Exists(c => c.Key == w.HairLock) && looseChains.PickedHair(target) != w.HairLock);
                 // (...and their hand has it on their screen: it's let go of there, not here - Hands.cs. Not while you drag it about
                 // with the mouse: it isn't at their spot then)
                 // (and only from where an arm and a tail between you can be: further off than that it's judged here, as any)
                 hold.Wrap.PairHolds = spotHere && w.HasIt && PairNearEnough(remote.Owner, target) && !(grabbing.PressedPart is { Grabbing: true } yours && yours.Actor == target && yours.Zone == w.Zone);
                 if(hold.Wrap.PairHolds) pairHasPart.Add(partKey);
                 if(!hold.Away && pulls) {
-                    var spring = SpringFor(BodyFor(target), w.Zone);
-                    spring.Held = true;
-                    spring.OffsetTarget = w.PullOffset;
-                    spring.TurnTarget = w.PullTurn;
-                    spring.BulgeTarget = w.PullBulge;
-                    if(spotHere) looseDrag[partKey] = (hold.Grip.GripT, heldAt, true);
+                    springs.Of(BodyFor(target), w.Zone).Hold(w.PullOffset, w.PullTurn, w.PullBulge);
+                    if(spotHere) looseChains.Drag(partKey, hold.Grip.GripT, heldAt, pair: true);
                 }
             }
         }
