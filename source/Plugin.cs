@@ -794,12 +794,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(cageWindow);
         dangleWindow = new DangleWindow(this, () => config);
         windows.AddWindow(dangleWindow);
-        pairEmotes = new PairEmotes(leaning, remotes, () => config, new() {
-            Uid = () => pairRoster.Uid, Sign = () => signSelection.Mine, Busy = DuoBusy, HandsBusy = DuoHandsBusy, NameOf = NameOf,
-            Shown = () => ownActors.Shown, OfMine = ownActors.OfMine, Picked = ownActors.Picked, ActorHeld = DuoActorHeld
-        }, new() {
-            Authorized = DuoAuthorized, AutoPref = pairList.AutoPrefForUid, MakeAutoPref = pairList.AutoPrefMakeForUid, Ask = consents.ConsentPrompt, Save = Save
-        });
+        pairEmotes = new PairEmotes(mainConfig, leaning, pairRoster, remotes, signSelection, holds, fight, ownActors, NameOf, () => phoneUp,
+            new() { AutoPref = pairList.AutoPrefForUid, MakeAutoPref = pairList.AutoPrefMakeForUid, Ask = consents.ConsentPrompt, Save = Save });
         faceWindow = new IdleFaceWindow(mainConfig, wornFace, phoneFaces, heldFaces, facePose, signSelection, pairEmotes, drool, fluidPick, () => phoneUp, Save);
         windows.AddWindow(faceWindow);
         phonePoses = new PhonePoseBar(mainConfig, phoneFaces, wornFace, lists, droolSpots, faceWindow, signEdits, Save);

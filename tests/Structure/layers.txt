@@ -349,8 +349,10 @@
   Drool
   DroolPicking
   DuoGoal
+  DuoKind
   DuoPose
   DuoRules
+  DuoStage
   DuoState
   Ears
   EarsDll
@@ -797,7 +799,6 @@
   LeanAgain.cs
   LeashSkins.cs
   LegHandle.cs
-  PairEmotes.cs
   PartialUndress.cs
   Phone.cs
   PhoneBack.cs
