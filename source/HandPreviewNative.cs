@@ -33,9 +33,14 @@ public sealed partial class Plugin {
         overlay.Hide(OverlayLayer.Preview);
     }
 
+    // (from the bone update: the UI counts the failures and tells you)
+    private void OverlayFollowFailed(Exception ex) {
+        picture.Report($"the game's picture changed, and its drawing couldn't follow ({ex.Message})");
+        Log.Warning(ex, "[overlay] couldn't follow the game's picture");
+    }
+
     // (nobody wants it any more, or it's off. The hooks stay, once made: taking them off and on again crashed)
     private void DropUnusedNativeGhost() {
-        try { overlay.Follow(); } catch(Exception ex) { GhostTrouble("the game's picture changed, and its drawing couldn't follow", Environment.TickCount64, ex: ex); }
         if(!overlay.Up || PictureOn && (PreviewsOn || overlay.Wanted)) return;
         HideNativeGhost();
         overlay.Hide(OverlayLayer.Handle);

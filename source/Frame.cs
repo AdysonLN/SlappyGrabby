@@ -218,7 +218,10 @@ public sealed partial class Plugin {
                 new("soft spacing as drawn", SoftSpacingAsDrawn, SoftSpacingOver),
                 new("faces as drawn", RecordFacesDrawn, ForgetFacesDrawn),
                 new("prop hands as drawn", () => { propHands.RecordRpHeads(); propHands.RecordRpHands(); }),
-                new("handle ghost", RecordHandleGhost, DropHandleGhost),
+                new("handle ghost", () => {
+                    try { overlay.Follow(); } catch(Exception ex) { OverlayFollowFailed(ex); }
+                    RecordHandleGhost();
+                }, DropHandleGhost),
                 new("shafts as drawn", RecordShaftsDrawn, softDrawnNow.Clear),
                 new("shaft lengths as drawn", ShaftsAsDrawn, ForgetShaftsAsked),
                 new("pose record as drawn", () => PoseRecorder.Now?.Drawn()),
