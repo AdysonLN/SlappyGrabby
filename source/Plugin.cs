@@ -484,7 +484,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         }, lineUps, dpsSpeeds, new(() => TimingIsTheirs, PoseTimedByIpc, actor => dpsPoseByIpc.Count > 0 && PosedByIpc(actor), held => sequence!.SequenceReleaseTimed(held, posedDps!.All)));
         sceneAligns = new SceneAligns(spotShifts, ownActors.Is, ownActors.OfMine);
         posedDps = new PosedDps(holeSpots, actorSettings, sceneAligns, animationSync, dpsPoseKinds, () => TimingIsTheirs,
-            (giver, receiver) => dpsPoseByIpc.Remove((giver, receiver)), DpsPoseByIpcPrune);
+            (giver, receiver) => dpsPoseByIpc.Remove((giver, receiver)), DpsPoseByIpcPrune, Save);
         dangles = new Dangles(scene, lineUps, remotes, actorSettings, new(MineFor, ownActors.Is,
             scene.InCarryPose, (who, zone) => AnyHandOn(who, zone)?.Stroking,
             DangleHands, CarryLooseWithin, () => ownActors.InScene, () => InPvPMatch, () => InCutscene));
@@ -594,7 +594,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(gposeWindow);
         holdHandsWindow = new HoldHandsWindow(this);
         windows.AddWindow(holdHandsWindow);
-        actorsPanel = new ActorsPanel(ownActors, actorSettings, actorLooks, actorAnimations, crouching, dpsActors, posedDps, mainConfig, Save, GposeActorName, () => handLock);
+        actorsPanel = new ActorsPanel(ownActors, crouching, dpsActors, posedDps, GposeActorName, () => handLock);
         dpsWindow = new DpsWindow(settingsWindow, actorSettings, lineUps, sceneAligns, scene, Save, actorsPanel, DrawGposeDrawer);
         windows.AddWindow(dpsWindow);
         var playing = new Playing();

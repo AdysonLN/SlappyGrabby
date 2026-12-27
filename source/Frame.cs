@@ -606,7 +606,7 @@ public sealed partial class Plugin {
         if(!held) notches = 0f;
         // (Actor Controls: the wheel has the actor you control - yours stays as it is)
         if(notches != 0f && ownActors.Controlled is { } controlled) {
-            if(!ownActors.Led(controlled.Address)) controlled.Crouch = Crouching.Wheel(controlled.Crouch, -notches * Crouching.Step);
+            if(!ownActors.Led(controlled.Address)) Crouching.TurnActor(controlled, notches);
             return;
         }
         // (a hand on a counter, a wall: how far you're bent over it - SurfaceBody.cs)

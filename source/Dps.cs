@@ -71,12 +71,22 @@ internal sealed class DpsSide {
 // GPose: givers and receivers picked by hand (the DPS tab) - any number of givers on a receiver, a giver a
 // receiver too; each giver's one shaft goes to one place
 internal sealed class PosedDps(HoleSpots holeSpots, ActorSettings settings, SceneAligns sceneAligns, AnimationSync animationSync,
-    Dictionary<(nint Giver, nint Receiver, int Hole), int> dpsPoseKinds, Func<bool> timedByIpc, Action<nint, nint> unmark, Action prune) {
+    Dictionary<(nint Giver, nint Receiver, int Hole), int> dpsPoseKinds, Func<bool> timedByIpc, Action<nint, nint> unmark, Action prune, Action save) {
     private readonly List<(nint Giver, nint Receiver, int Hole)> dpsPose = new();
     internal IReadOnlyList<(nint Giver, nint Receiver, int Hole)> All => dpsPose;
     internal void Clear() => dpsPose.Clear();
     internal void ClearWithKinds() { Clear(); dpsPoseKinds.Clear(); }
     internal int KindOf((nint Giver, nint Receiver, int Hole) link) => dpsPoseKinds.GetValueOrDefault(link);
+
+    internal bool AutoAlign => settings.Yours().AutoAlign;
+    internal void SetAutoAlign(bool on) { settings.Yours().AutoAlign = on; save(); }
+
+    internal void AddFromPanel(nint giver, nint receiver, int spot) {
+        var config = settings.Yours();
+        if(!config.DpsOn) { config.DpsOn = true; save(); }   // (used: on)
+        Add(giver, receiver, spot);
+    }
+
     internal void AddFromPreset(nint giver, nint receiver, int spot, int kind) {
         Add(giver, receiver, spot);
         if(kind is 1 or 2 && Contains((giver, receiver, spot))) dpsPoseKinds[(giver, receiver, spot)] = kind;

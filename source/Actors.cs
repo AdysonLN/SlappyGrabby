@@ -133,7 +133,7 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
     }
 
     /// <summary>An actor's own hands and kiss let go of (Actor Hands unticked with the hand lock off, the actor gone). Not a hand DPS's: it ends by itself.</summary>
-    internal void ActorHandsDrop(ActorOne a) {
+    private void ActorHandsDrop(ActorOne a) {
         holds.DropActorHands(a.Hands);
         a.Press = null;
         a.Lips.End(releaseMouse: true);
@@ -148,14 +148,58 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
     /// <summary>An actor's controlled now - Actor Controls out of GPose; in GPose, someone other than yourself posed as.</summary>
     internal bool ControlOn => Client.IsGPosing ? puppet() != 0 && puppet() != (actorSettings.GposeSelfCopy()?.Address ?? 0) : Controlled != null;
     private nint actorClicked;   // (the row last clicked in the panel: the one picked, whether or not the game took it as your target)
-    internal void Click(nint who) => actorClicked = who;
+
+    internal void Click(nint who, bool picked) {
+        if(picked) {
+            // (clicked again: let go of - the DPS settings yours again)
+            actorClicked = 0;
+            actorSettings.StopEditing(who);
+            return;
+        }
+        actorClicked = who;
+        actorSettings.Edit(who);   // (...and the DPS settings its own)
+        try { foreach(var obj in Objects) if(obj.Address == who) { Targets.Target = obj; break; } } catch(Exception) { }
+        // (not taken that way: put there as it is)
+        try { ActorTargetStraight(who); } catch(Exception) { }
+    }
+
+    internal void ClickInGpose(nint who, bool picked) {
+        if(picked) {
+            // (clicked again: yourself again)
+            var yourself = actorSettings.GposeSelfCopy();
+            try { if(yourself != null) Targets.GPoseTarget = yourself; } catch(Exception) { }
+            return;
+        }
+        try { foreach(var obj in Objects) if(obj.Address == who) { Targets.GPoseTarget = obj; break; } } catch(Exception) { }
+        actorClicked = who;
+    }
 
     /// <summary>An actor made your target where the usual way didn't take it.</summary>
-    internal unsafe void ActorTargetStraight(nint actor) {
+    private unsafe void ActorTargetStraight(nint actor) {
         var system = FFXIVClientStructs.FFXIV.Client.Game.Control.TargetSystem.Instance();
         if(system == null || !ObjectAlive(actor) || (nint)system->Target == actor) return;
         system->Target = (GameObjectStruct*)actor;
     }
+
+    internal void SetAnimation(ActorOne actor, bool copy) {
+        if(copy) actorAnimations.Copy(actor, YouNow()); else actorAnimations.Free(actor);
+    }
+
+    internal void TargetYou(ActorOne actor, bool on) => actor.TargetsYou = on;
+
+    internal void SetControls(ActorOne actor, bool on, bool handLock) {
+        actor.HandsOn = on;
+        if(!on && !handLock) ActorHandsDrop(actor);
+    }
+
+    internal void RenewLook(ActorOne actor) => actorLooks.Renew(actor, LiftOfYou());
+
+    internal void SetOffset(ActorOne actor, Vector3 by, float turn) {
+        actor.Offset = Vector3.Clamp(by, new Vector3(-300f), new Vector3(300f));
+        actor.Turn = WrapDegrees(turn);
+    }
+
+    internal static void ClearOffset(ActorOne actor) { actor.Offset = Vector3.Zero; actor.Turn = 0f; }
 
     internal void ActorsChanged() {
         // (the same name twice in the lists: numbered)
@@ -250,7 +294,7 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
 
     /// <summary>How high you're drawn above where you stand right now (a heels plugin's offset for your shoes): a clone of
     /// you is drawn as high. Not while you're swimming or lined up for a DPS (that's moved you too).</summary>
-    internal unsafe float LiftOfYou() {
+    private unsafe float LiftOfYou() {
         if(Objects.LocalPlayer is not { } self || ledAnimation.SelfSwim() != 0 || lineUps.Placed) return 0f;
         var me = (GameObjectStruct*)self.Address;
         if(me->DrawObject == null) return 0f;
@@ -303,7 +347,7 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
     }
 
     /// <summary>You - in GPose the one you're in there: your own character as posed, not the one left outside.</summary>
-    internal nint YouNow() => (Client.IsGPosing ? actorSettings.GposeSelfCopy()?.Address : Objects.LocalPlayer?.Address) ?? 0;
+    private nint YouNow() => (Client.IsGPosing ? actorSettings.GposeSelfCopy()?.Address : Objects.LocalPlayer?.Address) ?? 0;
 
     /// <summary>(Every frame, UI) each actor: gone (a zone change, the game cleared it) - forgotten; its look from a file on
     /// its way; drawn once it's ready; you targeted or not; its offset gone while it's led; kept in its locked animation.</summary>
@@ -341,7 +385,7 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
             }
             // (hand in hand, leashed, carried: where it is is yours - its own offset gone)
             var walked = leading.Leads(a.Address);
-            if((a.Offset != Vector3.Zero || a.Turn != 0f || a.Crouch != 0f) && Led(a.Address)) { a.Offset = Vector3.Zero; a.Turn = 0f; a.Crouch = 0f; }
+            if((a.Offset != Vector3.Zero || a.Turn != 0f || a.Crouch != 0f) && Led(a.Address)) { ClearOffset(a); Crouching.StandActor(a); }
             // (locked into an animation: kept in it - but walked along, its walk)
             if(!walked) actorAnimations.Keep(a, chara);
         }
