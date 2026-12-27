@@ -1,10 +1,122 @@
-// Generated from "Hand pos object logic/hand object tables.json" (offline solver): two tables, front and behind, each 14 x 18 x 16
-// places 7 cm apart round the shoulder - body twist / lean / side, collarbone lift / forward (tenths of a degree), the elbow's, the
-// fingers' and the palm's way (hundredths), column by column, each value as its difference from the one before - and which are in
-// reach. Deflated. Read in HandPlace.cs.
+using System;
+using System.Collections.Concurrent;
+using System.IO;
+using System.IO.Compression;
+using System.Numerics;
+using System.Threading;
+using Ape;
+using Ape.Posing;
+
 namespace GrabbySlappy;
 
-internal static partial class HandPlace {
+/// <summary>The arm the examples were made for. Reference metres, X outward, Y up, Z forward.
+/// The same guide serves both sides. Each hand has an ArmGuideDriver of its own.</summary>
+internal static class HandPlace {
+    internal const float Upper = .2492f, Fore = .2112f, Arm = Upper + Fore;
+    internal static readonly Vector3 Shoulder = new(.1177f, 1.2934f, -.0137f);
+    private const float Cell = .07f;
+    private static readonly Vector2 Grip = new(.060f, .028f);
+    internal static ArmGuide Guide { get; } = Read();
+    internal static Worker Searches { get; } = new();
+
+    // Joint indices in the saved motion tables.
+    internal const int Joints = ArmGuide.Joints, Lift = ArmGuide.Lift, Forward = ArmGuide.Forward, SwingX = ArmGuide.SwingX, SwingZ = ArmGuide.SwingZ,
+        Turn = ArmGuide.Turn, Elbow = ArmGuide.Elbow, Pronate = ArmGuide.Pronate, Bend = ArmGuide.Bend, Sideways = ArmGuide.Sideways;
+
+    internal static ArmGuideGoal Goal(Vector3 wrist, Vector3 fingers, Vector3 palm) =>
+        new(wrist + fingers * Grip.X + palm * Grip.Y, fingers, palm);
+
+    /// <summary>An arm a step on, and its next search given to the worker.</summary>
+    internal static ArmGuideFit Step(ArmGuideDriver arm, in ArmGuideGoal goal, float dt) {
+        var frame = arm.Step(goal, dt);
+        if(arm.Request() is { } search) Searches.Post(search);
+        return frame;
+    }
+
+    /// <summary>The searches of all hands, one after another off the game's thread. On a thread only while there are any.</summary>
+    internal sealed class Worker : IThreadPoolWorkItem {
+        private const string Job = "placed arms";
+        private readonly ConcurrentQueue<ArmGuideSearch> waiting = new();
+        private int busy;
+        private bool reported;
+
+        internal void Post(ArmGuideSearch search) {
+            waiting.Enqueue(search);
+            if(Interlocked.Exchange(ref busy, 1) == 0 && !Background.Enter(Job, this)) Volatile.Write(ref busy, 0);   // (unloading)
+        }
+
+        void IThreadPoolWorkItem.Execute() {
+            try {
+                do {
+                    while(!Background.Stopping.IsCancellationRequested && waiting.TryDequeue(out var search)) Find(search);
+                    Interlocked.Exchange(ref busy, 0);
+                    // (one posted just as this ended: whoever sets it busy again does it)
+                } while(!Background.Stopping.IsCancellationRequested && !waiting.IsEmpty && Interlocked.Exchange(ref busy, 1) == 0);
+            } finally { Background.Leave(Job); }
+        }
+
+        private void Find(ArmGuideSearch search) {
+            try { search.Find(); }
+            catch(Exception ex) {
+                if(reported) return;
+                reported = true;
+                Background.Failed?.Invoke(Job, ex);
+            }
+        }
+    }
+
+    internal static Stream Open() => new DeflateStream(new MemoryStream(Convert.FromBase64String(Packed)), CompressionMode.Decompress);
+
+    // Both sheets, Z fastest. Angles are deltas in tenths of a degree and directions in hundredths.
+    private static ArmGuide Read() {
+        const int nx = 14, ny = 18, nz = 16, count = nx * ny * nz, columns = ArmGuide.Columns;
+        const float degree = MathF.PI / 180;
+        using var from = Open();
+        var rows = new float[2 * count * columns];
+        var valid = new byte[2 * count];
+        var lo = new byte[count];
+        var hi = new byte[count];
+        for(var sheet = 0; sheet < 2; sheet++) {
+            for(var c = 0; c < columns; c++) {
+                from.ReadExactly(lo);
+                if(c < 5) from.ReadExactly(hi);
+                short was = 0;
+                for(var i = 0; i < count; i++) {
+                    var at = (sheet * count + i) * columns + c;
+                    if(c < 5) { was += (short)(lo[i] | hi[i] << 8); rows[at] = was * .1f * degree; }
+                    else { was = (sbyte)(was + lo[i]); rows[at] = was * .01f; }
+                }
+            }
+            from.ReadExactly(valid.AsSpan(sheet * count, count));
+        }
+
+        // The middle poses for a crossing, twelve joint angles in radians apiece.
+        ReadOnlySpan<float> via = [
+            -0.07846f, -0.01509f, -0.02090f, 0.05311f, -0.08697f, 0.40419f, 0.83693f, -0.47800f, 1.57008f, 0.18847f, -0.04920f, -0.00375f,
+            -0.20721f, -0.07134f, -0.05229f, 0.13495f, -0.05092f, 0.25173f, 1.24630f, -0.80251f, 1.50218f, 0.21279f, -0.15113f, -0.01216f,
+            -0.18153f, -0.08433f, -0.05607f, 0.30163f, 0.05172f, -0.55394f, 1.76891f, -0.74729f, 0.83931f, 0.21561f, -0.22635f, -0.01520f,
+            -0.02808f, -0.00884f, -0.00041f, 0.02051f, 0.09191f, -0.52346f, 0.51504f, -0.18567f, 1.52935f, 0.18052f, -0.03618f, -0.00158f,
+            -0.11242f, 0.02086f, -0.05402f, 0.06368f, -0.16343f, 0.77012f, 0.57288f, -0.41536f, 1.13333f, 0.19059f, 0.00196f, -0.00403f,
+        ];
+        // Only the ten obstacles used in the fit. The waist and thighs stay put as the chest turns.
+        ReadOnlySpan<Sweep> body = [
+            new(new(-.05f, .96f, -.012f), new(.05f, .96f, -.012f), .105f, .105f), new(new(-.03f, 1.07f, 0), new(.03f, 1.07f, 0), .092f, .092f),
+            new(new(-.045f, 1.18f, -.02f), new(.045f, 1.18f, -.02f), .092f, .092f), new(new(-.05f, 1.25f, -.02f), new(.05f, 1.25f, -.02f), .075f, .075f),
+            new(new(.055f, 1.18f, .075f), new(.055f, 1.18f, .075f), .068f, .068f), new(new(-.055f, 1.18f, .075f), new(-.055f, 1.18f, .075f), .068f, .068f),
+            new(new(0, 1.31f, -.012f), new(0, 1.40f, 0), .05f, .05f), new(new(0, 1.47f, .01f), new(0, 1.53f, -.005f), .095f, .095f),
+            new(new(.08f, .90f, .009f), new(.08f, .54f, .02f), .088f, .06f), new(new(-.08f, .90f, .009f), new(-.08f, .54f, .02f), .088f, .06f),
+        ];
+        ReadOnlySpan<byte> moving = [0, 1, 1, 1, 1, 1, 1, 1, 0, 0];
+        // Plane, greatest lift and easy lift, in degrees.
+        ReadOnlySpan<Vector3> limits = [
+            new(-180, 18, 8), new(-135, 28, 14), new(-90, 52, 28), new(-45, 85, 45), new(0, 165, 80),
+            new(45, 172, 95), new(90, 170, 90), new(115, 125, 70), new(135, 75, 42), new(180, 18, 8)
+        ];
+        var arm = new ArmReference(new(0, 1.06f, -.005f), new(.0237f, 1.2639f, -.0193f), Shoulder, Upper, Fore, Grip);
+        return new ArmGuide(arm, new(-.42f, -.63f, -.49f), new(Cell), nx, ny, nz, rows, valid, via, body, moving, limits);
+    }
+
+    // Front and back sheets generated from hand object tables.json, deflated.
     private const string Packed =
         "tP0HfFvl9QaOn3t1r6SrvZcly7Jsee8R21lOnL13QkISSIBQZtjwbSm0QAsFWkYLtGVDgRIoo+wRAgRCEgLZe9uO4ynbkrWl93eupyTbCf3/f7/wAfLoSlf3fe55z/ve85xzVCqEHoDoM8DAxzD1x/KNmWeEAG3P" +
         "AE1/DGpAXPxxH45NKV4B5fevujUHoPmfoiBUlGRa4cSqNwHA0/MXCLIpcyzjtqcCuGBX0/1nu4SSJflmKhPAkVL/+e+/O8Dll81MY5WZ4GBPHVizdZezIn96hg6UxBptuuaDrfV/CqVNyk0FlnvUf/LTr4+c3r8/" +

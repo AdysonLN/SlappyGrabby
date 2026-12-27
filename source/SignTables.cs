@@ -428,11 +428,8 @@ internal static partial class SignTables {
 
     // Rotate the collarbone in the chest frame. Keep the requested wrist
     // position fixed while solving from the new shoulder socket.
-    internal static Quaternion SignShoulder(float height, float forward, float outward, bool paired) {
-        var lift = 31f * SmoothStep(Math.Clamp((height + .20f) / 1.08f, 0f, 1f));
-        var reach = (paired ? 6f : 0f) + 10f * SmoothStep(Math.Clamp((forward - .25f) / .64f, 0f, 1f));
-        return Degrees(Vector3.UnitY, -outward * reach) * Degrees(Vector3.UnitZ, outward * lift);
-    }
+    internal static Quaternion SignShoulder(float height, float forward, float outward, bool paired) =>
+        Ape.Posing.ArmPlacer.Collar(outward * Vector3.UnitX, height, forward, liftDegrees: 31, forwardDegrees: 10, leadDegrees: paired ? 6 : 0);
 
     internal static int GestureLook(Gesture kind) => kind switch
     {
