@@ -377,14 +377,25 @@ internal static partial class Program {
         var type = Of("GhostKept");
         object New() => type.GetConstructors(Headless.Any).Single().Invoke(["a test's ghost", 0f]);
         object? Ask(object kept, string how, object skins) => type.GetMethod(how, Headless.Any)!.Invoke(kept, [skins]);
-        bool Working(object kept) => type.GetField("work", Headless.Any)!.GetValue(kept) != null;
+        var work = type.GetField("work", Headless.Any)!;
+        bool Working(object kept) => work.GetValue(kept) != null;
 
         object[] good = Hand(true), bad = Hand(false), other = Hand(true);
         var kept = New();
-        Check("a hand's ghost: beside the frame, there a while later", Ask(kept, "Beside", Skins(good, "j_te_l")) == null && Till(() => Ask(kept, "Beside", Skins(good, "j_te_l")) != null));
+        var first = Ask(kept, "Beside", Skins(good, "j_te_l"));
+        var shape = work.GetValue(kept)!;
+        Check("a hand's ghost: beside the frame, there a while later", first == null && Till(() => Ask(kept, "Beside", Skins(good, "j_te_l")) != null));
         var its = Ask(kept, "Beside", Skins(good, "j_te_l"));
         Check("...the same one from then on", ReferenceEquals(Ask(kept, "Beside", Skins(good, "j_te_l")), its) && ReferenceEquals(Ask(kept, "Here", Skins(good, "j_te_l")), its) && !Working(kept));
         Check("...another hand's: made anew", Ask(kept, "Beside", Skins(other, "j_te_l")) == null && Till(() => Ask(kept, "Beside", Skins(other, "j_te_l")) is { } next && !ReferenceEquals(next, its)));
+
+        // (the same triangle as a prop, on its one bone)
+        object? OnBone(Matrix4x4 bone) => shape.GetType().GetMethod("OnBone", Headless.Any)!.Invoke(shape, [bone]);
+        Matrix4x4 Bone(object pose) => ((Matrix4x4[])Headless.Field(pose.GetType(), "Bones")!.GetValue(pose)!)[0];
+        var still = OnBone(Matrix4x4.Identity);
+        Check("a prop at rest keeps its pose", still != null && ReferenceEquals(still, OnBone(Matrix4x4.Identity)));
+        var larger = Matrix4x4.CreateScale(2f);
+        Check("a change of size leaves the last frame alone", still != null && OnBone(larger) is { } resized && Bone(resized) == larger && Bone(still) == Matrix4x4.Identity);
 
         kept = New();
         Check("one that can't be made: tried once", Ask(kept, "Beside", Skins(bad, "j_te_l")) == null && Working(kept) && Till(() => Ask(kept, "Beside", Skins(bad, "j_te_l")) == null && !Working(kept)));

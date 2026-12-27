@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Threading;
 using System.Threading.Tasks;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
@@ -12,8 +13,34 @@ namespace GrabbySlappy;
 /// <param name="name">What it's for, as the work beside the frame is called.</param>
 /// <param name="grow">How far past the skin (metres).</param>
 internal sealed class GhostKept(string name, float grow = 0f) {
+    /// <summary>One mesh made beside the frame. A hand may change skins. A prop keeps one mesh for each shape.</summary>
+    internal sealed class Shape(string what, Func<CancellationToken, GhostSkinMesh?> make) {
+        private Task<GhostSkinMesh?>? making = Background.Run(what, make);
+        private GhostSkinMesh? mesh;
+        private GhostSkinPose? pose;
+
+        /// <summary>True when the work has ended, even if it yielded no mesh.</summary>
+        internal bool Finished(out GhostSkinMesh? result, out AggregateException? error) {
+            error = null;
+            if(making is { IsCompleted: true } made) {
+                making = null;
+                if(made.IsCompletedSuccessfully) mesh = made.Result;
+                else error = made.Exception;
+            }
+            result = mesh;
+            return making == null;
+        }
+
+        // (a turn or a change of size leaves the pose already shown alone)
+        internal GhostSkinPose? OnBone(Matrix4x4 bone) {
+            if(!Finished(out var ready, out _) || ready == null) return null;
+            if(pose == null || pose.Bones[0] != bone) pose = new GhostSkinPose(ready, [bone]);
+            return pose;
+        }
+    }
+
     private GhostSkinMesh? mesh;
-    private Task<GhostSkinMesh?>? work;
+    private Shape? work;
     private (GhostHandMesh[][] From, int[] Known) workOf, none = ([], []);   // (whose mesh is being made; whose can't be)
     private readonly GhostMesh capture = new();
     private readonly Dictionary<string, Matrix4x4> captureBones = new();
@@ -29,24 +56,25 @@ internal sealed class GhostKept(string name, float grow = 0f) {
 
     /// <summary>The mesh for these, made beside the frame. Null: not yet, or never.</summary>
     internal GhostSkinMesh? Beside(IReadOnlyList<GhostSkin> skins) {
-        if(work is { IsCompleted: true } made) {
+        if(work != null && work.Finished(out var made, out var error)) {
             work = null;
-            if(made.IsCompletedSuccessfully && made.Result != null) mesh = made.Result;
+            if(made != null) mesh = made;
             else {
                 none = workOf;
-                if(made.Exception != null) Log.Warning(made.Exception, $"[hands] {new OurText(name)} couldn't be made");
+                if(error != null) Log.Warning(error, $"[hands] {new OurText(name)} couldn't be made");
             }
         }
         if(mesh != null && GhostSkinFits(mesh, skins)) return mesh;
-        if(work != null || Is(none, skins)) return null;
-        workOf = Of(skins);
-        // (its own copy: the bones here are the next pose's by then)
-        var now = new GhostSkin[skins.Count];
-        for(var i = 0; i < now.Length; i++) {
-            var skin = skins[i];
-            now[i] = skin with { Bones = new(skin.Bones) };
+        if(work == null && !Is(none, skins)) {
+            workOf = Of(skins);
+            // (its own copy: the bones here are the next pose's by then)
+            var now = new GhostSkin[skins.Count];
+            for(var i = 0; i < now.Length; i++) {
+                var skin = skins[i];
+                now[i] = skin with { Bones = new(skin.Bones) };
+            }
+            work = new Shape(name, _ => MakeGhostSkin(now, grow));
         }
-        work = Background.Run(name, _ => MakeGhostSkin(now, grow));
         return null;
     }
 
