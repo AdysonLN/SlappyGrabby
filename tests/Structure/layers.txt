@@ -148,6 +148,7 @@
   DroolMesh
   FaceFitted
   FightSkeleton
+  FingerBones
   FingerShape
   FirstTouch
   FluidSlots
@@ -422,6 +423,7 @@
   GrabMesh
   Grips
   GripState
+  GripTable
   GripTables
   GripWork
   HairFalls
@@ -579,7 +581,6 @@
   PenisModes
   PerfScene
   Phone
-  PhoneArmSolver
   PhoneBodies
   PhoneCamera
   PhoneCrowd
@@ -589,7 +590,6 @@
   PhoneFaces
   PhoneFlipCamera
   PhoneGlide
-  PhoneHeadSolver
   PhoneHolder
   PhoneInHand
   PhoneLight

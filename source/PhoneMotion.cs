@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -14,7 +15,7 @@ internal sealed class PhoneHolder {
     internal float Round;                                                  // (how far round the lens is, in radians, even past half a turn)
     internal float Hips;                                                   // (turned toward the lens, radians, + to the left, eased)
     internal float? Twist;                                                 // (the chest's turn, hips included. Even at zero the hand needs the chest's middle)
-    internal (float Yaw, float Pitch)? Face;                               // (off the chest)
+    internal GazeHistory Face;                                             // (the face's way to the lens, eased)
     internal float? HeadShare, BackShare;                                  // (how much the phone turns the head and back)
     internal float? Swing;                                                 // (the elbow swung out from hanging, radians, eased)
     internal Rig? Rig;
@@ -35,7 +36,7 @@ internal sealed class PhoneHolder {
 
 // How the arm with the phone moves: up and down joint by joint, as a sign's or a prop's (ArmLife.cs), the phone passed from one hand
 // to the other when it changes hands, and up there not quite still. Where the hand goes is the phone's own (Phone.cs,
-// PhoneArmSolver.cs): in a selfie the camera's the phone, and none of this moves it.
+// the arm to it APE's): in a selfie the camera's the phone, and none of this moves it.
 internal sealed partial class PhonePoser {
     private const float PhoneUpTakes = .46f, PhoneDownTakes = .44f;            // (seconds)
     private const float PhonePassFrom = .24f, PhonePassTakes = .24f;           // (changing hands: the other hand's there by then - over it goes)

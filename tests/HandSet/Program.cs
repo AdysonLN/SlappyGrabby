@@ -246,15 +246,6 @@ internal static unsafe class Program {
             MathF.Abs(low + .4f * MathF.Atan(.25f)) < .0001f && MathF.Abs(high - 31 * MathF.PI / 180) < .0001f &&
             MathF.Abs(stick - .4f * 1.15f * .25f * MathF.PI / 2) < .0001f, (low, high, stick));
 
-        // Two 25 cm bones put the elbow halfway along the reach, with 1 mm to spare at either end.
-        var shoulder = new Vector3(0, 1.5f, 0);
-        var elbow = shoulder + .25f * Vector3.UnitZ;
-        foreach(var (reach, along) in new[] { (0f, .002f), (.4f, .8f), (.7f, .998f) }) {
-            var fore = (Vector3)h.Call("StickForearm", shoulder, elbow, elbow + .25f * Vector3.UnitY, shoulder + reach * Vector3.UnitX, Vector3.UnitX, -Vector3.UnitY)!;
-            var expected = new Vector3(along, MathF.Sqrt(1 - along * along), 0);
-            Check($"stick forearm at {reach} m with the elbow down", Vector3.Distance(fore, expected) < .0001f, fore);
-        }
-
         int BoneAt(string name) => Array.FindIndex(rig, b => b.Name == name);
         var hips = model[0][BoneAt("j_kosi")].Translation;
         var grip = new Vector3(hips.X, hips.Y + .1f, hips.Z);
@@ -1189,7 +1180,9 @@ internal static unsafe class Program {
     private static bool Same(string a, string b) {
         if(a == b) return true;
         var (one, other) = (a.Split('|', ','), b.Split('|', ','));
-        return one.Length == other.Length && one.Zip(other).All(p => p.First == p.Second || float.TryParse(p.First, CultureInfo.InvariantCulture, out var x) && float.TryParse(p.Second, CultureInfo.InvariantCulture, out var y) && MathF.Abs(x - y) <= 2e-4f);
+        bool Near(int from, int to, float sign) => one[from..to].Zip(other[from..to]).All(p => p.First == p.Second || float.TryParse(p.First, CultureInfo.InvariantCulture, out var x) && float.TryParse(p.Second, CultureInfo.InvariantCulture, out var y) && MathF.Abs(x - sign * y) <= 2e-4f);
+        // (a bone's turn, its last four numbers: the same with all of them the other way round)
+        return one.Length == other.Length && (Near(0, one.Length, 1) || one.Length == 9 && a.Count(c => c == '|') == 3 && Near(0, 5, 1) && Near(5, 9, -1));
     }
 
     private static int Zone(string kind) => Array.FindIndex(((IEnumerable)Headless.Field(Headless.Dll.GetType("GrabbySlappy.ZoneDef", true)!, "All")!.GetValue(null)!).Cast<object>().ToArray(),

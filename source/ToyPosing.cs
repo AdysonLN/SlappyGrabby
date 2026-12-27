@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
+using PalmAxes = Ape.Posing.PalmFrame;   // (as in HandPoserFingers.cs)
 
 namespace GrabbySlappy;
 
@@ -89,7 +91,7 @@ internal sealed class ToyPosing {
         public int Kind = -1;
         public Vector3[]? TipAt, TipSpeed, TipWas;   // (each free end: where it's swung to, how fast, where it'd be if hard last frame)
         public bool Pressing; public Vector3 PressWay;
-        public float[]? Curl;                  // (each finger's curl round it)
+        public readonly float[] Curl = new float[4];   // (each finger's curl round it)
         public bool HandKnown; public Vector3 HandAt, HandAxis, HandUp; public float HalfHand;   // (the toy in the hand as posed - model space)
         public bool AtBase, WasAtBase;         // (the sleeve: down at the shaft's base)
         public float ClimaxHold;               // (the one it's in coming: how much it's held deep)
@@ -545,7 +547,6 @@ internal sealed class ToyPosing {
         // (where it sits in the hand, by its size against the hand's - Grip hand logic / Grip cup)
         var gripDiameter = cup ? 2f * def.Cup * widM : 2f * def.Radius * widM;
         var place = GripPlaceAt(cup, Math.Clamp(gripDiameter / (2.11f * handLength), 0.02f, 6f));
-        var slant = cup ? 0f : place[3] * MathF.PI / 180;
 
         // ---- held: in front of the belly, pointing forward and up out of the fist, the palm in - then the edit
         var spot = shoulder + Chest(new Vector3(outward * 0.12f, -0.62f, 0.5f)) * length;
@@ -569,19 +570,16 @@ internal sealed class ToyPosing {
         axis = Vector3.Transform(axis, twist);
         palmWay = Vector3.Transform(palmWay, twist);
         cupFingers = Vector3.Transform(cupFingers, twist);
-        var reach = spot - shoulder;
-        if(reach.Length() > length * PlacedHands.ReachMost(placed)) spot = shoulder + Vector3.Normalize(reach) * length * PlacedHands.ReachMost(placed);
-        // (the fingers' way for that: across the toy, slanted toward the thumb as the shaft grip is)
-        Vector3 FingersFor(Vector3 a, Vector3 palm) {
-            if(cup) return SafeNormal(cupFingers - a * Vector3.Dot(cupFingers, a), Chest(Vector3.UnitZ));
-            var cross = SafeNormal(Vector3.Cross(a, palm) * outward, Chest(Vector3.UnitZ));
-            return SafeNormal(cross * MathF.Cos(slant) + a * MathF.Sin(slant), cross);
+        spot = ArmPlacer.Within(shoulder, spot, length * PlacedHands.ReachMost(placed));
+        // (the hand for that: across the toy, slanted toward the thumb as the shaft grip is - or under its base. Its wrist at 0)
+        PalmAxes HandOn(Vector3 a, Vector3 palm) {
+            var of = side == 0 ? MotionSide.Left : MotionSide.Right;
+            if(!cup) return PalmAxes.Across(of, a, palm, place[3], handLength);
+            return PalmAxes.Facing(of, cupFingers, palm, handLength) is { Length: > 0 } under ? under : PalmAxes.Facing(of, Chest(Vector3.UnitZ), palm, handLength);
         }
-        // (where the grip is for a wrist there - and the wrist for a grip there)
-        var outOfPalm = cup ? handLength * place[1] + def.Bottom * lenM : handLength * place[1] + def.Radius * widM;
-        Vector3 GripFrom(Vector3 wrist, Vector3 a, Vector3 palm) => wrist + FingersFor(a, palm) * (handLength * place[0]) + palm * outOfPalm;
-        Vector3 WristFor(Vector3 grip, Vector3 a, Vector3 palm) => grip - FingersFor(a, palm) * (handLength * place[0]) - palm * outOfPalm;
-        var gripHeld = GripFrom(spot, axis, palmWay);
+        // (where in the hand the grip is, palm lengths)
+        var inPalm = new Vector3(place[0], place[1] + (cup ? def.Bottom * lenM : def.Radius * widM) / handLength, 0);
+        var gripHeld = spot + HandOn(axis, palmWay).ModelPoint(inPalm);
         // (the part that goes for a spot, as held: the tip - the double's either end; the wand's head; the sleeve's opening)
         Vector3 Lead(float end) => def.Form switch {
             ToyForm.Wand => gripHeld + axis * ((def.HeadAt - zHand) * lenM),
@@ -742,17 +740,16 @@ internal sealed class ToyPosing {
             var part = Quaternion.Slerp(Quaternion.Identity, turnTo, w);
             var axisNow = Vector3.Transform(axis, turnTo);
             var palmNow = Vector3.Transform(palmWay, turnTo);
-            var spotWant = WristFor(gripWant, axisNow, palmNow);
+            var spotWant = HandOn(axisNow, palmNow).Reaching(inPalm, gripWant).Wrist;
             spot = Vector3.Lerp(spot, spotWant, w);
             axis = Vector3.Transform(axis, part);
             palmWay = Vector3.Transform(palmWay, part);
             cupFingers = Vector3.Transform(cupFingers, part);
-            reach = spot - shoulder;
-            if(reach.Length() > length * 0.99f) spot = shoulder + Vector3.Normalize(reach) * length * 0.99f;
+            spot = ArmPlacer.Within(shoulder, spot, length * 0.99f);
         }
 
         // ---- the arm reaching it: the elbow, the collarbone and the upper body as they go for a hand there
-        var arm = placed.Share <= 0 ? null : placedHands.PlaceHand(placed, body, shoulder, spot, FingersFor(axis, palmWay), palmWay, heading, length, outward, mine && run.Weight <= 0f);
+        var arm = placed.Share <= 0 ? null : placedHands.PlaceHand(placed, body, shoulder, spot, HandOn(axis, palmWay).X, palmWay, heading, length, outward, mine && run.Weight <= 0f);
         var share = arm != null ? placed.Share : 0;
         if(arm is { } goes && bodyTurns && placed.Body > 0) bodyTurned = handPoser.TurnUpperBody(actor, body, pose, heading, goes.Body * (placed.Body * risen), outward, starts, touched);
         // (the little it moves by itself, while it's only held: on top of where it's been put - that's where the handle stays)
@@ -762,9 +759,7 @@ internal sealed class ToyPosing {
             var bodyWay = Quaternion.Inverse(heading);
             var (move, turned) = run.Life.Step(MathF.Min(dt, .1f), loose, (uint)(80 + side), toy.Edit, (standsAt + Vector3.Transform(shoulder * standsScale, standsTurn)) * (HandPlace.Arm / (length * MathF.Max(standsScale.Y, .05f))),
                 Quaternion.Normalize(standsTurn * heading), Vector3.Transform(animated, bodyWay) * (HandPlace.Arm / length), outward, false, others.RpClock());
-            spot += Chest(move * length);
-            reach = spot - shoulder;
-            if(reach.Length() > length * 0.99f) spot = shoulder + Vector3.Normalize(reach) * length * 0.99f;
+            spot = ArmPlacer.Within(shoulder, spot + Chest(move * length), length * 0.99f);
             var by = Quaternion.Normalize(heading * turned * bodyWay);
             (axis, palmWay, cupFingers) = (Vector3.Transform(axis, by), Vector3.Transform(palmWay, by), Vector3.Transform(cupFingers, by));
         }
@@ -772,7 +767,7 @@ internal sealed class ToyPosing {
             run.Over = MathF.Min(1, run.Over + dt / .42f);
             var over = SmoothStep(run.Over);
             spot = Vector3.Lerp(shoulder + Chest(run.From.Wrist) * length, spot, over);
-            var back = Quaternion.Slerp(Quaternion.Normalize(heading * run.From.Hand * Quaternion.Inverse(RpFrame(FingersFor(axis, palmWay), palmWay))), Quaternion.Identity, over);
+            var back = Quaternion.Slerp(Quaternion.Normalize(heading * run.From.Hand * Quaternion.Inverse(RpFrame(HandOn(axis, palmWay).X, palmWay))), Quaternion.Identity, over);
             (axis, palmWay, cupFingers) = (Vector3.Transform(axis, back), Vector3.Transform(palmWay, back), Vector3.Transform(cupFingers, back));
         }
         var local = Vector3.Transform(spot - shoulder, Quaternion.Inverse(heading)) / MathF.Max(length, .001f);
@@ -790,15 +785,15 @@ internal sealed class ToyPosing {
         if(Read(pose, upper, out var lifted, out _)) shoulder = lifted;
         if(arm is { } bends) pole = PlacedHands.ElbowBetween(pole, bends.Elbow, spot - shoulder, share);
         // (the hand turned: its fingers round the toy, the palm on it)
-        var swung = handPoser.PlaceArm(body, pose, side, spot, FingersFor(axis, palmWay), palmWay, pole, edit.Swing, run.Put, touched);
+        var swung = handPoser.PlaceArm(body, pose, side, spot, HandOn(axis, palmWay).X, palmWay, pole, edit.Swing, run.Put, touched);
         run.GizmoAt = putAt;
         run.Joints = ArmJointsOf(pose, upper, fore, hand, heading, swung);
         // (the fingers round it: from the grip opened up, each curled in till it touches - round the toy, or up round a base)
         // (the hand's shape for its size - from the tables - then each finger settled onto it: a small touch pass)
         if(!handPoser.TableGrip(actor, body, pose, side, touched, gripDiameter, cup, dt)) handPoser.GripFingersPose(body, pose, side, touched, cup ? 1f : 0.8f);
         if(ToyInHand(body, pose, side, def, lenM, widM, out var lineAt, out var lineWay, out _, out _))
-            ToyWrapFingers(body, pose, side, touched, run, cup ? lineAt - lineWay * (def.Bottom * lenM) : lineAt, lineWay,
-                cup ? def.Cup * widM : def.Radius * widM, cup ? -0.002f : float.NegativeInfinity, dt, -0.6f, 0.6f);
+            ToyWrapFingers(body, pose, side, touched, run.Curl, cup ? new(lineAt - lineWay * (def.Bottom * lenM), lineWay, def.Cup * widM, 0, 0, 0, -0.002f, float.PositiveInfinity)
+                : new(lineAt, lineWay, def.Radius * widM, 0, 0, 0, float.NegativeInfinity, float.PositiveInfinity), dt);
         // (on its way up, or down)
         if(run.Rise.At < 1) BlendArmRise(body, pose, Subtree(body, pose, top), fore, hand, starts, touched, run.Rise.At);
         // (the toy where this hand holds it, as posed - before Customize+ & co's turns on the arm are undone below, which
@@ -1034,75 +1029,28 @@ internal sealed class ToyPosing {
     private static float ToySwell(ToyDef def, ToyboxRun run) =>
         def.Form == ToyForm.Sleeve && run.Expand is { Length: > 0 } ex && float.IsFinite(ex[ex.Length / 2]) ? Math.Clamp(ex[ex.Length / 2], 1f, 4f) : 1f;
 
-    /// <summary>Each finger curled in (both its joints together, toward the palm) till it just touches the toy - a round bar:
-    /// a line, its radius; from `from` along it on (a cupped base: only above the palm). Eased over a few frames.</summary>
-    private unsafe void ToyWrapFingers(Body body, hkaPose* pose, int side, HashSet<int> touched, ToyboxRun run, Vector3 lineAt, Vector3 lineWay, float radius, float from, float dt,
-        float curlLo = -0.5f, float curlHi = 1.9f) {
-        if(!handPoser.HandFrame(body, pose, side, out var f, out var n, out _)) return;
+    /// <summary>Each finger curled in or out a little (both its joints together, toward the palm) till it just touches the toy - a round bar, or the round
+    /// of a cupped base above the palm. Eased over a few frames.</summary>
+    private unsafe void ToyWrapFingers(Body body, PoseView pose, int side, HashSet<int> touched, float[] curls, AxialSurface toy, float dt) {
+        if(!handPoser.HandFrame(body, pose, side, out var f, out var n, out _) || FingersOf(body, pose, side) is not { } hand) return;
         var hinge = SafeNormal(Vector3.Cross(f, n), Vector3.UnitX);   // (turning round it takes the fingers toward the palm side)
-        var s = SideName[side];
-        run.Curl ??= new float[ToyFingers.Length];
-        // (which way curls them in: toward the palm side - checked on the middle finger, in case this hand's mirrored)
-        {
-            int a0 = BoneIndex(body, pose, $"j_naka_a_{s}"), b0 = BoneIndex(body, pose, $"j_naka_b_{s}");
-            if(a0 >= 0 && b0 >= 0 && Read(pose, a0, out var pa0, out _) && Read(pose, b0, out var before, out _)) {
-                RotateSubtree(body, pose, a0, pa0, Quaternion.CreateFromAxisAngle(hinge, 0.3f), touched);
-                if(Read(pose, b0, out var after, out _) && Vector3.Dot(after - before, n) < 0f) hinge = -hinge;
-                if(Read(pose, a0, out pa0, out _)) RotateSubtree(body, pose, a0, pa0, Quaternion.CreateFromAxisAngle(SafeNormal(Vector3.Cross(f, n), Vector3.UnitX), -0.3f), touched);
-            }
-        }
-        const float Thick = 0.0075f;   // (a finger's half thickness)
-        for(var d = 0; d < ToyFingers.Length; d++) {
-            int a = BoneIndex(body, pose, $"j_{ToyFingers[d]}_a_{s}"), b = BoneIndex(body, pose, $"j_{ToyFingers[d]}_b_{s}"), c = BoneIndex(body, pose, $"iv_{ToyFingers[d]}_c_{s}");
+        // (which way curls them in: checked on the middle finger, in case this hand's mirrored)
+        if(hand.Bone((HandFinger.Middle, 0)) is >= 0 and var knuckle && hand.Bone((HandFinger.Middle, 1)) is >= 0 and var next)
+            hinge = HandShapes.CurlAxis(hinge, hand.Now[next].Position - hand.Now[knuckle].Position, n);
+        const float Thick = 0.0075f, Most = 0.6f;   // (a finger's half thickness; how far from the tables' shape it goes, radians over both joints)
+        Span<FingerSample> samples = stackalloc FingerSample[6];
+        Span<ReachMove> moves = stackalloc ReachMove[2];
+        for(var d = 0; d < curls.Length; d++) {
+            var finger = (HandFinger)(d + 1);
+            int a = hand.Bone((finger, 0)), b = hand.Bone((finger, 1));
             if(a < 0 || b < 0) continue;
-            void Curl(float angle) {
-                if(!Read(pose, a, out var pa, out _)) return;
-                RotateSubtree(body, pose, a, pa, Quaternion.CreateFromAxisAngle(hinge, angle * 0.45f), touched);
-                if(Read(pose, b, out var pb, out _)) RotateSubtree(body, pose, b, pb, Quaternion.CreateFromAxisAngle(hinge, angle * 0.55f), touched);
-            }
-            void Uncurl(float angle) {
-                if(Read(pose, b, out var pb, out _)) RotateSubtree(body, pose, b, pb, Quaternion.CreateFromAxisAngle(hinge, -angle * 0.55f), touched);
-                if(Read(pose, a, out var pa, out _)) RotateSubtree(body, pose, a, pa, Quaternion.CreateFromAxisAngle(hinge, -angle * 0.45f), touched);
-            }
-            float Clearance() {
-                if(!Read(pose, a, out var pa, out _) || !Read(pose, b, out var pb, out _)) return 1f;
-                var pc = c >= 0 && Read(pose, c, out var got, out _) ? got : pb + (pb - pa) * 0.6f;
-                var tip = pc + (pc - pb) * 0.8f;
-                var least = 1f;
-                foreach(var p in stackalloc[] { Vector3.Lerp(pa, pb, 0.5f), pb, Vector3.Lerp(pb, pc, 0.5f), pc, Vector3.Lerp(pc, tip, 0.5f), tip }) {
-                    var w = p - lineAt;
-                    var along = Vector3.Dot(w, lineWay);
-                    if(along < from) continue;
-                    least = MathF.Min(least, (w - lineWay * along).Length() - radius - Thick);
-                }
-                return least;
-            }
-            // (the most it can curl and stay clear of it)
-            float lo = curlLo, hi = curlHi;
-            Curl(lo);
-            var clearOpen = Clearance();
-            Uncurl(lo);
-            float want;
-            if(clearOpen < 0f) want = lo;
-            else {
-                Curl(hi);
-                var clearShut = Clearance();
-                Uncurl(hi);
-                if(clearShut >= 0f) want = hi;
-                else {
-                    for(var step = 0; step < 7; step++) {
-                        var mid = 0.5f * (lo + hi);
-                        Curl(mid);
-                        var clear = Clearance();
-                        Uncurl(mid);
-                        if(clear >= 0f) lo = mid; else hi = mid;
-                    }
-                    want = lo;
-                }
-            }
-            var had = run.Curl[d];
-            run.Curl[d] = dt <= 0f || !float.IsFinite(had) ? want : had + (want - had) * Math.Clamp(dt * 16f, 0f, 1f);
-            Curl(run.Curl[d]);
+            ReadOnlySpan<FingerConstraint> hinges = [new(a, hinge, -Most, Most, 0.45f), new(b, hinge, -Most, Most, 0.55f)];
+            // (a hand without the last joints' bones: they carry on straight. The most it can curl and stay clear of the toy)
+            var points = samples[..HandShapes.Samples(hand.Now, a, b, hand.Bone((finger, 2)), Thick, missing: 0.6f, extension: 0.8f, midpoints: true, samples, straightMissing: true)];
+            var curl = HandShapes.Curl(points, hand.Now, hinges, Matrix4x4.Identity, toy, -Most, Most, 0, 7, curls[d], dt, linearRate: 16);
+            if(!float.IsFinite(curl)) continue;
+            curls[d] = curl;
+            FingerBones.Put(body, pose, moves[..HandShapes.CurlMoves(hinges, curl, moves, openingShare: 1)], touched);
         }
     }
 
