@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
-using System.Threading;
+using System.Threading.Tasks;
 
 namespace GrabbySlappy;
 
@@ -20,9 +20,8 @@ internal static unsafe partial class SkinLibrary {
     private const float SurfacePointNear = 0.025f;       // (m: a surface vertex stands for the nearest kept point of its kind this near, at rest)
     private const float SurfaceOfPointNear = 0.01f;      // (m: a kept point's surface vertex: the nearest of its kind this near, at rest)
 
-    internal static long surfaceDropAt;
-    internal static int surfaceBuilds;                           // (being built now - one at a time, but yours and a hold's target)
-    internal static readonly object surfaceTrim = new();
+    private static long surfaceDropAt;
+    private static readonly List<SurfaceJob> surfaceJobs = new();
 
     /// <summary>
     /// Asks for a character's surface (main thread): built in the background if it isn't there, isn't being built and
@@ -39,40 +38,83 @@ internal static unsafe partial class SkinLibrary {
         if(!surfacesOn() || actor == 0 || Skin(actor) is not { } cloud) return;
         var now = Environment.TickCount64;
         cloud.SurfaceUsedAt = now;
-        DropIdleSurfaces(now);
         if(cloud.Surface != null || cloud.SurfaceBuilding || now - cloud.SurfaceFailedAt < SurfaceRetry) return;
         // (sweeping the mouse over a crowd: not a build for everyone at once)
-        var self = YourBody();
-        if(Volatile.Read(ref surfaceBuilds) > 0 && actor != self && !heldBy(actor)) return;
-        if(cloud.Input is { } input && Worn(actor) == cloud.Signature) ReadSurface(cloud, input, now, self);
+        if(surfaceJobs.Count > 0 && actor != YourBody() && !heldBy(actor)) return;
+        if(cloud.Input is not { } input || cloud.Draw is not { } look || !looks.Current(actor, look)) return;
+        var obj = ObjectAt(actor);
+        if(obj == null) return;
+        var draw = new SkinDraw(actor, cloud.Number, obj->ObjectIndex, (nint)obj->DrawObject, look);
+        if(!draw.Current()) return;
+        var job = new SurfaceJob(draw, cloud, input);
+        job.Start();
+        surfaceJobs.Add(job);
+        cloud.SurfaceBuilding = true;
     }
 
-    // Keep the worker's closure off the path taken every frame.
-    private static void ReadSurface(SkinCloud cloud, Ape.OutfitInput input, long now, nint self) {
-        cloud.SurfaceBuilding = true;
-        Interlocked.Increment(ref surfaceBuilds);
-        try {
-            var clock = Stopwatch.StartNew();
-            Background.Run("skin's surface", _ => {
-                // a second reading of the same models, with the real one's skeleton, race and masks - thrown away after
-                try {
-                    var shadow = new SkinCloud { Signature = cloud.Signature, CheckedAt = now, Race = cloud.Race, RaceFrom = cloud.RaceFrom };
-                    foreach(var (name, rest) in cloud.Rest) shadow.Rest[name] = rest;
-                    foreach(var (name, parent) in cloud.Parents) shadow.Parents[name] = parent;
-                    LoadSkin(shadow, input, [], (cloud, clock));
-                } finally {
-                    if(cloud.Surface == null) cloud.SurfaceFailedAt = Environment.TickCount64;
-                    cloud.SurfaceBuilding = false;
-                    Interlocked.Decrement(ref surfaceBuilds);
-                    TrimSurfaces(Environment.TickCount64, self);
-                    foreach(var slot in input.Slots) if(!slot.Model.Hidden) models.Drop(Shown(slot.Model));
-                }
-            });
-        } catch(Exception ex) {
-            cloud.SurfaceFailedAt = now;
+    private static void PublishSurfaces() {
+        for(var i = surfaceJobs.Count - 1; i >= 0; i--)
+            if(surfaceJobs[i].Publish()) surfaceJobs.RemoveAt(i);
+    }
+
+    // A cached cloud can come back at another address while this runs. Even its points stay untouched until publication.
+    private sealed class SurfaceJob(SkinDraw draw, SkinCloud cloud, Ape.OutfitInput input) {
+        private readonly Stopwatch clock = Stopwatch.StartNew();
+        private Task work = null!;
+        private ModPaths.Step step;
+        private bool unchanged;
+        private SurfaceMesh? mesh;
+        private int[] surf = [];
+        private SurfacePick? pick;
+        private SurfaceLanding? landing;
+        private string note = string.Empty;
+
+        internal void Start() => work = Background.Run("skin's surface", _ => {
+            var files = FilesOf(input);
+            if(files.Revision != draw.Look.Version.Files) return;
+            try {
+                var shadow = new SkinCloud { Signature = cloud.Signature, Race = cloud.Race, RaceFrom = cloud.RaceFrom };
+                foreach(var (name, rest) in cloud.Rest) shadow.Rest[name] = rest;
+                foreach(var (name, parent) in cloud.Parents) shadow.Parents[name] = parent;
+                LoadSkin(shadow, input, [], this);
+                unchanged = files.Still();
+            } finally {
+                foreach(var slot in input.Slots) if(!slot.Model.Hidden) models.Drop(Shown(slot.Model));
+            }
+        });
+
+        internal void Build(SkinCloud shadow, List<(SkinVertex?[] Became, List<int>? Triangles, bool Hair)> meshes) {
+            (mesh, surf, note) = BuildSurface(cloud, shadow, meshes, clock);
+            if(mesh == null) return;
+            pick = new(mesh, cloud.BoneNames);
+            landing = new(mesh, cloud);
+        }
+
+        internal void CheckCollection() {
+            if(step != ModPaths.Step.Later || !work.IsCompleted) return;
+            if(Skin(draw.Actor) != cloud || draw.Collection() is not { } source) { step = ModPaths.Step.Gone; return; }
+            if(source != cloud.Collection) { draw.Look.Invalidate(); step = ModPaths.Step.Gone; }
+            else step = ModPaths.Step.Ready;
+        }
+
+        internal bool Publish() {
+            if(step != ModPaths.Step.Gone && (Background.Stopping.IsCancellationRequested || Skin(draw.Actor) != cloud || !draw.Current()))
+                step = ModPaths.Step.Gone;
+            if(step == ModPaths.Step.Later || !work.IsCompleted) return false;
             cloud.SurfaceBuilding = false;
-            Interlocked.Decrement(ref surfaceBuilds);
-            Log.Warning(ex, "[skin] couldn't start building the surface");
+            if(step == ModPaths.Step.Gone) return true;
+            if(work.IsCompletedSuccessfully && !unchanged) { draw.Look.Invalidate(); return true; }
+            if(!work.IsCompletedSuccessfully || mesh == null || pick == null || landing == null) {
+                cloud.SurfaceFailedAt = Environment.TickCount64;
+                cloud.SurfaceNote = note;
+                return true;
+            }
+            for(var n = 0; n < surf.Length; n++) cloud.Vertices[n].Surf = surf[n];
+            cloud.SurfacePickScratch = pick;
+            cloud.SurfaceLandScratch = landing;
+            cloud.SurfaceNote = note;
+            cloud.Surface = mesh;
+            return true;
         }
     }
 
@@ -82,6 +124,7 @@ internal static unsafe partial class SkinLibrary {
     internal static void DropIdleSurfaces(long now) {
         if(now - surfaceDropAt < 1000) return;
         surfaceDropAt = now;
+        if(skins.Count == 0) return;
         var self = YourBody();
         foreach(var (who, other) in skins.All) {
             if(who == self || other.Surface == null || now - other.SurfaceUsedAt < SurfaceIdle) continue;
@@ -91,26 +134,23 @@ internal static unsafe partial class SkinLibrary {
     }
 
     /// <summary>While more than SurfacesKept others have a surface: the one asked for longest ago is dropped - never yours
-    /// (<paramref name="self"/>), never one asked for within the last second. Any thread (a build ends in the background).</summary>
+    /// (<paramref name="self"/>), never one asked for within the last second.</summary>
     internal static void TrimSurfaces(long now, nint self) {
-        lock(surfaceTrim) {
-            while(true) {
-                var others = 0;
-                SkinCloud? oldest = null;
-                foreach(var (who, other) in skins.All) {
-                    if(who == self || other.Surface == null) continue;
-                    others++;
-                    if(now - other.SurfaceUsedAt < 1000) continue;
-                    if(oldest == null || other.SurfaceUsedAt < oldest.SurfaceUsedAt) oldest = other;
-                }
-                if(others <= SurfacesKept || oldest == null) return;
-                DropSurface(oldest, $"surface: dropped (more than {SurfacesKept} others had one; not asked for since longest)");
+        while(true) {
+            var others = 0;
+            SkinCloud? oldest = null;
+            foreach(var (who, other) in skins.All) {
+                if(who == self || other.Surface == null) continue;
+                others++;
+                if(now - other.SurfaceUsedAt < 1000) continue;
+                if(oldest == null || other.SurfaceUsedAt < oldest.SurfaceUsedAt) oldest = other;
             }
+            if(others <= SurfacesKept || oldest == null) return;
+            DropSurface(oldest, $"surface: dropped (more than {SurfacesKept} others had one; not asked for since longest)");
         }
     }
 
-    /// <summary>A skin's surface let go (a reader on another thread may have just read it). The pick's and the landing's
-    /// arrays over it go (each reads its own into a local once, and makes it again for the surface there then).</summary>
+    /// <summary>Let go of a surface together with the pick's and landing's arrays over it.</summary>
     internal static void DropSurface(SkinCloud cloud, string note) {
         cloud.Surface = null;
         cloud.SurfacePickScratch = null;
@@ -142,7 +182,8 @@ internal static unsafe partial class SkinLibrary {
     /// (each own skin piece of some size, any other big one whose winding disagrees with the file's normals: how D3 is
     /// checked) it's the surface note.
     /// </summary>
-    internal static void BuildSurface(SkinCloud cloud, SkinCloud shadow, List<(SkinVertex?[] Became, List<int>? Triangles, bool Hair)> meshes, Stopwatch clock) {
+    private static (SurfaceMesh? Mesh, int[] Surf, string Note) BuildSurface(SkinCloud cloud, SkinCloud shadow,
+        List<(SkinVertex?[] Became, List<int>? Triangles, bool Hair)> meshes, Stopwatch clock) {
         var readMs = clock.Elapsed.TotalMilliseconds;
         try {
             var slotOf = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -272,15 +313,11 @@ internal static unsafe partial class SkinLibrary {
             foreach(var p in shown)
                 lines.Add($"  piece {p}: {size[p]} vertices{(Own(p) ? ", own skin" : string.Empty)}, {(mesh.Sign[p] < 0 ? "turned over" : "as wound")}" +
                           $"{(mesh.Sheet[p] ? ", a sheet" : string.Empty)}, {Agreement(p):0.0}% agree with the file's normals, {models[p].Count} meshes");
-            // (published: the points' Surf, the surface last - read only while it's there)
-            for(var n = 0; n < surf.Length; n++) cloud.Vertices[n].Surf = surf[n];
-            cloud.Surface = mesh;
-            cloud.SurfaceNote = string.Join("\n", lines);
             Log.Information($"[skin] {summary}");
+            return (mesh, surf, string.Join("\n", lines));
         } catch(Exception ex) {
-            cloud.SurfaceFailedAt = Environment.TickCount64;
-            cloud.SurfaceNote = $"surface: failed ({ex.GetType().Name}: {ex.Message})";
             Log.Warning(ex, "[skin] building the surface failed - the skin's points are kept as they are");
+            return (null, [], $"surface: failed ({ex.GetType().Name}: {ex.Message})");
         }
     }
 

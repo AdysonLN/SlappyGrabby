@@ -9,6 +9,7 @@
 		<AssemblyName>SkinKeeper.Tests</AssemblyName>
 	</PropertyGroup>
 	<ItemGroup>
+		<ProjectReference Include="..\..\Ape\Ape\Ape.csproj"/>
 		<Compile Include="..\..\source\SkinKeeper.cs" Link="SkinKeeper.cs"/>
 		<Compile Include="..\..\source\WornLooks.cs" Link="WornLooks.cs"/>
 		<Compile Include="..\..\source\Background.cs" Link="Background.cs"/>

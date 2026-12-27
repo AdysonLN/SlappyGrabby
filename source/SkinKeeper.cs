@@ -6,7 +6,7 @@ namespace GrabbySlappy;
 
 /// <summary>What the keeper has to know of a skin (SkinCloud.cs): whose, of what, and whether it's read.</summary>
 internal abstract class KeptSkin {
-    public string Signature = string.Empty;   // race + model files it was read from (changes: read again. Empty: it couldn't be, whole)
+    public string Signature = string.Empty;   // the resolved outfit, shared across redraws. Empty: it couldn't be read whole
     public string Ident = string.Empty;       // (who it's of, wherever they are. Empty: can't be told - not kept once they've gone)
     public uint Number;                       // (which one was at the address as it was last asked for: another by now, and it isn't theirs. 0: couldn't be told)
     public long CheckedAt;                    // when it was last asked for (ms)
@@ -23,14 +23,14 @@ internal sealed class SkinWorld<T> {
     internal required Func<nint, bool> Near { get; init; }          // there, and not far off
     internal required Func<nint, bool> There { get; init; }         // still to be read
     internal required Func<nint, bool> First { get; init; }         // read before the others: you, and whoever your hands are on
-    internal required Action<nint, T> Read { get; init; }           // begins reading it, as they are now: Done by itself, at once or later on another thread
+    internal required Action<nint, T> Read { get; init; }           // begins reading it, as they are now: Finish at once or on a later frame
     internal required Action<nint, T, string> Changed { get; init; }   // about to be read again: what they had is another by now
     internal required Action<nint> Dropped { get; init; }           // let go of: what was made from it goes too
 }
 
 /// <summary>Whose skin is there, and for how long: nobody else lets go of one. It's asked for, read in the background and given out once it's through;
 /// what's worn another by then: read again. Gone, it isn't given out from that moment, but kept a while under who it was and what they wore: somebody
-/// only redrawn, or back at another address, has it again without a reading. One that's Done never changes, so whoever still reads a dropped one
+/// only redrawn, or back at another address, has it again once its files match. Its points don't change, so whoever still reads a dropped one
 /// (a ghost made beside the frame) can go on to its end. Two are read at once, no more: a crowd come into view at the same moment took every core, and
 /// the memory for all of their models. The others wait for a turn. No game in here (tests/SkinKeeper).</summary>
 internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new() {
@@ -59,16 +59,18 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
         lock(gate) return !skin.Done && (there.TryGetValue(who, out var one) && one == skin || upgrades.GetValueOrDefault(who) == skin);
     }
 
-    /// <summary>On the tick after checking the draw. A late answer mustn't take the next one's skin away either.</summary>
-    internal void Finish(nint who, T skin, bool current) {
+    /// <summary>Before measurements, after checking the draw. A late answer mustn't take the next one's skin away either.</summary>
+    internal void Finish(nint who, T skin, bool current, T? back = null) {
         lock(gate) {
             reading.Remove(skin);
             if(!Pending(who, skin)) return;
             var upgrade = upgrades.GetValueOrDefault(who) == skin;
             if(upgrade) upgrades.Remove(who);
-            if(current) {
-                skin.Done = true;
-                if(upgrade) there[who] = skin;
+            if(current && world.There(who) && world.Number(who) == skin.Number) {
+                var ready = back ?? skin;
+                (ready.CheckedAt, ready.Number) = (world.Now(), skin.Number);
+                ready.Done = true;
+                if(upgrade || back != null) there[who] = ready;
             } else if(!upgrade) Drop(who);
         }
     }
@@ -87,11 +89,6 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
                     return;
                 }
                 if(upgrades.TryGetValue(who, out var coming)) {
-                    if(coming.Done) {
-                        upgrades.Remove(who);
-                        there[who] = coming;
-                        return;
-                    }
                     if(waiting.ContainsKey(who)) Wait(who, coming, now);
                     ghostHand = false;   // (on its way)
                 }
@@ -109,15 +106,7 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
                 ghostHand |= old.IncludeGhostHand;
                 Take(who);
             }
-            var ident = world.Ident(who);
-            // (what they wear only matters here if something of theirs is kept: whoever's read is looked at then)
-            if(KeptOf(ident)) worn ??= world.Worn(who);
-            if(worn != null && Back(ident, worn, now) is { } back) {
-                (back.CheckedAt, back.Number) = (now, number);
-                there[who] = back;
-                return;
-            }
-            Begin(who, there[who] = new T { Signature = worn ?? string.Empty, Ident = ident, Number = number, CheckedAt = now, IncludeGhostHand = ghostHand });
+            Begin(who, there[who] = new T { Signature = worn ?? string.Empty, Ident = world.Ident(who), Number = number, CheckedAt = now, IncludeGhostHand = ghostHand });
         }
     }
 
@@ -126,8 +115,9 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
     private bool Another(nint who, T old, uint number) {
         if(number == 0 || number == old.Number) return false;
         if(old.Number != 0 && (old.Ident.Length == 0 || old.Ident != world.Ident(who))) return true;
-        old.Number = number;
-        if(upgrades.TryGetValue(who, out var coming)) coming.Number = number;
+        // A job already on its way still has to answer for the number it began with.
+        if(old.Done) old.Number = number;
+        if(waiting.TryGetValue(who, out var turn)) turn.Skin.Number = number;
         return false;
     }
 
@@ -137,7 +127,6 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
     /// <summary>Whoever's next is read: you and those your hands are on, then the one asked for last - that's who's looked at now.</summary>
     private void Turns() {
         if(waiting.Count == 0) return;
-        for(var i = reading.Count - 1; i >= 0; i--) if(reading[i].Done) reading.RemoveAt(i);
         var now = world.Now();
         foreach(var (who, turn) in waiting) if(now - turn.At >= WaitMs || !world.There(who)) NoTurn(who, turn.Skin);
         while(reading.Count < AtOnce && waiting.Count > 0) {
@@ -145,8 +134,8 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
             foreach(var (who, turn) in waiting) if((world.First(who), turn.Asked) is var its && its.CompareTo(best) > 0) (next, best) = (who, its);
             var skin = waiting[next].Skin;
             waiting.Remove(next);
+            reading.Add(skin);
             world.Read(next, skin);
-            if(Pending(next, skin)) reading.Add(skin);
         }
     }
 
@@ -159,16 +148,21 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
     // (the first is the one kept longest)
     private void Expire(long now) { while(gone.Count > 0 && now - gone[0].At >= GoneMs) gone.RemoveAt(0); }
 
-    private bool KeptOf(string ident) => gone.Exists(one => one.Skin.Ident == ident);
-
-    /// <summary>Theirs from before, if it's still kept and of the same things.</summary>
-    private T? Back(string ident, string worn, long now) {
-        Expire(now);
-        var i = ident.Length == 0 || worn.Length == 0 ? -1 : gone.FindLastIndex(one => one.Skin.Ident == ident && one.Skin.Signature == worn);
-        if(i < 0) return null;
-        var skin = gone[i].Skin;
-        gone.RemoveAt(i);
-        return skin;
+    /// <summary>Only after resolving the new draw. The same names alone don't tell which files were read.</summary>
+    internal T? Back(nint who, T pending, Predicate<T> fits) {
+        lock(gate) {
+            if(pending.Ident.Length == 0 || pending.Signature.Length == 0 || !Pending(who, pending) ||
+                !world.There(who) || world.Number(who) != pending.Number) return null;
+            Expire(world.Now());
+            for(var i = gone.Count - 1; i >= 0; i--) {
+                var old = gone[i].Skin;
+                if(old.Ident != pending.Ident || old.Signature != pending.Signature ||
+                    pending.IncludeGhostHand && !old.IncludeGhostHand || !fits(old)) continue;
+                gone.RemoveAt(i);
+                return old;
+            }
+            return null;
+        }
     }
 
     /// <summary>Not theirs any more, kept for a while. (One still being read isn't: it may not have all of them.)</summary>

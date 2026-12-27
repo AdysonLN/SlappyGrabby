@@ -205,6 +205,12 @@ internal static class Program {
             return Count(h, "measuring") == 0 && Count(h, "measuredFrom") == 0;
         });
 
+        Case("gone between the bone update and the windows: the skin request ends without reading the address", h => {
+            h.Call("RequestSkin", Gone, true);
+            if(!(bool)h.Call("SkinBeingRead", Gone)!) return false;
+            h.Call("TidySkins");
+            return !(bool)h.Call("SkinBeingRead", Gone)! && h.Call("Skin", Gone) == null;
+        });
         Case("a skin let go of: whoever is at the address next isn't said to have a tail because the last one had", h => {
             var (keeper, tails) = (h.Get("skins")!, (IDictionary)h.Get("tailKnown")!);
             ((IDictionary)Of(keeper, "there")!)[Pal.Address] = Headless.New("SkinCloud", ("Done", true));

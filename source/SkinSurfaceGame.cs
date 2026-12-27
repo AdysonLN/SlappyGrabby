@@ -255,7 +255,7 @@ public sealed partial class Plugin {
             if(front > bestDepth) break;
             pickBodiesSeen++;
             var pick = cloud.SurfacePickScratch;
-            if(pick == null || pick.Mesh != surface) cloud.SurfacePickScratch = pick = new SurfacePick(surface!, cloud.BoneNames);
+            if(pick == null || pick.Mesh != surface) continue;
             // (your own arm and hand that's reaching or resting somewhere, or slapping: Interaction.cs, ArmsNotThere)
             var ownBody = who == pickSelf;
             // (an arm of yours that lies on a table, a wall: that's what's taken hold of there, not the arm - SurfaceHands.cs)
@@ -458,16 +458,18 @@ public sealed partial class Plugin {
         public readonly Vector3[] Now;            // per vertex: where it is now (its character's model space; NaN: its bones not found)
         public readonly int[] VertexRound;
         public readonly Vector3[] PatchAt;        // per patch: its middle at rest (model space; NaN: its bone's rest not known)
-        public readonly List<int> Flood = new();
+        public readonly List<int> Flood;
         public readonly Func<int, bool>[] OffArm; // (per hand side: a vertex not on that arm's own skin - the flood's, made once)
         public readonly int[] FloodMark;          // (per vertex: FloodRound - in the flood a wheel's slide stays within)
-        public int[] Tris = new int[1024];        // (the triangles looked at for the surface nearest a spot, TriCount of them)
+        public readonly int[] Tris;               // (the triangles looked at for the surface nearest a spot, TriCount of them)
         public int TriCount, Round, FloodRound;
 
         public SurfaceLanding(SurfaceMesh mesh, SkinCloud cloud) {
             Mesh = mesh;
             Now = new Vector3[mesh.Rest.Length];
             VertexRound = new int[mesh.Rest.Length];
+            Flood = new(mesh.Rest.Length);
+            Tris = new int[mesh.TriCount];   // (each triangle belongs to one patch or is loose)
             FloodMark = new int[mesh.Rest.Length];
             PatchAt = new Vector3[mesh.Patches.Length];
             for(var p = 0; p < PatchAt.Length; p++) {
@@ -484,7 +486,6 @@ public sealed partial class Plugin {
         }
 
         public void AddTris(int[] tris) {
-            if(TriCount + tris.Length > Tris.Length) Array.Resize(ref Tris, Math.Max(Tris.Length * 2, TriCount + tris.Length));
             Array.Copy(tris, 0, Tris, TriCount, tris.Length);
             TriCount += tris.Length;
         }
@@ -585,7 +586,7 @@ public sealed partial class Plugin {
         if(pose == null) return false;
         var body = BodyFor(hold.Actor);
         var scratch = cloud.SurfaceLandScratch;
-        if(scratch == null || scratch.Mesh != mesh) cloud.SurfaceLandScratch = scratch = new SurfaceLanding(mesh, cloud);
+        if(scratch == null || scratch.Mesh != mesh) return false;
         var ownArm = SurfaceOwnArm(hold);
         var offArm = ownArm >= 0 ? scratch.OffArm[ownArm] : null;
         bool Takes(int v) => SurfaceTakes(mesh, kind, ownArm, v);

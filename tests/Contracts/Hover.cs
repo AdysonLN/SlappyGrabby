@@ -43,11 +43,11 @@ internal static class Hover {
         wrong = new();
         var cloud = Headless.New("SkinCloud", ("Race", (ushort)201));
         h.Call("LoadSkin", cloud, input, Array.CreateInstance(Headless.Kind("BaseHandFile")!, 0), null);
-        if(Of(cloud, "Done") is true) wrong.Add("given out before the tick checked the draw");
+        if(Of(cloud, "Done") is true) wrong.Add("given out before the frame checked the draw");
         var note = (string)Of(cloud, "Note")!;
         if(!note.Contains("0a1b2c.mdl (as c0201e0436_top.mdl)") || !note.Contains("0a1b2c.mdl (as c0201e0000_glv.mdl)") ||
             note.Contains("hidden.mdl")) wrong.Add($"its note: {note}");
-        check("the worker uses the game path and leaves publication to the tick", wrong, "so it is");
+        check("the worker uses the game path and leaves publication to the frame", wrong, "so it is");
     }
 
     private static object? Of(object it, string name) => it.GetType().GetProperty(name, Headless.Any)?.GetValue(it) ?? Headless.Field(it.GetType(), name)?.GetValue(it);

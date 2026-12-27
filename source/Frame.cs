@@ -64,14 +64,14 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- the frame, part by part
 
     /// <summary>What we do in a frame, in order (FrameSteps.cs: each on its own). Its order is held by tests/FrameSteps/order.txt.</summary>
-    internal sealed record FrameLists(FrameSteps Tick, FrameSteps Skins, FrameSteps Bones, FrameSteps Drawn, FrameSteps UiFirst, FrameSteps UiTurnOff, FrameSteps UiOff, FrameSteps UiOn, FrameSteps UiLast) {
-        internal readonly FrameSteps[] All = { Tick, Skins, Bones, Drawn, UiFirst, UiTurnOff, UiOff, UiOn, UiLast };
+    internal sealed record FrameLists(FrameSteps Tick, FrameSteps Bones, FrameSteps Drawn, FrameSteps UiFirst, FrameSteps UiTurnOff, FrameSteps UiOff, FrameSteps UiOn, FrameSteps UiLast) {
+        internal readonly FrameSteps[] All = { Tick, Bones, Drawn, UiFirst, UiTurnOff, UiOff, UiOn, UiLast };
 
         /// <summary>The first runs on the windows' side, spread over frames. (Not turning off: that's done all at once.)</summary>
         internal readonly FirstRuns Firsts = UiFirst.Firsts = UiOn.Firsts = UiLast.Firsts = new FirstRuns();
 
         /// <summary>The parts of the bone update left out for now after failing again and again. Empty: none.</summary>
-        internal string Resting => Skins.Resting.Length + Bones.Resting.Length == 0 ? string.Empty : string.Join(", ", Skins.Resting.Concat(Bones.Resting));
+        internal string Resting => Bones.Resting.Length == 0 ? string.Empty : string.Join(", ", Bones.Resting);
     }
     // (made last of all by the constructor: there, the plugin's whole - CodeReady, Warm.cs)
     private volatile FrameLists? frameLists;
@@ -131,11 +131,9 @@ public sealed partial class Plugin {
                 new("combo keys", keys.ComboKeysTick),       // (a key combo held: its key kept from the game - KeyCombos.cs)
                 new("bone updates a frame", CheckBoneUpdatesPerFrame),
                 new("ipc changes", IpcGposeTick),
-                new("skin paths", ResolveSkinPaths),
+                new("skin paths", () => { if(WorldSteady()) ResolveSkinPaths(); }),
                 new("ask sync plugins", () => autoPairs.AskSyncPlugins(serverLink.Active), autoPairs.ForgetSyncPlugins),
                 new("save settings", () => store.Tick(clock.Elapsed.TotalSeconds))),   // (on or off - SettingsStore.cs)
-            Skins: List(CrashNote.Phase.Bones, true,
-                new FrameSteps.Step("tidy skins", TidySkins)),
             // (the bone update, before the game's own part. "trace: ..." only do something while one's written to the log)
             Bones: List(CrashNote.Phase.Bones, true,
                 new("emote record", emoteRecorder.Frame),
@@ -270,6 +268,7 @@ public sealed partial class Plugin {
                 new("frame start", FrameStart),
                 new("server info bar", serverInfoBar.UpdateServerInfoBar),
                 new("toys", UpdateToys, ownToys.StopToys),   // (on or off: toys off with the plugin)
+                new("tidy skins", () => { if(WorldSteady()) TidySkins(); else SkinsBetweenAreas(); }),
                 new("measured bodies", UpdateMeasured, MeasuredDrop),   // (off: let go of; before anything that asks for one)
                 new("status notes", statusNotes.UpdateStatusNotes, () => { statusNotes.CloseNoteToasts(); statusNotes.RemoveNoteBars(); }),
                 new("statuses", characterStatus.Tick),   // (on or off: off the name plates with the plugin - CharacterStatus.cs)
@@ -576,7 +575,6 @@ public sealed partial class Plugin {
             BoneUpdate();
             LooseModels.LoosePosedNone();
             using var allBones = Time("all: bone update");
-            lists.Skins.Run();
             if(posing) lists.Bones.Run();
         } catch(Exception ex) { lists.Bones.Say("the bone update failed", "bone update", ex); }
         return watch;

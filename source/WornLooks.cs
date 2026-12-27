@@ -43,23 +43,44 @@ internal sealed class WornLooks {
         wanted.Clear();
     }
 
-    internal void Forget(nint who) { known.Remove(who); wanted.Remove(who); }
-    internal void Clear() { known.Clear(); wanted.Clear(); late.Clear(); }
+    internal void Forget(nint who) {
+        if(known.Remove(who, out var last)) last.Draw.Invalidate();
+        wanted.Remove(who);
+    }
+
+    internal void Clear() {
+        foreach(var (_, last) in known) last.Draw.Invalidate();
+        known.Clear();
+        wanted.Clear();
+        late.Clear();
+    }
 
     // Only the same draw can take a reading begun before. Even a change back gets a fresh turn.
-    internal sealed class Generation(ulong signature, long turn) {
+    internal sealed class Generation(ulong signature, long turn, long since) {
         private Files? revisions;
-        private bool replaced;
-        internal ulong Signature { get; } = signature;
-        internal string Worn { get; } = signature == 0 ? string.Empty : $"{signature:x}/{turn}";
+        private volatile bool replaced;
+        internal Ape.OutfitVersion Version { get; private set; } = new(signature, 0);
+        internal string Worn { get; private set; } = signature == 0 ? string.Empty : $"{signature:x}/{turn}";
         internal bool Changed => replaced || revisions is { Changed: true };
+        internal void Invalidate() => replaced = true;
+        internal bool Matches(ulong signature) {
+            if(signature != Version.Draw) Invalidate();
+            return !Changed;
+        }
         internal void Check() => revisions?.Check();
+        internal bool Settled(long now) => now - since >= 100;   // (as in Crowd: a redraw loads one piece at a time)
 
-        // An upgrade can finish before the next look at the files.
-        internal bool Accept(Files files) {
-            revisions ??= files;
-            if(revisions.Revision != files.Revision) replaced = true;
-            return !Changed && !files.Changed;
+        // Keep only the version after eviction. A later binding must still describe the same input.
+        internal bool Accept(Files files, Ape.OutfitVersion version) {
+            if(Changed || files.Changed || version.Draw != Version.Draw || version.Files != files.Revision || version.Content == 0) return false;
+            if(revisions != null) {
+                if(Version != version) replaced = true;
+                return !replaced;
+            }
+            revisions = files;
+            Version = version;
+            Worn = version.Content.ToString("x16");
+            return true;
         }
     }
 
@@ -79,7 +100,7 @@ internal sealed class WornLooks {
         if(!known.TryGetValue(who, out last)) return false;
         var its = number(who);
         if(its == 0 || its == last.Number) return true;
-        if(last.Number != 0) return false;
+        if(last.Number != 0) { last.Draw.Invalidate(); return false; }
         known[who] = last with { Number = its };   // (come since the phase began, as they were looked at)
         return true;
     }
@@ -88,10 +109,10 @@ internal sealed class WornLooks {
     internal Generation Look(nint who, ulong signature) {
         left--;
         Generation draw;
-        if(Seen(who, out var last) && last.Draw.Signature == signature && !last.Draw.Changed) {
+        if(Seen(who, out var last) && last.Draw.Matches(signature)) {
             draw = last.Draw;
             draw.Check();
-        } else draw = new(signature, ++next);
+        } else draw = new(signature, ++next, now());
         ByAddress.MakeRoom(known, 256, who);
         known[who] = (draw, now(), number(who));
         return draw;

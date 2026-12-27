@@ -83,98 +83,157 @@ internal static unsafe partial class SkinLibrary {
 
     private static Ape.Game.CharacterCapture? skinCapture;
     private static Ape.Game.CharacterCapture SkinCapture => skinCapture ??= new(Interface, Data, RawLog);
-    private static readonly Queue<SkinJob> skinJobs = new(SkinKeeper<SkinCloud>.AtOnce);
+    private static readonly List<SkinJob> skinJobs = new(SkinKeeper<SkinCloud>.AtOnce);
 
-    /// <summary>On the tick. A worker returns what the next call needs and ends. Neither thread waits for the other.</summary>
+    // Object IPC stays on the tick. A finished job waits for the next UI frame, never the other way round.
     internal static void ResolveSkinPaths() {
         var asked = false;
-        for(var left = skinJobs.Count; left > 0; left--) {
-            var job = skinJobs.Dequeue();
-            try {
-                var step = job.Next(ref asked);
-                if(step == ModPaths.Step.Later) skinJobs.Enqueue(job);
-                else job.Finish(step == ModPaths.Step.Ready);
-            } catch(Exception ex) {
-                job.Finish(false);
+        foreach(var job in skinJobs) {
+            try { job.Resolve(ref asked); }
+            catch(Exception ex) {
+                job.Failed();
                 Log.Warning(ex, "[skin] couldn't resolve the drawn files");
             }
         }
+        foreach(var job in surfaceJobs) job.CheckCollection();
     }
 
-    private sealed class SkinJob(nint actor, uint number, ushort index, nint draw, WornLooks.Generation generation,
-        Ape.Game.DrawSnapshot snapshot, SkinCloud cloud) {
+    private static void PublishSkins() {
+        for(var i = skinJobs.Count - 1; i >= 0; i--) {
+            var job = skinJobs[i];
+            try {
+                if(!job.Publish()) continue;
+            } catch(Exception ex) {
+                job.Discard();
+                Log.Warning(ex, "[skin] couldn't give out the skin");
+            }
+            skinJobs.RemoveAt(i);
+        }
+    }
+
+    private readonly record struct SkinDraw(nint Actor, uint Number, ushort Index, nint Draw, WornLooks.Generation Look) {
+        internal bool Current() {
+            if(!looks.Current(Actor, Look) || Presence.Number(Actor) != Number) return false;
+            var obj = ObjectAt(Actor);
+            return Look.Matches(obj != null && obj->ObjectIndex == Index && (nint)obj->DrawObject == Draw
+                ? SkinCapture.DrawSignature(Actor) : 0);
+        }
+
+        internal ModPaths.Source? Collection() {
+            if(!Current()) return null;
+            // An invalid index can silently give the default collection. Some copies aren't in the table.
+            var source = Presence.Place(Actor) == Index ? ModPaths.Drawing(Actor, Draw) : default;
+            return Current() ? source : null;
+        }
+    }
+
+    private static WornLooks.Files FilesOf(Ape.OutfitInput input) {
+        var files = new WornLooks.Files();
+        foreach(var slot in input.Slots) files.Add(slot.Model.File);
+        files.Add(input.RaceFile);
+        return files;
+    }
+
+    private sealed class SkinJob(SkinDraw draw, Ape.Game.DrawSnapshot snapshot, SkinCloud cloud, Ape.BodyReader reader) {
+        private enum Part { Paths, Outfit, Hands, Points }
+        private Part part;
+        private ModPaths.Step step;
         private readonly ModPaths paths = new();
-        private readonly WornLooks.Files revisions = new();
-        private Ape.OutfitInput input = null!;
+        private WornLooks.Files revisions = null!;
+        private Ape.OutfitVersion version;
         private bool unchanged;
         private Task? work;
         private ushort[] races = [];
         private string[] hands = [];
 
-        internal void Finish(bool current) => skins.Finish(actor, cloud, current && generation.Accept(revisions));
+        internal void Failed() => step = ModPaths.Step.Gone;
+        internal void Discard() => skins.Finish(draw.Actor, cloud, false);
 
-        private bool SameActor() {
-            var obj = ObjectAt(actor);
-            return obj != null && obj->ObjectIndex == index && (nint)obj->DrawObject == draw && Presence.Number(actor) == number;
-        }
+        private ModPaths.Source? Current() => skins.Pending(draw.Actor, cloud) ? draw.Collection() : null;
 
-        private ModPaths.Source? Current() {
-            if(!skins.Pending(actor, cloud) || !SameActor() || !looks.Current(actor, generation)) return null;
-            // An invalid index can silently give the default collection. Some copies aren't in the table.
-            var source = Presence.Place(actor) == index ? ModPaths.Drawing(actor, draw) : default;
-            return SameActor() && looks.Current(actor, generation) && SkinCapture.DrawSignature(actor) == snapshot.Signature ? source : null;
-        }
-
-        internal ModPaths.Step Next(ref bool asked) {
+        internal void Resolve(ref bool asked) {
+            if(step != ModPaths.Step.Later || work is { IsCompleted: false }) return;
             var stopping = Background.Stopping;
-            if(stopping.IsCancellationRequested) return ModPaths.Step.Gone;
-            if(work == null) {
-                var step = paths.Ask(ref asked, Current, () => ModPaths.Files(index), stopping);
-                if(step != ModPaths.Step.Ready) return step;
-                work = Background.Run("skin", _ => ReadFiles());
-                return ModPaths.Step.Later;
+            if(stopping.IsCancellationRequested) { Failed(); return; }
+            if(part == Part.Paths) {
+                if(!draw.Look.Settled(Environment.TickCount64)) return;
+                step = paths.Ask(ref asked, Current, () => ModPaths.Files(draw.Index), stopping);
+                if(step != ModPaths.Step.Ready) return;
+                step = ModPaths.Step.Later;
+                part = Part.Outfit;
+                work = Background.Run("outfit", _ => Open());
+            } else if(part == Part.Hands) {
+                if(!paths.Still(Current())) { Failed(); return; }
+                var resolved = paths.Hands(hands, () => draw.Current() && Presence.Place(draw.Actor) == draw.Index,
+                    ModPaths.ResolveFor(draw.Index), stopping);
+                if(resolved == null || !paths.Still(Current())) { Failed(); return; }
+                part = Part.Points;
+                work = Background.Run("skin", _ => {
+                    var inPlace = paths.HandFiles(hands, resolved, ModPaths.ResolvePaths);
+                    Read(BaseHandFiles(races, hands, inPlace));
+                });
+            } else {
+                step = work!.IsCompletedSuccessfully && unchanged && paths.Still(Current()) ? ModPaths.Step.Ready : ModPaths.Step.Gone;
             }
-            if(!work.IsCompleted) return ModPaths.Step.Later;
-            if(!work.IsCompletedSuccessfully || !paths.Still(Current())) return ModPaths.Step.Gone;
-            if(hands.Length != 0) return ReadHands();
-            return unchanged ? ModPaths.Step.Ready : ModPaths.Step.Gone;
         }
 
-        private ModPaths.Step ReadHands() {
-            var games = hands;
-            hands = [];
-            var resolved = paths.Hands(games, () => SameActor() && Presence.Place(actor) == index, ModPaths.ResolveFor(index), Background.Stopping);
-            if(resolved == null || !paths.Still(Current())) return ModPaths.Step.Gone;
-            work = Background.Run("skin", _ => {
-                var inPlace = paths.HandFiles(games, resolved, ModPaths.ResolvePaths);
-                Read(BaseHandFiles(races, games, inPlace));
-            });
-            return ModPaths.Step.Later;
+        // Only this frame can hand a result to the next reader, or put it back in use after a redraw.
+        internal bool Publish() {
+            // Catch a change back too. A discarded reading counts against the two until its worker ends.
+            if(step != ModPaths.Step.Gone && (Background.Stopping.IsCancellationRequested || !skins.Pending(draw.Actor, cloud) || !draw.Current())) Failed();
+            if(step == ModPaths.Step.Later || work is { IsCompleted: false }) return false;
+            if(step == ModPaths.Step.Gone) { Discard(); return true; }
+            SkinCloud? back = null;
+            if(part == Part.Outfit) {
+                back = skins.Back(draw.Actor, cloud, old => old.Outfit == cloud.Outfit && old.Collection == cloud.Collection && old.Race == cloud.Race);
+                if(back == null) {
+                    step = ModPaths.Step.Later;
+                    if(hands.Length != 0) part = Part.Hands;
+                    else {
+                        part = Part.Points;
+                        work = Background.Run("skin", _ => Read([]));
+                    }
+                    return false;
+                }
+            }
+            if(!draw.Look.Accept(revisions, version)) { Discard(); return true; }
+            var ready = back ?? cloud;
+            ready.Draw = draw.Look;
+            SkinPrepared?.Invoke(draw.Actor, ready);
+            skins.Finish(draw.Actor, cloud, true, back);
+            return true;
         }
 
-        private void ReadFiles() {
+        private void Open() {
             paths.Match(Array.ConvertAll(snapshot.Slots, slot => slot.File), ModPaths.ResolvePaths);
-            input = OutfitOf(snapshot, paths);
-            foreach(var slot in input.Slots) revisions.Add(slot.Model.File);
-            revisions.Add(input.RaceFile);
+            var input = OutfitOf(snapshot, paths);
+            revisions = FilesOf(input);
+            cloud.Collection = paths.CollectionOfDraw;
+            cloud.Input = input;
+            cloud.Outfit = reader.Open(input);
+            version = Ape.OutfitAnswer.Ready(new(snapshot.Signature, revisions.Revision), cloud.Outfit).Version;
+            cloud.Signature = version.Content.ToString("x16");
             if(cloud.IncludeGhostHand) {
                 races = BaseHandRaces(cloud.Race, paths.RaceFile);
                 hands = BaseHandModels(races);
-                if(hands.Length > 0) return;
             }
-            Read([]);
+            unchanged = revisions.Still();
         }
 
         private void Read(BaseHandFile[] baseHands) {
-            LoadSkin(cloud, input, baseHands);
+            LoadSkin(cloud, cloud.Input!, baseHands);
+            _ = cloud.RestUndo;
+            cloud.Slots = new(cloud.BoneNames.Count);
+            for(var i = 0; i < cloud.BoneNames.Count; i++) cloud.Slots[cloud.BoneNames[i]] = i;
+            MakePatches(cloud);
+            cloud.PickScratch = new(cloud.BoneNames.Count, cloud.Patches!.Length);
             unchanged = revisions.Still();
         }
     }
 
     /// <param name="surfaceFor">A second, quiet read of a skin already read (SkinSurfaceGame.cs RequestSurface): then
     /// every mesh's triangles are read too, and the surface is built from them for that skin - this one's thrown away.</param>
-    internal static void LoadSkin(SkinCloud cloud, Ape.OutfitInput input, BaseHandFile[] baseHands,
-        (SkinCloud Real, System.Diagnostics.Stopwatch Clock)? surfaceFor = null) {
+    private static void LoadSkin(SkinCloud cloud, Ape.OutfitInput input, BaseHandFile[] baseHands, SurfaceJob? surfaceFor = null) {
         cloud.Input = input;
         static string Known(Ape.ModelSlot worn) => worn.Model.GamePath ?? worn.Model.File;
         var parts = SkinBones();
@@ -507,7 +566,7 @@ internal static unsafe partial class SkinLibrary {
             cloud.RestGrid = MakeRestGrid(cloud);
             cloud.Note = $"Drawn as race {cloud.Race:0000} ({cloud.RaceFrom}).\nUsing: {(kept.Count > 0 ? string.Join(", ", kept) : "nothing")}.\n" + string.Join("\n", report);
             // (the second read: its surface, for the skin it was read for - its own failure caught inside)
-            if(surfaceFor is { } real) BuildSurface(real.Real, cloud, surfaceMeshes, real.Clock);
+            surfaceFor?.Build(cloud, surfaceMeshes);
         } catch(Exception ex) {
             Log.Warning(ex, "Reading the skin failed.");
             cloud.Note = $"Reading the skin failed: {ex.Message}\n" + string.Join("\n", report);

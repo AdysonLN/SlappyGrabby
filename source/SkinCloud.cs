@@ -65,6 +65,9 @@ internal sealed partial class SkinCloud : KeptSkin {
     // (Vertices by RestGridSize cube at rest - made with them, so a look round a spot is a few cubes' points)
     public Dictionary<long, List<int>>? RestGrid;
     public Ape.OutfitInput? Input;   // (as read, including the game path and masks of each slot)
+    public Ape.Outfit? Outfit;
+    public WornLooks.Generation? Draw;
+    public ModPaths.Source Collection;
 
     internal string GamePath(int slot, string file) {
         if(Input != null) foreach(var worn in Input.Slots)
@@ -103,7 +106,7 @@ internal sealed partial class SkinCloud : KeptSkin {
     public Matrix4x4[] RestUndo => restUndo ??= BoneNames.ConvertAll(name => Rest.TryGetValue(name, out var rest) &&
         Matrix4x4.Invert(ToMatrix(rest.At, rest.Turn, rest.Scale), out var undo) ? undo : Matrix4x4.Identity).ToArray();
     private Matrix4x4[]? restUndo;
-    public Dictionary<string, int>? Slots;    // (the bone update's: each of BoneNames' place in it - made when first asked for: ShotHits.cs)
+    public Dictionary<string, int>? Slots;    // (each of BoneNames' place in it, for ShotHits)
     public readonly float[] PalmDepth = { -1, -1 };
     public readonly int[] WristPoint = { -2, -2 };   // (by side: the point at the wrist, into Vertices - -1: none, -2: not looked for yet)
     // the skin as a surface of triangles (SkinSurfaceGame.cs): built when asked for (RequestSurface), dropped again

@@ -21,6 +21,7 @@ internal sealed partial class ModPaths {
     internal enum Step { Later, Ready, Gone }
 
     private Source source;
+    internal Source CollectionOfDraw => source;
     private bool tried;
     private Dictionary<string, HashSet<string>>? listed;
     private readonly Dictionary<string, List<string>> models = new(StringComparer.OrdinalIgnoreCase);

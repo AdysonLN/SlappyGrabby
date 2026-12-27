@@ -24,6 +24,7 @@ internal static unsafe partial class SkinLibrary {
 
     /// <summary>That one's skin has been let go of: what was made from it goes too, it would keep it.</summary>
     internal static event Action<nint>? SkinDropped;
+    internal static event Action<nint, SkinCloud>? SkinPrepared;
 
     private const float SkinKeptWithin = 15f;      // (nobody's asked for it in a while: let go of, once they're further from the camera than this)
     private static readonly SkinKeeper<SkinCloud> skins = new(new() {
@@ -35,7 +36,10 @@ internal static unsafe partial class SkinLibrary {
     internal static int skinReads;   // (every reading of anyone's skin, counted - SkinCloud.Read)
 
     /// <summary>That one's skin as it was read. Null: none, or not through yet. (Any thread. Asked for with RequestSkin.)</summary>
-    internal static SkinCloud? Skin(nint actor) => skins.Of(actor);
+    internal static SkinCloud? Skin(nint actor) {
+        var skin = skins.Of(actor);
+        return skin?.Draw?.Changed == true ? null : skin;
+    }
 
     /// <summary>Whether that one's skin is being read right now, or waits for its turn: there's none till it's through.</summary>
     internal static bool SkinBeingRead(nint actor) => skins.BeingRead(actor) || Skin(actor) == null && looks.Asked(actor);
@@ -49,13 +53,23 @@ internal static unsafe partial class SkinLibrary {
     /// <summary>Skins let go of, of those who've gone or are far off: some MB each. Wanted again, they're read again.</summary>
     internal static void TidySkins() {
         looks.Frame();
+        PublishSkins();
+        PublishSurfaces();
         looks.Take(static (who, need) => {
             if(!Presence.Has(who)) return;
             skins.Ask(who, (need & WornLooks.Need.Ghost) != 0);
             if((need & WornLooks.Need.Surface) != 0) StartSurface(who);
         });
         skins.Tidy();
+        DropIdleSurfaces(Environment.TickCount64);
         models.Tidy();
+    }
+
+    // Nothing begun in the last area can answer for the next one.
+    internal static void SkinsBetweenAreas() {
+        looks.Clear();
+        PublishSkins();
+        PublishSurfaces();
     }
 
     /// <summary>They've gone.</summary>
@@ -70,7 +84,13 @@ internal static unsafe partial class SkinLibrary {
     /// <summary>A copy of ours, taken away: somebody else is at its address next.</summary>
     internal static void ForgetSkin(nint who) { looks.Forget(who); skins.Forget(one => one == who); tailKnown.TryRemove(who, out _); }
 
-    internal static void ForgetSkins() { looks.Clear(); skins.Clear(); models.Clear(); tailKnown.Clear(); }
+    internal static void ForgetSkins() {
+        looks.Clear();
+        skins.Clear();
+        skinCapture?.Reader.Forget();
+        models.Clear();
+        tailKnown.Clear();
+    }
 
     /// <summary>Who's at an address, to know them by at another: a player by their hash, the others by the number the game has for them. Empty: neither.</summary>
     private static string IdentAt(nint who) => Presence.At(who) switch {
@@ -153,14 +173,14 @@ internal static unsafe partial class SkinLibrary {
             }
             if(pose == null || snapshot == null) {
                 cloud.Note = $"Nothing to read: {snapshot?.Slots.Length ?? 0} models, skeleton {(pose == null ? "missing" : "ok")}.";
-                cloud.Done = true;
+                skins.Finish(actor, cloud, true);
                 return;
             }
-            skinJobs.Enqueue(new(actor, cloud.Number, obj->ObjectIndex, (nint)obj->DrawObject, draw, snapshot, cloud));
+            skinJobs.Add(new(new(actor, cloud.Number, obj->ObjectIndex, (nint)obj->DrawObject, draw), snapshot, cloud, SkinCapture.Reader));
         } catch(Exception ex) {
             Log.Warning(ex, "Couldn't start reading the skin.");
             cloud.Note = "Couldn't start reading the skin.";
-            cloud.Done = true;
+            skins.Finish(actor, cloud, true);
         }
     }
 

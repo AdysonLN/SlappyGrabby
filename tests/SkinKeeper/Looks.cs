@@ -95,6 +95,10 @@ internal static class Looks {
         looks.Look(1, 456);
         var back = looks.Look(1, 123);
         check("changed back while reading: only the last copy fits", !looks.Current(1, old) && looks.Current(1, back), null);
+        check("a changed draw settles before its files are asked for", !back.Settled(now + 99) && back.Settled(now + 100), null);
+        var loading = looks.Look(2, 123);
+        check("a redraw while the worker runs can't come back as the old draw", !loading.Matches(0) &&
+            !loading.Matches(123) && !looks.Current(2, loading) && looks.Look(2, 123) != loading, null);
         looks.Ask(1, WornLooks.Need.Skin | WornLooks.Need.Ghost);
         looks.Ask(1, WornLooks.Need.Surface);
         var asks = new List<WornLooks.Need>();
@@ -105,12 +109,24 @@ internal static class Looks {
         check("one request for all three, none carried over to a replacement", asks is [var all] &&
             all == (WornLooks.Need.Skin | WornLooks.Need.Ghost | WornLooks.Need.Surface) && !looks.Current(1, back), asks.Count);
 
+        var reader = new Ape.BodyReader(_ => null);
+        var input = new Ape.OutfitInput(201, [new(0, new(["root"], [-1], [new(default, System.Numerics.Quaternion.Identity, System.Numerics.Vector3.One)]))], []);
+        var outfit = reader.Open(input);
+        Ape.OutfitVersion Version(ulong draw, WornLooks.Files files) => Ape.OutfitAnswer.Ready(new(draw, files.Revision), outfit).Version;
         var path = Path.GetTempFileName();
         try {
             var files = new WornLooks.Files();
             files.Add(path);
             var draw = looks.Look(1, 456);
-            var accepted = draw.Accept(files);
+            var version = Version(456, files);
+            check("a completed outfit belongs to its own draw", !draw.Accept(files, Version(123, files)) &&
+                draw.Version.Content == 0 && draw.Accept(files, version) && draw.Version == version, draw.Version);
+            var again = looks.Look(2, 789);
+            check("another draw of the same outfit has the same content", again.Accept(files, Version(789, files)) &&
+                again.Worn == draw.Worn && again.Version.Draw != draw.Version.Draw, again.Version);
+            looks.Forget(2);
+            check("gone and back at the same address: the old surface can't finish for this draw",
+                looks.Look(2, 789) != again && !looks.Current(2, again) && again.Changed, null);
             var firstModel = new WornModel(path, (1, 2));
             File.AppendAllText(path, "added");
             File.SetLastWriteTimeUtc(path, new DateTime(firstModel.Revision.Written, DateTimeKind.Utc));
@@ -118,7 +134,7 @@ internal static class Looks {
             changed.Add(path);
             check("same name and date, new length: another revision and shelf entry", !files.Still() && changed.Still() &&
                 files.Revision != changed.Revision && firstModel != new WornModel(path, (1, 2)), null);
-            check("an upgrade read from a replacement file needs a fresh draw check", accepted && !draw.Accept(changed) &&
+            check("an upgrade read from a replacement file needs a fresh draw check", !draw.Accept(changed, Version(456, changed)) &&
                 !looks.Current(1, draw) && draw != looks.Look(1, 456), null);
             File.SetLastWriteTimeUtc(path, File.GetLastWriteTimeUtc(path).AddMinutes(-1));
             check("same length, new date: read again", !changed.Still(), null);

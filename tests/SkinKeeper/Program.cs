@@ -20,8 +20,15 @@ internal static class Program {
 
         internal World() => Keeper = new(new() {
             Now = () => Now, Ident = who => People[who].Ident, Number = who => Numbers.GetValueOrDefault(who), Worn = who => People[who].Worn, Near = who => People.ContainsKey(who) && !Far.Contains(who),
-            There = People.ContainsKey, First = First.Contains, Read = (who, skin) => { skin.Signature = People[who].Worn; Reads.Add((who, skin)); }, Changed = (who, _, _) => Changed.Add(who), Dropped = Dropped.Add,
+            There = People.ContainsKey, First = First.Contains, Read = Resolved, Changed = (who, _, _) => Changed.Add(who), Dropped = Dropped.Add,
         });
+
+        internal bool SameFiles = true;
+        private void Resolved(nint who, Skin skin) {
+            skin.Signature = People[who].Worn;
+            if(Keeper.Back(who, skin, _ => SameFiles) is { } back) Keeper.Finish(who, skin, true, back);
+            else Reads.Add((who, skin));
+        }
 
         internal void Come(nint who, string ident, string worn = "clothes") => People[who] = (ident, worn);
         /// <summary>Whoever was there has gone, nobody said so, and this one's at the address.</summary>
@@ -32,7 +39,8 @@ internal static class Program {
             End();
             return Keeper.Of(who)!;
         }
-        internal void End() { foreach(var (_, skin) in Reads) skin.Done = true; }
+        internal void End(int index) => Keeper.Finish(Reads[index].Who, Reads[index].Skin, true);
+        internal void End() { foreach(var (who, skin) in Reads) Keeper.Finish(who, skin, true); }
         internal string Whose => string.Join(" ", Reads.Select(r => r.Who));
     }
 
@@ -89,7 +97,7 @@ internal static class Program {
         Check("back after more than 10 s: read", w.Reads.Count == 4 && w.Keeper.Of(3) == null, w.Whose);
 
         w.Go(3);
-        w.Reads[^1].Skin.Done = true;
+        w.End(w.Reads.Count - 1);
         w.Come(4, "anna");
         w.Keeper.Ask(4);
         Check("gone while it was being read: what came of it is nobody's, read again", w.Reads.Count == 5 && w.Keeper.Of(3) == null && w.Keeper.Of(4) == null, w.Whose);
@@ -193,7 +201,7 @@ internal static class Program {
         w.Keeper.Ask(1, true);
         w.Replace(1, 6, "berta");
         w.Keeper.Ask(1);
-        w.Reads[0].Skin.Done = true;
+        w.End(0);
         Check("another while the first one's was being read: what comes of that isn't given out, and theirs is without her ghost's hand",
             w.Keeper.Of(1) == null && w.Reads.Count == 2 && !w.Reads[1].Skin.IncludeGhostHand, w.Whose);
 
@@ -203,16 +211,17 @@ internal static class Program {
         w.Keeper.Ask(1, true);
         w.Replace(1, 6, "anna");
         w.Keeper.Ask(1, true);
-        w.Reads[1].Skin.Done = true;
+        w.End(1);
         w.Keeper.Ask(1, true);
         w.Keeper.Ask(1, true);
-        Check("the ghost's hand on its way, the same person with another number: put in place, read once", ReferenceEquals(w.Keeper.Of(1), w.Reads[1].Skin) && w.Reads.Count == 2, w.Whose);
+        Check("a hand from before the redraw can't replace the skin in use", !w.Reads[1].Skin.Done && w.Keeper.Of(1) == w.Reads[0].Skin &&
+            w.Reads.Count == 3 && w.Reads[2].Skin.Number == 6, w.Whose);
         w = new World();
         w.Replace(1, 5, "anna");
         w.Read(1);
         w.Keeper.Ask(1, true);
         w.Replace(1, 6, "berta");
-        w.Reads[1].Skin.Done = true;
+        w.End(1);
         w.Keeper.Ask(1);
         Check("...somebody else: not put in place", w.Keeper.Of(1) == null && w.Reads.Count == 3, w.Whose);
     }
@@ -236,6 +245,24 @@ internal static class Program {
         w.Keeper.Ask(1, true);
         w.Keeper.Finish(1, w.Reads[3].Skin, false);
         Check("a failed hand upgrade leaves the first skin in place", w.Keeper.Of(1) == current);
+
+        w.Go(1);
+        w.Come(2, "next");
+        w.SameFiles = false;
+        w.Keeper.Ask(2);
+        var changed = w.Reads[^1].Skin;
+        Check("back with other files under the same names: a fresh reading", changed != current && w.Keeper.Pending(2, changed));
+        w.Replace(2, 7, "replacement");
+        w.Keeper.Finish(2, changed, true);
+        Check("replaced after resolving, before publication: nothing given out", !changed.Done && w.Keeper.Of(2) == null);
+        w.SameFiles = true;
+        w.Come(3, "next");
+        w.Keeper.Ask(3);
+        Check("the first files return on another draw: the retained skin", w.Keeper.Of(3) == current);
+        w.Go(3);
+        w.Come(4, "next");
+        w.Keeper.Ask(4, true);
+        Check("a retained skin without the hand can't answer a ghost request", w.Keeper.BeingRead(4) && w.Reads[^1].Skin.IncludeGhostHand);
     }
 
     private static void GhostHand() {
@@ -247,8 +274,7 @@ internal static class Program {
         Check("the ghost's hand wanted too: read beside the one in use", w.Reads.Count == 2 && w.Reads[1].Skin.IncludeGhostHand && ReferenceEquals(w.Keeper.Of(1), plain), w.Whose);
         w.Keeper.Ask(1, true);
         Check("...once", w.Reads.Count == 2, w.Whose);
-        w.Reads[1].Skin.Done = true;
-        w.Keeper.Ask(1, true);
+        w.End(1);
         Check("...and in its place when it's done", ReferenceEquals(w.Keeper.Of(1), w.Reads[1].Skin) && w.Dropped.Count == 0);
         w.Now += 600;
         w.Come(1, "anna", "others");
@@ -261,7 +287,7 @@ internal static class Program {
         w.Now += 600;
         w.Come(1, "anna", "others");
         w.Keeper.Ask(1);
-        w.Reads[1].Skin.Done = true;
+        w.End(1);
         w.Keeper.Ask(1);
         Check("other clothes while the hand's being read: what comes of that isn't put in", w.Keeper.Of(1) == null && w.Reads.Count == 3 && w.Reads[2].Skin.Signature == "others", w.Whose);
     }
@@ -273,7 +299,7 @@ internal static class Program {
         Check("three asked for: two are read, the third waits", w.Whose == "1 2" && w.Keeper.BeingRead(3), w.Whose);
         w.Keeper.Tidy();
         Check("...as long as those two take", w.Whose == "1 2", w.Whose);
-        w.Reads[0].Skin.Done = true;
+        w.End(0);
         w.Keeper.Tidy();
         Check("...and has its turn when one is through", w.Whose == "1 2 3" && w.Reads[2].Skin.Signature == "clothes 3", w.Whose);
 
