@@ -365,6 +365,8 @@ internal static unsafe class Program {
                 ("ThumbToBase", flip), ("GripPointWorld", World(point)));
 
         var (full, part, rightWay) = (0, 0, true);
+        var atLimit = 0;
+        var keptFull = true;
         foreach(var (dir, up) in new[] { (-Vector3.UnitZ, Vector3.UnitY), (Vector3.UnitY, Vector3.UnitZ) })
         foreach(var side in new[] { 0, 1 }) foreach(var from in new[] { 1, 2 }) foreach(var flip in new[] { false, true })
         foreach(var at in new Vector3[] { new(.12f, 1.04f, .22f), new(.26f, 1.22f, .3f), new(-.07f, 1.26f, .25f), new(.06f, 1.37f, .3f) }) {
@@ -378,9 +380,23 @@ internal static unsafe class Program {
             rightWay &= Vector3.Dot(Vector3.Cross(fingers, face), dir) * (side == 1 ? 1 : -1) * (flip ? -1 : 1) > .85f;
             if(MathF.Abs(left) < .001f && MathF.Abs(turned) > MathF.PI / 4) full++;
             if(MathF.Abs(left) > .05f && MathF.Abs(turned) > .01f) part++;
+
+            // A full turn the arm can keep but couldn't take on the first reach.
+            if(MathF.Abs(left) < .05f) continue;
+            var toward = turned + left;
+            bool StaysFull(float sway) {
+                Headless.Set(hold, "GripTurn", toward + sway * MathF.PI / 180);
+                Pose(hold, side);
+                return (int)h.Get("handPoser.obstacles.placements")! == 2 &&
+                    MathF.Abs((float)Headless.HandValue(hold, "GripTurn")! - toward) < .0001f;
+            }
+            if(!StaysFull(0)) continue;
+            atLimit++;
+            keptFull &= StaysFull(-1.5f) && StaysFull(1.5f) && !StaysFull(2.5f);
         }
         Check("upright and horizontal, either thumb: all the way past 45 degrees where there's room, partway elsewhere",
             rightWay && full > 0 && part > 0, (rightWay, full, part));
+        Check("a full grip near the limit keeps its room through a sway under two degrees", atLimit > 0 && keptFull, atLimit);
         var point = new Vector3(.12f, 1.03f, .22f);
         var one = Grip(0, -Vector3.UnitZ, 1, point);
         var start = Pose(one, 0);

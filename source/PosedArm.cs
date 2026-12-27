@@ -98,6 +98,7 @@ internal sealed partial class Arms {
 
             internal void Forget() => count = -1;
             internal bool ChangedFrom(int from) => count >= 0 && last.From != from;
+            internal static bool SameTurn(float a, float b) => MathF.Abs(a - b) < Turn;
 
             internal bool Keep(ArmObstacles now, in GripAim aim) {
                 if(count == now.count && AimStill(aim) && BodiesStill(now)) return true;
@@ -110,7 +111,7 @@ internal sealed partial class Arms {
 
             private bool AimStill(in GripAim aim) =>
                 last.Arm == aim.Arm && last.From == aim.From && last.Thumb == aim.Thumb &&
-                Near(last.Shaft, aim.Shaft) && Alike(last.Axis, aim.Axis) && MathF.Abs(last.Toward - aim.Toward) < Turn &&
+                Near(last.Shaft, aim.Shaft) && Alike(last.Axis, aim.Axis) && SameTurn(last.Toward, aim.Toward) &&
                 Near(last.Pivot, aim.Pivot) && Near(last.Hang.Shoulder, aim.Hang.Shoulder) &&
                 Close(last.Hang.Chest, aim.Hang.Chest) && Close(last.Hang.Collar, aim.Hang.Collar) &&
                 Near(last.Goal.Point, aim.Goal.Point) && Near(last.Goal.InHand, aim.Goal.InHand) &&

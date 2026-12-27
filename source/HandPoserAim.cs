@@ -54,7 +54,7 @@ internal sealed unsafe partial class HandPoser {
             // (over the top: the palm faces down onto it - the fingers across it, curling round its far side; underneath: up)
             var thumbNow = arc.HasValue ? (hold.Grip.ThumbToBase ? -1 : 1) : (hold.Grip.GripThumb != 0 ? hold.Grip.GripThumb : 1);
             var fingersAcross = handed * thumbNow * (hold.Grip.GripFrom == 1 ? -1f : 1f);
-            var before = 0f;
+            float? before = null;   // (zero can be a full turn too, when the side grip is already there)
             if(hold.Grip.GripAroundKnown) {
                 if(arc.HasValue) {
                     if(hold.Grip.GripAroundThumb == thumbNow && hold.Grip.Search?.ChangedFrom(hold.Grip.GripFrom) != true)
@@ -65,7 +65,7 @@ internal sealed unsafe partial class HandPoser {
                     while(before < -MathF.PI) before += MathF.Tau;
                 }
             }
-            var toward = TurnToGrip(wantAround, fingersAcross, before);
+            var toward = TurnToGrip(wantAround, fingersAcross, before ?? 0);
             hold.Grip.GripTurn = arc is { } fit ? GripRoom(fit, x, y, z, wantAround, toward, before, thumbNow, slant) : 0f;
             // A pair's grip and the starting turn for a measured grasp keep the original 45 degrees.
             wantAround += arc.HasValue ? hold.Grip.GripTurn : Math.Clamp(toward, -MathF.PI / 4, MathF.PI / 4);
@@ -186,7 +186,7 @@ internal sealed unsafe partial class HandPoser {
     }
 
     // Try the whole reach, collar included, without advancing either the arm or the grip.
-    private float GripRoom(GripArc arc, Vector3 x, Vector3 y, Vector3 z, float from, float toward, float before, int thumb, float slant) {
+    private float GripRoom(GripArc arc, Vector3 x, Vector3 y, Vector3 z, float from, float toward, float? previous, int thumb, float slant) {
         var solve = arc.Solve;
         if(MathF.Abs(toward) < 1e-4f) { solve.Hold.Grip.Search?.Forget(); return toward; }
         var (body, pose, side) = (solve.Set.Body, solve.Set.Pose, solve.Side);
@@ -221,11 +221,13 @@ internal sealed unsafe partial class HandPoser {
             (keeping ? p.Pose.Strain.Most : p.Take.Most) <= 1;
 
         // On a still grip SolveArm places the kept turn once, with its history.
+        var before = previous ?? 0;
         var target = Aim(toward);
         if(solve.Hold.Grip.Search is { } search && search.Keep(obstacles, new(arm, target.Hang, target.Goal, pivot,
             arc.At, z, toward, solve.Hold.Grip.GripFrom, thumb))) return before;
         var full = obstacles.Place(arm, target.Hang, target.Goal, default, 0, pivot, out _);
-        if(Fits(full, MathF.Abs(before - toward) < 1e-3f)) return toward;
+        // A sway small enough to skip the search still counts as keeping the grip when we ask again.
+        if(Fits(full, previous.HasValue && ArmObstacles.GripSearch.SameTurn(before, toward))) return toward;
 
         // Even when nothing fits, a sway shouldn't start the choice over from the side grip.
         var kept = before == toward ? full : Try(before);
