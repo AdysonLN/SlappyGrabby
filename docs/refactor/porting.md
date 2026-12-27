@@ -229,7 +229,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Grabbing, picking, slaps | `Grabbing`, `GrabCircles`, `GrabMesh`, `SlapImpacts`, `GrabMath`, `MouseOwner`, `HandPreview`, `HandleGhost`, `FreeArms` (`FreeElbow.cs`). `Strength` is `GrabMath.Strength(config)`, `ToModel` is `GrabMath.ToModel` |
 | Springs, hair, ears, tails | `Springs` (`Bodies.cs`), `LooseChains`. `SpringFor` is `springs.Of`; a spring's fields are methods now: `Hold`, `Pull`, `Grab`, `LetGo` |
 | Leaning, swaying | `StandingBody`, `LeanStep`, `SurfaceBody.cs`. The bend search and the legs of `LeanMath` are APE's |
-| Hands on tables and walls | `Leans`, `LeanHand`, `LeanPicker`, `LeanPlans`, `LeanPoses`, `LeanPreview`, `LeanHandles`, `LeanFrame` (`SurfaceHands.cs`), `LeanAgain`; feet and knees: `LegHandles` |
+| Hands on tables and walls | `Leans`, `LeanHand`, `LeanPicker`, `LeanPlans`, `LeanPoses`, `LeanPreview`, `LeanHandles`, `LeanFrame` (a file each), `LeanAgain`; feet and knees: `LegHandles` |
 | Picking on the skin, landing on it | `SkinPicker`, `SkinLanding`, `SkinPoints`. `SkinSurface.cs` and `HandWay.cs` are APE's now |
 | Holding hands, following, tail | `HandInHand`, `HoldHandsKey`, `Following`, `WalkSync`, `TailDrag`. `UpdateWalkWithPair` is `Following.Tick` |
 | A sign's hands moved | `SignEdits`, `SignHandles` (`SignEdit.cs`) |
@@ -928,8 +928,8 @@ A copy of the settings from before is kept beside them, named `settings_before_<
 
 ### A wire field
 
-1. **Write** it in a writer of its own, `new("name", XState)`, at the end of the list in `MakeStateOut` (`RemoteHands.cs`), under a short word no other field uses. Only when it isn't the default: a state without it must stay the same to the byte. Use `text.Number` and `StateList` (`StateText.cs`): it runs some 30 times a second. Then `dotnet run --project tests/Garbage -- write`.
-2. **Read** it in a line of its own in `MakeStateIn` (`RemoteHands.cs`), into a field in its feature's part of `RemotePlayer`:
+1. **Write** it in a writer of its own, `new("name", XState)`, at the end of the list in `MakeStateOut` (`StateTable.cs`), under a short word no other field uses. Only when it isn't the default: a state without it must stay the same to the byte. Use `text.Number` and `StateList` (`StateText.cs`): it runs some 30 times a second. Then `dotnet run --project tests/Garbage -- write`.
+2. **Read** it in a line of its own in `MakeStateIn` (`StateTable.cs`), into a field in its feature's part of `RemotePlayer`:
 
    ```csharp
    new("crouch", static (r, d) => r.Crouching.Crouch = Crouching.Read(d)),

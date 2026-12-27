@@ -386,7 +386,7 @@ internal sealed class RemotePlayer {
         internal (Vector3 At, int Round)? Stood;            // (...and where they are themselves then, as they say)
         internal LeanStood? Stance;                         // (where they've stepped to, no hand on it: SurfaceBody.cs)
         internal LegPose[]? Legs;                           // (their legs put by hand there: LegHandle.cs)
-        internal LeanSaid[]? Leans;                         // (their hands on things: SurfaceHands.cs)
+        internal LeanSaid[]? Leans;                         // (their hands on things: Leans.cs)
     }
 
     internal struct DrinkSide {
