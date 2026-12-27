@@ -2542,6 +2542,20 @@ The end of step 7.4b. Commits `0dd2ed82` to `8f982836`. Suites: `FrameSteps`, `S
 - **No class takes `Plugin`,** and nothing outside those four files names it. The global `using static` of `Plugin` is gone.
 - Two saved types stay nested in `Plugin` for ever, `LeashSkinLook` and `RpKeptMix`: their full names are in people's files.
 
+### 5.122 A body moved late in the frame
+
+Step L18b. Commits `5c2c4cc2`, `597320a8`, `00c49b84`. Suites: `Leaning` (`LateBody.cs`), `OwnClimax`, `HandDps`. Not tried in the game.
+
+A recoil, a shake or a twitch moves a body that kneels, holds or kisses already. What it stood on and held is put back by APE.
+
+| What | By | APE |
+|---|---|---|
+| Feet and knees | `Footing` (`StanceReach.cs`), read before the movement | `Stood`, `BodyReach.KeepStance`: the hips give way where a leg can't reach |
+| A hand on a hip, on somebody, along a stroke | `WristTo` (`PosedArm.cs`), the one way for all | `ArmPlacer.ReachPalm` |
+
+- **What others have reserved stays:** a mouth on a spot keeps back and head (`Body.MouthTaken`, by the lean's weight), a carry keeps both people's hips and backs (`Carries.Share`).
+- **The written movement is the plugin's,** to the frame. New late movement reads `Footing` before it moves anything and puts it back after.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:

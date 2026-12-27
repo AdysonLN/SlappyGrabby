@@ -497,7 +497,7 @@ Where no reason is given, none was recorded. "Useful to know" is from reading th
 | 79 | xxv0idxx | DPS with somebody knocked out | Not taken | A beaten actor gets up after 5 s, in a DPS too. `FightSparring.Down` says who is lying |
 | 78 | xxv0idxx | Impact play in a DPS | Not taken | Permissions of a new feature will belong in `Consents` (5.4) |
 | 80 | xxv0idxx | Choke | Not taken | Built on the arm that is gone. Measuring the neck from the skin (`NeckRing`) is a useful piece by itself |
-| 81 | xxv0idxx | Force grab | Not taken | Other screens would need the limbs' places on the wire. `ReachLimb` already does the bending |
+| 81 | xxv0idxx | Force grab | Not taken | Other screens would need the limbs' places on the wire. `WristTo` already does the bending |
 
 ### No decision needed or none yet
 
