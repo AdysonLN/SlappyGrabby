@@ -128,7 +128,8 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
     /// hotbars don't fire); knocked down or staggered, the movement keys too.</summary>
     internal void FightKeysTick() {
         if(!FightTakesKeys || !config.Enabled) { fightBlockKey = false; Array.Clear(fightKeyWas); return; }
-        if(actions.Typing() || !GameInFront()) { fightBlockKey = false; return; }
+        // (one still held as the typing ends, or as you come back to the game, isn't a press)
+        if(actions.Typing() || !GameInFront()) { fightBlockKey = false; Array.Fill(fightKeyWas, true); return; }
         try {
             for(var i = 0; i < FightKeys.Length; i++) {
                 var down = (GetAsyncKeyState((int)FightKeys[i]) & 0x8000) != 0;

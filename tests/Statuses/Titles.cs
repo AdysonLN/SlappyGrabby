@@ -99,7 +99,7 @@ internal static class Titles {
         var titles = h.Get("honorificTitle")!;
         void Tick() {
             // Let both the plugin list and the counts be looked at again without waiting a second.
-            h["pluginsAskedAt"] = -1000L;
+            Headless.Set(h.Get("pluginLinks")!, "pluginsAskedAt", -1000L);
             Headless.Set(titles, "titleLookedAt", -1000L);
             titles.GetType().GetMethod("UpdateHonorificTitle", Headless.Any)!.Invoke(titles, null);
         }

@@ -70,7 +70,7 @@ public sealed partial class Plugin {
         One(() => sweeps.SweepTimelines());
         One(() => heldFaces.All());
         One(keyConditions.Warm);
-        One(LoadWearables);
+        One(clothes.LoadWearables);
         One(() => { if(mainConfig.Cages.Exists(c => c.On)) Cages.Warm(); });   // (the English names: read only for a cage)
         One(phoneCollision.Find);   // (not a table: where the phone turns the camera's collision off)
     }

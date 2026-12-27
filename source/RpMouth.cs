@@ -207,6 +207,7 @@ internal sealed class PropMouths {
             var key = $"{file}#{mask.Attributes:x}#{mask.Shapes:x}#{DrawnRace(who, out _)}";
             if(key == mine.Key && mine.Shape != null) return;
             if(shapes.TryGetValue(key, out var known)) { (mine.Key, mine.Shape, mine.HangFor) = (key, known, -1); return; }
+            var reader = ModelReader;
             lock(coming) if(!coming.Add(key)) return;
             // (the middle of the lips' bones, at rest: what they're followed by)
             var rest = new Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)>();
@@ -224,7 +225,7 @@ internal sealed class PropMouths {
             Background.Run("mouth read", _ => {
                 RpMouthShape? shape = null;
                 // (no lips in that one: in one of those next to it)
-                try { if(found > 0) foreach(var (one, shown) in files) if((shape = ShapeIn(one, shown, middle / found, unit)) != null) break; }
+                try { if(found > 0) foreach(var (one, shown) in files) if((shape = ShapeIn(reader, one, shown, middle / found, unit)) != null) break; }
                 catch(Exception ex) { Log.Warning($"[props] couldn't read the mouth of {System.IO.Path.GetFileName(file)}: {ex}"); }
                 if(LoggingOn) Log.Trace("props", $"a mouth read ({System.IO.Path.GetFileName(file)}, {found} lip bones): {(shape == null ? "no lips found" : $"the lips meet {shape.Off.Y * 1000:0.0} mm up, {shape.Off.Z * 1000:0.0} ahead of their bones")}");
                 // (none found: that it is only the third time)
@@ -234,18 +235,24 @@ internal sealed class PropMouths {
         } catch(Exception ex) { Log.Warning($"[props] a mouth not read: {ex}"); }
     }
 
-    private static RpMouthShape? ShapeIn(string file, (uint Attributes, uint Shapes) mask, Vector3 middle, float unit) {
-        if(ReadModelBytes(file) is not { } bytes) return null;
-        var model = MdlReader.Read(bytes, shown: mask);
+    private static RpMouthShape? ShapeIn(Ape.BodyReader reader, string file, (uint Attributes, uint Shapes) mask, Vector3 middle, float unit) {
+        if(OpenModel(reader, file) is not { } model) return null;
         var lips = new List<LipPoint>();
         Span<float> weights = stackalloc float[8];
         var bones = new string[8];
-        foreach(var mesh in model.Meshes) {
-            if(mesh.Hidden || !Array.Exists(mesh.Bones, IsDroolBone)) continue;
-            foreach(var (at, _, slots, by) in mesh.Vertices) {
+        foreach(var mesh in model.Meshes.Span) {
+            if(mesh.Slots == 0) continue;
+            var palette = SkinMesh.BoneNames(model, mesh);
+            if(!Array.Exists(palette, IsDroolBone)) continue;
+            var shown = mesh.View(new Ape.ModelMask(mask.Attributes, mask.Shapes));
+            if(shown.Hidden) continue;
+            foreach(var index in shown.OriginalVertices.Span) {
+                var vertex = new SkinMesh.FileVertex(mesh, index);
+                var slots = vertex.Indices;
+                var by = vertex.Weights;
                 var n = 0;
-                for(var k = 0; k < slots.Length && k < by.Length && n < 8; k++) if(by[k] > 0 && slots[k] < mesh.Bones.Length) { bones[n] = mesh.Bones[slots[k]]; weights[n++] = by[k]; }
-                if(LipOf(bones.AsSpan(0, n), weights[..n]) is { } upper) lips.Add(new LipPoint(at, upper));
+                for(var k = 0; k < slots.Length; k++) if(by[k] > 0 && slots[k] < palette.Length) { bones[n] = palette[slots[k]]; weights[n++] = by[k]; }
+                if(LipOf(bones.AsSpan(0, n), weights[..n]) is { } upper) lips.Add(new LipPoint(vertex.Position, upper));
             }
         }
         // (nowhere near the bones: a model made for something else)

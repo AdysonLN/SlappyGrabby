@@ -292,7 +292,7 @@ internal static partial class Program {
         var spot = Here + (wall ? new Vector3(.2f, 1.4f, .85f) : new Vector3(.2f, .86f, .95f));
         var plan = New("LeanHand", ("At", spot), ("Out", wall ? -Vector3.UnitZ : Vector3.UnitY), ("Wrist", wrist), ("Keep", .30f));
         var preview = ((Vector3 Shoulder, Quaternion Frame, float Scale, float Outward))h.Call("standing.ArmPlanned", Me.Address, 0, now, plan, false)!;
-        ((System.Collections.IDictionary)h.Get("leans")!)[Key(0)] = plan;
+        ((System.Collections.IDictionary)h.Get("leans.resting|leans")!)[Key(0)] = plan;
         for(var i = 0; i < 240; i++) Step(one);
         var error = 1000 * Vector3.Distance(preview.Shoulder, one.At("j_ude_a_l"));
         var facing = Vector3.Distance(Vector3.Transform(Vector3.UnitZ, preview.Frame), one.Faces("j_sebo_c"));
@@ -344,6 +344,46 @@ internal static partial class Program {
         }
         Check("upright again after kneeling", MathF.Abs(last[0].Y - upright) < .001f);
         Check("no jump through the stride, kneel and return", worst.Step <= .04f, $"{worst.Bone} {worst.Step * 1000:F2} mm at tick {worst.Tick}");
+    }
+
+    // Down by the wheel, a hand put on a table, let go of again, and the wheel back up. The idle has the hips tilted.
+    private static void HandOnWhileDown() {
+        string[] watch = ["n_hara", "j_sebo_c", "j_kao", "j_asi_b_l", "j_asi_b_r", "j_asi_d_l", "j_asi_d_r", "j_asi_e_l", "j_asi_e_r"];
+        foreach(var uneven in new[] { 0f, .015f })
+            foreach(var down in new[] { .5f, 1f, 1.2f, 1.4f, 2.26f }) {
+                Start();
+                var one = new Figure(Me, Here, 1.04f) { Uneven = uneven };
+                void Frame() { Step(one); h.Call("CrouchAfterKisses"); h.Call("stances.KissStancesHold"); After(); }
+                // (risen on the knees: there by way of them)
+                foreach(var level in new[] { MathF.Min(down, 1.2f), down }) {
+                    h["crouching.yours"] = level;
+                    for(var tick = 0; tick < 160; tick++) Frame();
+                }
+                var standing = Here.Y + .95f * 1.04f;
+                var last = watch.Select(one.At).ToArray();
+                var facing = one.TurnOf("n_hara");
+                foreach(var part in new[] { "a hand put on something", "let go of", "the wheel up" }) {
+                    if(part == "a hand put on something") { OnTable(); h.Call("standing.FromCrouch|LeanFromCrouch"); }
+                    if(part == "let go of") LetGo();
+                    var (step, where, turn) = (0f, "", 0f);
+                    for(var tick = 0; tick < 300; tick++) {
+                        if(part == "the wheel up" && tick % 4 == 0) h.Call("standing.Wheel", Me.Address, 1f);
+                        Frame();
+                        for(var i = 0; i < watch.Length; i++) {
+                            var now = one.At(watch[i]);
+                            var by = Vector3.Distance(last[i], now);
+                            if(by > step || !float.IsFinite(by)) (step, where) = (by, $"{watch[i]} at tick {tick}");
+                            last[i] = now;
+                        }
+                        turn = MathF.Max(turn, 2 * MathF.Acos(MathF.Min(1, MathF.Abs(Quaternion.Dot(facing, one.TurnOf("n_hara"))))) * 180 / MathF.PI);
+                        facing = one.TurnOf("n_hara");
+                    }
+                    var up = last[0].Y - standing;
+                    var ends = part == "the wheel up" ? MathF.Abs(up) < .06f : up < -.05f;
+                    Check($"down to {N(down)}, hips uneven by {uneven * 1000:F0} mm: {part}", step <= .04f && turn <= 2 && ends,
+                        $"{step * 1000:F1} mm at most, {where}, turned {turn:F2} degrees at most, hips {up * 1000:F0} mm from standing");
+                }
+            }
     }
 
     // As the knees come up the wall allows another step forward.
@@ -409,11 +449,19 @@ internal static partial class Program {
 
         // All the way apart is more than these legs can span at the lowest allowed height.
         Level(0);
-        h["legPoses"] = new[] { New("LegPose", ("Foot", new Vector3(.62f, 0, 0))), New("LegPose", ("Foot", new Vector3(-.62f, 0, 0))) };
+        var left = New("LegPose", ("Foot", new Vector3(.62f, 0, 0)));
+        h["legPoses"] = new[] { left, New("LegPose", ("Foot", new Vector3(-.62f, 0, 0))) };
         for(var i = 0; i < 180; i++) Step(one);
         var drop = Here.Y + .95f - one.At("n_hara").Y;
         var width = Vector3.Distance(one.At("j_asi_d_l"), one.At("j_asi_d_r"));
         Check("feet placed by hand lower the hips at most .22", MathF.Abs(drop - .22f) < .001f && width > 1.2f, $"drop {drop}, width {width}");
+
+        var handle = h.Call("standing.LegForHandle", Me.Address, 0)!;
+        var stood = (Vector3)Part(handle, "Stood");
+        var eye = one.At("j_asi_d_l") + Vector3.UnitY;
+        h.Call("FootFrom", handle, eye, -Vector3.UnitY, true);
+        var back = (Vector3)h.Call("FootFor", handle, left, eye, Vector3.Normalize(stood - eye))!;
+        Check("dragging an outstretched foot back to its step clears the offset", back.Length() < .001f, N(back));
     }
 
     private static void LegHandles(float pitch, float lever) {

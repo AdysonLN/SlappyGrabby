@@ -42,7 +42,7 @@ internal sealed class FluidPick(SkinNow skinNow, ActorSettings whose, Action sav
         var found = -1;
         foreach(var v in c.Vertices) {
             if(v.Kind is ZoneKind.Hand or ZoneKind.Hair or ZoneKind.Penis or ZoneKind.Balls) continue;
-            var d = Vector3.DistanceSquared(v.Rest, rest);
+            var d = Vector3.DistanceSquared(v.WireRest, rest);
             if(d < best) { best = d; found = v.Index; }
         }
         if(fluidVertexCache.Count > 32) fluidVertexCache.Clear();
@@ -130,9 +130,9 @@ internal sealed class FluidPick(SkinNow skinNow, ActorSettings whose, Action sav
             if(fluidPicking == 2 && v.PartBone.EndsWith("_r", StringComparison.Ordinal) && MirroredVertex(cloud, v.Index) is var m and >= 0 && m < cloud.Vertices.Count) v = cloud.Vertices[m];
             // (that very skin point, not the nearest by place: another one in the same spot can follow other bones)
             if(fluidVertexCache.Count > 32) fluidVertexCache.Clear();
-            fluidVertexCache[(me, v.Rest)] = (cloud, v.Index);
-            if(fluidPicking == 1) { set.SquirtSpot = v.Rest; set.SquirtSpotSet = true; }
-            else { set.MilkSpot = v.Rest; set.MilkSpotSet = true; }
+            fluidVertexCache[(me, v.WireRest)] = (cloud, v.Index);
+            if(fluidPicking == 1) { set.SquirtSpot = v.WireRest; set.SquirtSpotSet = true; }
+            else { set.MilkSpot = v.WireRest; set.MilkSpotSet = true; }
             save();
             Say(fluidPicking == 1 ? "[Slappy & Grabby] squirting comes out there now." : "[Slappy & Grabby] milk comes out there now - and the same spot on the other breast.");
             fluidPicking = 0;

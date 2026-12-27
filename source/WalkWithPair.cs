@@ -31,10 +31,9 @@ internal sealed class LeadInfo {
 // Any key or stick of yours takes over at once (and for a couple of seconds after).
 internal sealed partial class Following(Settings config, Walker walker, Holds holds, HoldHandsKey holdHandsKey,
     Leading leading, Leading.People people, Companions companions, Carrying carrying, Leashes leashes,
-    Grabbing grabbing, Names names, Dictionary<string, RemotePlayer> remotes, Following.Input input) {
+    Grabbing grabbing, Names names, Dictionary<string, RemotePlayer> remotes, Consents consents, LetGoOfAll letGo, Following.Input input) {
     internal delegate void CountStat(ref int stat);
-    internal sealed record Input(Func<bool> IsDev, Func<bool> NoFollowHere, Func<RemotePlayer, bool> HandsAgreed,
-        CountStat Count, Action SaveStats);
+    internal sealed record Input(Func<bool> IsDev, Func<bool> NoFollowHere, CountStat Count, Action SaveStats);
 
     private Holds.Slots hands => holds.ActingNow.Hands;
     internal bool Active => followingPair;
@@ -44,9 +43,6 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
     private float? turnOffset;   // turning on the spot with them: how you faced against them when it started
     private bool catchingUp;
     private readonly CammyFreeCam cammyFreeCam = new(() => clock.Elapsed.TotalSeconds);
-    private DateTime letGoUntil;
-
-    internal void LetGo() => letGoUntil = DateTime.UtcNow.AddSeconds(2);
 
     private bool VanillaFollowOn => config.VanillaFollow && input.IsDev();
     private bool statOnLeash, statHoldingHand;
@@ -197,7 +193,7 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
 
     private (RemotePlayer Pair, LeadInfo Lead)? WhoLeads(IGameObject self, out string why) {
         // (just let go of everything: walking with nobody for a moment, till their hands have let go too)
-        if(DateTime.UtcNow < letGoUntil) { why = "let go of everything"; return null; }
+        if(letGo.JustNow) { why = "let go of everything"; return null; }
         why = "no pair is leading you";
         foreach(var remote in remotes.Values) {
             if(remote.Walk.Lead is not { } lead) continue;
@@ -216,7 +212,7 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
         // (hands joined - or were a moment ago: a hand swap / re-grip on either side takes a moment, and the walk
         // carries on through it rather than stopping and dropping their copy back to where they really are)
         // (or they're calling you over with their hold hands key - whitelisted only)
-        var calling = lead.Calling && input.HandsAgreed(remote);
+        var calling = lead.Calling && consents.HandsAgreed(remote);
         if(leashes.LeashedBy(remote.Owner)) holdsMine = true;   // (on their leash - accepted: LeashConsent.cs)
         if(holdsMine || leading.IHoldHandOf(remote.Owner)) remote.Walk.JoinedAt = DateTime.UtcNow;
         else if(!calling && (DateTime.UtcNow - remote.Walk.JoinedAt).TotalSeconds > 1.5) return "they send where to walk, but your hands aren't joined here";

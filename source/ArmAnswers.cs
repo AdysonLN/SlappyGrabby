@@ -58,15 +58,15 @@ public sealed partial class Plugin {
 
     /// <summary>Before the first reach, leave room for the arms the hands will move later this frame.</summary>
     private void MarkWaitingArms() {
-        if(AnyHand && SelfActor() is { } me) Mark(me.Address, hands);
+        if(holds.AnyHand && SelfActor() is { } me) Mark(me.Address, hands);
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || remote.Hands[0] == null && remote.Hands[1] == null) continue;
-            remote.Hands.PairDetail = HandsDetail(remote.Owner, remote.Hands);
+            remote.Hands.PairDetail = LiveHands.HandsDetail(remote.Owner, remote.Hands);
             if(remote.Hands.PairDetail < 2) Mark(remote.Owner, remote.Hands);
         }
         foreach(var (who, set) in holds.Others) Mark(who, set);
         // UpdatePartners can change whom they hold before their turn.
-        foreach(var (who, set) in holds.Partners) if(HandsDetail(who, set) < 2) Mark(who, set);
+        foreach(var (who, set) in holds.Partners) if(LiveHands.HandsDetail(who, set) < 2) Mark(who, set);
 
         void Mark(nint who, Holds.Slots set) {
             handBodies.TryGetValue(who, out var owner);
@@ -90,8 +90,8 @@ public sealed partial class Plugin {
             foreach(var hold in hands)
                 if(hold is { Releasing: false, Arm.Grasp: not false } && (hold.Stroking || hold.Finger) && hold.Actor != me) armBodiesWanted.Add((hold.Actor, true));
         // (who your hands rest on in a DPS - DpsRestHands.cs: ready before it starts, from the line-up on)
-        if(!DpsRestWanted) return;
-        var resting = DpsRestPartner(me);
+        if(!restingHands.DpsRestWanted) return;
+        var resting = restingHands.DpsRestPartner(me);
         if(resting == 0 && lineUps.Partner is var lining and not 0 && ObjectAlive(lining)) resting = lining;
         if(resting != 0 && resting != me) armBodiesWanted.Add((resting, true));
     }
@@ -109,7 +109,7 @@ public sealed partial class Plugin {
         if(scene.Dps.Has(actor)) return false;
         foreach(var t in toybox.Now) if(t.Actor == actor && t.Toy.Side == side) return false;
         // (something in that hand, or it lies on a table, a wall: that's where it stays)
-        return propHands.RpArmWeight(actor, side) is not > 0 && (LeanArms(actor) >> side & 1) == 0;
+        return propHands.RpArmWeight(actor, side) is not > 0 && (leans.ArmsOf(actor) >> side & 1) == 0;
     }
 
     /// <summary>Whether you may lean for a hand: as HandsTwist asks for it.</summary>

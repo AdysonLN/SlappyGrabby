@@ -128,7 +128,7 @@ internal static class Program {
 
     private static void Frame(string scene, Headless h, List<(string, long)> all) {
         var lists = h.Get("frameLists")!;
-        foreach(var list in new[] { "Tick", "Skins", "Bones", "Drawn", "UiFirst", "UiOn" }) {
+        foreach(var list in new[] { "Tick", "Bones", "Drawn", "UiFirst", "UiOn" }) {
             var its = lists.GetType().GetProperty(list, Headless.Any)!;
             foreach(var step in (Array)Headless.Field(its.PropertyType, "steps")!.GetValue(its.GetValue(lists))!) {
                 var run = (Action)Headless.Field(step.GetType(), "Run")!.GetValue(step)!;

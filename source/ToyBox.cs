@@ -59,7 +59,7 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
 
     // (yours: which toy in each hand - -1 none; this session's)
     private readonly int[] toyInHand = { -1, -1 };
-    private bool toyMotionLatched, toyMotionKeyWas;
+    private bool toyMotionLatched;
     internal bool MotionOn => Holds && (toyMotionLatched || (!config.ToyMotionToggle && config.ToyMotionKey != 0 && keys.Down(config.ToyMotionKey)));
     private (Vector3 Color, Vector3 Accent, float Clear)[] toyShown = Array.Empty<(Vector3, Vector3, float)>();   // (the colours each toy's made in: picked ones once they've settled)
     private double[] toyLookChangedAt = Array.Empty<double>();
@@ -147,9 +147,7 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
         var on = config.Enabled && config.DpsOn && me != null && !SelfLalafell;
         if(!on && Holds) toyInHand[0] = toyInHand[1] = -1;
         // (the Motion key: pressed - on, again - off; held - on while it's down)
-        var down = config.ToyMotionKey != 0 && keys.Down(config.ToyMotionKey);
-        if(config.ToyMotionToggle && down && !toyMotionKeyWas && Holds) toyMotionLatched = !toyMotionLatched;
-        toyMotionKeyWas = down;
+        if(keys.Pressed(KeyList.ToyMotion) && config.ToyMotionToggle && Holds) toyMotionLatched = !toyMotionLatched;
         if(!Holds) toyMotionLatched = false;
         var now = clock.Elapsed.TotalSeconds;
         // (colours picked: the toy made in them once they've stayed a moment - not a new look every frame of a drag)

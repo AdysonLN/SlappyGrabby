@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // them - told where, like being led), and the hands join as soon as they're there. Let go of the key: the hands part.
 internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Leading leading, Leading.People people,
     Leashes leashes, LeashReach leashReach, Companions companions, Names names, Func<RemotePlayer, bool> handsAgreed,
-    Action<nint> releaseHandsOn, Action<HandHold, Vector3> startGrip) {
+    Action<nint> releaseHandsOn, HandGrips handGrips) {
     private Holds.Slots hands => holds.ActingNow.Hands;
     private const float HoldHandsRange = 5f, HoldHandsGrab = 1.0f, HoldHandsBeside = 0.7f;
     private readonly KeyMode holdHandsMode = new();
@@ -41,7 +41,6 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
     internal void Command() => holdHandsPress = true;
 
     private bool holdHandsPress;    // (/slappy hold: a press of the key on toggle, this frame)
-    private bool holdHandsKeyWas;   // (on toggle: the key down last frame - each press is one)
 
     /// <summary>On toggle: a press. Your target's hand already held (or being reached for): let go of them. Someone else
     /// targeted: their hand taken too - whoever's hand you hold already kept. Nobody targeted: let go of everyone.</summary>
@@ -81,9 +80,7 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
         var toggled = true;
         bool on;
         if(toggled) {
-            var keyDown = config.HoldHandsKey != 0 && keys.Capturing == 0 && keys.Down(config.HoldHandsKey);
-            var pressed = (keyDown && !holdHandsKeyWas) || holdHandsPress;
-            holdHandsKeyWas = keyDown;
+            var pressed = keys.Pressed(KeyList.HoldHands) || holdHandsPress;
             holdHandsPress = false;
             if(pressed && config.Enabled && !Client.IsGPosing && Objects.LocalPlayer is { } presser) HoldHandsTogglePress(presser);
             on = holdHandsMode.On;
@@ -156,7 +153,7 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
         if(hands[mySide] is { Releasing: false } busy && busy.Actor != holdHandsWith) return;
         var hold = HandHold.TakeHand(mySide, holdHandsWith, theirAt);
         hands.Take(mySide, hold);
-        startGrip(hold, hold.Part.SurfaceWorld);
+        handGrips.StartGrip(hold, hold.Part.SurfaceWorld);
         Log.Trace("hold hands", "holding hands");
     }
 

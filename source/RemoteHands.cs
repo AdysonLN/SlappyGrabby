@@ -539,7 +539,7 @@ public sealed partial class Plugin {
         new("claims", walkSync.Claims),
         new("hands' consent", HandConsentState),
         new("leashes' consent", consents.LeashConsentState),
-        new("letting go", text => text.Append(",\"lg\":").Append(letGoCount)),
+        new("letting go", text => text.Append(",\"lg\":").Append(letGo.Count)),
         new("leash carried", text => { if(leashes.Carrying) text.Append(",\"lo\":1,\"lks\":\"").Append(leashes.CarrySkin).Append('"'); }),
         new("own spot", walkSync.SelfSpotState),
         new("phone", PhoneState),
@@ -558,9 +558,9 @@ public sealed partial class Plugin {
         new("props", (text, without) => text.Append(propWords.RpState(without))),
         new("tipsiness", () => tipsiness.State()),
         new("passing out", passedOut.State),
-        new("leans", LeanState),
+        new("leans", () => leans.LeanState(standing.Level)),
         new("stance", () => standing.State()),
-        new("legs", LegsState),
+        new("legs", legHandles.LegsState),
         new("jiggle", text => jiggleSync.JiggleState(text, config), StateOut.Moves),
         new("react", text => JiggleSync.ReactState(text, config), StateOut.Looks),
         new("plaps", text => Plaps.State(text, config), StateOut.Looks),
@@ -629,11 +629,11 @@ public sealed partial class Plugin {
                 if(hold.Stroking && hold.Grip.PatMode != 0) text.Append(",\"pk\":").Append(hold.Grip.PatMode);
                 if(hold.Grip.PatTurn != Vector3.Zero) text.Append(",\"pt\":[").Append(F(MathF.Round(hold.Grip.PatTurn.X))).Append(',').Append(F(MathF.Round(hold.Grip.PatTurn.Y))).Append(',').Append(F(MathF.Round(hold.Grip.PatTurn.Z))).Append(']');
                 if(hold.Spot.ClickedVertex >= 0 && hold.Spot.ClickedCloud is { } cloud && hold.Spot.ClickedVertex < cloud.Vertices.Count) {
-                    var rest = cloud.Vertices[hold.Spot.ClickedVertex].Rest;
+                    var rest = cloud.Vertices[hold.Spot.ClickedVertex].WireRest;
                     text.Append(",\"c\":[").Append(F(rest.X)).Append(',').Append(F(rest.Y)).Append(',').Append(F(rest.Z)).Append(']');
                 }
                 ArmSync.Write(text, hold);
-                text.Append(",\"w\":").Append(F(HandDistanceLocked ? LockedHandDistance : config.HandDistance));
+                text.Append(",\"w\":").Append(F(ArmRun.HandDistanceLocked ? ArmRun.LockedHandDistance : config.HandDistance));
                 if(MathF.Round(float.IsNaN(hold.Arm.ElbowGoal) ? hold.Arm.ElbowTwist : hold.Arm.ElbowGoal) is var elbowAt and not 0) text.Append(",\"e\":").Append(F(elbowAt));
                 if(bodies.TryGetValue(hold.Actor, out var body) && body.Springs[hold.Zone] is { } spring && !hold.Away) {
                     Vector3 o = spring.OffsetTarget, t = spring.TurnTarget;
@@ -787,9 +787,9 @@ public sealed partial class Plugin {
         new("tipsiness", Tipsiness.Receive),
         new("passing out", passedOut.Receive),
         new("standing", static (r, d) => r.Standing.Stood = ReadStood(d)),
-        new("leans", ReceiveLeans),
+        new("leans", Leans.ReceiveLeans),
         new("stance", static (r, d) => { if(ReadStance(d) is var stood && stood != r.Standing.Stance) r.Standing.Stance = stood; }),
-        new("legs", static (r, d) => { if(ReadLegs(d) is var legs && !(legs != null && r.Standing.Legs != null && legs[0] == r.Standing.Legs[0] && legs[1] == r.Standing.Legs[1])) r.Standing.Legs = legs; }),
+        new("legs", static (r, d) => { if(LegHandles.ReadLegs(d) is var legs && !(legs != null && r.Standing.Legs != null && legs[0] == r.Standing.Legs[0] && legs[1] == r.Standing.Legs[1])) r.Standing.Legs = legs; }),
         new("carrying", carrying.ReceiveCarry),
         new("kiss", KissControls.ReceiveKiss),
         new("reach", static (r, d) => {
@@ -844,7 +844,7 @@ public sealed partial class Plugin {
                 w.PatTurn = new Vector3(Math.Clamp(ptx, -HandEditTurn, HandEditTurn), Math.Clamp(pty, -HandEditTurn, HandEditTurn), Math.Clamp(ptz, -HandEditTurn, HandEditTurn));
             var highBy = Num(h, "gh", 0f);
             w.FingerHigh = float.IsFinite(highBy) ? Math.Clamp(highBy, -HandEditReach, HandEditReach) : 0f;
-            w.Wheel = Math.Clamp(w.Wheel, HandCloser, HandFurther);
+            w.Wheel = Math.Clamp(w.Wheel, ArmRun.HandCloser, ArmRun.HandFurther);
             w.Elbow = Num(h, "e", 0) is var elbow && float.IsFinite(elbow) ? Math.Clamp(elbow, -180f, 180f) : 0;
             w.SlapId = Int(h, "sl", 0);
             w.SlapGroup = Int(h, "sg", 0) == 1;
@@ -862,7 +862,7 @@ public sealed partial class Plugin {
                 w.PullTurn = Vector3.Clamp(pullTurn, new Vector3(-MathF.PI), new Vector3(MathF.PI));
                 w.PullBulge = Math.Clamp(bulge, -1f, 1f);
             }
-            if(w.To.Length > 0 && !HandsGrab(ZoneDef.All[zone])) continue;
+            if(w.To.Length > 0 && !HandPlans.HandsGrab(ZoneDef.All[zone])) continue;
             wanted[side] = w;
         }
         // (their hand holding yours changing over while you follow late: shown when you've got there too - FollowNatural.cs)
@@ -1005,7 +1005,7 @@ public sealed partial class Plugin {
     private void ReleaseRemoteHold(HandHold? hold) {
         if(hold == null || hold.Releasing) return;
         // (a part you're still pulling doesn't spring back with their hand)
-        hold.LetGo(hold.Away || HandOn(hold.Actor, hold.Zone) != null ? HandRelease.SharedPart : HandRelease.LastHand);
+        hold.LetGo(hold.Away || holds.HandOn(hands, hold.Actor, hold.Zone) != null ? HandRelease.SharedPart : HandRelease.LastHand);
     }
 
     internal static unsafe nint CompanionOf(nint actor) =>
@@ -1067,7 +1067,7 @@ public sealed partial class Plugin {
                 if(w != null && TakesOverGrasp(hold, w.Grasp)) hold = null;
                 // (the one before is just about to land here - theirs has: that first. Far from it yet: it lands now)
                 if(newSlap && hold is { Slap: true, Strike.SlapHit: false } landing) {
-                    if((landing.Strike.Swing?.Kind.Takes ?? SlapNormal.Takes) - landing.Strike.SlapT < .16f) continue;
+                    if(landing.Strike.UntilHit < .16f) continue;
                     SlapImpacts.SlapLandsNow(landing);
                 }
                 if(hold is { Releasing: true } && !newSlap) continue;
@@ -1104,7 +1104,7 @@ public sealed partial class Plugin {
                         // (fingering her: her pussy's spot, found just below - she has no shaft's circle)
                         if(!Root(target, out var rootAt, out var rootTurn, out var rootScale)) { remote.Hands.Drop(side); continue; }
                         t = new Target(target, w.Zone, rootAt + Vector3.UnitY, default, 0, Vector3.UnitZ, Vector3.UnitZ, 1f, rootTurn, rootScale, Vector3.Zero, Vector3.UnitY);
-                    } else if(!TargetFor(target, w.Zone, out t)) { remote.Hands.Drop(side); continue; }
+                    } else if(!handGrips.TargetFor(target, w.Zone, out t)) { remote.Hands.Drop(side); continue; }
                     hold = HandHold.FromPair(side, target, w.Zone, t, remote.Hands[side], w.Arm);
                     if(w.SlapId != 0) {
                         // their slap: the swing played here too - the jolt and the sound when the hand lands
@@ -1113,7 +1113,7 @@ public sealed partial class Plugin {
                         hold.Strike.SlapGroup = w.SlapGroup;
                         hold.Strike.Slapper = remote.Owner;
                         hold.Weight = 0;
-                        SlapAfter(hold, remote.Hands[side]);
+                        HandPoser.SlapAfter(hold, remote.Hands[side]);
                         var slapping = hold;
                         var by = remote;
                         hold.Strike.SlapImpact = () => slapImpacts.RemoteSlapHit(by, slapping);
@@ -1122,10 +1122,10 @@ public sealed partial class Plugin {
                         hold.Finger = true;
                         hold.Grip.FingerWhich = w.FingerAnal ? 1 : 0;
                         hold.Grip.FingerHole = holeSpots.For(target, hold.Grip.FingerWhich);
-                        RefreshHold(hold);
+                        handGrips.RefreshHold(hold);
                     }
                     remote.Hands.Take(side, hold);
-                    StartGrip(hold, t.Centre);
+                    handGrips.StartGrip(hold, t.Centre);
                     if(config.SnapToSkin) RequestSkin(remote.Owner);   // their hands' own skin
                     if(w.Arm != null) RequestSkin(target);
                     if(!float.IsNaN(w.Grip)) hold.Grip.GripT = Math.Clamp(w.Grip, HandPoser.GripMin, HandPoser.GripMax);
@@ -1185,7 +1185,7 @@ public sealed partial class Plugin {
                         if(kind == ZoneKind.Skin ? !(ZoneDef.Touchable(v.Kind) || glides && ZoneDef.GlidesOver(v.Kind)) : v.Kind != kind) continue;
                         if(lalaSkin && (LalaOff(v.Kind) || v.Area == TouchArea.Hips)) continue;
                         if(sideOfPart >= 0 && !v.PartBone.EndsWith(sideOfPart == 0 ? "_l" : "_r", StringComparison.Ordinal)) continue;
-                        var dist = Vector3.DistanceSquared(v.Rest, rest);
+                        var dist = Vector3.DistanceSquared(v.WireRest, rest);
                         if(dist < bestDistance) { bestDistance = dist; best = v.Index; }
                     }
                     if(best >= 0) {
@@ -1200,7 +1200,7 @@ public sealed partial class Plugin {
                 // the part pulled as they pull it (unless your own hand has it too: yours wins)
                 // (a stroking hand: not their pull - the shaft moves as animated here, tugged by the stroke as this game sees it
                 // (HandDps.cs); their pull held it still, pinned where it was taken, and fought the stroke)
-                var pulls = !hold.Slap && !w.Stroking && HandOn(target, w.Zone) == null;   // (a slap: no pull - the jolt when it lands)
+                var pulls = !hold.Slap && !w.Stroking && holds.HandOn(hands, target, w.Zone) == null;   // (a slap: no pull - the jolt when it lands)
                 // (the tail / a lock of hair: its held spot goes where they have it - see UpdateReach. Not if theirs is another lock
                 // here than the one pulled: that spot isn't on this one. Nor if another pair's hand that has it took it first this
                 // frame: it bends to one hand only)
