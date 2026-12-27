@@ -11,17 +11,12 @@ namespace GrabbySlappy;
 // The arms that hold a prop: the arm to it, the fingers round it, the hand as it ends up. Which props there are: RpProps.cs.
 internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEffects propEffects, Faces faces, Leaning leaning, Tipsiness tipsiness,
     Grips grips, HandPoser handPoser, PlacedHands placedHands, ToyPosing toyPosing, Func<StandingBody> bodyNow, Func<Settings> settings,
-    PropHands.Surfaces surfaces, PropHands.Things things, PropHands.Others others) {
+    PropHands.Surfaces surfaces, Func<nint, int, PropHands.RpFollowThrough?> follows, PropHands.Others others) {
     private Settings config => settings();
     private StandingBody standing => bodyNow();
 
     // A hand on a surface (6.4n).
     internal sealed record Surfaces(Leans Leans, LeanPoses Poses, LeanView View, Func<nint, int, Body, PoseView, Vector3, Vector3, Vector3> Elbow);
-
-    // What's thrown (6.4r, 6.4s).
-    internal delegate float BallRoom(Prop p, in RpArmView arm);
-    internal sealed record Things(BallRoom BallClear,
-        Func<nint, int, RpSwing?> Follows, Action<RpArm, nint, int, RpSwing> ThrowPast, Action<RpArm, RpItem?, ArmAt, float, float, float> ThrowHand);
 
     internal delegate bool TransformNow(nint actor, Body body, string name, out Vector3 at, out Quaternion turn, out Vector3 scale);
     internal sealed record Others(Func<nint, int, bool> Stowed, Func<RpItem, Vector3> DraggedBy, Func<nint, int, bool> PhoneIn, Action<nint, int> CarryPhone,
@@ -195,7 +190,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         var helps = RpHelped(key.Who, key.Side, item == null);
         var lean = item == null && helps == null ? surfaces.Leans.At(key.Who, key.Side) : null;
         var unseen = sight.Unseen(key.Who);
-        var past = item == null && helps == null && lean == null && !unseen ? things.Follows(key.Who, key.Side) : null;
+        var past = item == null && helps == null && lean == null && !unseen ? follows(key.Who, key.Side) : null;
         return new(item, helps, lean, past, stowed, unseen);
     }
 
@@ -213,7 +208,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(!ready && arm.Weight <= 0) { RpArmBack(key.Who, arm); return; }
         if(unseen) arm.Missed = MathF.Min(arm.Missed + Math.Clamp(lastDt, 0, .1f), 2);
         if(ready && !unseen && wish.HasProp) RpAim(key.Who, key.Side, arm, item, helps);
-        else if(past != null) things.ThrowPast(arm, key.Who, key.Side, past);
+        else if(past is { } follow) RpThrowPast(arm, key.Who, key.Side, follow);
         // (round a bar: how, still being worked out)
         if(lean is { Thick: > 0 } round && arm.Form is { } theirHand && !surfaces.Poses.LeanRoundReady(round.Thick, theirHand, arm.HandLength * arm.WorldScale)) { if(arm.Weight <= 0) RpArmBack(key.Who, arm); return; }
         if(!unseen && lean != null) RpLean(key.Who, key.Side, arm, lean);
@@ -233,7 +228,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(!wish.HasProp && (lean == null || lean.Going) && arm.Weight <= 0) rpArms.Remove(key);
     }
 
-    private readonly record struct RpHandWish(RpItem? Item, RpOn? Help, LeanHand? Lean, RpSwing? Past, bool Stowed, bool Unseen) {
+    private readonly record struct RpHandWish(RpItem? Item, RpOn? Help, LeanHand? Lean, RpFollowThrough? Past, bool Stowed, bool Unseen) {
         internal bool HasProp => Item != null || Help != null;
 
         /// <summary>How fast the arm goes up or down, a second.</summary>
@@ -481,7 +476,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         Vector3 Own(Vector3 way) => PlacedHands.OwnSide(Vector3.Transform(way, back), outward);
         Vector3 World(Vector3 way) => Vector3.Transform(PlacedHands.OwnSide(way, outward), frame);
         (arm.ShoulderWorld, arm.FrameWorld) = (shoulder, frame);
-        if(!second && arm.Form != null && p.Wind > 0 && p.Arm is { } throws) { if(arm.Gym) arm.Gym = false; arm.Throwing = p.Swung > 0; things.ThrowHand(arm, item, throws, p.Wind, scale, outward); return; }
+        if(!second && arm.Form != null && p.Wind > 0 && p.Arm is { } throws) { if(arm.Gym) arm.Gym = false; arm.Throwing = p.Swung > 0; RpThrowHand(arm, item, throws, p.Wind, scale, outward); return; }
         (arm.ThrowsFrom, arm.Throwing) = (null, false);
         if(!second && arm.Form != null && RpCrooked(p)) { RpCrookHand(arm, item, scale, outward); return; }
         if(!second && arm.Form != null && p.Arm is { } gymArm) { RpGymHand(arm, item, gymArm, scale, outward); return; }

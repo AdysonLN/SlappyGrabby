@@ -48,7 +48,7 @@ internal sealed partial class PropHands {
         arm.Off *= MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 6);
         // (hanging down: some of the game's own swing in it, less with something heavy. Out far enough to be beside them)
         var wrist = at.Wrist;
-        if(p.Rig.Kind == "ball" && p.Pose == 0 && !p.Busy && p.Wind <= 0) wrist += Vector3.UnitX * things.BallClear(p, arm.View);
+        if(p.Rig.Kind == "ball" && p.Pose == 0 && !p.Busy && p.Wind <= 0) wrist += Vector3.UnitX * RpBallClear(p, arm.View);
         if(p.Pose == 0 && p.Rig.Kind is "dumbbell" or "towel" or "book" || p.Pose == 1 && p.Rig.Kind is "bubbles" or "dart") {
             var low = SmoothStep(Math.Clamp((-wrist.Y - .58f) / .34f, 0, 1));
             var sway = arm.Sway * (p.Rig.Kind == "dumbbell" ? .28f : .42f) * low;
@@ -116,7 +116,7 @@ internal sealed partial class PropHands {
     }
 }
 
-internal sealed partial class HeldThings(Props props, PropHands propHands, Func<RpItem, Vector3, float> RpUnder) {
+internal sealed partial class HeldThings(Props props, PropHands propHands) {
     private sealed class FanTassel { public Vector3 A, B, Va, Vb, Root; public bool Set; }
 
     private sealed class Worn {
@@ -128,14 +128,14 @@ internal sealed partial class HeldThings(Props props, PropHands propHands, Func<
         public readonly Func<Vector3, float> Ground;
 
         // (the cloth and the bag work off where the wearer stands)
-        public Worn(RpItem item, Func<RpItem, Vector3, float> under) => Ground = v => under(item, Root + v) - Root.Y;
+        public Worn(RpItem item) => Ground = v => item.Ground.Under(Root + v) - Root.Y;
     }
 
     private readonly Dictionary<long, FanTassel> tassels = new();
     private readonly Dictionary<long, Worn> worn = new();
 
     private Worn Wearing(RpItem item, Vector3 root) {
-        if(!worn.TryGetValue(item.P.Id, out var wear)) worn[item.P.Id] = wear = new Worn(item, RpUnder);
+        if(!worn.TryGetValue(item.P.Id, out var wear)) worn[item.P.Id] = wear = new Worn(item);
         wear.Root = root;
         return wear;
     }
