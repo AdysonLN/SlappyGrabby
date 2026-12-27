@@ -5,6 +5,8 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using Ape;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
@@ -119,6 +121,7 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
         public Vector3 Accel;                // (the hips speeding up this frame - world, capped)
         public float Soft = 1f, Hard, Stim, FirmAfter, Shrink, InBlend;   // (starts soft: hard once touched)
         public readonly float[] WideAt = new float[ErectBones.Length];   // (Eve's: how thick it's drawn round each joint, Customize+ and all - 0: not measured yet)
+        public readonly int[] DrawnBones = new int[ErectBones.Length], DrawnAxes = new int[ErectBones.Length];
         public readonly int[] BallIndex = { -1, -1, -1, -1 };   // (...and each ball bone (BallBoneNames, side by side): its scale as we left it, how much bigger it's drawn)
         public readonly float[] BallLeft = new float[4], BallAfter = new float[4];
         public readonly Quaternion[] BallTurn = { Quaternion.Identity, Quaternion.Identity };   // (each ball's swing as last put on: turned, moved - model)
@@ -419,9 +422,11 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
     // ---- as it'll be drawn: Customize+ changes the bones after us (ShaftsDrawn.cs)
 
     private readonly ShaftsDrawn shaftsDrawn = new();
+    // Both chains fit in the longer one's space. A partial skeleton can stop at any joint.
+    private readonly Vector3[][] shaftPoints = Enumerable.Range(0, ErectBones.Length + 1).Select(static n => new Vector3[n]).ToArray();
 
     /// <summary>A shaft's joints as they'll be drawn (world), from the pose as it is now: as many of <paramref name="names"/> as its skeleton has, in
-    /// order. Null: fewer than two. (Only in the bone update.)</summary>
+    /// order. Null: fewer than two. Borrowed until the next call, only in the bone update.</summary>
     internal unsafe Vector3[]? ShaftJoints(nint actor, int chain, string[] names, Body body, hkaPose* pose, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
         Span<Quaternion> turns = stackalloc Quaternion[names.Length];
         if(ShaftPosed(body, pose, names, turns) is not { } joints) return null;
@@ -431,12 +436,14 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
     }
 
     /// <summary>...as the pose has them (model space), and how each bone's turned.</summary>
-    private static unsafe Vector3[]? ShaftPosed(Body body, hkaPose* pose, string[] names, Span<Quaternion> turns) {
-        var joints = new Vector3[names.Length];
+    private unsafe Vector3[]? ShaftPosed(Body body, hkaPose* pose, string[] names, Span<Quaternion> turns) {
+        var joints = shaftPoints[names.Length];
         var n = 0;
         for(; n < names.Length && Read(pose, BoneIndex(body, pose, names[n]), out joints[n], out var its); n++)
             if(!turns.IsEmpty) turns[n] = its.LengthSquared() is > 0.99f and < 1.01f ? Quaternion.Normalize(its) : Quaternion.Identity;
-        return n < 2 ? null : n == names.Length ? joints : joints[..n];
+        if(n < 2) return null;
+        if(n != names.Length) joints.AsSpan(0, n).CopyTo(shaftPoints[n]);
+        return shaftPoints[n];
     }
 
     /// <summary>(The bone update, once all of it is posed) the shafts asked for as we leave them...</summary>
@@ -570,7 +577,6 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
     private const float BallRadius = 0.018f;    // (each ball - round a point a little below its bone)
     private const float ThighRadius = 0.045f;   // (the upper leg, hip to knee)
     private const float SoftOnBall = 0.003f;    // (measured balls and shaft: its skin this far off theirs - about what the usual ones come to)
-    private readonly List<(Vector3 A, Vector3 B, float R)> softObstacles = new();   // (a rounded stick, as thick as R)
 
     /// <summary>A pair's soft shaft: how far up and down it may swing off where it'd point hard (deg), how loose it is,
     /// and the gap kept from balls and legs (m) - none kept: off. Yours as set.</summary>
@@ -607,11 +613,19 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
         var bodyUp = Vector3.UnitY;
         if(hips >= 0 && chest >= 0 && Read(pose, hips, out var hipsAt, out _) && Read(pose, chest, out var chestAt, out _)) bodyUp = SafeNormal(chestAt - hipsAt, Vector3.UnitY);
         var ground = Vector3.Transform(-Vector3.UnitY, toModel);
-        var (upMost, downMost, loose, gap, clear, sideMost, _, _) = PenisSwingOf(actor);
-        float up = upMost * MathF.PI / 180f, low = downMost * MathF.PI / 180f, side = sideMost * MathF.PI / 180f;
+        var (upMost, downMost, _, gap, clear, sideMost, _, _) = PenisSwingOf(actor);
+        var range = new JointLimit(default, new(-downMost, upMost), new(-sideMost, sideMost));
+        Span<Vector3> hard = stackalloc Vector3[5];
+        Span<float> lengths = stackalloc float[5];
+        for(var k = 0; k < hard.Length; k++) {
+            var link = swingPosed[k + 1] - swingPosed[k];
+            hard[k] = SafeNormal(link, Vector3.UnitZ);
+            lengths[k] = link.Length() * longer[k];
+        }
         dt = Math.Clamp(dt, 0.001f, 1f / 20f);
         if(!s.ChainOn) {
-            for(var k = 0; k < 5; k++) { s.Dir[k] = SafeNormal(swingPosed[k + 1] - swingPosed[k], Vector3.UnitZ); s.Spin[k] = Vector3.Zero; }
+            hard.CopyTo(s.Dir);
+            Array.Clear(s.Spin);
             s.ChainOn = true;
         }
         var profile = Swing;
@@ -620,30 +634,30 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
         var dampBy = 2f * (HardRatio + (profile.Ratio - HardRatio) * eased) * MathF.Sqrt(stiff);
         // (the body speeding up or slowing: swung the other way - as far as that would tip a weight hanging, scaled)
         var shove = -Vector3.Transform(s.Accel, toModel) * ((HardInertia + (profile.Inertia - HardInertia) * eased) * stiff / LimpGravity);
-        var under = clear && eased > 0.3f && ShaftUnder(actor, body, pose, s);   // (Eve's: what's under it, as her model has it - PenisSoftEve.cs)
-        if(clear && eased > 0.3f) SoftObstacles(body, pose, ground, !under); else softObstacles.Clear();   // (hard: where the animation puts it)
-        swingAt[0] = swingPosed[0];
+        var avoid = clear && eased > 0.3f;   // (hard: where the animation puts it)
+        var under = avoid ? ShaftUnder(actor, body, pose, s) : default;
+        Span<Sweep> obstacles = stackalloc Sweep[4];
+        var count = avoid ? SoftObstacles(body, pose, ground, under.IsEmpty, gap, obstacles) : 0;
+        var hardAt = swingAt[0] = swingPosed[0];
+        Span<Vector3> arc = stackalloc Vector3[6];
         var arced = false;   // (Eve's: one even curve over what's under it - PenisSoftEve.cs)
-        if(under) {
-            for(var k = 0; k < 5; k++) {
-                var hard = swingPosed[k + 1] - swingPosed[k];
-                arcHard[k] = SafeNormal(hard, Vector3.UnitZ);
-                arcLength[k] = hard.Length() * longer[k];
-            }
+        if(!under.IsEmpty) {
             // (its root forward and down, the curve bending on from there, its end as far toward the ground as it hangs, off
             // its root's way so the same side of it. On her mesh the last joints carry most of it as one piece, so its end
             // straight down showed as a turn past it)
-            var freeLast = SwingLimit(Slerp(arcHard[0], ground, hang, bodyUp), arcHard[4], bodyUp, up, low, side);
+            var freeLast = SwingLimit(Slerp(hard[0], ground, hang, bodyUp), hard[^1], bodyUp, range);
             ShaftBody(bodyUp, hips >= 0 && Read(pose, hips, out var hipsNow, out _) ? swingPosed[0] - hipsNow : Vector3.Zero);
-            ShaftHardRoom(swingAt[0]);
-            arced = ShaftArc(swingAt[0], freeLast, ground, up, eased, ref s.ArcStart);
+            // Even when nothing clears, use the highest curve. Keep its root angle for the next search.
+            var bend = new ArcBend(ground, upMost * MathF.PI / 180f, ArcRootDown, ArcRootLean, eased, bodyUp, shaftBodyFront);
+            arced = PinSolver.ClearArc(swingPosed, lengths, shaftUnderNeed, under, freeLast, ShaftsDrawn.Most,
+                arc, bend, ArcAlong, shaftUnderUp, ref s.ArcStart, out _);
         }
         if(!arced) s.ArcStart = float.NaN;
         for(var k = 0; k < 5; k++) {
-            var hard = swingPosed[k + 1] - swingPosed[k];
-            var length = hard.Length() * longer[k];
-            var e = SafeNormal(hard, Vector3.UnitZ);
-            var want = SwingLimit(arced ? shaftArc[k] : Slerp(e, ground, hang * (0.8f + 0.05f * k), bodyUp), e, bodyUp, up, low, side);
+            var length = lengths[k];
+            var e = hard[k];
+            var target = arced ? SafeNormal(arc[k + 1] - arc[k], e) : Slerp(e, ground, hang * (0.8f + 0.05f * k), bodyUp);
+            var want = SwingLimit(target, e, bodyUp, range);
             var d = s.Dir[k];
             var spin = s.Spin[k];
             if(physics) {
@@ -661,33 +675,36 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
                 spin = Vector3.Zero;
                 d = Slerp(d, want, 1f - MathF.Exp(-dt * 10f), want);
             }
-            var kept = SwingLimit(d, e, bodyUp, up, low, side);
+            var kept = SwingLimit(d, e, bodyUp, range);
             if(kept != d) { spin *= 0.3f; softLogLimits++; }   // (at the limit: stopped there, not bounced off it)
             d = kept;
             // (off the balls and legs: pushed out to the gap)
-            foreach(var (a, b, r) in softObstacles) {
+            foreach(ref readonly var obstacle in obstacles[..count]) {
                 var tip = swingAt[k] + d * length;
-                var ab = b - a;
-                var t = ab.LengthSquared() < 1e-10f ? 0f : Math.Clamp(Vector3.Dot(tip - a, ab) / ab.LengthSquared(), 0f, 1f);
-                var near = a + ab * t;
-                var need = r + ShaftRadius + gap;
-                var off = tip - near;
-                if(off.LengthSquared() < need * need && off.LengthSquared() > 1e-10f) { softLogPushes++; d = SafeNormal(near + Vector3.Normalize(off) * need - swingAt[k], d); spin *= 0.3f; }
+                var push = Clearance.Separate(obstacle, Sweep.Ball(tip), d, obstacle.RadiusA, ambiguous: 0);
+                if(push == default || ReachCapsules.Distance(tip, obstacle.A, obstacle.B) <= 1e-5f) continue;
+                softLogPushes++;
+                d = SafeNormal(tip + push - swingAt[k], d);
+                spin *= 0.3f;
             }
-            if(under) ShaftOffUnder(k, swingAt[k], length, ref d, ref spin);
+            if(!under.IsEmpty) {
+                ShaftOffUnder(under, k, swingAt[k], length, hardAt, e, ref d, ref spin);
+                hardAt += e * length;
+            }
             if(!float.IsFinite(d.X + d.Y + d.Z + spin.X + spin.Y + spin.Z)) { d = e; spin = Vector3.Zero; }
             s.Dir[k] = d;
             s.Spin[k] = spin;
             swingAt[k + 1] = swingAt[k] + d * length;
         }
-        if(softLog != null) SoftLogLine(actor, s, eased, dt, free, physics, softObstacles.Count, shove, hang, stiff);
+        if(softLog != null) SoftLogLine(actor, s, eased, dt, free, physics, count, shove, hang, stiff);
         // (the bones turned, base first, so each points at where the next one's swung to)
         for(var k = 0; k < 5; k++) {
             if(!Read(pose, swingBones[k], out var from, out _) || !Read(pose, swingBones[k + 1], out var next, out _)) break;
             var now = next - from;
             var want = swingAt[k + 1] - swingAt[k];
             if(now.LengthSquared() < 1e-10f || want.LengthSquared() < 1e-10f) continue;
-            var turnBy = FromTo(Vector3.Normalize(now), Vector3.Normalize(want));
+            if(Vector3.Dot(Vector3.Normalize(now), Vector3.Normalize(want)) > .99999f) continue;
+            var turnBy = TwoBone.Between(now, want);
             if(free < 0.999f) turnBy = Quaternion.Slerp(Quaternion.Identity, turnBy, free);
             RotateSubtree(body, pose, swingBones[k], from, turnBy, softTouched);
         }
@@ -790,43 +807,43 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
         }
     }
 
-    /// <summary>A direction kept within how far it may go off <paramref name="e"/> (where it'd point hard): toward the
-    /// upper body (<paramref name="upWay"/>) at most <paramref name="up"/>, down at most <paramref name="down"/> (past straight down
-    /// if that's over 90°), to either side at most <paramref name="side"/> (radians).</summary>
-    private static Vector3 SwingLimit(Vector3 dir, Vector3 e, Vector3 upWay, float up, float down, float side) {
+    /// <summary>Model direction relative to the hard one. Pitch (swing Y) can go past straight down.
+    /// The sideways angle (swing Z) is measured out of that plane. Both ranges in degrees.</summary>
+    private static Vector3 SwingLimit(Vector3 dir, Vector3 e, Vector3 upWay, JointLimit range) {
         var upPerp = upWay - e * Vector3.Dot(upWay, e);
         if(upPerp.LengthSquared() < 1e-6f) upPerp = MathF.Abs(e.X) < 0.9f ? Vector3.Cross(e, Vector3.UnitX) : Vector3.Cross(e, Vector3.UnitZ);
         upPerp = Vector3.Normalize(upPerp);
         var right = Vector3.Normalize(Vector3.Cross(e, upPerp));
         float x = Vector3.Dot(dir, e), y = Vector3.Dot(dir, upPerp), z = Vector3.Dot(dir, right);
-        var yaw = MathF.Asin(Math.Clamp(z, -1f, 1f));
         var pitch = MathF.Atan2(y, x);
-        var yawKept = Math.Clamp(yaw, -side, side);
-        var pitchKept = Math.Clamp(pitch, -down, up);
-        if(yawKept == yaw && pitchKept == pitch) return dir;
-        var c = MathF.Cos(yawKept);
-        return Vector3.Normalize(c * (MathF.Cos(pitchKept) * e + MathF.Sin(pitchKept) * upPerp) + MathF.Sin(yawKept) * right);
+        var yaw = MathF.Asin(Math.Clamp(z, -1f, 1f));
+        var swing = new Vector3(0, pitch, yaw) * (180f / MathF.PI);
+        var kept = JointLimits.Clamp(range, swing, default);
+        if(kept == swing) return dir;
+        if(kept.Y != swing.Y) pitch = kept.Y * MathF.PI / 180f;
+        if(kept.Z != swing.Z) yaw = kept.Z * MathF.PI / 180f;
+        return Vector3.Normalize(MathF.Cos(yaw) * (MathF.Cos(pitch) * e + MathF.Sin(pitch) * upPerp) + MathF.Sin(yaw) * right);
     }
 
-    /// <summary>What the shaft mustn't droop into, this frame: both balls, both upper legs.</summary>
-    private unsafe void SoftObstacles(Body body, hkaPose* pose, Vector3 down, bool balls = true) {
-        softObstacles.Clear();
+    /// <summary>Both balls and both upper legs, in model metres. The radii include the room for the shaft.</summary>
+    private unsafe int SoftObstacles(Body body, hkaPose* pose, Vector3 down, bool balls, float gap, Span<Sweep> obstacles) {
+        var count = 0;
         for(var side = 0; side < 2; side++) {
             var ball = BoneIndex(body, pose, BallBonesFor(side)[0]);
             if(ball < 0) ball = BoneIndex(body, pose, BallBonesFor(side)[1]);
-            // (measured: off the ball it is, by the shaft as thick as it is - what's kept off everything here (ShaftRadius, SoftGap)
-            // is for the usual ones, and taken off again)
+            // (measured: off the ball it is, by the shaft as thick as it is)
             if(balls && MeasuredPosedBall(body, pose, side, out var its, out var shaft)) {
-                var off = shaft > 0f ? its.Radius + shaft + SoftOnBall - ShaftRadius - SoftGap : its.Radius;
-                softObstacles.Add((its.At, its.At, off));
+                var off = shaft > 0f ? its.Radius + shaft + SoftOnBall : its.Radius + ShaftRadius + gap;
+                obstacles[count++] = Sweep.Ball(its.At, off);
             } else if(balls && ball >= 0 && Read(pose, ball, out var at, out _)) {
                 var centre = at + down * 0.022f;
-                softObstacles.Add((centre, centre, BallRadius));
+                obstacles[count++] = Sweep.Ball(centre, BallRadius + ShaftRadius + gap);
             }
             int hip = BoneIndex(body, pose, side == 0 ? "j_asi_a_l" : "j_asi_a_r"), knee = BoneIndex(body, pose, side == 0 ? "j_asi_b_l" : "j_asi_b_r");
             if(hip >= 0 && knee >= 0 && Read(pose, hip, out var hipAt, out _) && Read(pose, knee, out var kneeAt, out _))
-                softObstacles.Add((hipAt, kneeAt, ThighRadius));
+                obstacles[count++] = new(hipAt, kneeAt, ThighRadius + ShaftRadius + gap, ThighRadius + ShaftRadius + gap);
         }
+        return count;
     }
 
     /// <summary>Which of a shaft bone's own axes runs along the shaft (to the next one) - as the skeleton rests.</summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 
@@ -188,14 +189,11 @@ internal sealed class TailDrag(Settings config, Holds holds, Carrying carrying, 
     /// line to its tip) - a chain that stops short of it: TailDragAlongElse.</summary>
     private unsafe float TailDragAlong(nint actor) {
         if(LooseChains.TailZone < 0 || !looseChains.Chain(actor, ZoneDef.All[LooseChains.TailZone], out var pose, out var links, out _) || links.Count < 4) return TailDragAlongElse;
-        var line = new List<Vector3>();
+        using var lent = Spare.List(out List<Vector3> line);
         if(!looseChains.ChainLine(actor, pose, links, ZoneKind.Tail, line) || line.Count < 5) return TailDragAlongElse;
-        float toD = 0, total = 0;
-        for(var i = 1; i < line.Count; i++) {
-            var piece = Vector3.Distance(line[i - 1], line[i]);
-            total += piece;
-            if(i <= 3) toD += piece;   // (line[3]: the D bone's joint)
-        }
+        var points = CollectionsMarshal.AsSpan(line);
+        var toD = LooseChains.LineLength(points[..4]);   // (line[3]: the D bone's joint)
+        var total = LooseChains.LineLength(points);
         return total > 1e-5f ? Math.Clamp(toD / total, 0.1f, 0.95f) : TailDragAlongElse;
     }
 

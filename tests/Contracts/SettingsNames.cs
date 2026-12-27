@@ -71,6 +71,7 @@ internal static class SettingsNames {
         Keep("Sounds", sounds);
         foreach(var name in sounds)
             if(settings.GetField(name)?.FieldType != (name.EndsWith("On") ? typeof(bool) : typeof(float))) wrong.Add(name);
+        SectionResets(h, source, sections, arrows.Concat(sounds), wrong);
 
         var counts = (FieldInfo[])Headless.Field(Headless.PluginType, "CountFields")!.GetValue(null)!;
         Keep("Counts", counts.Select(f => f.Name));
@@ -105,6 +106,41 @@ internal static class SettingsNames {
         var missing = all.Except(placed).Select(n => $"unclassified: {n}").Concat(placed.Except(all).Select(n => $"gone: {n}"))
             .Concat(placed.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => $"twice: {g.Key}"));
         check("each setting is in a preset, GPose alone or neither", missing.ToArray(), $"{all.Length} settings");
+    }
+
+    private static void SectionResets(Headless h, string source, Dictionary<int, string[]> sections, IEnumerable<string> drawn, List<string> wrong) {
+        var reset = sections.Values.SelectMany(s => s).Select(s => s.StartsWith("M:") ? s[2..] : s).ToHashSet();
+        foreach(var name in drawn.Distinct())
+            if(!reset.Contains(name) && !reset.Contains(name.Split('[')[0])) wrong.Add($"no section resets {name}");
+
+        // Some controls have no arrow of their own, like the choice of style in a cage.
+        string Editor(string file, string start, string end = "\n}") {
+            var text = File.ReadAllText(Path.Combine(source, file + ".cs"));
+            var from = text.IndexOf(start, StringComparison.Ordinal);
+            return text[from..text.IndexOf(end, from, StringComparison.Ordinal)];
+        }
+        var editors = Editor("OptionsWindow", "class DpsPages") + Editor("OptionsWindow", "class DpsShaftPage") +
+            Editor("OptionsWindow", "class FaceRows") + Editor("Knot", "class KnotRows") + Editor("DpsSoundRows", "class DpsSoundRows") +
+            Editor("Dangle", "bool DrawDangleParts", "\n    }") + Editor("HandDps", "bool HandDpsSettings", "\n    }");
+        var fields = Regex.Matches(editors, @"ref (?:config|mainConfig|yours)\.(?<field>\w+)|config\.(?<field>\w+)\s*\^?=(?!=)")
+            .Select(m => m.Groups["field"].Value).Append("HandStrokes");
+        foreach(var name in fields.Except(reset.Select(s => s.Split('[')[0]))) wrong.Add($"no section resets {name}");
+
+        // Both openings show the same switch. These controls belong to you even when an actor has a profile.
+        foreach(var (index, name, changed) in new (int, string, object)[] {
+            (6, "HolesFit", false), (7, "HolesFit", false), (14, "HeartHideWithUi", false),
+            (12, "CumOn", false), (13, "CageSquirt", true), (13, "CageSquirtStyle", 1),
+        }) {
+            var mine = Activator.CreateInstance(Headless.SettingsType)!;
+            var field = Headless.SettingsType.GetField(name)!;
+            var usual = field.GetValue(mine);
+            field.SetValue(mine, changed);
+            if((bool)h.Call("DpsSectionIsDefault", index, mine, mine)!) wrong.Add($"section {index} missed {name}");
+            h.Call("DpsSectionReset", index, mine, null);
+            if(!Equals(field.GetValue(mine), changed)) wrong.Add($"section {index} reset {name} on an actor");
+            h.Call("DpsSectionReset", index, mine, mine);
+            if(!Equals(field.GetValue(mine), usual)) wrong.Add($"section {index} didn't reset {name}");
+        }
     }
 
     private static void Bindings(List<string> wrong) {

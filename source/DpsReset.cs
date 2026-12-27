@@ -137,19 +137,25 @@ internal static class DpsReset {
         },
         [6] = new[] {
             nameof(Settings.ButtholeOpens), nameof(Settings.ButtholeStrength), nameof(Settings.ButtholeGapes), nameof(Settings.BellyFills),
+            "M:" + nameof(Settings.HolesFit),
         },
-        [7] = new[] { nameof(Settings.IHavePussy), nameof(Settings.PussyOpens), nameof(Settings.PussyStrength), nameof(Settings.PussyGapes) },
+        [7] = new[] {
+            nameof(Settings.IHavePussy), nameof(Settings.PussyOpens), nameof(Settings.PussyStrength), nameof(Settings.PussyGapes),
+            "M:" + nameof(Settings.HolesFit),
+        },
         [8] = new[] {
             nameof(Settings.FacesOn), nameof(Settings.FaceStrength), nameof(Settings.FaceStyle), nameof(Settings.FaceTongue),
             nameof(Settings.FaceTongueLift), nameof(Settings.FaceTongueSide), nameof(Settings.FaceGiverStyle), nameof(Settings.FaceGiverTongue),
             nameof(Settings.FaceDrool), nameof(Settings.FaceLipRest), nameof(Settings.FaceTongueRest),
         },
         [10] = new[] { nameof(Settings.KnotOn), nameof(Settings.KnotAtCm), nameof(Settings.KnotGiveCm) },
-        [14] = new[] { nameof(Settings.ClimaxUi), nameof(Settings.HeartScale), nameof(Settings.HeartOpacity) },
+        [14] = new[] {
+            nameof(Settings.ClimaxUi), nameof(Settings.HeartScale), nameof(Settings.HeartOpacity), "M:" + nameof(Settings.HeartHideWithUi),
+        },
         [12] = new[] {
             nameof(Settings.CumColor), nameof(Settings.CumDroplets), nameof(Settings.CumSplats), nameof(Settings.CumThickness),
             nameof(Settings.CumRopeThickMin), nameof(Settings.CumRopeThickMax), nameof(Settings.CumAmount), nameof(Settings.CumDistanceMin),
-            nameof(Settings.CumDistanceMax), nameof(Settings.CumSpread), nameof(Settings.CumEyeClose),
+            nameof(Settings.CumDistanceMax), nameof(Settings.CumSpread), nameof(Settings.CumEyeClose), "M:" + nameof(Settings.CumOn),
         },
         [13] = new[] {
             nameof(Settings.IHavePenis), nameof(Settings.PenisPhysicsOn), nameof(Settings.PenisRests), nameof(Settings.PenisSoftens),
@@ -161,6 +167,7 @@ internal static class DpsReset {
             nameof(Settings.DripTipSide), nameof(Settings.CumTipAlong), nameof(Settings.CumTipUp), nameof(Settings.CumTipSide),
             nameof(Settings.CumTipPitch), nameof(Settings.CumTipYaw), nameof(Settings.CumTipAlongF), nameof(Settings.CumTipUpF),
             nameof(Settings.CumTipSideF), nameof(Settings.CumTipPitchF), nameof(Settings.CumTipYawF),
+            "M:" + nameof(Settings.CageSquirt), "M:" + nameof(Settings.CageSquirtStyle),
         },
         [18] = new[] {
             nameof(Settings.MilkDrips), nameof(Settings.MilkDripsDps), nameof(Settings.LactateOnClimax), nameof(Settings.PussyDrips),
