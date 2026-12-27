@@ -178,8 +178,8 @@ internal static partial class Program {
         // (not a step of the frame: that rests after an error, and doesn't run while we're loading)
         var start = Read("Plugin.cs");
         Check("Dalamud tells it of both, of the frame before our own drawing", start.Contains("UiBuilder.ResizeBuffers += overlay.Resizing;") &&
-            start.IndexOf("UiBuilder.Draw += overlay.FrameOver;", StringComparison.Ordinal) is > 0 and var over && over < start.IndexOf("UiBuilder.Draw += OnDraw;", StringComparison.Ordinal));
-        var tick = Read("Frame.cs");
+            start.IndexOf("UiBuilder.Draw += overlay.FrameOver;", StringComparison.Ordinal) is > 0 and var over && over < start.IndexOf("UiBuilder.Draw += frames.OnDraw;", StringComparison.Ordinal));
+        var tick = Read("Frames.cs");
         Check("the tick sees to it that one ends, loading or not", tick.IndexOf("overlay.Ticked();", StringComparison.Ordinal) is > 0 and var ticked &&
             tick.LastIndexOf("void OnFrameworkUpdate(", ticked, StringComparison.Ordinal) is > 0 and var update && !tick[update..ticked].Contains("CodeReady"));
     }

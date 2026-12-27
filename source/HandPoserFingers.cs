@@ -241,7 +241,7 @@ internal sealed unsafe partial class HandPoser {
     private unsafe void WrapFingers(HandSolve solve) {
         var (contact, onSkin, round, tube) = (solve.Contact, solve.Contact.Touching, solve.Tube != null, solve.Tube.GetValueOrDefault());
         if(!round && !onSkin || !config.WrapFingers || solve.Set.Cheap) return;
-        using var timing = old.Time("hands: fingers wrap");
+        using var timing = perf.Time("hands: fingers wrap");
         var (body, side, touched, hold) = (solve.Set.Body, solve.Side, solve.Set.Touched, solve.Hold);
         var pose = solve.Set.Pose;
         if(!HandFrame(body, pose, side, out var f, out var n, out _) || FingersOf(body, pose, side) is not { } hand) return;
@@ -305,7 +305,7 @@ internal sealed unsafe partial class HandPoser {
                 // the finger's points: its skin (a few dozen), else its joints and an estimated tip
                 var count = 0;
                 if(useSkin) {
-                    using var handSkin = old.Time("wrap: hand skin");
+                    using var handSkin = perf.Time("wrap: hand skin");
                     // (posed once, sorted by which joint each hangs off - not twice over)
                     singleBone.Clear();
                     foreach(var k in Subtree(body, pose, a)) singleBone.Add(k);
@@ -320,7 +320,7 @@ internal sealed unsafe partial class HandPoser {
                     }
                 }
                 if(count == 0) count = HandShapes.Samples(hand.Now, a, b, thumb ? -1 : c, solve.FingerThick, missing: 0.8f, extension: 0.9f, midpoints: false, samples);
-                using var search = old.Time("wrap: touch search");
+                using var search = perf.Time("wrap: touch search");
                 if(needPatch) { patch = contact.Patch(); needPatch = false; }
                 // (HandDelta: the drawn hand vs ours, Customize+ & co)
                 var target = onSkin ? HandShapes.CurlTarget(samples[..count], hand.Now, hinges, solve.HandDelta, new FingerSkin(contact, patch), CurlMin, CurlMax, 12, 6)

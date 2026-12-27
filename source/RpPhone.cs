@@ -8,11 +8,6 @@ namespace GrabbySlappy;
 
 // The phone and the props, one thing in a hand: the phone comes out into the hand without a prop, and as it changes hands
 // a prop in its way changes too. Both hands full: one of the props is put away for it.
-public sealed partial class Plugin {
-    /// <summary>The phone's in that hand - yours, a pair's.</summary>
-    private bool PhoneIn(nint who, int side) => phoneBodies.Weight(who) is > 0 && phone.SideOf(who) == side;
-}
-
 internal sealed partial class PropDoings {
     /// <summary>Which hand the phone comes out into, with your props about - null: no prop in a hand, it's as ever. The prop
     /// in that hand (both of them full) is on its way out by then.</summary>
@@ -70,10 +65,14 @@ internal sealed partial class PropDoings {
     }
 }
 
-public sealed partial class Plugin {
+/// <summary>The phone in a hand that had a prop.</summary>
+internal sealed class PhoneInHand(PhoneBodies phoneBodies, Phone phone, PhonePoser phonePoser, PropHands propHands) {
+    /// <summary>The phone's in that hand - yours, a pair's.</summary>
+    internal bool In(nint who, int side) => phoneBodies.Weight(who) is > 0 && phone.SideOf(who) == side;
+
     /// <summary>(The props posed) the phone kept in its hand, while that's still on its way over from what it held.</summary>
-    private unsafe void RpCarryPhone(nint who, int side) {
-        if(!PhoneIn(who, side) || phonePoser.Placed(who) is not { } placed || phonePoser.OnStick(who)) return;
+    internal unsafe void Carry(nint who, int side) {
+        if(!In(who, side) || phonePoser.Placed(who) is not { } placed || phonePoser.OnStick(who)) return;
         var pose = Pose(who, out _);
         if(pose == null || !Root(who, out var rootAt, out var rootTurn, out var rootScale)) return;
         var hand = BoneIndex(HandBody(who), pose, $"j_te_{SideName[side]}");
@@ -84,7 +83,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Something in a hand, that hand gone from one place to another.</summary>
-    internal static (Vector3 At, Quaternion Turn) RpAlong((Vector3 At, Quaternion Turn) thing, (Vector3 At, Quaternion Turn) from, (Vector3 At, Quaternion Turn) to) {
+    private static (Vector3 At, Quaternion Turn) RpAlong((Vector3 At, Quaternion Turn) thing, (Vector3 At, Quaternion Turn) from, (Vector3 At, Quaternion Turn) to) {
         var by = Quaternion.Normalize(to.Turn * Quaternion.Inverse(from.Turn));
         return (to.At + Vector3.Transform(thing.At - from.At, by), Quaternion.Normalize(by * thing.Turn));
     }

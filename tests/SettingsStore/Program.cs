@@ -236,7 +236,7 @@ namespace GrabbySlappy.Tests {
             h["StatSlapsGiven"] = 5;
             h.Call("Save");
             Check("saved: not written by whoever saves", !File.Exists(h.SettingsFile) || Kept(h).Value<int>("StatSlapsGiven") != 5);
-            h.Call("OnLogout", 0, 0);
+            h.Call("endings.OnLogout", 0, 0);
             Check("logged out: written", File.Exists(h.SettingsFile) && Kept(h).Value<int>("StatSlapsGiven") == 5);
 
             // (another character: what the last one's pairs had changed is in its own file, which is what counts when it's back)
@@ -308,7 +308,7 @@ namespace GrabbySlappy.Tests {
             h["DpsSpeed"] = 1f;
             (h["actorSettings.gposeMineBefore"], h["actorSettings.gposeProfilesWas"]) = (h.Call("actorSettings.GposeMineSnapshot"), true);
             (h["DpsSpeed"], h["Enabled"]) = (3f, false);
-            void Off() { var lists = h.Get("frameLists")!; var off = lists.GetType().GetProperty("UiOff", Headless.Any)!.GetValue(lists)!; off.GetType().GetMethod("Run", Headless.Any)!.Invoke(off, null); }
+            void Off() { var lists = h.Get("frames.frameLists")!; var off = lists.GetType().GetProperty("UiOff", Headless.Any)!.GetValue(lists)!; off.GetType().GetMethod("Run", Headless.Any)!.Invoke(off, null); }
             Headless.Answer("IClientState.IsGPosing", _ => true);
             Off();
             Check("turned off in GPose: what's set there stays while it lasts", (float)Of(h.Settings, "DpsSpeed")! == 3f);

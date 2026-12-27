@@ -55,7 +55,7 @@ internal static class ToyKinds {
     /// <summary>Off the Toybox's list for now: the double and the sleeve (still listed while one's held).</summary>
     internal static bool ToyHidden(int kind) => Toys[kind].Form is ToyForm.Double or ToyForm.Sleeve;
 
-    /// <summary>A toy's look: its type, its second colour as the "skin" (t + hex - LeashSkins.cs), its colour as the handle's.</summary>
+    /// <summary>A toy's look: its type, its second colour as the "skin" (t + hex - Plugin.LeashSkinLook), its colour as the handle's.</summary>
     internal static string ToyLook(int kind, Vector3 color, Vector3 accent, float clear) {
         int R(float v) => (int)MathF.Round(Math.Clamp(v, 0, 1) * 255);
         var solid = ToySolid(Toys[kind].Clear ? clear : 0f);

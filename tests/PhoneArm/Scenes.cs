@@ -211,7 +211,7 @@ internal static unsafe class Scenes {
             h.Call("BoneUpdate");
             h["lastDt"] = dt;
             h.Call("placedHands.Tick60", dt);
-            h.Call("PreparePlacedArms");
+            h.Call("armsAhead.PreparePlacedArms|PreparePlacedArms");
             var (turned, hips) = Moved(scene, t, scene.Also is "chest" or "somebody");
             body.Move(turned, hips);
             if(scene.Also is "chest" or "somebody") {

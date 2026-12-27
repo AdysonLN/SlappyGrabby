@@ -140,23 +140,23 @@ internal static class ActorsOwn {
         Headless.Answer("IFramework.IsInFrameworkUpdateThread", _ => true);
         Headless.Answer("IClientState.IsGPosing", _ => posing);
         try {
-            h.Call("UpdateGposeProfiles");
+            h.Call("gposeSession.UpdateGposeProfiles|UpdateGposeProfiles");
             h.Call("actorSettings.Edit", actor.Address);
-            var own = h.Call("SettingsFor", actor.Address)!;
+            var own = h.Call("actorSettings.Of", actor.Address)!;
             Headless.Set(own, "DpsSpeed", .5f);
             h["DpsSpeed"] = 1.25f;
-            if(!Preset("Save") || h.Call("get_EditingSettings") != own) wrong.Add("save failed or changed who's picked");
+            if(!Preset("Save") || h.Call("actorSettings.get_Editing") != own) wrong.Add("save failed or changed who's picked");
             h["DpsSpeed"] = 1.5f;
             if(!Preset("Load") || Speed(h.Settings) != 1.25f) wrong.Add("your speed wasn't loaded");
-            if(h.Call("get_EditingSettings") != own || Speed(own) != .5f) wrong.Add("load changed the actor or its speed");
+            if(h.Call("actorSettings.get_Editing") != own || Speed(own) != .5f) wrong.Add("load changed the actor or its speed");
 
             posing = false;
-            h.Call("UpdateGposeProfiles");
+            h.Call("gposeSession.UpdateGposeProfiles|UpdateGposeProfiles");
             if(Speed(h.Settings) != .75f) wrong.Add("your speed from before GPose wasn't put back");
             posing = true;
             if(Preset("Load")) wrong.Add("loaded before your settings were kept apart");
-            h.Call("UpdateGposeProfiles");
-            if(h.Call("SettingsFor", actor.Address) != h.Settings) wrong.Add("the actor kept its settings into the next GPose");
+            h.Call("gposeSession.UpdateGposeProfiles|UpdateGposeProfiles");
+            if(h.Call("actorSettings.Of", actor.Address) != h.Settings) wrong.Add("the actor kept its settings into the next GPose");
             if(!Preset("Load") || Speed(h.Settings) != 1.25f) wrong.Add("the preset didn't last");
         } finally {
             Headless.Answer("IClientState.IsGPosing", _ => false);

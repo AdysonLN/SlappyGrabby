@@ -25,8 +25,6 @@ namespace Dalamud.Plugin {
 
 namespace GrabbySlappy {
     internal static class Plugin {
-        internal delegate nint RenderDelegate(nint a1, nint a2, nint a3, int a4);
-        internal const string RenderSignature = "render";
         internal static readonly Tests.Dalamud Interop = new(), Scanner = Interop, Interface = Interop;
         internal static readonly Tests.Said Log = new();
     }
@@ -77,21 +75,21 @@ namespace GrabbySlappy.Tests {
     internal static class Game {
         internal static int Ran;
         private static readonly Func<int> plain = () => { Ran++; return 7; };
-        private static readonly Plugin.RenderDelegate render = (_, _, _, _) => { Ran++; return 7; };
+        private static readonly RenderOrder.RenderDelegate render = (_, _, _, _) => { Ran++; return 7; };
         /// <summary>More functions of its own, each at its address.</summary>
         internal static readonly Dictionary<nint, Delegate> More = new();
 
         internal static Delegate Under(nint address, object? below) => below switch {
             global::Dalamud.Hooking.Hook<Func<int>> f => new Func<int>(() => Through(f)),
-            global::Dalamud.Hooking.Hook<Plugin.RenderDelegate> r => new Plugin.RenderDelegate((_, _, _, _) => Through(r)),
+            global::Dalamud.Hooking.Hook<RenderOrder.RenderDelegate> r => new RenderOrder.RenderDelegate((_, _, _, _) => Through(r)),
             _ => More.TryGetValue(address, out var own) ? own : address == 0x1000 ? render : plain,
         };
 
         private static int Through(global::Dalamud.Hooking.Hook<Func<int>> hook) => hook.On ? hook.Detour() : hook.Gone ? plain() : hook.Original();
-        private static nint Through(global::Dalamud.Hooking.Hook<Plugin.RenderDelegate> hook) => hook.On ? hook.Detour(0, 0, 0, 0) : hook.Gone ? render(0, 0, 0, 0) : hook.Original(0, 0, 0, 0);
+        private static nint Through(global::Dalamud.Hooking.Hook<RenderOrder.RenderDelegate> hook) => hook.On ? hook.Detour(0, 0, 0, 0) : hook.Gone ? render(0, 0, 0, 0) : hook.Original(0, 0, 0, 0);
 
         /// <summary>The game calls it: whoever got on it last runs first.</summary>
         internal static int Call(nint address) => Plugin.Interop.On<Func<int>>(address).LastOrDefault() is { } last ? Through(last) : plain();
-        internal static nint Render() => Plugin.Interop.On<Plugin.RenderDelegate>(0x1000).LastOrDefault() is { } last ? Through(last) : render(0, 0, 0, 0);
+        internal static nint Render() => Plugin.Interop.On<RenderOrder.RenderDelegate>(0x1000).LastOrDefault() is { } last ? Through(last) : render(0, 0, 0, 0);
     }
 }

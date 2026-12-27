@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using static GrabbySlappy.LeanFingers;
 using static GrabbySlappy.LeanSpots;
 
@@ -14,6 +15,24 @@ internal sealed class LeanHand {
     private static readonly float[] LeanLoose = { 10, 14, 36, 50, 15, 38, 52, 17, 42, 57, 20, 47, 64 };
     internal static float[] Flat() => (float[])LeanFlat.Clone();
     internal static float[] Loose() => (float[])LeanLoose.Clone();
+
+    // How the fingers of a hand that lies down close, degrees, each link past the one before it (the first: from straight along the palm).
+    private static readonly FingerClosing Closes = new(Low: new(-14, 5, 2), High: new(56, 82, 46), Step: new(2.5f, 3, 4),
+        Feel: new(16, 14, 6), Free: new(34, 16), Unseen: new(14, 7));   // (Unseen: past the last that's seen of it, it may go on: hardly bent)
+
+    /// <summary>How far each finger closes before it's on something. points, facing: in the hand's own frame (x along the fingers, y out of the palm,
+    /// z to the thumb), in palm lengths.</summary>
+    internal static float[] BendsOn(RpHandForm hand, Vector3[] points, Vector3[] facing) {
+        if(points.Length < 12) return Flat();
+        var bends = Loose();
+        var seen = new SeenPoints(points, facing, .447214f, .161245f);
+        FingerMeasure Its(int finger) => new(hand.Root[finger], new(hand.Part[finger, 0], hand.Part[finger, 1], hand.Part[finger, 2]), default, hand.Three);
+        for(var f = 1; f < 5; f++)
+            if(HandShapes.Close(Its(f), LeanFan[f], Closes, RpHandForm.Skin, seen, out var bend)) (bends[f * 3 - 2], bends[f * 3 - 1], bends[f * 3]) = (bend.Degrees.X, bend.Degrees.Y, bend.Degrees.Z);
+        var (one, two) = LeanThumb(0);
+        if(HandShapes.LayThumb(Its(0), one, two, new(-24, 34, 3), .07f, seen) is { } rise) bends[0] = rise;
+        return bends;
+    }
 
     // The palm on it, which way the surface faces, which way the fingers go.
     // A bar's: its middle, and which way round it the hand is.

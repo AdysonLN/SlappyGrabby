@@ -133,7 +133,8 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
     StandIns standIns, Companions companions, Dictionary<string, RemotePlayer> remotes, Holds holds, HoldPoses holdPoses, Carrying carrying,
     Lips lips, Kissing kissing, PoseExport poseExport, DpsSession dps, PosedDps posedDps, AnimationSync animationSync,
     Stances stances, StandingBody standing, Oral oral,
-    Grabbing grabbing, TailDrag tailDrag, GposeSession.Windows windows, GposeSession.HandLock handLock, Func<nint, string> nameOf) {
+    Grabbing grabbing, TailDrag tailDrag, GposeSession.Windows windows, GposeSession.HandLock handLock, Func<nint, string> nameOf,
+    KeptFluid keptFluid, Drips drips, Action save) {
     internal sealed record Windows(Action Enter, Action Leave, Action Close);
     internal sealed record HandLock(Func<bool> On, Action<bool> Set);
 
@@ -161,6 +162,20 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
                 foreach(var (who, remote) in pairs) if(Presence.IsCopyOf(obj, who)) { found[obj.Address] = remote; break; }
             }
         actorSettings.PairsFound(found);
+    }
+
+    /// <summary>(Every frame, UI) in and out of GPose: the actors' settings.</summary>
+    internal void UpdateGposeProfiles() {
+        var posing = Client.IsGPosing;
+        if(posing != actorSettings.WasPosing) {
+            if(posing) actorSettings.Enter();
+            // (going in: the stand-ins showed up as nameless actors. Coming out: the fluid isn't where it was)
+            keptFluid.AskCleanAll();
+            drips.ForgetFills();
+        }
+        actorSettings.Update(posing);
+        if(posing) GposePairsFind();
+        else if(actorSettings.WasPosing || actorSettings.HasSnapshot) actorSettings.Leave(save);
     }
 
     /// <summary>(Every frame, UI.) In and out of GPose; whose hands yours are.</summary>
