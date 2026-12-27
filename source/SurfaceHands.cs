@@ -1281,9 +1281,10 @@ public sealed partial class Plugin {
     /// <summary>That hand of yours has nothing else to do.</summary>
     private bool LeanCan(nint me, int side) => props.Held(me, side) == null && toybox.HeldIn(side) < 0 && !(phoneUp && PhoneHandSide == side) && !HandBusy(side);
 
-    // Letting go of the handle leaves it there. Only the hand's own button lifts it.
+    // Letting go of the handle leaves it there. Taken by the hand's own button it goes, whatever ended that - but an actor's stays put: the
+    // mouse only slides yours.
     private void LeanReleased(MouseOwner.Handle up) {
-        if(!handLock && leans.TryGetValue((up.Who, up.Side), out var lean)) lean.Going = true;
+        if(up.Kind == MouseOwner.Kind.Lean && !handLock && up.Who == leanMe && leans.TryGetValue((up.Who, up.Side), out var lean)) lean.Going = true;
     }
 
     private nint leanMe;

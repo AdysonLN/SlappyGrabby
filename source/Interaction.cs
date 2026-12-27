@@ -162,8 +162,8 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
             handClicked[side] = handDown[side] && !wasDown;
             buttonsChanged |= handDown[side] != wasDown;
         }
-        // (an elbow lets go before this frame's clicks are tried)
-        if(mouseOwner.Dragging == MouseOwner.Kind.HoldElbow) mouseOwner.HandButtons(handDown[0], handDown[1]);
+        // (what a hand's button had lets go before this frame's clicks are tried)
+        mouseOwner.HandButtons(handDown[0], handDown[1]);
         return (left, rightClicked, slide);
     }
 

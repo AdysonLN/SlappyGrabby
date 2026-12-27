@@ -1959,6 +1959,7 @@ Step 4.6. Commits `8bb65382` to `07d4aad2`. Suites: `SlapQueue`, `HandleScreen`,
 | `FreeArms` (`freeArms`) | `FreeElbow.cs` | An idle arm swung by its elbow |
 
 - **One handle has the mouse.** A new handle takes it from `mouseOwner` and lets go there; it keeps no "am I dragging" of its own. The button let go ends the drag even if the handle isn't drawn any more. A handle under the mouse stops a grab behind it with `BlockGrab`.
+- **A drag begun by a hand's button ends in one place** (`MouseOwner.Release`), and `HandLetGo` says so whatever ended it. `LeanReleased` listens: a hand that slid along something comes off.
 - **Nobody outside changes the press.** `grabbing.PressedPart` says what is held; `ForgetGrabPress` ends it without the pull springing back.
 - **`Grabbing` has the actor's press as well as yours**, one of the two put by (`SwapPress`). What a pull hangs on asks `MouseOn` or `MousePulls`: those look at both.
 - **The preview plans with the same code as a click** (`HandPreviewPlan`, `HandPoser`), on skin of its own.

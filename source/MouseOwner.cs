@@ -1,3 +1,5 @@
+using System;
+
 namespace GrabbySlappy;
 
 /// <summary>One handle at a time. The button lets go even if the handle isn't drawn again.</summary>
@@ -8,6 +10,9 @@ internal sealed class MouseOwner {
     private Handle? held;
     private bool right, fresh;
     private int? handButton;
+
+    /// <summary>One taken by a hand's button is over, whatever ended it.</summary>
+    internal event Action<Handle>? HandLetGo;
 
     internal Kind? Dragging => held?.Kind;
     internal int Side(Kind kind) => held is { } h && h.Kind == kind ? h.Side : -1;
@@ -61,11 +66,8 @@ internal sealed class MouseOwner {
         if(!ByHand && !(right ? rightDown : leftDown)) Release();
     }
 
-    internal Handle? HandButtons(bool leftDown, bool rightDown) {
-        if(handButton is not { } button || (button == 0 ? leftDown : rightDown)) return null;
-        var up = held;
-        Release();
-        return up;
+    internal void HandButtons(bool leftDown, bool rightDown) {
+        if(ByHand && !(handButton == 0 ? leftDown : rightDown)) Release();
     }
 
     internal void Follow(Kind kind, nint from, nint to) {
@@ -76,7 +78,11 @@ internal sealed class MouseOwner {
         if(held?.Who == who) Release();
     }
 
-    private void Release() => held = null;
+    private void Release() {
+        var up = ByHand ? held : null;
+        held = null;
+        if(up is { } hand) HandLetGo?.Invoke(hand);
+    }
 
     internal void Clear() {
         Release();
