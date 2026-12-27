@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Numerics;
 using System.Text;
+using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 
 namespace GrabbySlappy;
@@ -13,7 +14,7 @@ namespace GrabbySlappy;
 // skeleton that has one (the body's, the face's, the hair's), the ears, the arms and hands, the legs, feet and toes -
 // yours and your partner's - with what the sequence and the climax were doing, and where the hands and feet were meant
 // to stay. Written to climax_capture.jsonl in the plugin's folder, one line a frame - to read what went wrong.
-public sealed partial class Plugin {
+internal sealed class ClimaxCapture(Scene scene, TestCopy copyForTests, Faces faces, Func<IGameObject?> selfActor) {
     private static readonly string[] CaptureBones = {
         "j_kosi", "j_sebo_a", "j_sebo_b", "j_sebo_c", "j_kubi", "j_kao", "j_mimi_l", "j_mimi_r",
         "j_ude_a_l", "j_ude_b_l", "j_te_l", "j_ude_a_r", "j_ude_b_r", "j_te_r", "j_hito_a_l", "j_hito_a_r",
@@ -24,10 +25,10 @@ public sealed partial class Plugin {
     private int captureLines;
     private readonly List<(string End, Vector3 At)> captureTargets = new();   // (where the hands and feet were held to, this frame)
 
-    private void ClearCaptureTargets() => captureTargets.Clear();
-    private void CaptureThis(string end, Vector3 at) => captureTargets.Add((end, at));
+    internal void ClearCaptureTargets() => captureTargets.Clear();
+    internal void CaptureThis(string end, Vector3 at) => captureTargets.Add((end, at));
 
-    internal bool CaptureOn => captureWriter != null;
+    private bool CaptureOn => captureWriter != null;
     private string CaptureFile => Path.Combine(Interface.GetPluginConfigDirectory(), "climax_capture.jsonl");
 
     private readonly HashSet<nint> captureFaceNamed = ByAddress.Set();
@@ -63,16 +64,16 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bone update, last of all) this frame written down.</summary>
-    private unsafe void CaptureFrame() {
+    internal void Frame(Sequence.State? sequence, Climaxes.Timing mine) {
         if(captureWriter is not { } w) return;
         var now = clock.Elapsed.TotalSeconds;
         if(now > captureUntil) { CaptureStop(); return; }
-        if(SelfActor() is not { } self) return;
+        if(selfActor() is not { } self) return;
         var sb = new StringBuilder(4096);
         var inv = CultureInfo.InvariantCulture;
         sb.Append(string.Create(inv, $"{{\"t\":{now - captureStarted:0.0000},\"frame\":{renderFrame}"));
-        if(sequence.Now is { } playing) sb.Append(string.Create(inv, $",\"seq\":\"{playing.PartName}\",\"seqT\":{now - playing.StartedAt:0.000},\"held\":{playing.HeldFrame:0.00}"));
-        var rt = climaxes.Mine.ReceiverT(now);
+        if(sequence is { } playing) sb.Append(string.Create(inv, $",\"seq\":\"{playing.PartName}\",\"seqT\":{now - playing.StartedAt:0.000},\"held\":{playing.HeldFrame:0.00}"));
+        var rt = mine.ReceiverT(now);
         if(rt >= 0) sb.Append(string.Create(inv, $",\"climaxT\":{rt:0.000},\"wave\":{(rt > ReceiverBuild ? ReceiverWave(rt - ReceiverBuild) : 0f):0.000}"));
         if(captureTargets.Count > 0) {
             sb.Append(",\"targets\":{");

@@ -209,7 +209,7 @@ public sealed partial class Plugin {
                 new("leash: tied", TieLeashes),              // (last: the hands and collars as they've ended up)
                 new("trace: finger-follow", () => headWatch.Trace("finger-follow")),
                 new("expression capture", expressionCapture.Capture),   // (dev: your face as posed, taken before ours goes on it)
-                new("face capture", FaceCaptureFrame),       // (dev: /slappy face capture - the game's expressions, one after another, named)
+                new("face capture", capturedFaces.Frame),       // (dev: /slappy face capture - the game's expressions, one after another, named)
                 new("faces", ApplyFaceMoods),
                 new("hair", hairFalls.HairEnd),              // (the heads as posed: their hair hung from them)
                 new("trace: faces", () => headWatch.Trace("faces")),
@@ -233,7 +233,7 @@ public sealed partial class Plugin {
                 new("drip pools", puddles.TidyDripPools),
                 new("kept cum: bodies", keptFluid.ApplyKeptCum),
                 new("cum eyes", cumEyes.ApplyCumEyes),
-                new("climax capture", CaptureFrame),
+                new("climax capture", () => climaxCapture.Frame(sequence.Now, climaxes.Mine)),
                 new("sound demo: frame", climaxes.SoundThrobs),
                 new("trace: climax", () => headWatch.Trace("climax")),
                 new("gpose export", GposeExportFrame),

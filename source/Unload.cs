@@ -44,7 +44,7 @@ public sealed partial class Plugin {
         new("slaps waiting", SlapsForget, Unloaded),
         new("line up", lineUps.Over, Unloaded),
         new("face record", faceRecorder.Stop, Unloaded),
-        new("face capture", CloseFaceCapture, Unloaded),
+        new("face capture", capturedFaces.CloseFaceCapture, Unloaded),
         new("objects at once", ownObjects.AllGo, Unloaded),   // (our objects go at once, not queued for a bone update that won't come)
         new("loose models", () => propModels.End(phoneLight.Lit, phoneLight.Off), Unloaded),   // (while the game's thread still runs ours. The phone's light too)
         new("bone update", renderOrder.UnhookRender, Unloaded),
@@ -154,7 +154,7 @@ public sealed partial class Plugin {
         new("test copy", copyForTests.Stop, TurnedOff, LoggedOut),   // (unloading: gone with the other copies)
         new("loose bodies", LooseModels.LooseBodiesGone, Unloaded),
         new("objects still waiting", ownObjects.DeleteQueuedObjects, Unloaded),   // (the bone update's off: they go at once)
-        new("capture", CaptureStop, Unloaded),
+        new("capture", climaxCapture.CaptureStop, Unloaded),
         new("timeline", timeline.Stop, Unloaded),   // (an animation held on it: played on)
         new("posed DPS", () => posedDps.Clear(), LoggedOut),
         new("posed DPS over ipc", () => dpsPoseByIpc.Clear(), LoggedOut),

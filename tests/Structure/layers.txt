@@ -291,6 +291,7 @@
   Carrying
   CarryPoser
   CleanOf
+  ClimaxCapture
   Climaxes
   Companions
   Contact
@@ -347,6 +348,7 @@
   ExprStyle
   FaceBeat
   FaceBones
+  FaceCapture
   FaceChoice
   FaceCue
   FaceDemo
@@ -692,11 +694,9 @@
   ArmAnswers.cs
   Balloon.cs
   CharacterSigns.cs
-  ClimaxCapture.cs
   Doings.cs
   DpsRestHands.cs
   ElbowHandle.cs
-  FaceCapture.cs
   FaceFacts.cs
   FollowNatural.cs
   Forward/Names.cs
@@ -816,6 +816,7 @@
   DpsSoundRows
   DpsSync
   DpsWindow
+  FaceCaptureWindow
   FightWindow
   HiddenNamePlates
   HolePresets

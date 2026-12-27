@@ -168,7 +168,7 @@ public sealed partial class Plugin {
         WornIdle face;
         if(SelfActor() is { } me && me.Address == actor) {
             if(phoneUp && heldFaces.Mine != 0) return null;
-            if(FaceCapturing) return null;   // (the game's own face being written down: FaceCapture.cs)
+            if(capturedFaces.Running) return null;   // (the game's own face being written down: FaceCapture.cs)
             var c = mainConfig;
             face = new(c.IdleFace, c.IdleFaceStrength, c.IdleFaceTongue, c.IdleFaceDrool,
                 c.IdleFaceLinked ? ClampIdleStrength(c.IdleFaceStrength) : MouthStrength(c.IdleMouthStrength),

@@ -75,7 +75,7 @@ Bones | stroke grips | FollowStrokeGrips
 Bones | leash: tied | TieLeashes
 Bones | trace: finger-follow | () => headWatch.Trace("finger-follow")
 Bones | expression capture | expressionCapture.Capture
-Bones | face capture | FaceCaptureFrame
+Bones | face capture | capturedFaces.Frame
 Bones | faces | ApplyFaceMoods
 Bones | hair | hairFalls.HairEnd
 Bones | trace: faces | () => headWatch.Trace("faces")
@@ -99,7 +99,7 @@ Bones | pull out | pullOutRope.ApplyPullOut
 Bones | drip pools | puddles.TidyDripPools
 Bones | kept cum: bodies | keptFluid.ApplyKeptCum
 Bones | cum eyes | cumEyes.ApplyCumEyes
-Bones | climax capture | CaptureFrame
+Bones | climax capture | () => climaxCapture.Frame(sequence.Now, climaxes.Mine)
 Bones | sound demo: frame | climaxes.SoundThrobs
 Bones | trace: climax | () => headWatch.Trace("climax")
 Bones | gpose export | GposeExportFrame
@@ -168,7 +168,7 @@ UiOn | kept cum | keptOwners.UpdateKeptOwners
 UiOn | timeline partner | timeline.UpdateTimelinePartner
 UiOn | timeline sequence | sequence.UpdateSequence
 UiOn | solo climax | climaxes.UpdateSoloSeq
-UiOn | dps speed | () => { if(dpsSpeeds.Update(config, sequence.SequencedActors(), sequence.Controlled, dps.LostOne)) Save(); } | dpsSpeeds.NothingPaced
+UiOn | dps speed | () => { if(dpsSpeeds.Update(config, sequence.Now?.Actors(), sequence.Controlled, dps.LostOne)) Save(); } | dpsSpeeds.NothingPaced
 UiOn | receiver shoot | climaxes.UpdateReceiverShoot
 UiOn | carry | UpdateCarry
 UiOn | tail drag | UpdateTailDrag

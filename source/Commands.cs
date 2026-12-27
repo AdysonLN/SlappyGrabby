@@ -82,7 +82,7 @@ public sealed partial class Plugin {
                 case Verb.Emote: SignByName(rest); return;
                 case Verb.Timeline: timelineWindow.Toggle(); return;
                 case Verb.DpsDev: dpsDevWindow.Toggle(); return;
-                case Verb.Capture: CaptureCommand(); return;
+                case Verb.Capture: climaxCapture.CaptureCommand(); return;
                 case Verb.Skeletons: SkeletonFinder.Command(); return;
                 case Verb.HandDemo: handDemoWindow.Toggle(); return;
                 case Verb.Redress: RedressCommand(); return;
@@ -174,7 +174,7 @@ public sealed partial class Plugin {
     private void ClimaxTestCommand() {
         if(!climaxes.StartReceiver()) Chat.Print("[Slappy & Grabby] can't now");
         else {
-            CaptureStart(ReceiverBuild + ReceiverPeak + ReceiverAfter + 1);
+            climaxCapture.CaptureStart(ReceiverBuild + ReceiverPeak + ReceiverAfter + 1);
             climaxes.ShootAtPeak();
         }
     }
