@@ -8,6 +8,38 @@ using ApeReach = Ape.Posing.BodyReach;
 
 namespace GrabbySlappy;
 
+// The stance and the lean use the same heights and joint angles.
+internal static class KissShape {
+    internal struct KissLegs {
+        public bool Ok, Kneel;
+        public float Step, Lean, Drop, Sit, KneeZ, Hinge, Miss;   // (lengths: of the body's size 1; Drop below 0: up on tiptoes by that much)
+        public float Spread;                                      // (licking: each knee this far out to its side - size 1; 0: as ever)
+        public float Bow;                                         // (down by hand, past sat on the heels: folded forward over the knees - radians at the hips)
+        public float Rise;                                        // (down by hand, on the knees, risen: the hips as high as a squat at this level of the wheel - 0: not)
+        public float KneelT;                                      // (down by hand, on the knees: how far from as low as the squat had them to sat on the heels, 0..1)
+        public bool Straight;                                     // (down by hand: the hips straight down over where they stand - squatting, not moved back as a kiss's bent knees have them; on the knees, the knees put forward of them as far as that takes)
+        public float Cost;                                        // (how hard it is on the body: the least of the ways tried)
+        public Vector2 Spot;                                      // (what it was worked out for)
+        public float Yaw;                                         // (which way the body's turned for it)
+    }
+
+    internal const float KissKneeUp = 0.055f;   // (a knee joint above the floor it rests on)
+
+    // (licking: the body's shape for it, as a lick animation has it - degrees, each joint against the one below: the bottom
+    // of the back forward, the middle back, the top forward again, the body near upright; the neck and the head bent back,
+    // the face about 45 up into her; and how far the reach may move each joint of the back off that shape to put the lips on
+    // her - the bottom of the back most: the reach is made from the hips)
+    internal static readonly float[] KissLickBow = { 14f, -16f, 19f };
+    internal const float KissLickNeck = 16f, KissLickHead = 46f;
+    internal static readonly float[] KissLickSlack = { 25f, 5f, 5f };
+
+    internal const float KissTiptoe = 0.055f;   // (heels off the floor: the body that much higher, at size 1)
+
+    /// <summary>The lick's shape, side on (positive: forward and down - the neck and the head back): the back bowed, the
+    /// neck and the head bent back - as Leaning.LickLean has it in the round.</summary>
+    internal static float SideLickShape(int j) => j < 3 ? KissLickBow[j] : j == 3 ? -KissLickNeck : -KissLickHead;
+}
+
 /// <summary>How someone's legs are for kissing, kept from one kiss to the next: down on the knees, they stay down
 /// after a kiss (till they walk off), as long as the next spot can be reached from there.</summary>
 internal sealed class KissStance {

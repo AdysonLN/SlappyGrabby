@@ -7,20 +7,6 @@ namespace GrabbySlappy;
 // is the less hard on it - and how the back, the neck and the head bend from there (Leaning.cs does that in the round, KissLegs.cs puts the
 // real legs there).
 internal static class LegSolver {
-    internal struct KissLegs {
-        public bool Ok, Kneel;
-        public float Step, Lean, Drop, Sit, KneeZ, Hinge, Miss;   // (lengths: of the body's size 1; Drop below 0: up on tiptoes by that much)
-        public float Spread;                                      // (licking: each knee this far out to its side - size 1; 0: as ever)
-        public float Bow;                                         // (down by hand, past sat on the heels: folded forward over the knees - radians at the hips)
-        public float Rise;                                        // (down by hand, on the knees, risen: the hips as high as a squat at this level of the wheel - 0: not)
-        public float KneelT;                                      // (down by hand, on the knees: how far from as low as the squat had them to sat on the heels, 0..1)
-        public bool Straight;                                     // (down by hand: the hips straight down over where they stand - squatting, not moved back as a kiss's bent knees have them; on the knees, the knees put forward of them as far as that takes)
-        public float Cost;                                        // (how hard it is on the body: the least of the ways tried)
-        public Vector2 Spot;                                      // (what it was worked out for)
-        public float Yaw;                                         // (which way the body's turned for it)
-    }
-
-    internal const float KissKneeUp = 0.055f;   // (a knee joint above the floor it rests on)
     private static readonly float[] KissStandMost = { 38f, 26f, 26f, 34f, 30f }, KissKneelMost = { 95f, 30f, 30f, 38f, 34f }, KissBackMost = { 12f, 6f, 6f, 20f, 25f };
     private static readonly float[] KissSits = { -12f, 0f, 12f, 24f, 36f, 48f, 58f, 68f };
     private static readonly float[] KissLickSits = { 50f, 52f, 54f, 56f };   // (licking: tried too - sat low on the heels, finer: the knees at their furthest, a sit or two either way of the right one left the lips short)
@@ -36,16 +22,6 @@ internal static class LegSolver {
         public float Thigh, Shin;
         public float Aside;                  // (how far to its side the hip's joint is)
     }
-
-    // (licking: the body's shape for it, as a lick animation has it - degrees, each joint against the one below: the bottom
-    // of the back forward, the middle back, the top forward again, the body near upright; the neck and the head bent back,
-    // the face about 45 up into her; and how far the reach may move each joint of the back off that shape to put the lips on
-    // her - the bottom of the back most: the reach is made from the hips)
-    internal static readonly float[] KissLickBow = { 14f, -16f, 19f };
-    internal const float KissLickNeck = 16f, KissLickHead = 46f;
-    internal static readonly float[] KissLickSlack = { 25f, 5f, 5f };
-
-    internal const float KissTiptoe = 0.055f;   // (heels off the floor: the body that much higher, at size 1)
 
     internal static float Wrap(float a) => a - MathF.Tau * MathF.Floor((a + MathF.PI) / MathF.Tau);
 
@@ -122,10 +98,6 @@ internal static class LegSolver {
         for(var j = 0; j < 3; j++) { var part = MathF.Max(ang[j], 0f) / (most[j] * deg); cost += part * part; sum += ang[j]; }
         return cost;
     }
-
-    /// <summary>The lick's shape, side on (positive: forward and down - the neck and the head back): the back bowed, the
-    /// neck and the head bent back - as Leaning.LickLean has it in the round.</summary>
-    internal static float SideLickShape(int j) => j < 3 ? KissLickBow[j] : j == 3 ? -KissLickNeck : -KissLickHead;
 
     /// <summary>Licking: the body in the lick's shape (Leaning.LickLean), the back alone reaching - each joint at most the
     /// slack off its shape, the bottom of it first (the face kept up); the neck and the head held as the shape has them
