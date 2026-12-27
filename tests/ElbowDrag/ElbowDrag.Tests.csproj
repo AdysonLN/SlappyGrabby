@@ -10,6 +10,7 @@
 		<AssemblyName>ElbowDrag.Tests</AssemblyName>
 	</PropertyGroup>
 	<ItemGroup>
+		<ProjectReference Include="..\..\Ape\Ape\Ape.csproj"/>
 		<Compile Include="..\..\source\ElbowPulls.cs" Link="ElbowPulls.cs"/>
 		<Compile Include="..\..\source\MouseOwner.cs" Link="MouseOwner.cs"/>
 		<Compile Include="..\..\source\PlainMath.cs" Link="PlainMath.cs"/>

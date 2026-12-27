@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using Ape.Posing;
 using static GrabbySlappy.HoldPoseData;
 
 namespace GrabbySlappy;
@@ -143,6 +144,8 @@ internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, F
         return true;
     }
 
+    internal const float MeetReach = .96f;   // (of an arm's length: how far a hand goes to meet another)
+
     /// <summary>A character's shoulder (world), its arm's length (world) and where it faces.</summary>
     internal static unsafe bool ShoulderNow(nint actor, int side, out Vector3 shoulder, out float arm, out Vector3 forward, Stance? stance = null) {
         shoulder = forward = default;
@@ -162,7 +165,7 @@ internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, F
         shoulder = at + Vector3.Transform(upper * scale, turn);
         arm = (Vector3.Distance(upper, elbow) + Vector3.Distance(elbow, wrist)) * scale.Y;
         forward = Vector3.Transform(Vector3.UnitZ, turn);
-        return true;
+        return float.IsFinite(shoulder.LengthSquared() + arm);
     }
 
     /// <summary>As HandMeet, for one of the further ways: where this one's palm goes, its facing, its fingers' way
@@ -198,17 +201,7 @@ internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, F
         meet.Y = ((shoulderA.Y - F(same.BelowA, tall.BelowA) * armA) + (shoulderB.Y - F(same.BelowB, tall.BelowB) * armB)) / 2;
         meet += forward * F(same.Forward, tall.Forward) * arm;
         // (further apart than it was solved at: as little nearer each as it takes for both arms to reach)
-        float reachA = armA * 0.96f, reachB = armB * 0.96f;
-        var between = shoulderB - shoulderA;
-        if(between.Length() >= reachA + reachB) meet = shoulderA + between * (reachA / (reachA + reachB));
-        else
-            for(var i = 0; i < 12; i++) {
-                var fromA = meet - shoulderA;
-                if(fromA.Length() > reachA) meet = shoulderA + fromA * (reachA / fromA.Length());
-                var fromB = meet - shoulderB;
-                if(fromB.Length() > reachB) meet = shoulderB + fromB * (reachB / fromB.Length());
-                if(Vector3.Distance(meet, shoulderA) <= reachA * 1.001f && Vector3.Distance(meet, shoulderB) <= reachB * 1.001f) break;
-            }
+        meet = BodyReach.SharedPoint(meet, shoulderA, armA * MeetReach, shoulderB, armB * MeetReach, ordered: false);
         Vector3 Pair(Vector3 a, Vector3 b) { var v = Vector3.Lerp(a, b, t); return x * v.X + Vector3.UnitY * v.Y - forward * v.Z; }
         if(lead) {
             palm = meet + Pair(same.APalm, tall.APalm) * arm;

@@ -57,7 +57,7 @@ internal abstract class CharacterListWindow : ZoomWindow {
 /// <summary>The Face window: your idle face (main window: Character, Face). A DPS's own face takes over while one's going on; the idle expression
 /// returns after the fade. Pairs near you see it on you, theirs show on them. Lalafell too - it's a face, not a DPS (drool too: a silly face).</summary>
 internal sealed class IdleFaceWindow(Settings config, WornFace worn, PhoneFaces phoneFaces, HeldFaces held, FacePoseExport facePose, SignSelection signs,
-    PairEmotes pairEmotes, Drool drool, FluidPick fluidPick, Func<bool> phoneUp, Action save) : CharacterListWindow("Face###GrabbySlappyIdleFace") {
+    PairEmotes pairEmotes, Drool drool, FluidPick fluidPick, Phone phone, Action save) : CharacterListWindow("Face###GrabbySlappyIdleFace") {
     private static readonly Vector4 TonguePink = new(1f, 0.55f, 0.72f, 1f);
     private static readonly Vector4 DroolBlue = new(0.6f, 0.72f, 0.86f, 1f);   // (greyish blue)
     private string search = string.Empty;
@@ -72,7 +72,7 @@ internal sealed class IdleFaceWindow(Settings config, WornFace worn, PhoneFaces 
 
     protected override void DrawBody() {
         if(!config.Enabled) { ImGui.TextDisabled("Enable Slappy to select an expression."); return; }
-        if(phoneUp() && PhoneChoice()) return;
+        if(phone.IsOut && PhoneChoice()) return;
         changed = false;
         em = ImGui.GetFontSize();
         gap = ImGui.GetStyle().ItemSpacing.X;
@@ -108,7 +108,7 @@ internal sealed class IdleFaceWindow(Settings config, WornFace worn, PhoneFaces 
         if(facePose.Open) Moment();
         MeasureFooter(listTop, footerStart);
         if(changed) {
-            if(phoneUp()) phoneFaces.Unlink();
+            if(phone.IsOut) phoneFaces.Unlink();
             save();
         }
     }
@@ -191,15 +191,15 @@ internal sealed class IdleFaceWindow(Settings config, WornFace worn, PhoneFaces 
     /// <summary>Over an animation's own expression too, or giving way to it while it plays.</summary>
     private void InEmotes() {
         // (the phone out: always over it)
-        var inEmotes = config.IdleFaceInEmotes || phoneUp();
-        ImGui.BeginDisabled(phoneUp());
+        var inEmotes = config.IdleFaceInEmotes || phone.IsOut;
+        ImGui.BeginDisabled(phone.IsOut);
         if(Look.PanelChoice("Play in emotes", width, inEmotes, FontAwesomeIcon.Running)) {
             config.IdleFaceInEmotes = !config.IdleFaceInEmotes;
             changed = true;
         }
         Look.PanelOutline(inEmotes);
         ImGui.EndDisabled();
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(phoneUp() ? "Always on while the phone is out." : "On: your expression stays on through emotes and animations.\nOff: an animation that has its own expression shows that instead, and yours comes back after.\nIn a DPS, On: yours is worn instead of Reactive faces. Off: only while Reactive faces are off.");
+        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(phone.IsOut ? "Always on while the phone is out." : "On: your expression stays on through emotes and animations.\nOff: an animation that has its own expression shows that instead, and yours comes back after.\nIn a DPS, On: yours is worn instead of Reactive faces. Off: only while Reactive faces are off.");
     }
 
     /// <summary>What else has a say in your face now.</summary>

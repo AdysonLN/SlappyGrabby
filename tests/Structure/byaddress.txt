@@ -31,10 +31,10 @@ filled anew each frame, or each time it's worked out:
   HeldStandIns.held
   MeasuredBodies.measuredUsed
   Oral.oralPosedOn
-  Plugin.phonePlaced
-  Plugin.stickEnds
-  Plugin.phoneHolders
-  Plugin.handsWithPhone
+  PhonePoser.phonePlaced
+  PhonePoser.stickEnds
+  PhonePoser.phoneHolders
+  PhonePoser.handsWithPhone
   PropSight.unseen
   Plugin.pairHasPart
   LooseModels.loosePosed
@@ -86,7 +86,6 @@ by what hangs on a leash, or its skeleton: only good in the frame it says:
   Skeletons.hungMovedFrame
   Skeletons.hungFollowed
   MeasuredBodies.hungShifts
-  Plugin.phoneHung
 
 by a weapon's model, and forgotten when it wasn't there in a frame:
   WeaponFollow.weaponSeats

@@ -350,7 +350,7 @@ public sealed partial class Plugin {
             if(hand == 2 && lips == null || hand == 3 && worn == null) hand = 1;
             RpItem? InIt() => hand == 3 ? p.heldThings.RpWorn(me.Address) : hand == 2 ? p.propDoings.RpInMouth(me.Address) : p.props.Has(me.Address, hand);
             var item = InIt();
-            var phoneHand = p.phoneUp ? p.PhoneHandSide : -1;
+            var phoneHand = p.phone.IsOut ? p.phone.HandSide : -1;
             // (the phone come into the hand picked here: the other one, where what it held is)
             if(phoneHand != phoneWas) {
                 if(phoneHand == hand) { hand = 1 - phoneHand; item = InIt(); }
@@ -367,7 +367,7 @@ public sealed partial class Plugin {
                 if(Look.ActionButton(side == 0 ? "##rpleft" : side == 1 ? "##rpright" : side == 2 ? "##rplips" : "##rpworn", spots > 2 ? null : side == 0 ? FontAwesomeIcon.HandPointLeft : FontAwesomeIcon.HandPointRight,
                     $"{SideNames[side]}: {(held != null ? RpName(held.P.Type) : side == phoneHand ? "Phone" : "empty")}", big, hand == side, Look.PanelAccent, Look.PanelSelection)) { hand = side; seek = true; p.propDoings.Say(string.Empty); }
                 Outline(hand == side);
-                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { if(held != null) p.props.LetGo(held.P.Id); else if(side == phoneHand) p.PutPhoneAway(); }
+                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { if(held != null) p.props.LetGo(held.P.Id); else if(side == phoneHand) p.phone.PutAway(); }
                 if(!ImGui.IsItemHovered()) continue;
                 if(side == 2) PluginTip.Show("Between your lips", null, ("Select", "LMB"), ("Put away", "RMB"));
                 else if(side == 3) PluginTip.Show(held?.P.Worn == 3 ? "Round your neck" : "Over your shoulder", null, ("Select", "LMB"), ("Put away", "RMB"));

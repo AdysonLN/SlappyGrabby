@@ -64,11 +64,7 @@ internal record struct FaceFacts {
 /// <summary>What everybody's face goes by, found out in one place, once a frame.</summary>
 internal sealed class FaceReasons(Settings config, Scene scene, ActorSettings actorSettings, Faces faces, IdleWearers idle, Drool drool, Voices voices,
     Climaxes climaxes, DpsFingers dpsFingers, GrabbedBreasts grabbedBreasts, TestToy testToy, ToyPosing toyPosing, ToyRemote toyRemote, PropFaces propFaces,
-    PhoneCrowd phoneCrowd, CrowdLooks crowdLooks, HandFrame handFrame, Func<nint, RemotePlayer?> RemoteFor, FaceReasons.Phones phone) {
-    /// <param name="Selfie">Yours is up, for a selfie.</param>
-    /// <param name="Held">How a pair has theirs up, as far as it's shown.</param>
-    internal readonly record struct Phones(Func<bool> Selfie, Func<nint, PhonePose?> Held);
-
+    PhoneCrowd phoneCrowd, CrowdLooks crowdLooks, HandFrame handFrame, Func<nint, RemotePlayer?> RemoteFor, Phone phone) {
     /// <summary>(The bone update, before the mouth's) the faces: what's so of everybody, and worn.</summary>
     internal void Apply() {
         var picking = drool.BeginDroolPickFrame();
@@ -136,9 +132,9 @@ internal sealed class FaceReasons(Settings config, Scene scene, ActorSettings ac
         }
         f.GivesWay = f.Idle != null && !idle.ThroughEmotes(who) && !idle.JustIdling(who);
         var you = SelfActor()?.Address == who;
-        f.Selfie = you && phone.Selfie();
+        f.Selfie = you && phone.SelfieUp;
         // (a selfie - yours, or a pair's: on the camera. Looking at your camera, as you told them: on that)
-        f.Lens = (you ? f.Selfie && config.PhoneSelfie.Look && config.PhoneSelfie.Eyes : RemoteFor(who) is { Phone.PhoneUp: true } && phone.Held(who) is { Look: true, Eyes: true }) ? 1
+        f.Lens = (you ? f.Selfie && config.PhoneSelfie.Look && config.PhoneSelfie.Eyes : RemoteFor(who) is { Phone.PhoneUp: true } && phone.RemoteHeldShown(who) is { Look: true, Eyes: true }) ? 1
             : crowdLooks.Weight(who);
         // (you: your target as the game's targeting has it - the character's own field isn't kept for you)
         f.Targets = you ? handFrame.SelfTargeting && !Client.IsGPosing : (ulong)((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)who)->TargetId is not (0 or 0xE0000000UL);

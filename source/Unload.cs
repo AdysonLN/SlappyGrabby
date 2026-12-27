@@ -99,7 +99,7 @@ public sealed partial class Plugin {
         new("server info bar", serverInfoBar.RemoveServerInfoBar, Unloaded),
 
         // ---- what's given back bit by bit, every frame, while it's on: all of it now
-        new("phone", PutPhoneAway, Unloaded, TurnedOff, LoggedOut),
+        new("phone", phone.PutAway, Unloaded, TurnedOff, LoggedOut),
         new("camera zoom", cameraZoom.LetGo, Unloaded, TurnedOff),   // (as it was. The phone never has the camera with this held: it lets it go first - Phone.cs)
         new("faces", heldFaces.Release, Unloaded, TurnedOff),
         new("commands", () => { foreach(var name in CommandNames) Commands.RemoveHandler(name); }, Unloaded),
@@ -175,7 +175,7 @@ public sealed partial class Plugin {
         new("background work", BackgroundEnds, Unloaded),   // (after the last that begins any: files deleted, counts written)
         new("ears", ears.Dispose, Unloaded),   // (after it: the sounds end in the background, and go through them till then)
         new("hooks left", GameHooks.GiveBackLeft, Unloaded),   // (none should be: said if there is one)
-        new("support log", StopSupportLog, Unloaded),   // (what failed above is in it)
+        new("support log", SupportSessions.Stop, Unloaded),   // (what failed above is in it)
         new("crash note", CrashNote.Stop, Unloaded),   // (it tells how far unloading got)
     };
 

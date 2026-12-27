@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 /// <summary>Who wears which idle face, and whether it goes on through an emote: yours, a pair's, one given for a shot, only a sign's or a prop's.</summary>
 internal sealed class IdleWearers(Settings config, Scene scene, ActorSettings actorSettings, HeldFaces heldFaces, FaceCapture capturedFaces, PhoneCrowd phoneCrowd,
     Signs signs, PairEmotes pairEmotes, Props props, PropFaces propFaces, Tipsiness tipsiness, LedAnimation ledAnimation,
-    Dictionary<string, RemotePlayer> remotes, Func<nint, RemotePlayer?> RemoteFor, Func<bool> phoneUp) {
+    Dictionary<string, RemotePlayer> remotes, Func<nint, RemotePlayer?> RemoteFor, Phone phone) {
     /// <summary>Everyone who might have an idle face on.</summary>
     internal void MayWear(Dictionary<nint, FaceFacts> facts) {
         if(SelfActor() is { } me) FaceFacts.Of(facts, me.Address).MayDemo = !SelfLalafell && !DrawnLalafell(me.Address);
@@ -25,7 +25,7 @@ internal sealed class IdleWearers(Settings config, Scene scene, ActorSettings ac
         if(!config.Enabled || actor == 0) return null;
         WornIdle face;
         if(SelfActor() is { } me && me.Address == actor) {
-            if(phoneUp() && heldFaces.Mine != 0) return null;
+            if(phone.IsOut && heldFaces.Mine != 0) return null;
             if(capturedFaces.Running) return null;   // (the game's own face being written down: FaceCapture.cs)
             var c = config;
             face = new(c.IdleFace, c.IdleFaceStrength, c.IdleFaceTongue, c.IdleFaceDrool,
@@ -59,7 +59,7 @@ internal sealed class IdleWearers(Settings config, Scene scene, ActorSettings ac
 
     /// <summary>Yours as set (the phone out: always); a pair's as they say; anyone else's: over it, as ever.</summary>
     internal bool ThroughEmotes(nint actor) =>
-        SelfActor() is { } me && me.Address == actor ? phoneUp() || config.IdleFaceInEmotes : phoneCrowd.FaceOf(actor) != null || RemoteFor(actor) is not { } remote || remote.Expression.IdleFaceInEmotes;
+        SelfActor() is { } me && me.Address == actor ? phone.IsOut || config.IdleFaceInEmotes : phoneCrowd.FaceOf(actor) != null || RemoteFor(actor) is not { } remote || remote.Expression.IdleFaceInEmotes;
 
     /// <summary>Just standing or sitting there - its idle (any of them), a sit - with nothing played on top: an idle's
     /// own look is no expression to give way to.</summary>

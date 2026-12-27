@@ -100,7 +100,7 @@ public sealed partial class Plugin {
                 case Verb.Yank: leashCommands.YankCommand(leashYanks); return;
                 case Verb.Unleash: leashCommands.UnleashCommand(); return;
                 case Verb.Leash: leashCommands.LeashCommand(rest.Length == 0 ? null : rest); return;
-                case Verb.Phone: PhoneCommand(); return;
+                case Verb.Phone: phone.Toggle(); return;
                 case Verb.ChangePose: leashCommands.ChangePose(); return;
                 case Verb.Carry: carrying.CarryCommand(); return;
                 case Verb.Tail: tailDrag.Command(); return;
@@ -155,7 +155,7 @@ public sealed partial class Plugin {
     }
 
     private void PhotoCommand() {
-        if(phoneUp) phoneSnap.Take();
+        if(phone.IsOut) phoneSnap.Take();
         else Say("[Slappy & Grabby] take the phone out first: /slappy phone.");
     }
 

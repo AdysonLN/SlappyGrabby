@@ -26,7 +26,7 @@ internal enum DuoKind { HighFive, Shake, Rps, Bump, Pinky, Heart, Double, Kiss, 
 internal enum DuoStage { Invite, Joined, Playing, Declined }
 
 internal sealed partial class PairEmotes(Settings settings, Leaning leaning, PairRoster roster, Dictionary<string, RemotePlayer> remotes, SignSelection signs,
-    Holds holds, Fight fight, Actors actors, Func<nint, string> nameOf, Func<bool> phoneUp, PairEmotes.Consent consent)
+    Holds holds, Fight fight, Actors actors, Phone phone, Func<nint, string> nameOf, PairEmotes.Consent consent)
 {
     internal delegate ConsentChoice Prompt(string id, RemotePlayer remote, string name, string message, int token, Action? extra);
     internal sealed class Consent
@@ -37,7 +37,7 @@ internal sealed partial class PairEmotes(Settings settings, Leaning leaning, Pai
         internal required Action Save { get; init; }
     }
 
-    private bool Busy() => phoneUp() || fight.Active;
+    private bool Busy() => phone.IsOut || fight.Active;
     private bool HandsBusy() => holds.ActingNow.Hands is var hands && (hands[0] != null || hands[1] != null);
     private bool ActorHeld(nint who) =>
         holds.Others.TryGetValue(who, out var held) && (held[0] != null || held[1] != null);

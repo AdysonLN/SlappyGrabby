@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 
 namespace GrabbySlappy;
 
@@ -126,8 +127,8 @@ internal sealed partial class PairEmotes
             if (kind == DuoKind.Kiss)
             {
                 center = Vector3.Lerp(center, rb.Mouth, .40f) - up * .05f;
-                var offer = center - ra.Chest;
-                if (offer.Length() > ra.Arm) center = ra.Chest + Vector3.Normalize(offer) * ra.Arm;
+                // Only the one offering the hand reaches. The other leans down to it.
+                center = BodyReach.SharedPoint(center, ra.Chest, ra.Arm, ra.Chest, ra.Arm, ordered: true);
                 Lean(b, center + up * .022f, up);
                 duoSigns[b] = new();
             }

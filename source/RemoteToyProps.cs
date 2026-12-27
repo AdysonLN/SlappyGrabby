@@ -15,7 +15,7 @@ namespace GrabbySlappy;
 
 /// <param name="shaft">A penis' line, base to tip, and how thick it is.</param>
 internal sealed class ToysOnBodies(Settings config, ToyRemote toyRemote, HoleSpots holeSpots, OpenHoles openHoles, LeashPoints leashPoints, Leashes leashes, PenisModes penisModes,
-    PropModels propModels, SkinNow skinNow, Jiggles jiggles, Voices voices, Sounds sounds, Faces faces, ToysOnBodies.ShaftLine shaft, Func<bool> phoneUp) {
+    PropModels propModels, SkinNow skinNow, Jiggles jiggles, Voices voices, Sounds sounds, Faces faces, ToysOnBodies.ShaftLine shaft, Phone phone) {
     internal delegate bool ShaftLine(nint who, out List<Vector3> line, out float radius);
 
     private readonly Retries<(nint Who, int Toy)> remoteToyRests = new();   // (one toy that failed: left out for a while, the others go on. RemoteToyCount: how they take them)
@@ -25,7 +25,7 @@ internal sealed class ToysOnBodies(Settings config, ToyRemote toyRemote, HoleSpo
     private bool Opening(nint who, int which, out Vector3 entry, out Vector3 way, out Vector3 mid, out Vector3 inside) =>
         holeSpots.World(who, which, holeSpots.For(who, which) is { Set: true } set ? set : DpsDefault(which), out entry, out way, out mid, out inside);
     /// <summary>Your phone's stand-in is still to come.</summary>
-    private bool PhoneComing() => phoneUp() && SelfActor() is { } me && propModels.Of(me.Address, PhoneSlot) == 0;
+    private bool PhoneComing() => phone.IsOut && SelfActor() is { } me && propModels.Of(me.Address, PhoneSlot) == 0;
 
     private sealed class ToyShake { public double NextQuiver, NextTremble, NextMoan, NextFace; public float MostWas; }
     private readonly Dictionary<nint, ToyShake> toyShakes = ByAddress.Map<ToyShake>();
@@ -183,7 +183,7 @@ internal sealed class ToysOnBodies(Settings config, ToyRemote toyRemote, HoleSpo
                 var end = i < J - 1 ? along[i + 1] : along[i] + tip;
                 if(end <= far * 0.98f) continue;   // (the handle, out of it: left straight)
                 var now = (i < J - 1 ? points[i + 1] : tipAt) - points[i];
-                var want = DpsPath(line, length * 0.22f, Pushed(end)) - points[i];
+                var want = Ape.Posing.PinSolver.PathPoint(line, length * 0.22f, Pushed(end)) - points[i];
                 if(now.LengthSquared() < 1e-10f || want.LengthSquared() < 1e-10f) continue;
                 var bend = Quaternion.Slerp(Quaternion.Identity, FromTo(now, want), weight);
                 for(var j = i + 1; j < J; j++) points[j] = points[i] + Vector3.Transform(points[j] - points[i], bend);
