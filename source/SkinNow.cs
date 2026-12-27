@@ -146,7 +146,8 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
             facing += Vector3.TransformNormal(v.RestNormal, m) * v.Weights[k];
             total += v.Weights[k];
         }
-        if(total < 0.01f) return false;
+        // (no number: some hair mods have such points. Nearest to anything, as no comparison holds for them - and the arm went with it)
+        if(!(total >= 0.01f) || !float.IsFinite(sum.LengthSquared() + facing.LengthSquared())) return false;
         at = sum / total;
         normal = facing.LengthSquared() > 1e-10f ? Vector3.Normalize(facing) : Vector3.Zero;
         return true;
