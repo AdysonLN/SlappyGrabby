@@ -244,7 +244,7 @@ internal sealed partial class Fight {
             } else put = body.Put(i, turn);
             var bone = put ? BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate) : null;
             if(bone == null) continue;
-            Place(bone, posed[i]);
+            StanceReach.Place(bone, posed[i]);
             touched.Add(i);
         }
     }

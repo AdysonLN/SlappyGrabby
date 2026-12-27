@@ -1160,7 +1160,7 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
             if(s.Kept != null && i < s.Kept.Length && s.Kept[i]) {
                 var keptBone = body.Put(i, body.Change(i)) ? BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate) : null;
                 if(keptBone == null) continue;
-                Place(keptBone, s.New[i]);
+                StanceReach.Place(keptBone, s.New[i]);
                 s.Touched.Add(i);
                 continue;
             }
@@ -1213,7 +1213,7 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
             if(!body.Put(i, delta, newAt)) continue;
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
-            Place(bone, s.New[i]);
+            StanceReach.Place(bone, s.New[i]);
             s.Touched.Add(i);
         }
     }

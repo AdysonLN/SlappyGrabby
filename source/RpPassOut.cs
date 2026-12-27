@@ -256,7 +256,7 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary
             var to = map.Mine[i] >= 0 ? turns[map.Mine[i]] : at >= 0 && like[at].LengthSquared() > .5f ? FightTurn(like[at], o.Mirror) : info.RestIfMissing[i] ? Quaternion.Identity : from;
             var turn = Quaternion.Slerp(from, to, w);
             if(!(i == info.Hara ? lying.Put(i, lying.Turned(parents[i]) * turn, Vector3.Lerp(start[i].Position, hips * size, w)) : lying.Put(i, turn))) continue;
-            Place(BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate), posed[i]);
+            StanceReach.Place(BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate), posed[i]);
             touched.Add(i);
         }
         if(touched.Count > 0) limbs.Done(who, body, pose, count, before, touched);

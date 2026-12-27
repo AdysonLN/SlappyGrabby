@@ -241,12 +241,6 @@ internal static unsafe partial class Skeletons {
     // ---------------------------------------------------------------- one bone's numbers
 
     internal static Vector3 ToVector(in FFXIVClientStructs.Havok.Common.Base.Math.Vector.hkVector4f v) => new(v.X, v.Y, v.Z);
-    /// <summary>A bone put there and turned so. Its size stays its own.</summary>
-    internal static unsafe void Place(hkQsTransformf* bone, in MotionTransform to) {
-        (bone->Translation.X, bone->Translation.Y, bone->Translation.Z) = (to.Position.X, to.Position.Y, to.Position.Z);
-        (bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W) = (to.Rotation.X, to.Rotation.Y, to.Rotation.Z, to.Rotation.W);
-    }
-
     internal static Quaternion TurnOf(in hkQsTransformf t) => new(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W);
 
     /// <summary>A bone against its parent (both model space).</summary>
