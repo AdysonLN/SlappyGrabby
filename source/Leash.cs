@@ -200,14 +200,7 @@ public sealed partial class Plugin {
             if(done && !state.Rising) (gone ??= new()).Add(who);
         }
         if(gone != null) foreach(var who in gone) leashBends.Remove(who);
-        foreach(var (who, yank) in yanks) {
-            yank.T += lastDt;
-            var curve = YankBendCurve(yank.T);
-            if(curve <= 0 || yank.Toward == Vector3.Zero) continue;
-            var degrees = (yank.Degrees ?? config.LeashYankBend) * curve;
-            if(!bends.TryGetValue(who, out var other) || other.Degrees < degrees) bends[who] = (yank.Toward, degrees);
-        }
-        foreach(var key in new List<nint>(yanks.Keys)) if(yanks[key].T > 1.2f) yanks.TryRemove(key, out _);
+        AddYankBends(bends);
         foreach(var (who, bend) in bends) if(ObjectAlive(who)) BendBody(who, bend.Toward, bend.Degrees, false);
         // (bent last frame, not now: straight again - nothing of ours left on them)
         foreach(var who in leashBentLast) if(!bends.ContainsKey(who) && ObjectAlive(who)) BendBody(who, Vector3.Zero, 0, true);
@@ -219,10 +212,34 @@ public sealed partial class Plugin {
 
     // ------------------------------------------------------------------ the yank
 
-    internal sealed class YankState { public nint Holder; public int Side; public float T; public Vector3 Toward; public float? Degrees; }   // (Degrees: something thrown at them - RpHitThem.cs)
+    private sealed class YankState { public nint Holder; public int Side; public float T; public Vector3 Toward; public float? Degrees; }   // (Degrees: something thrown at them - RpHitThem.cs)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, YankState> yanks = ByAddress.Shared<YankState>();   // (by the one yanked)
     private int yankCount;
     private nint yankTo;
+
+    private (int Count, nint Target) LastYank => (yankCount, yankTo);
+
+    private bool YankedRecently(nint who) => yanks.TryGetValue(who, out var had) && had.T < .35f;
+
+    private void KnockBack(nint who, Vector3 toward, float degrees) =>
+        yanks[who] = new YankState { Side = -1, Toward = toward, Degrees = degrees };
+
+    private void AddYankBends(Dictionary<nint, (Vector3 Toward, float Degrees)> bends) {
+        foreach(var (who, yank) in yanks) {
+            yank.T += lastDt;
+            var curve = YankBendCurve(yank.T);
+            if(curve <= 0 || yank.Toward == Vector3.Zero) continue;
+            var degrees = (yank.Degrees ?? config.LeashYankBend) * curve;
+            if(!bends.TryGetValue(who, out var other) || other.Degrees < degrees) bends[who] = (yank.Toward, degrees);
+        }
+        foreach(var key in new List<nint>(yanks.Keys)) if(yanks[key].T > 1.2f) yanks.TryRemove(key, out _);
+    }
+
+    private void AimYanks() {
+        foreach(var yank in yanks.Values)
+            if(ObjectAlive(yank.Holder) && FistPoint(yank.Holder, yank.Side, out var yankHand, out _)) yank.Toward = yankHand;
+    }
+
     private DateTime yankAt;
     private bool yankMouseWas, yankHolding;
     private bool grabOverlayUp;   // (the grab keys held: our see-through window over the screen is up, the mouse on it - "over a window", but not one over it)
@@ -263,9 +280,7 @@ public sealed partial class Plugin {
     /// you, the arm jerking back, the chain snapping taut. Yours: told to your pairs, who see it too.</summary>
     private unsafe void TriggerYank(nint holder, nint leashed) {
         if(holder == 0 || leashed == 0 || !ObjectAlive(leashed)) return;
-        var side = -1;
-        if(SelfActor() is { } me && me.Address == holder) { if(leashes.LeashLineOf(leashed) is { } mine) side = mine.Side; }
-        else if(RemoteFor(holder) is { } remote) foreach(var line in remote.Leashes.LeashLines) if(line.Actor == leashed) side = line.Side;
+        var side = leashes.YankSide(holder, leashed);
         if(side < 0) return;
         var yank = new YankState { Holder = holder, Side = side };
         if(FistPoint(holder, side, out var hand, out _)) yank.Toward = hand;
@@ -812,6 +827,14 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
         return null;
     }
 
+    internal int YankSide(nint holder, nint leashed) {
+        if(SelfActor() is { } me && me.Address == holder) return LeashLineOf(leashed)?.Side ?? -1;
+        var side = -1;
+        if(RemoteFor(holder) is { } remote)
+            foreach(var line in remote.Leashes.LeashLines) if(line.Actor == leashed) side = line.Side;
+        return side;
+    }
+
     internal enum Source { Mine, Pair, GPose }
     internal readonly record struct Held(nint Holder, LeashLine Line, Source From, bool Far = false);
 
@@ -1324,8 +1347,7 @@ public sealed partial class Plugin {
         // (where the hands are now, posed: what the bending ones bend toward next frame)
         foreach(var state in leashBends.Values)
             if(ObjectAlive(state.Holder) && FistPoint(state.Holder, state.Side, out var bendHand, out _)) state.Toward = bendHand;
-        foreach(var yank in yanks.Values)
-            if(ObjectAlive(yank.Holder) && FistPoint(yank.Holder, yank.Side, out var yankHand, out _)) yank.Toward = yankHand;
+        AimYanks();
         // the arms holding leashes: as we leave them, recorded - next frame, what Customize+ did to them is measured
         // against it (and undone)
         using var lent6 = Spare.List(out List<nint> withLeash);
