@@ -63,7 +63,7 @@ internal sealed class Headless {
     /// <summary>(The crash note of the one before: a file held open, and it listens to every error there is. And its support log: another.)</summary>
     private static void StopNote() {
         Dll.GetType("GrabbySlappy.CrashNote")?.GetMethod("Stop", Any)?.Invoke(null, null);
-        (Dll.GetType("GrabbySlappy.SupportSessions")?.GetMethod("Stop", Any) ?? PluginType.GetMethod("StopSupportLog", Any))?.Invoke(null, null);
+        Dll.GetType("GrabbySlappy.SupportSessions")?.GetMethod("Stop", Any)?.Invoke(null, null);
     }
 
     public static string Meta(string key) => typeof(Headless).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == key).Value!;
@@ -220,7 +220,6 @@ internal sealed class Headless {
     private (object? On, FieldInfo Field) Found(string name) => Find(name) ?? throw new MissingFieldException(PluginType.Name, name);
 
     public object? Get(string field) {
-        if(field == "phoneUp" && Has("phoneUse") != null) return Call("get_IsOut");
         return Missing(field) ? null : Found(field) is var (on, its) && (on != null || its.IsStatic) ? its.GetValue(on) : null;
     }
 
@@ -248,12 +247,6 @@ internal sealed class Headless {
     /// <summary>One of its fields given a value - or a setting, by its name.</summary>
     public object? this[string name] {
         set {
-            // Older builds kept two flags for who took the phone out.
-            if(name is "phoneUp" or "remotePhoneOut" && Find("phoneUse") is { } use) {
-                var held = name == "remotePhoneOut" ? "Remote" : "Mine";
-                Set("phoneUse", Enum.Parse(use.Field.FieldType, value is true ? held : "Away"));
-                return;
-            }
             if(Missing(name)) return;
             if(Find(name) != null) Set(name, value); else Setting(name, value);
         }
@@ -350,7 +343,7 @@ internal sealed class Headless {
         if(value == null || to.IsInstanceOfType(value)) return value;
         to = Nullable.GetUnderlyingType(to) ?? to;
         if(to.IsInstanceOfType(value)) return value;
-        if(to.IsEnum) return Enum.ToObject(to, value);
+        if(to.IsEnum) return value is string named ? Enum.Parse(to, named) : Enum.ToObject(to, value);
         if(to == typeof(nint)) return (nint)Convert.ToInt64(value);
         if(value is Pointer) return to.IsPointer ? value : View(value);
         if(value is float weight && to.FullName == "GrabbySlappy.PhoneHolder") {

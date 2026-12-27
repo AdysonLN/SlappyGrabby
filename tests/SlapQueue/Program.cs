@@ -393,7 +393,7 @@ internal static class Program {
         Case("the other hand's grabbing", () => h["grabbing.press"] = Press(Right, On(other), grabbing: true), goes: true);
         Case("that hand has taken hold of something", () => Hands(Hold(Left, slap: false), null));
         Case("the other hand has", () => Hands(null, Hold(Right, slap: false)), goes: true);
-        Case("the phone's in that hand", () => { h["phoneUp"] = true; h.Setting("PhoneRightHand", false); });
+        Case("the phone's in that hand", () => { h["phoneUse"] = "Mine"; h.Setting("PhoneRightHand", false); });
     }
 
     private static void Clicked(int side) { var c = (bool[])h.Get("grabbing.handClicked")!; (c[Left], c[Right]) = (side == Left, side == Right); }
