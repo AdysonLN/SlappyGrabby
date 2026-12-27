@@ -43,11 +43,10 @@ internal sealed class ShaftOpening(Cages cages, PenisModes penisModes, ShaftTips
             if(length < 0.01f || !ShaftCurveAt(points, 1f, out var end, out var way)) continue;
             // (the bone update: read before Customize+ & co change the shaft - so moved to where it's really drawn, as
             // measured on the last frame; the UI reads it as drawn already)
-            var drawnBy = Vector3.Zero;   // (the bone update: how far the end is drawn from where it reads it)
             if(drawn && OnBoneThread) {
                 var inv = Quaternion.Inverse(rootTurn);
                 shaftTips.TipPosed(actor, Vector3.Transform(end - rootAt, inv) / rootScale, length);
-                if(shaftTips.Fix(actor) is { } fix) { drawnBy = Vector3.Transform(fix.Delta * rootScale, rootTurn); end += drawnBy; length *= fix.Ratio; }
+                if(shaftTips.Fix(actor) is { } fix) { end += Vector3.Transform(fix.Delta * rootScale, rootTurn); length *= fix.Ratio; }
             }
             dir = way;
             if(bare) { at = end; return float.IsFinite(at.X + at.Y + at.Z); }   // (the shaft's own end - no tip offsets)
@@ -74,16 +73,12 @@ internal sealed class ShaftOpening(Cages cages, PenisModes penisModes, ShaftTips
             // in it. From where its skin really ends instead (as measured off its model; its owner's clicked tip if set))
             var opening = measured ? skinEnd : end + dir * (length * 0.1f);
             if(chain != chains[0]) {
-                // (a measured one: moved as a clicked one is, so that the first slider touched - which keeps it as a clicked one -
-                // leaves it where it was)
-                if(measured) opening += drawnBy;
-                else {
+                // (a measured tip and a clicked one come moved to where they're drawn already: MeasuredTips.At, ClickedTipWorld)
+                if(!measured) {
                     var skinPast = dpsBender.TipPast(actor, 1);
                     opening = end + dir * length * (skinPast > 0.05f ? skinPast : FlaccidTipPast);
                     // (its owner's clicked tip: right there - not just as far along)
-                    // (read on the bone update: before the game's own physics swings the soft shaft - moved as its end is
-                    // drawn, else it came out where the shaft hangs unswung, down between the thighs)
-                    if(setUp != null && shaftTips.ClickedTipWorld(actor, setUp, out var clicked)) opening = clicked + drawnBy;
+                    if(setUp != null && shaftTips.ClickedTipWorld(actor, setUp, out var clicked)) opening = clicked;
                 }
                 // (and out the way the whole soft shaft points - root to opening: its last bone alone curls down and back
                 // round the end, and shot that way it went down between the thighs)
