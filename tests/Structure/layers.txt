@@ -940,6 +940,21 @@
   MainPanel
   MainTiles
   PluginTip
+  QuickAction
+  QuickBar
+  QuickBarView
+  QuickBarWindow
+  QuickCatalog
+  QuickDps
+  QuickFaces
+  QuickGlance
+  QuickNow
+  QuickPickWindow
+  QuickProps
+  QuickSigns
+  QuickSource
+  QuickState
+  QuickTiles
   RemoteHands
   RemoteStates
   RemoteToyWindow
@@ -989,10 +1004,6 @@
   ZoomWindow
 5 Edges, not yet:
   Commands.cs
-  QuickBar.cs
-  QuickBarCatalog.cs
-  QuickBarTypes.cs
-  QuickBarWindow.cs
   RpWindow.cs
 6 Plugin:
   Plugin

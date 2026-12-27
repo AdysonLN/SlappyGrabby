@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Ape;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -698,7 +700,7 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
         }
         if(!p.More && CarryData.ByContact[c.Kind]) {
             for(var side = 0; side < 2; side++) {
-                if(!k.Info.Named.TryGetValue("j_te_" + SideName[side], out var wrist) || !k.Info.Named.TryGetValue("j_naka_a_" + SideName[side], out var knuckle) || wrist >= k.Count || knuckle >= k.Count) continue;
+                if(!k.Info.Named.TryGetValue(Sided.Bone("j_te_", SideName[side]), out var wrist) || !k.Info.Named.TryGetValue(Sided.Bone("j_naka_a_", SideName[side]), out var knuckle) || wrist >= k.Count || knuckle >= k.Count) continue;
                 // (the palm: 0.6 of the way from the wrist to the middle finger's knuckle)
                 var palm = k.At + Vector3.Transform((k.Scratch.NewAt[wrist] + (k.Scratch.NewAt[knuckle] - k.Scratch.NewAt[wrist]) * 0.6f) * k.Scale, k.Turn);
                 if(side == 0) { p.PalmLeft = palm; p.HasLeft = true; } else { p.PalmRight = palm; p.HasRight = true; }
@@ -737,7 +739,7 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
         // by where they're held: put so the spots the carrier's hands hold are on those hands - the carrier's part
         // of the way there is the carrier's own body, theirs is their own (whatever the two sizes)
         if((p.HasLeft || p.HasRight) && p.Same.HoldJoint.Length >= 2 && p.Same.HoldAt.Length >= 2 && p.Tall.HoldAt.Length >= 2) {
-            var sum = Vector3.Zero;
+            Span<Vector3> spots = stackalloc Vector3[2], palms = stackalloc Vector3[2];
             var held = 0;
             for(var side = 0; side < 2; side++) {
                 // (the spot held: found on their skin if it was, the palm just off it - else the pose's own)
@@ -746,16 +748,13 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
                 if(!(side == 0 ? p.HasLeft : p.HasRight) || holdJoint.Length == 0 || !d.Info.Named.TryGetValue(holdJoint, out var joint) || joint >= d.Count) continue;
                 if(!CarryPosedJoint(d.Pose, d.Scratch, d.Info, joint, p.Same, p.Tall, c.T, p.HipsTurn, out var jointFrom, out var jointTurned)) continue;
                 var spot = jointFrom + Vector3.Transform(holdAt, jointTurned);
-                sum += (side == 0 ? p.PalmLeft : p.PalmRight) - Vector3.Transform(spot * d.Scale, d.Turn);
-                held++;
+                spots[held] = p.HipsWorld + Vector3.Transform(spot * d.Scale, d.Turn);
+                palms[held++] = side == 0 ? p.PalmLeft : p.PalmRight;
             }
-            if(held > 0) {
-                var shift = sum / held - p.HipsWorld;
-                var most = 0.15f * MathF.Max(p.Wide, 0.3f);   // (never thrown far off the pose's own spot by a hand that's somewhere odd)
-                carrySeatMoved = shift.Length();
-                if(shift.Length() > most) shift *= most / shift.Length();
-                if(float.IsFinite(shift.X) && float.IsFinite(shift.Y) && float.IsFinite(shift.Z)) p.HipsWorld += shift;
-            }
+            // (never thrown far off the pose's own spot by a hand that's somewhere odd)
+            var shift = BodyReach.Align(spots[..held], palms[..held], default, 0.15f * MathF.Max(p.Wide, 0.3f));
+            if(held > 0) carrySeatMoved = shift.Length();
+            p.HipsWorld += shift;
         }
     }
 
@@ -772,16 +771,11 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
         // never sunk into the carrier: the two trunks kept at least so far apart (a little less than they'd just
         // touch at - the poses rest on each other), the carried one moved straight out of the carrier
         if(p.Trunk && p.HasNeck && CarryData.KeepApart[c.Kind]) {
-            CarryNearest(p.TrunkFrom, p.TrunkTo, p.HipsWorld, p.NeckWorld, out var onCarrier, out var onCarried);
-            var apart = onCarried - onCarrier;
-            var gap = apart.Length();
-            var least = 0.75f * (0.12f * c.Size * k.Scale.Y + 0.10f * p.Wide);
-            if(gap < least && float.IsFinite(gap)) {
-                var away = gap > 0.01f ? apart / gap : SafeNormal(Horizontal(p.HipsWorld - p.TrunkFrom), Vector3.Transform(Vector3.UnitZ, k.Turn));
-                var push = away * MathF.Min(least - gap, 0.25f * MathF.Max(p.Wide, 0.3f));
-                p.HipsWorld += push;
-                p.NeckWorld += push;
-            }
+            float kRound = 0.75f * 0.12f * c.Size * k.Scale.Y, dRound = 0.75f * 0.10f * p.Wide;
+            var push = Clearance.Separate(new Sweep(p.TrunkFrom, p.TrunkTo, kRound, kRound), new Sweep(p.HipsWorld, p.NeckWorld, dRound, dRound),
+                SafeNormal(Horizontal(p.HipsWorld - p.TrunkFrom), Vector3.Transform(Vector3.UnitZ, k.Turn)), 0.25f * MathF.Max(p.Wide, 0.3f));
+            p.HipsWorld += push;
+            p.NeckWorld += push;
         }
     }
 
@@ -954,42 +948,47 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
     /// facing), and the palm put back on the spot. A hand only ever has a little way to go from where the pose has it -
     /// the body's been seated on the hands already: a spot a long way off is a wrong one, and that hand stays as it is.</summary>
     private unsafe void CarryReach(hkaPose* pose, Body body, HashSet<int> touched, CarrySkeleton info, int count, int side, Vector3 palmTo, Vector3 skinOut, float w, int slot = -1, float most = CarryReachMost) {
-        var n = SideName[side];
-        if(!info.Named.TryGetValue("j_ude_a_" + n, out var upper) || !info.Named.TryGetValue("j_ude_b_" + n, out var fore) || !info.Named.TryGetValue("j_te_" + n, out var hand)) return;
-        if(upper >= count || fore >= count || hand >= count) return;
-        if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wrist, out _)) return;
-        if(!handPoser().PalmNormal(body, pose, side, out _, out _, out var palmNow)) return;
+        if(!CarryArm(info, count, side, out var upper, out var fore, out var hand)) return;
+        if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wrist, out var handTurn)) return;
+        if(!handPoser().PalmNormal(body, pose, side, out var facing, out _, out var palmNow)) return;
         var off = palmTo - palmNow;
         if(slot >= 0 && slot < carryReachOff.Length) carryReachOff[slot] = off.Length();
         var arm = Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, wrist);
         if(!float.IsFinite(off.X) || !float.IsFinite(off.Y) || !float.IsFinite(off.Z) || arm < 0.05f || off.Length() > most * arm) return;
         w = Math.Clamp(w, 0f, 1f);
-        var goal = palmNow + off * w;
-        CarryReachOnce(pose, body, touched, upper, fore, hand, side, goal);
         // the palm turned onto the skin - never round by more than 75 degrees (a facing that far out is a wrong one)
-        if(skinOut.LengthSquared() > 0.25f && handPoser().PalmNormal(body, pose, side, out var facing, out _, out _) && Read(pose, hand, out var wristNow, out _)) {
-            var onto = -Vector3.Normalize(skinOut);
-            var angle = MathF.Acos(Math.Clamp(Vector3.Dot(facing, onto), -1f, 1f));
-            const float mostTurn = 75f * MathF.PI / 180;
-            if(angle > 0.02f && float.IsFinite(angle)) {
-                var turn = Quaternion.Slerp(Quaternion.Identity, FromTo(facing, onto), w * MathF.Min(1f, mostTurn / angle));
-                if(float.IsFinite(turn.W) && float.IsFinite(turn.X)) {
-                    RotateSubtree(body, pose, hand, wristNow, turn, touched);
-                    CarryReachOnce(pose, body, touched, upper, fore, hand, side, goal);   // (...which took the palm's middle off its spot: back onto it)
-                }
-            }
-        }
+        var turned = skinOut.LengthSquared() > 0.25f;
+        var toHand = Quaternion.Inverse(handTurn);
+        var want = turned ? Quaternion.Normalize(TwoBone.Between(facing, -skinOut) * handTurn) : handTurn;
+        PalmTo(pose, body, touched, upper, fore, hand, new(palmNow + off * w, want, Vector3.Transform(palmNow - wrist, toHand), default, 0),
+            turned ? 75f * MathF.PI / 180 : 0f, w, Vector3.Transform(facing, toHand));
     }
 
-    /// <summary>The arm as it is now, bent at the elbow and swung from the shoulder so the palm's middle is at a spot.</summary>
-    internal unsafe void CarryReachOnce(hkaPose* pose, Body body, HashSet<int> touched, int upper, int fore, int hand, int side, Vector3 palmTo) {
-        if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wrist, out _)) return;
-        if(!handPoser().PalmNormal(body, pose, side, out _, out _, out var palmNow)) return;
-        var goal = wrist + (palmTo - palmNow);   // (the wrist goes where that puts the palm)
-        float upperLong = Vector3.Distance(shoulder, elbow), foreLong = Vector3.Distance(elbow, wrist);
-        if(!Ape.Posing.JointLimits.ArmRange(upperLong, foreLong, 0.995f, ElbowFold, out var nearest, out var furthest) || !float.IsFinite(goal.X) || !float.IsFinite(goal.Y) || !float.IsFinite(goal.Z)) return;
-        // (a spot out of the arm's reach: the arm straight out at it, as far as it goes)
-        ReachInPlane(body, pose, upper, fore, shoulder, elbow, wrist, goal, touched, near: nearest, far: furthest);
+    private static bool CarryArm(CarrySkeleton info, int count, int side, out int upper, out int fore, out int hand) {
+        var n = SideName[side];
+        fore = hand = -1;
+        return info.Named.TryGetValue(Sided.Bone("j_ude_a_", n), out upper) && info.Named.TryGetValue(Sided.Bone("j_ude_b_", n), out fore) && info.Named.TryGetValue(Sided.Bone("j_te_", n), out hand) &&
+            upper < count && fore < count && hand < count;
+    }
+
+    /// <summary>The arm as it is now, bent at the elbow and swung from the shoulder so the palm's middle is at a spot - and there again once the
+    /// hand's been turned. (A spot out of the arm's reach: the arm all but straight at it.)</summary>
+    /// <param name="most">How far round the hand may be turned to how it's wanted (radians), <paramref name="share"/> of the way - only the
+    /// palm's facing, if that's given (<paramref name="facing"/>, in the hand's own axes).</param>
+    private static unsafe void PalmTo(hkaPose* pose, Body body, HashSet<int> touched, int upper, int fore, int hand, in PalmGoal goal, float most, float share = 1, Vector3 facing = default) {
+        if(!Read(pose, upper, out var shoulder, out var upperTurn) || !Read(pose, fore, out var elbow, out var foreTurn) || !Read(pose, hand, out var wrist, out var handTurn)) return;
+        Span<ReachMove> moves = stackalloc ReachMove[3];
+        if(!Ape.Posing.JointLimits.ArmRange(Vector3.Distance(shoulder, elbow), Vector3.Distance(elbow, wrist), 0.995f, ElbowFold, out var nearest, out var furthest) ||
+           !ArmPlacer.ReachPalm(new(Quaternion.Identity, shoulder, upperTurn, elbow, foreTurn, wrist, handTurn), goal, true, nearest, furthest, most, moves, out _, localNormal: facing, faceShare: share)) return;
+        PutMove(body, pose, moves[0] with { Bone = upper }, touched);
+        PutMove(body, pose, moves[1] with { Bone = fore }, touched);
+        PutMove(body, pose, moves[2] with { Bone = hand }, touched);
+    }
+
+    /// <summary>A hand the body's been leant away from under: its palm back where it was, turned as it was.</summary>
+    internal unsafe void PalmBack(hkaPose* pose, Body body, HashSet<int> touched, int upper, int fore, int hand, int side, Vector3 palmTo, Quaternion handWas) {
+        if(!Read(pose, hand, out var wrist, out var handTurn) || !handPoser().PalmNormal(body, pose, side, out _, out _, out var palmNow)) return;
+        PalmTo(pose, body, touched, upper, fore, hand, new(palmTo, Quaternion.Normalize(handWas), Vector3.Transform(palmNow - wrist, Quaternion.Inverse(handTurn)), default, 0), MathF.PI);
     }
 
     /// <summary>A pose taken from a posed pair (each bone's turn in the model) made into turns this skeleton's joints
@@ -1079,18 +1078,6 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
         return float.IsFinite(at.X) && float.IsFinite(at.Y) && float.IsFinite(at.Z) && float.IsFinite(delta.W);
     }
 
-    /// <summary>The nearest two points of two straight pieces (each from its first point to its second).</summary>
-    private static void CarryNearest(Vector3 a0, Vector3 a1, Vector3 b0, Vector3 b1, out Vector3 onA, out Vector3 onB) {
-        Vector3 u = a1 - a0, v = b1 - b0, w = a0 - b0;
-        float uu = Vector3.Dot(u, u), uv = Vector3.Dot(u, v), vv = Vector3.Dot(v, v), uw = Vector3.Dot(u, w), vw = Vector3.Dot(v, w);
-        var den = uu * vv - uv * uv;
-        var s = den > 1e-8f ? Math.Clamp((uv * vw - vv * uw) / den, 0f, 1f) : 0f;
-        var r = vv > 1e-8f ? Math.Clamp((uv * s + vw) / vv, 0f, 1f) : 0f;
-        s = uu > 1e-8f ? Math.Clamp((uv * r - uw) / uu, 0f, 1f) : 0f;
-        onA = a0 + u * s;
-        onB = b0 + v * r;
-    }
-
     /// <summary>Dragged: the carried one's hands kept on the carrier's leg as it moves - each arm bent and swung (elbow,
     /// then shoulder) till its palm is at its place by the ankle / the calf, as the pose has it against that joint.</summary>
     private unsafe void CarryGrip(nint carrier, Vector3 kAt, Quaternion kTurn, Vector3 kScale, float kSize, hkaPose* pose, Body body, CarryScratch s, CarrySkeleton info, int count,
@@ -1108,18 +1095,13 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
             var palmFrom = Vector3.Lerp(same.GripAt[side], tall.GripAt[side], t) * kSize;
             var palmWorld = kAt + Vector3.Transform((jointAt + Vector3.Transform(palmFrom, turned)) * kScale, kTurn);
             var palmTo = Vector3.Transform(palmWorld - cAt, toModel) / cScale;
-            var n = SideName[side];
-            if(!info.Named.TryGetValue("j_ude_a_" + n, out var upper) || !info.Named.TryGetValue("j_ude_b_" + n, out var fore) ||
-               !info.Named.TryGetValue("j_te_" + n, out var hand) || !info.Named.TryGetValue("j_naka_a_" + n, out var knuckle)) continue;
-            if(upper >= count || fore >= count || hand >= count || knuckle >= count) continue;
-            Vector3 shoulder = s.NewAt[upper], elbow = s.NewAt[fore], wrist = s.NewAt[hand];
-            // (the palm: 0.6 of the way from the wrist to the middle finger's knuckle - the wrist goes where that puts the palm)
-            var palmNow = wrist + (s.NewAt[knuckle] - wrist) * 0.6f;
-            var goal = Vector3.Lerp(wrist, palmTo - (palmNow - wrist), Math.Clamp(w, 0f, 1f));
-            float upperLong = Vector3.Distance(shoulder, elbow), foreLong = Vector3.Distance(elbow, wrist);
-            if(!Ape.Posing.JointLimits.ArmRange(upperLong, foreLong, 0.995f, ElbowFold, out var nearest, out var furthest) || !float.IsFinite(goal.X) || !float.IsFinite(goal.Y) || !float.IsFinite(goal.Z)) continue;
-            // the elbow bent as far as the distance takes, then the whole arm swung from the shoulder, so the wrist is there
-            ReachInPlane(body, pose, upper, fore, shoulder, elbow, wrist, goal, s.Touched, near: nearest, far: furthest);
+            if(!CarryArm(info, count, side, out var upper, out var fore, out var hand) || !info.Named.TryGetValue(Sided.Bone("j_naka_a_", SideName[side]), out var knuckle) || knuckle >= count) continue;
+            // (the palm: 0.6 of the way from the wrist to the middle finger's knuckle)
+            var toPalm = (s.NewAt[knuckle] - s.NewAt[hand]) * 0.6f;
+            var to = Vector3.Lerp(s.NewAt[hand] + toPalm, palmTo, Math.Clamp(w, 0f, 1f));
+            // (the elbow bent as far as the distance takes, the arm swung from the shoulder - the hand turned along with it, the wrist where
+            // the palm would be on its place had it not been)
+            PalmTo(pose, body, s.Touched, upper, fore, hand, new(to - toPalm, Quaternion.Identity, default, default, 0), 0);
         }
     }
 

@@ -54,7 +54,7 @@ public sealed partial class Plugin {
                 case Verb.Status: characterStatus.Window.Toggle(); return;
                 case Verb.StatusName: characterStatus.ByName(rest); return;
                 case Verb.Props: rpWindow.Toggle(); return;
-                case Verb.Bar: QuickBarToggle(); return;
+                case Verb.Bar: quickBar.Toggle(); return;
                 case Verb.BarSettings: quickBarWindow.OpenFor(-1); return;
                 case Verb.Photo: if(phone.IsOut) phoneSnap.Take(); else Say("[Slappy & Grabby] take the phone out first: /slappy phone."); return;
                 case Verb.SignsOff: signs.LowerSign(); return;

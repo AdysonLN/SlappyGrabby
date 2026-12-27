@@ -249,10 +249,8 @@ internal sealed partial class PropDoings {
 // The RP Props window: a hand, what goes in it, what to do with it. Laid out as Signs and Toys are.
 internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack, Props allProps, PropDoings propDoings, HeldThings heldThings,
     PlacedProps placedProps, PropOffers propOffers, PropMenus menus, Toybox toybox, Tipsiness tipsiness, DevKey devKey, Action Save,
-    Phone phone, PropsWindow.Bar barKeys, BallGame ballGame, Throwing throwing, Tumbling tumbling)
+    Phone phone, QuickBar quickBar, BallGame ballGame, Throwing throwing, Tumbling tumbling)
     : CharacterListWindow("RP Props (Experimental)###GrabbySlappyRpProps") {
-    internal sealed record Bar(Func<bool> Dragging, Func<string, bool> Source);
-
     private static readonly (RpTab Tab, string Name, FontAwesomeIcon Icon)[] RpTabs = {
         (RpTab.Bar, "Bar", FontAwesomeIcon.GlassMartini), (RpTab.Cafe, "Cafe", FontAwesomeIcon.Coffee), (RpTab.Snacks, "Snacks", FontAwesomeIcon.Hamburger), (RpTab.Smokes, "Smokes", FontAwesomeIcon.Smoking), (RpTab.More, "More", FontAwesomeIcon.EllipsisH),
     };
@@ -445,10 +443,10 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
                     var here = item?.P.Type == type;
                     var vessel = propPack.Rigs!.TryGetValue(type, out var rig) && PropScene.Open(rig);
                     ImGui.BeginDisabled(phoneHand == hand);
-                    if(Look.ActionButton("##" + type, null, name, size, here || devOnly, accent, devOnly ? Vector4.Lerp(Look.ActionBackground, accent, here ? .42f : .16f) : Look.PanelSelection) && !barKeys.Dragging()) {
+                    if(Look.ActionButton("##" + type, null, name, size, here || devOnly, accent, devOnly ? Vector4.Lerp(Look.ActionBackground, accent, here ? .42f : .16f) : Look.PanelSelection) && !quickBar.Dragging) {
                         if(here) allProps.LetGo(item!.P.Id); else Take(type, vessel ? 0f : 1f);
                     }
-                    barKeys.Source("prop:" + type);
+                    quickBar.DragFrom("prop:" + type);
                     Look.PanelOutline(here);
                     var packed = type == "rp_cigarette" && !here;
                     if((vessel || packed) && ImGui.IsItemClicked(ImGuiMouseButton.Right)) Take(type, vessel ? 1f : 0f);
