@@ -419,7 +419,6 @@ internal sealed class Headless {
 
     /// <summary>One of its methods, named as a field is: "characterStatus.Pick", "ToySelf|ownToys.ToySelf".</summary>
     public object? Call(string method, params object?[] args) {
-        if(method is "DpsPresetSave" or "DpsPresetLoad") method = $"dpsPresets.{method}|{method}";
         foreach(var way in method.Split('|')) {
             var dot = way.LastIndexOf('.');
             var (owner, name) = dot < 0 ? ("", way) : (way[..dot], way[(dot + 1)..]);

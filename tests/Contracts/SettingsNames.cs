@@ -46,13 +46,13 @@ internal static class SettingsNames {
         // (a non-default value and a spot, so ignoring the saved text can't pass)
         Headless.Set(defaults, "DpsSpeed", 1.25f);
         h.Call("HoleIn", defaults, 0);
-        var savedText = (string)h.Call("DpsPresetSave", defaults)!;
+        var savedText = (string)h.Call("dpsPresets.DpsPresetSave|DpsPresetSave", defaults)!;
         using var doc = JsonDocument.Parse(savedText);
         if(!doc.RootElement.EnumerateObject().Select(p => p.Name).SequenceEqual(preset.Append("CagesOn")))
             wrong.Add("the saved preset's names or their order changed");
         var loaded = Headless.New("Settings");
-        h.Call("DpsPresetLoad", Headless.New("DpsPreset", ("Settings", savedText)), loaded);
-        if(!savedText.Equals(h.Call("DpsPresetSave", loaded))) wrong.Add("the preset changed when loaded and saved again");
+        h.Call("dpsPresets.DpsPresetLoad|DpsPresetLoad", Headless.New("DpsPreset", ("Settings", savedText)), loaded);
+        if(!savedText.Equals(h.Call("dpsPresets.DpsPresetSave|DpsPresetSave", loaded))) wrong.Add("the preset changed when loaded and saved again");
 
         var sections = (Dictionary<int, string[]>)Headless.Field(Headless.Kind("DpsReset")!, "DpsSectionResets")!.GetValue(null)!;
         foreach(var (index, specs) in sections.OrderBy(s => s.Key)) {
