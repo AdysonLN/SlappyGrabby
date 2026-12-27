@@ -744,14 +744,14 @@ internal static class Arrive {
         hands.SetValue(grab, 1);
         hands.SetValue(null, 0);
         Is(wrong, "their hand still put aside", h.Call("holds.HoldSlotOf", 1), pal);
-        h.Call("SwapHoldSlots");
+        h.Call("handInHand.SwapHoldSlots|SwapHoldSlots");
         Is(wrong, "swapping with a hand put aside", hands.GetValue(0) == null && hands.GetValue(1) == grab, true);
 
         var remote = ((IDictionary)h.Get("remotes")!)[Wire.OtherUid]!;
         Headless.Set(remote, "HoldChainCount", 0);
         h.Put("byIdent", "invented", pal);
         using var said = JsonDocument.Parse("""{"hswn":1,"hsw":"invented"}""");
-        h.Call("ReceiveHoldChain", remote, said.RootElement);
+        h.Call("handInHand.ReceiveHoldChain|ReceiveHoldChain", remote, said.RootElement);
         Is(wrong, "their swap leaves the grab in place", hands.GetValue(1) == grab && Of(grab, "Releasing") is false, true);
         check("a grab on the same person stays in its hand through a change of pose or sides", wrong, "so it does");
     }
@@ -770,7 +770,7 @@ internal static class Arrive {
             Wire.Wave(h);   // (your hand on the pair's)
             ((Array)h.Get(Headless.OwnHands)!).SetValue(null, 1);
             using var said = JsonDocument.Parse($"{{\"hswn\":{++n},\"hsw\":\"invented\"}}");
-            h.Call("ReceiveHoldChain", remote, said.RootElement);
+            h.Call("handInHand.ReceiveHoldChain|ReceiveHoldChain", remote, said.RootElement);
             Is(wrong, $"the count of theirs, {n}", Of(remote, "HoldChainCount"), n);
             return (nint)Of(((Array)h.Get(Headless.OwnHands)!).GetValue(0), "Actor")! != pal;
         }
@@ -801,7 +801,7 @@ internal static class Arrive {
         var other = hands.GetValue(1)!;
         void Swap(int count, string what, bool letGo) {
             using var said = JsonDocument.Parse($"{{\"hswn\":{count},\"hsw\":\"you\"}}");
-            h.Call("ReceiveHoldChain", remote, said.RootElement);
+            h.Call("handInHand.ReceiveHoldChain|ReceiveHoldChain", remote, said.RootElement);
             Is(wrong, what, Of(other, "Releasing"), letGo);
         }
         hands.SetValue(null, 0);

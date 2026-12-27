@@ -117,6 +117,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Following following;
     private readonly WalkSync walkSync;
     private readonly HoldHandsKey holdHandsKey;
+    private readonly HandInHand handInHand;
+    private readonly HoldHandsWindow holdHandsWindow;
     private readonly TailDrag tailDrag;
     private readonly Leashes leashes;
     private readonly Balloons balloons;
@@ -473,6 +475,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         leashReach = new LeashReach(mainConfig, leashes, leading, leadPeople, soundPlayer, PickedClip, leashArms, who => leashCommands.AttachLeash(who));
         holdHandsKey = new HoldHandsKey(mainConfig, keys, holds, leading, leadPeople, leashes, leashReach, companions, names,
             consents.HandsAgreed, ReleaseHandsOn, handActions.StartGrip);
+        handInHand = new HandInHand(holds, holdHandsKey, holdPoses, leading, leadPeople, companions, names, remotes, byIdent,
+            consents.HandsAgreed, ReleaseHandsOn, handActions.StartGrip);
         following = new Following(mainConfig, walker, holds, holdHandsKey, leading, leadPeople, companions, carrying, leashes, remotes,
             new(IsDev, () => NoFollowHere, consents.HandsAgreed, UpdateGrabApproach, Count, () => SaveStats()));
         walkSync = new WalkSync(following, leading, leadPeople, ledAnimation, holds, holdHandsKey, consents);
@@ -597,7 +601,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(carrying.MakeCarryWindow());
         gposeWindow = new GposeWindow(this);
         windows.AddWindow(gposeWindow);
-        holdHandsWindow = new HoldHandsWindow(this);
+        holdHandsWindow = new HoldHandsWindow(holds, handInHand, holdPoses, leading, NameOf, Save);
         windows.AddWindow(holdHandsWindow);
         dpsWindow = new DpsWindow(settingsWindow, actorSettings, lineUps, sceneAligns, scene, Save,
             () => { actorDrawerOpen = false; actorDrawerShown = 0f; }, DrawActorDrawer, DrawGposeDrawer);

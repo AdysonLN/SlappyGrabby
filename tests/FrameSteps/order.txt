@@ -182,7 +182,7 @@ UiOn | command keys | UpdateCommandKeys
 UiOn | touch | UpdateTouchRefused
 UiOn | hold hands key | holdHandsKey.Tick
 UiOn | hold pose | holdPoses.Tick
-UiOn | hold hands window | HoldHandsWindowTick
+UiOn | hold hands window | holdHandsWindow.Tick
 UiOn | parked hands | ParkedHandsTick
 UiOn | slap back | SlapBackTick
 UiOn | gpose | GposeTick

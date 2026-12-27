@@ -101,7 +101,7 @@ internal static class Wire {
         yield return ("undress", h => (h["undressCount"], h["undressTo"], h["undressSlot"]) = (2, Ident(Pal), 4));
         yield return ("holdhands", h => {
             (h["holdPoses.holdPoseStep|holdPoseStep"], h["holdPoses.holdPoseAt|holdPoseAt"], h["holdNudgeAt|leading.holdNudgeAt"]) = (3, 1700000000.125, 1700000100.5);
-            (h["holdChainTo"], h["holdChainCount"], h["holdChainUntil"]) = (Ident(Other), 5, DateTime.UtcNow.AddMinutes(5));
+            (h["handInHand.holdChainTo|holdChainTo"], h["handInHand.holdChainCount|holdChainCount"], h["handInHand.holdChainUntil|holdChainUntil"]) = (Ident(Other), 5, DateTime.UtcNow.AddMinutes(5));
             h.Put("holdPoses.myHoldPoses|myHoldPoses", Pal.Address, new object[] { 2, 1700000050.25 });
         });
         // ---- signs, faces, the body's own

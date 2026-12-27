@@ -834,6 +834,7 @@
   FaceCaptureWindow
   FightWindow
   HiddenNamePlates
+  HoldHandsWindow
   HolePresets
   HoleSeeThrough
   HonorificPage
@@ -898,7 +899,6 @@
   Commands.cs
   DevWindow.cs
   DpsSearch.cs
-  HoldHandsWindow.cs
   IntroWindow.cs
   Ipc.cs
   IpcAlign.cs

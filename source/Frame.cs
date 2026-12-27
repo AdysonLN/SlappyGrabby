@@ -328,7 +328,7 @@ public sealed partial class Plugin {
                 new("touch", UpdateTouchRefused),
                 new("hold hands key", holdHandsKey.Tick),
                 new("hold pose", holdPoses.Tick),
-                new("hold hands window", HoldHandsWindowTick),
+                new("hold hands window", holdHandsWindow.Tick),
                 new("parked hands", ParkedHandsTick),
                 new("slap back", SlapBackTick),
                 new("gpose", GposeTick),

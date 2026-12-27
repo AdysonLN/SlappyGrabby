@@ -157,7 +157,7 @@ internal static class Program {
             var hand = Enumerable.Range(0, 64).First(z => ZoneKind(z) == "Hand");
             h.Put(Headless.OwnHands, Headless.New("HandHold", ("Side", 0), ("Actor", Pal.Address), ("Zone", hand)), null);
             using var said = JsonDocument.Parse("{\"hswn\":1,\"hsw\":\"invented\"}");
-            h.Call("ReceiveHoldChain", remote, said.RootElement);
+            h.Call("handInHand.ReceiveHoldChain|ReceiveHoldChain", remote, said.RootElement);
             var now = ((Array)h.Get(Headless.OwnHands)!).GetValue(0)!;
             return (nint)Of(now, "Actor")! == Pal.Address && !(bool)Of(now, "Releasing")!;
         });

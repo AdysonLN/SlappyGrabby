@@ -524,7 +524,7 @@ public sealed partial class Plugin {
         new("grabs turn you", text => { if(!config.GrabTwist) text.Append(",\"gtw\":0"); }),   // ("gtw": "gt" is Grab Tits' too - sent after this, it was the one read)
         new("lean", () => arms.ArmLeanState(hands)),
         new("held hands' place", leading.HoldNudgeState),
-        new("chain swap", HoldChainState),
+        new("chain swap", handInHand.HoldChainState),
         new("pair emote", pairEmotes.DuoPacket),
         new("status", characterStatus.State),
         new("animation", animationSync.AnimState),
@@ -798,7 +798,7 @@ public sealed partial class Plugin {
             r.Kiss.KissCrouch = Int(d, "kc", 1) != 0;
         }),
         new("held hands' place", ReceiveHoldNudge),
-        new("chain swap", ReceiveHoldChain),
+        new("chain swap", handInHand.ReceiveHoldChain),
         new("fight", fight.ReceiveFight),
         new("yank", ReceiveYank),
         new("leash on you", (r, _) => LeashedLetsGo(r)),

@@ -4,24 +4,9 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility;
-using Dalamud.Interface.Windowing;
 using static GrabbySlappy.HoldPoseData;
 
 namespace GrabbySlappy;
-
-// Holding hands: a small window like the carry one - who, the ways of holding them (both hands one of them), where they
-// stand (left / right, forward / back of you), and let go. Opens as the hands join; gone once nobody's hand is held.
-public sealed partial class Plugin {
-    internal Window holdHandsWindow = null!;
-    private nint holdWindowFor;   // (who it was opened for: a new partner opens it again)
-
-    /// <summary>(Every frame.) Opened as a hand's joined with someone new; closed once no hand's held.</summary>
-    private void HoldHandsWindowTick() {
-        var partner = holds.HandPartner();
-        if(partner == 0) { holdWindowFor = 0; if(holdHandsWindow.IsOpen) holdHandsWindow.IsOpen = false; return; }
-        if(partner != holdWindowFor) { holdWindowFor = partner; holdHandsWindow.IsOpen = true; }
-    }
-}
 
 internal sealed partial class Leading {
     // ---- where they stand: left / right and forward / back of you, as you hold their hand (one way for hand in hand
@@ -120,9 +105,14 @@ internal sealed partial class Leading {
     }
 }
 
-public sealed partial class Plugin {
+internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey, HoldPoses holdPoses, Leading leading,
+    Leading.People partners, Companions companions, Names names, Dictionary<string, RemotePlayer> remotes,
+    Dictionary<string, nint> byIdent, Func<RemotePlayer, bool> handsAgreed, Action<nint> releaseHandsOn,
+    Action<HandHold, Vector3> startGrip) {
+    private Holds.Slots hands => holds.ActingNow.Hands;
+
     /// <summary>Your target's hand taken in this hand of yours (they have to be right by you).</summary>
-    private unsafe void HoldTargetWith(int side) {
+    internal unsafe void HoldTargetWith(int side) {
         if(Objects.LocalPlayer is not { } self) return;
         var who = holdHandsKey.PickHoldHands(self);
         if(who == 0) { Say("[Slappy & Grabby] target someone within 5 m to hold hands with."); return; }
@@ -131,13 +121,13 @@ public sealed partial class Plugin {
         if(Horizontal(theirAt - self.Position).Length() > 1.5f) { Say("[Slappy & Grabby] stand right by them to take their hand."); return; }
         var hold = HandHold.TakeHand(side, who, theirAt);
         hands.Take(side, hold);
-        StartGrip(hold, hold.Part.SurfaceWorld);
-        if(RemoteFor(who) is { } asked && !consents.HandsAgreed(asked)) Say($"[Slappy & Grabby] asked {NameOf(who)} to hold hands - waiting for them to accept.");
+        startGrip(hold, hold.Part.SurfaceWorld);
+        if(partners.RemoteFor(who) is { } asked && !handsAgreed(asked)) Say($"[Slappy & Grabby] asked {partners.NameOf(who)} to hold hands - waiting for them to accept.");
         Log.Trace("hands", $"holding hands ({new OurText(SideName[side])} hand) from the window");
     }
 
     /// <summary>The two hands' people swapped over (or one moved to the other hand): each walks round to their new side.</summary>
-    private void SwapHoldSlots() {
+    internal void SwapHoldSlots() {
         var people = new nint[2];
         var mine = new bool[2];
         for(var s = 0; s < 2; s++) {
@@ -152,11 +142,11 @@ public sealed partial class Plugin {
         // a chain: the one in your hand holds someone else's too (or is held) - you swap places with them: whoever was on
         // their other side holds your hand now, and they go on past you (each one's own plugin sees to their own hands)
         var only = people[0] != 0 && people[1] == 0 ? 0 : people[1] != 0 && people[0] == 0 ? 1 : -1;
-        if(only >= 0 && SelfActor() is { } me && LinkedElsewhere(people[only], me.Address) && IdentOf(people[only]) is { Length: > 0 } swapIdent) {
+        if(only >= 0 && SelfActor() is { } me && LinkedElsewhere(people[only], me.Address) && partners.IdentOf(people[only]) is { Length: > 0 } swapIdent) {
             holdChainTo = swapIdent;
             holdChainCount++;
             holdChainUntil = DateTime.UtcNow.AddSeconds(6);
-            Log.Trace("hands", $"holding hands: swapping places with {Who(people[only])} (a chain)");
+            Log.Trace("hands", $"holding hands: swapping places with {names.Who(people[only])} (a chain)");
             if(!mine[only]) return;   // (they hold your hand: their side moves it)
         }
         else if((people[0] != 0 && !mine[0]) || (people[1] != 0 && !mine[1])) { Say("[Slappy & Grabby] they're the one holding your hand - they can change that."); return; }
@@ -167,7 +157,7 @@ public sealed partial class Plugin {
             var was = old[1 - s]!;
             var hold = HandHold.RetakeHand(s, who, ZoneDef.HandZone(1 - s), was);
             hands.Take(s, hold);
-            StartGrip(hold, hold.Part.SurfaceWorld);
+            startGrip(hold, hold.Part.SurfaceWorld);
             leading.SwapSide(who, s, now: true);
         }
         leading.StartSideSwap();
@@ -179,7 +169,7 @@ public sealed partial class Plugin {
     private int holdChainCount;
     private DateTime holdChainUntil;
 
-    private string HoldChainState() =>
+    internal string HoldChainState() =>
         holdChainTo.Length > 0 && DateTime.UtcNow < holdChainUntil ? $",\"hsw\":\"{holdChainTo}\",\"hswn\":{holdChainCount}" : $",\"hswn\":{holdChainCount}";
 
     /// <summary>Someone in the chain holds hands with somebody besides you (either holding theirs or theirs holding).</summary>
@@ -200,7 +190,7 @@ public sealed partial class Plugin {
 
     /// <summary>(A pair's state:) they swap places with whoever they say. Here: if that's you, let go of everyone but them
     /// (and take theirs in the hand toward who you let go of); if you hold hands with that one, theirs is yours now.</summary>
-    private void ReceiveHoldChain(RemotePlayer remote, System.Text.Json.JsonElement d) {
+    internal void ReceiveHoldChain(RemotePlayer remote, System.Text.Json.JsonElement d) {
         var count = d.TryGetProperty("hswn", out var n) && n.ValueKind == System.Text.Json.JsonValueKind.Number && n.TryGetInt32(out var c) ? c : 0;
         var was = remote.Holding.HoldChainCount;
         remote.Holding.HoldChainCount = count;
@@ -212,9 +202,9 @@ public sealed partial class Plugin {
         if((now - remote.Holding.HoldSwapsFrom).TotalSeconds >= 1) (remote.Holding.HoldSwapsFrom, remote.Holding.HoldSwaps) = (now, 0);
         if(++remote.Holding.HoldSwaps > 3) return;
         // (a tick alone doesn't put them in your hand, and a hand on yours may still be asking)
-        if(swapped == me.Address && (holds.HoldSideOf(swapper) < 0 || !consents.HandsAgreed(remote))) return;
+        if(swapped == me.Address && (holds.HoldSideOf(swapper) < 0 || !handsAgreed(remote))) return;
         var swapperReal = companions.PairOfCopy(swapper) is var sr and not 0 ? sr : swapper;
-        Log.Trace("hands", $"{Who(swapper)} swaps places with {(swapped == me.Address ? "you" : NameOf(swapped))} (a chain)");
+        Log.Trace("hands", $"{names.Who(swapper)} swaps places with {(swapped == me.Address ? "you" : partners.NameOf(swapped))} (a chain)");
         if(swapped == me.Address) {
             // you: everyone but them let go of; their hand moved to the hand toward whoever that was
             var toward = -1;
@@ -237,7 +227,7 @@ public sealed partial class Plugin {
             unsafe { theirAt = (Vector3)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)swapperReal)->Position; }
             var hold = HandHold.TakeHand(s, swapperReal, theirAt);
             hands.Take(s, hold);
-            StartGrip(hold, hold.Part.SurfaceWorld);
+            startGrip(hold, hold.Part.SurfaceWorld);
             leading.SwapSide(swapperReal, s);
             leading.StartSideSwap();
             return;
@@ -250,131 +240,152 @@ public sealed partial class Plugin {
         var hold = HandHold.RetakeHand(to, was.Actor, ZoneDef.HandZone(1 - to), was);
         hands.Drop(from);
         hands.Take(to, hold);
-        StartGrip(hold, hold.Part.SurfaceWorld);
+        startGrip(hold, hold.Part.SurfaceWorld);
         leading.SwapSide(was.Actor, to);
         leading.StartSideSwap();
     }
 
-    internal sealed class HoldHandsWindow(Plugin plugin)
-        : ZoomWindow("Holding hands###GrabbySlappyHoldHands", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
-        private int dragFrom = -1;
+    internal void LetGo(int side, nint who, nint other) {
+        if(hands[side] is { } h && Holds.OnTheirHand(h, who)) h.LetGo(HandRelease.HandsParted);
+        else if(holds.Parked[side]?.Actor == who) holds.ForgetParked(side);
+        else releaseHandsOn(who);
+        if(other == 0 || other == who) holdHandsKey.Off();
+    }
 
-        protected override void DrawBody() {
-            var scale = UiScale;
-            if(SelfActor() is not { } self || plugin.holds.HandPartner() == 0) { IsOpen = false; return; }
-            var width = 170 * scale;
-            var height = 26 * scale;
-            // the two hands: who's in each (a click on a free one: your target's hand in it; on someone: the next pose -
-            // a right click, all of them; drag one onto the other, or the arrows between: swapped), and under each, where
-            // that one stands
-            var hovered = -1;
-            nint[] people = { plugin.holds.HoldSlotOf(0), plugin.holds.HoldSlotOf(1) };
-            var partner = people[0] != 0 ? people[0] : people[1];
-            var facing = plugin.holds.FacingPair(self.Address, partner);
-            var keep = false;
-            var swapWidth = Look.IconButtonWidth(Dalamud.Interface.FontAwesomeIcon.ArrowsAltH);
-            // (as wide as its columns, whatever the window is now - see the carry window's)
-            if(ImGui.BeginTable("##holdslots", 3, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.NoHostExtendX, new Vector2(width * 2 + swapWidth + ImGui.GetStyle().CellPadding.X * 6, 0))) {
-                ImGui.TableSetupColumn("##l", ImGuiTableColumnFlags.WidthFixed, width);
-                ImGui.TableSetupColumn("##m", ImGuiTableColumnFlags.WidthFixed, swapWidth);
-                ImGui.TableSetupColumn("##r", ImGuiTableColumnFlags.WidthFixed, width);
-                ImGui.TableNextRow();
-                for(var column = 0; column < 3; column++) {
-                    ImGui.TableNextColumn();
-                    if(column == 1) {
-                        // (the arrows: the two swapped over)
-                        ImGui.Dummy(new Vector2(0, ImGui.GetTextLineHeightWithSpacing() - ImGui.GetStyle().ItemSpacing.Y));
-                        if(Look.IconButton("holdswap", Dalamud.Interface.FontAwesomeIcon.ArrowsAltH)) plugin.SwapHoldSlots();
-                        continue;
-                    }
-                    var side = column == 0 ? 0 : 1;
-                    var who = people[side];
-                    // (over each: the way you hold that one's hand)
-                    if(who != 0) ImGui.TextUnformatted(plugin.holds.FacingPair(self.Address, who) ? HoldName(plugin.holdPoses.KindFor(self.Address, who, true), true) : HoldName(plugin.holdPoses.KindFor(self.Address, who, false), false));
-                    else ImGui.TextDisabled(" ");
-                    var label = $"{(who != 0 ? plugin.NameOf(who) : "-")}##holdslot{side}";
-                    if(who == 0) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.2f, 0.2f, 0.2f, 0.35f));
-                    if(dragFrom == side) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.25f, 0.45f, 0.75f, 0.9f));
-                    var clicked = ImGui.Button(label, new Vector2(who != 0 ? width - height - 3 * scale : width, height));
-                    if(dragFrom == side) ImGui.PopStyleColor();
-                    if(who == 0) ImGui.PopStyleColor();
-                    {
-                        // (which hand: L at the left button's left end, R at the right one's right end)
-                        var min = ImGui.GetItemRectMin();
-                        var max = ImGui.GetItemRectMax();
-                        var letter = side == 0 ? "L" : "R";
-                        var size = ImGui.CalcTextSize(letter);
-                        var pad = ImGui.GetStyle().FramePadding.X;
-                        var at = new Vector2(side == 0 ? min.X + pad : max.X - pad - size.X, (min.Y + max.Y - size.Y) / 2);
-                        ImGui.GetWindowDrawList().AddText(at, ImGui.GetColorU32(ImGuiCol.TextDisabled), letter);
-                    }
-                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)) hovered = side;
-                    if(who != 0 && ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4 * scale)) dragFrom = side;
-                    if(clicked && who == 0 && dragFrom < 0) plugin.HoldTargetWith(side);
-                    if(who == 0) continue;
-                    if(clicked && dragFrom < 0) plugin.holdPoses.Next(who);
-                    if(PluginTip.BeginPopup($"##holdposes{side}", contextItem: true)) { PosesMenu(self.Address, who, people); PluginTip.EndPopup(); }
-                    ImGui.SameLine(0, 3 * scale);
-                    ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.62f, 0.12f, 0.12f, 0.9f));
-                    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.82f, 0.18f, 0.18f, 1f));
-                    if(ImGui.Button($"x##holdgo{side}", new Vector2(height, height))) {
-                        if(plugin.hands[side] is { } h && Holds.OnTheirHand(h, who)) h.LetGo(HandRelease.HandsParted);
-                        else if(plugin.holds.Parked[side]?.Actor == who) plugin.holds.ForgetParked(side);
-                        else plugin.ReleaseHandsOn(who);
-                        if(people[1 - side] == 0 || people[1 - side] == who) plugin.holdHandsKey.Off();
-                    }
-                    ImGui.PopStyleColor(2);
-                    // where this one stands (both hands, face to face: the one pair of sliders, under the left)
-                    if(facing && people[0] == people[1] && side == 1) continue;
-                    var slot = facing && people[0] == people[1] ? 2 : side;
-                    var nudge = plugin.leading.HoldNudgeFor(who, facing && people[0] == people[1]);
-                    // (each with a little reset button before it)
-                    var reset = height * 0.8f;
-                    var sliderWidth = width - reset - ImGui.GetStyle().ItemInnerSpacing.X - ImGui.CalcTextSize("L/R").X - ImGui.GetStyle().ItemInnerSpacing.X;
-                    if(ResetButton($"holdresetx{side}", reset)) { nudge.X = 0; plugin.leading.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); keep = true; }
-                    ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
-                    var x = nudge.X;
-                    var (xMin, xMax) = HoldXRange(slot);
-                    ImGui.SetNextItemWidth(sliderWidth);
-                    if(ImGui.SliderFloat($"L/R##holdx{side}", ref x, xMin, xMax, "%.2f m")) { nudge.X = Math.Clamp(x, xMin, xMax); plugin.leading.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); }
-                    keep |= ImGui.IsItemDeactivatedAfterEdit();
-                    if(ResetButton($"holdresetz{side}", reset)) { nudge.Z = 0; plugin.leading.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); keep = true; }
-                    ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
-                    var z = nudge.Z;
-                    ImGui.SetNextItemWidth(sliderWidth);
-                    if(ImGui.SliderFloat($"B/F##holdz{side}", ref z, -2f, 2f, "%.2f m")) { nudge.Z = z; plugin.leading.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); }
-                    keep |= ImGui.IsItemDeactivatedAfterEdit();
+    internal void PickSidePose(nint who, int index, bool facing) {
+        if(!facing || holds.SetBothHands(who, false)) holdPoses.Pick(who, index, false);
+    }
+
+    internal void PickFacePose(nint who, int index, bool facing) {
+        if(facing || holds.SetBothHands(who, true)) holdPoses.Pick(who, index, true);
+    }
+}
+
+// Holding hands: a small window like the carry one - who, the ways of holding them (both hands one of them), where they
+// stand (left / right, forward / back of you), and let go. Opens as the hands join; gone once nobody's hand is held.
+internal sealed class HoldHandsWindow(Holds holds, HandInHand handInHand, HoldPoses holdPoses, Leading leading,
+    Func<nint, string> nameOf, Action save)
+    : ZoomWindow("Holding hands###GrabbySlappyHoldHands", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
+    private nint holdWindowFor;   // (who it was opened for: a new partner opens it again)
+    private int dragFrom = -1;
+
+    /// <summary>(Every frame.) Opened as a hand's joined with someone new; closed once no hand's held.</summary>
+    internal void Tick() {
+        var partner = holds.HandPartner();
+        if(partner == 0) { holdWindowFor = 0; if(IsOpen) IsOpen = false; return; }
+        if(partner != holdWindowFor) { holdWindowFor = partner; IsOpen = true; }
+    }
+
+    protected override void DrawBody() {
+        var scale = UiScale;
+        if(SelfActor() is not { } self || holds.HandPartner() == 0) { IsOpen = false; return; }
+        var width = 170 * scale;
+        var height = 26 * scale;
+        // the two hands: who's in each (a click on a free one: your target's hand in it; on someone: the next pose -
+        // a right click, all of them; drag one onto the other, or the arrows between: swapped), and under each, where
+        // that one stands
+        var hovered = -1;
+        nint[] people = { holds.HoldSlotOf(0), holds.HoldSlotOf(1) };
+        var partner = people[0] != 0 ? people[0] : people[1];
+        var facing = holds.FacingPair(self.Address, partner);
+        var keep = false;
+        var swapWidth = Look.IconButtonWidth(Dalamud.Interface.FontAwesomeIcon.ArrowsAltH);
+        // (as wide as its columns, whatever the window is now - see the carry window's)
+        if(ImGui.BeginTable("##holdslots", 3, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.NoHostExtendX, new Vector2(width * 2 + swapWidth + ImGui.GetStyle().CellPadding.X * 6, 0))) {
+            ImGui.TableSetupColumn("##l", ImGuiTableColumnFlags.WidthFixed, width);
+            ImGui.TableSetupColumn("##m", ImGuiTableColumnFlags.WidthFixed, swapWidth);
+            ImGui.TableSetupColumn("##r", ImGuiTableColumnFlags.WidthFixed, width);
+            ImGui.TableNextRow();
+            for(var column = 0; column < 3; column++) {
+                ImGui.TableNextColumn();
+                if(column == 1) {
+                    // (the arrows: the two swapped over)
+                    ImGui.Dummy(new Vector2(0, ImGui.GetTextLineHeightWithSpacing() - ImGui.GetStyle().ItemSpacing.Y));
+                    if(Look.IconButton("holdswap", Dalamud.Interface.FontAwesomeIcon.ArrowsAltH)) handInHand.SwapHoldSlots();
+                    continue;
                 }
-                ImGui.EndTable();
+                var side = column == 0 ? 0 : 1;
+                var who = people[side];
+                // (over each: the way you hold that one's hand)
+                if(who != 0) ImGui.TextUnformatted(holds.FacingPair(self.Address, who) ? HoldName(holdPoses.KindFor(self.Address, who, true), true) : HoldName(holdPoses.KindFor(self.Address, who, false), false));
+                else ImGui.TextDisabled(" ");
+                var label = $"{(who != 0 ? nameOf(who) : "-")}##holdslot{side}";
+                if(who == 0) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.2f, 0.2f, 0.2f, 0.35f));
+                if(dragFrom == side) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.25f, 0.45f, 0.75f, 0.9f));
+                var clicked = ImGui.Button(label, new Vector2(who != 0 ? width - height - 3 * scale : width, height));
+                if(dragFrom == side) ImGui.PopStyleColor();
+                if(who == 0) ImGui.PopStyleColor();
+                {
+                    // (which hand: L at the left button's left end, R at the right one's right end)
+                    var min = ImGui.GetItemRectMin();
+                    var max = ImGui.GetItemRectMax();
+                    var letter = side == 0 ? "L" : "R";
+                    var size = ImGui.CalcTextSize(letter);
+                    var pad = ImGui.GetStyle().FramePadding.X;
+                    var at = new Vector2(side == 0 ? min.X + pad : max.X - pad - size.X, (min.Y + max.Y - size.Y) / 2);
+                    ImGui.GetWindowDrawList().AddText(at, ImGui.GetColorU32(ImGuiCol.TextDisabled), letter);
+                }
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)) hovered = side;
+                if(who != 0 && ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4 * scale)) dragFrom = side;
+                if(clicked && who == 0 && dragFrom < 0) handInHand.HoldTargetWith(side);
+                if(who == 0) continue;
+                if(clicked && dragFrom < 0) holdPoses.Next(who);
+                if(PluginTip.BeginPopup($"##holdposes{side}", contextItem: true)) { PosesMenu(self.Address, who, people); PluginTip.EndPopup(); }
+                ImGui.SameLine(0, 3 * scale);
+                ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.62f, 0.12f, 0.12f, 0.9f));
+                ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.82f, 0.18f, 0.18f, 1f));
+                if(ImGui.Button($"x##holdgo{side}", new Vector2(height, height))) handInHand.LetGo(side, who, people[1 - side]);
+                ImGui.PopStyleColor(2);
+                // where this one stands (both hands, face to face: the one pair of sliders, under the left)
+                if(facing && people[0] == people[1] && side == 1) continue;
+                var slot = facing && people[0] == people[1] ? 2 : side;
+                var nudge = leading.HoldNudgeFor(who, facing && people[0] == people[1]);
+                // (each with a little reset button before it)
+                var reset = height * 0.8f;
+                var sliderWidth = width - reset - ImGui.GetStyle().ItemInnerSpacing.X - ImGui.CalcTextSize("L/R").X - ImGui.GetStyle().ItemInnerSpacing.X;
+                if(ResetButton($"holdresetx{side}", reset)) { nudge.X = 0; leading.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); keep = true; }
+                ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
+                var x = nudge.X;
+                var (xMin, xMax) = HoldXRange(slot);
+                ImGui.SetNextItemWidth(sliderWidth);
+                if(ImGui.SliderFloat($"L/R##holdx{side}", ref x, xMin, xMax, "%.2f m")) { nudge.X = Math.Clamp(x, xMin, xMax); leading.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); }
+                keep |= ImGui.IsItemDeactivatedAfterEdit();
+                if(ResetButton($"holdresetz{side}", reset)) { nudge.Z = 0; leading.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); keep = true; }
+                ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
+                var z = nudge.Z;
+                ImGui.SetNextItemWidth(sliderWidth);
+                if(ImGui.SliderFloat($"B/F##holdz{side}", ref z, -2f, 2f, "%.2f m")) { nudge.Z = z; leading.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); }
+                keep |= ImGui.IsItemDeactivatedAfterEdit();
             }
-            if(keep) plugin.Save();
-            if(dragFrom >= 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
-                if(hovered >= 0 && hovered != dragFrom) plugin.SwapHoldSlots();
-                dragFrom = -1;
-            }
+            ImGui.EndTable();
         }
-
-        /// <summary>A small square button with the reset arrow in it.</summary>
-        private static bool ResetButton(string id, float size) {
-            using var iconFont = SharpFonts.Icon();
-            return ImGui.Button($"{Dalamud.Interface.FontAwesomeIcon.Redo.ToIconString()}##{id}", new Vector2(size, ImGui.GetFrameHeight()));
+        if(keep) save();
+        if(dragFrom >= 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
+            if(hovered >= 0 && hovered != dragFrom) handInHand.SwapHoldSlots();
+            dragFrom = -1;
         }
+    }
 
-        private void PosesMenu(nint me, nint who, nint[] people) {
-            var facing = plugin.holds.FacingPair(me, who);
-            var current = facing ? -2 : plugin.holdPoses.KindFor(me, who, false);
-            for(var i = 0; i < SideKinds.Length; i++)
-                if(ImGui.Selectable($"{HoldName(SideKinds[i], false)}##holdkind{i}", !facing && SideKinds[i] == current) && (facing || SideKinds[i] != current))
-                    if(!facing || plugin.holds.SetBothHands(who, false)) plugin.holdPoses.Pick(who, i, false);
-            // (both hands: only with nobody in your other hand)
-            var one = people[0] == 0 || people[1] == 0 || people[0] == people[1];
-            // (and each way of holding both - face to face)
-            if(one) {
-                var currentFacing = facing ? plugin.holdPoses.KindFor(me, who, true) : -2;
-                for(var i = 0; i < FaceKinds.Length; i++)
-                    if(ImGui.Selectable($"{HoldName(FaceKinds[i], true)}##holdface{i}", facing && FaceKinds[i] == currentFacing) && (!facing || FaceKinds[i] != currentFacing))
-                        if(facing || plugin.holds.SetBothHands(who, true)) plugin.holdPoses.Pick(who, i, true);
-            }
+    /// <summary>A small square button with the reset arrow in it.</summary>
+    private static bool ResetButton(string id, float size) {
+        using var iconFont = SharpFonts.Icon();
+        return ImGui.Button($"{Dalamud.Interface.FontAwesomeIcon.Redo.ToIconString()}##{id}", new Vector2(size, ImGui.GetFrameHeight()));
+    }
+
+    private void PosesMenu(nint me, nint who, nint[] people) {
+        var facing = holds.FacingPair(me, who);
+        var current = facing ? -2 : holdPoses.KindFor(me, who, false);
+        for(var i = 0; i < SideKinds.Length; i++)
+            if(ImGui.Selectable($"{HoldName(SideKinds[i], false)}##holdkind{i}", !facing && SideKinds[i] == current) && (facing || SideKinds[i] != current))
+                handInHand.PickSidePose(who, i, facing);
+        // (both hands: only with nobody in your other hand)
+        var one = people[0] == 0 || people[1] == 0 || people[0] == people[1];
+        // (and each way of holding both - face to face)
+        if(one) {
+            var currentFacing = facing ? holdPoses.KindFor(me, who, true) : -2;
+            for(var i = 0; i < FaceKinds.Length; i++)
+                if(ImGui.Selectable($"{HoldName(FaceKinds[i], true)}##holdface{i}", facing && FaceKinds[i] == currentFacing) && (!facing || FaceKinds[i] != currentFacing))
+                    handInHand.PickFacePose(who, i, facing);
         }
     }
 }
