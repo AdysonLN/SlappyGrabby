@@ -42,11 +42,13 @@ internal static class Moved {
         return files;
     }
 
-    public static Dictionary<string, string> OnDisk(string root) {
+    public static Dictionary<string, string> OnDisk(string root) => InFolder(Path.Combine(root, "source"), "source/");
+
+    public static Dictionary<string, string> InFolder(string folder, string before = "") {
         var files = new Dictionary<string, string>();
-        foreach(var path in Directory.EnumerateFiles(Path.Combine(root, "source"), "*.cs", SearchOption.AllDirectories)) {
-            var name = Path.GetRelativePath(root, path).Replace('\\', '/');
-            if(name.StartsWith("source/obj/") || name.StartsWith("source/bin/")) continue;
+        foreach(var path in Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories)) {
+            var name = before + Path.GetRelativePath(folder, path).Replace('\\', '/');
+            if(name.StartsWith(before + "obj/") || name.StartsWith(before + "bin/")) continue;
             using var file = File.OpenRead(path);
             files[name] = Read(file);
         }

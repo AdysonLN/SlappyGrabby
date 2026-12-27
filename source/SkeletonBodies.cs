@@ -38,6 +38,9 @@ internal sealed partial class Body {
     public hkQsTransformf[]? Drawn;            // (the bones exactly as drawn last frame - after Customize+ & co)
     public int KissPosedFrame = -10;           // (the last frame a kiss - or its crouch, a stance held after it - posed them)
     public int ClimaxPosedFrame = -10;         // (the last frame a climax moved them, after all that: as they are then, not as drawn last frame)
+    private (int Frame, float Share) mouth = (-10, 0f);
+    /// <summary>How far its mouth's on a spot this frame, 0..1: its back and head are taken by that (Leaning.To).</summary>
+    public float MouthTaken { get => mouth.Frame == Skeletons.renderFrame ? mouth.Share : 0f; set => mouth = (Skeletons.renderFrame, Math.Clamp(value, 0f, 1f)); }
 }
 
 /// <summary>What was written onto a bone last frame, and what was there before: when the game didn't pose the

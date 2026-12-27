@@ -1,0 +1,14 @@
+# What a build makes
+bin/
+obj/
+
+# Sounds and models that aren't ours to hand on: out of latest.zip (docs/refactor/testing.md, section 2)
+source/HeartUi/
+source/LeashFiles/
+source/RpProps/
+source/Sounds/
+
+# Notes and settings of your own
+docs/plans/
+.claude/worktrees/
+.claude/settings.local.json

@@ -50,18 +50,18 @@ internal static class Keyed {
             if(line.Trim() is "" or ['#', ..]) continue;
             if(!char.IsWhiteSpace(line[0])) {
                 reason = line.EndsWith(':') && line.Length > 10 ? line : null;
-                if(reason == null) said.Add(("a reason ends in \":\"", false, line));
+                if(reason == null) said.Add(("a reason ends in \":\", and the fields it's for stand under it, further in", false, line));
                 continue;
             }
             var name = line.Trim();
-            if(reason == null) said.Add(("a field under no reason", false, name));
-            if(!listed.Add(name)) { said.Add(("a field listed twice", false, name)); continue; }
+            if(reason == null) said.Add(("a field under no reason: put it under the one that's true of it, or write a new one", false, name));
+            if(!listed.Add(name)) { said.Add(("a field listed twice: take one of them off", false, name)); continue; }
             var there = fields.Where(f => f.Name == name).ToList();
             if(there.Count == 0) said.Add(("listed, but nothing's kept by address there: take it off the list", false, name));
             else if(there.All(f => f.Made)) said.Add(("listed, but made with ByAddress: take it off the list", false, name));
         }
         foreach(var f in fields.Where(f => !f.Made && !listed.Contains(f.Name)))
-            said.Add(("kept by an address, and nobody drops it once they've gone: make it with ByAddress, or say why not in byaddress.txt", false, $"{f.Path}:{f.Line} {f.Name}"));
+            said.Add(("kept by an address, and nobody drops it once they've gone: make it with ByAddress.Map or ByAddress.Set, or say why not in byaddress.txt (docs/refactor/architecture.md, section 5.2)", false, $"{f.Path}:{f.Line} {f.Name}"));
         said.Add(("what's kept by an address", said.Count == 0, $"{fields.Count(f => f.Made)} dropped with who was there, {listed.Count} listed with a reason"));
         return said;
     }

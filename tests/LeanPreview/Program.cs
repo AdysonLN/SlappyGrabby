@@ -14,7 +14,7 @@ namespace GrabbySlappy.Tests;
 /// <summary>A hand looked for on a floor, a table, a rail with the grab key held: what's worked out for it, and when. No game.
 /// dotnet run --project tests/LeanPreview                    the checks
 /// ... -- plans [a built GrabbySlappy.dll, its folder whole]  every plan as text and how long they took: two builds told apart by diff.</summary>
-internal static unsafe class Program {
+internal static unsafe partial class Program {
     private const int Side = 32;
     private static readonly Vector3 Eye = new(100, 7.2f, 76.5f), Stood = new(100, 5, 80);
     private static Headless h = null!;
@@ -43,6 +43,7 @@ internal static unsafe class Program {
         Choosing();
         ShortOfBar();
         Ghost();
+        TurnedAway();
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }
