@@ -156,13 +156,26 @@ internal static unsafe class Program {
         Stands(palPose, t * 1.13 + 2);
         Stands(myPose, t);
         ((IDictionary)h.Get("handsPosedNow")!).Clear();
+        Glances();
         pose();
         heads();
         hands();
         h.Call("PreparePlacedArms");
         ui();
+        Glances();
         // (what's worked out beside the frames is there by the next one: the same each time)
         if(((string[])left.Invoke(null, [TimeSpan.FromSeconds(60)])!).Length > 0) throw new TimeoutException("still at work");
+    }
+
+    // (how long they look at something is told in the computer's own time: counted in this one's here, or it's another one each run)
+    private static readonly Dictionary<nint, double> looks = [];
+    private static void Glances() {
+        var lookTo = (Dictionary<nint, (Vector3 At, long Until)>)h.Get("propFaces.Heads.lookTo")!;
+        foreach(var who in lookTo.Keys.ToArray()) {
+            var (at, until) = lookTo[who];
+            if(until is not (0 or long.MaxValue)) looks[who] = t + Math.Round((until - Environment.TickCount64) / 50.0) / 20;
+            lookTo[who] = (at, t <= looks[who] ? long.MaxValue : 0);
+        }
     }
 
     [UnmanagedCallersOnly] private static nint Nothing(nint a, nint b, nint c, nint d) => 0;
