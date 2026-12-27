@@ -798,7 +798,8 @@ A spot or turn that is no number leaves the arm as the game animated it.
 | A suite's project doesn't build: `Background` not found | It compiles `FilesAhead.cs`, `Retry.cs` or `OverlaySwap.cs` by itself | Add `Background.cs` beside it in the `.csproj` |
 | **Structure**: `partial files` | A new file with `partial class Plugin` | A class of its own |
 | **Structure**: `static members of Plugin used outside it` | A class outside `Plugin` names one of its statics or consts, `SelfActor()` too (not `Log` and `Say`, nor Dalamud's services) | Hand it what it needs, or use the owner's class |
-| **Structure**: `a class without a layer`, or `a part of Plugin without a layer` | A new class or file | Write it into `tests/Structure/layers.txt`, under its layer or under "not yet" |
+| **Structure**: `a class without a layer` | A new class | Write it into `tests/Structure/layers.txt`, under its layer |
+| **Structure**: `a new part of Plugin`, a file or class too big, spread or named otherwise, `a solver in the plugin` | New code that goes on as the old did | The message says it; the rules are in [testing.md, section 5](testing.md#how-files-and-classes-are-cut) |
 | **Structure**: in `layers.txt`, `but there's no such class`, or `no part of Plugin is in it any more` | Renamed, gone, or taken out of `Plugin` | Take the line off, write the new classes in |
 | **Structure**: `classes that name a higher layer` | A class uses one that stands above it. `-- report <class>` shows where | Hand it the fact, or move the asking up |
 | **Structure**: `fields that aren't private`, or `fields used by another class` | State others can write | A method of its owner. If the class only holds something for others: under "plain data" in `layers.txt`, with the reason |
