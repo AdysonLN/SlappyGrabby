@@ -752,7 +752,8 @@ Lists that several places share are not to be changed by who reads them: those f
 | Fingers' and palm's way instead of a turn | The overload with `fingersWay, palmWay` |
 | A hold on measured skin | `Arms`, in `ArmHold.cs` and `HandGrasp.cs` |
 | Joint limits of your own | `Ape.Posing.JointLimits.Angles` |
-| `HandPlace.Try(at, fingers, palm)` for every way there is, the cheapest kept | The same with the most it may cost as a fourth argument, the ways with the least against them first (`f7cfba5`; `LeanFingersFor` in `SurfaceHands.cs`). Below that cost the answer is the same, above it only "not less than that". Left out: as before |
+| `HandPlaceArm`, one per arm, with `Step(at, fingers, palm, dt)` | `new ArmGuideDriver(HandPlace.Guide)` and `HandPlace.Step(arm, HandPlace.Goal(wrist, fingers, palm), dt)`. `HandPlace.Pose` is `HandPlace.Guide.Pose` |
+| `HandPlaceArm.Try(at, fingers, palm)` for every way there is, the cheapest kept | `HandPlace.Guide.Estimate(goal, sheet, atMost)` with the most it may cost, the ways with the least against them first (`f7cfba5`; `LeanFingersFor` in `SurfaceHands.cs`). Below that cost the answer is the same, above it only "not less than that". Left out: as before |
 | `RpTrack` to ask where an arm would get to | Still so. It no longer has that arm posed: an arm that is down and has nothing to do is dropped before posing (`RpArmsIdle`, `RpProps.cs`). One that is to rise needs a held prop, a helping hand or an entry in `leans` in that bone update |
 
 A spot or turn that is no number leaves the arm as the game animated it.

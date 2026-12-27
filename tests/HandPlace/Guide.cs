@@ -198,33 +198,27 @@ internal static class Guide {
     [Fixture]
     private static void WakeAndStop() {
         var worker = new ReferenceArm.Worker();
-        using var stop = new CancellationTokenSource();
-        var running = Task.Run(() => worker.Run(stop.Token, null));
-        try {
-            var asked = 0;
-            var p = HandPlace.Pose(HandPlaceArm.By[0]);
-            for(var degrees = 0; degrees < 360; degrees += 10) {
-                // (close before the throat, turned right round there)
-                var q = Quaternion.CreateFromAxisAngle(Vector3.UnitY, degrees * MathF.PI / 180);
-                var goal = new ArmGuideGoal(HandPlace.Shoulder + new Vector3(-.15f, .15f, .06f), Vector3.Transform(Vector3.UnitZ, q), Vector3.Transform(-Vector3.UnitX, q));
-                var arm = new ArmGuideDriver(Arm);
-                arm.Step(new(p.Grip, p.Fingers, p.Palm), .016f);
+        var asked = 0;
+        var p = HandPlace.Pose(HandPlaceArm.By[0]);
+        for(var degrees = 0; degrees < 360; degrees += 10) {
+            // (close before the throat, turned right round there)
+            var q = Quaternion.CreateFromAxisAngle(Vector3.UnitY, degrees * MathF.PI / 180);
+            var goal = new ArmGuideGoal(HandPlace.Shoulder + new Vector3(-.15f, .15f, .06f), Vector3.Transform(Vector3.UnitZ, q), Vector3.Transform(-Vector3.UnitX, q));
+            var arm = new ArmGuideDriver(Arm);
+            arm.Step(new(p.Grip, p.Fingers, p.Palm), .016f);
+            arm.Step(goal, .016f);
+            if(arm.Request() is not { } search) continue;
+            asked++;
+            worker.Post(search);
+            // (it asks for another only once this one came back)
+            Require(SpinWait.SpinUntil(() => {
                 arm.Step(goal, .016f);
-                if(arm.Request() is not { } search) continue;
-                asked++;
-                worker.Post(search);
-                // (it asks for another only once this one came back)
-                Require(SpinWait.SpinUntil(() => {
-                    arm.Step(goal, .016f);
-                    if(arm.Request() is not { } next) return arm.Settled;
-                    worker.Post(next);
-                    return true;
-                }, 5000), $"the worker missed a hand at {degrees} degrees");
-            }
-            Require(asked > 0, "no hand needed the worker");
-        } finally {
-            stop.Cancel();
-            Require(running.Wait(5000), "the idle worker didn't stop");
+                if(arm.Request() is not { } next) return arm.Settled;
+                worker.Post(next);
+                return true;
+            }, 5000), $"the worker missed a hand at {degrees} degrees");
         }
+        Require(asked > 0, "no hand needed the worker");
+        Require(Background.Left(TimeSpan.FromSeconds(5)).Length == 0, "the idle worker still holds a thread");
     }
 }

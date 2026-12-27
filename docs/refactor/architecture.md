@@ -2404,7 +2404,7 @@ What a placed arm doesn't do, and why there is only this one: [decisions.md, 2.1
 | Class | File | What |
 |---|---|---|
 | `HandPoser` | `HandPoser.cs`, `HandPoserAim.cs`, `HandPoserFingers.cs`, `HandPoserTorso.cs` | One character's hands on what they hold. What is eased from frame to frame is its own |
-| `PlacedHands` (`placedHands`) | `HandPlaceArm.cs`, `HandPlace.cs` | A hand moved by its handle |
+| `PlacedHands` (`placedHands`) | `HandPlaceArm.cs`, `HandPlaceData.cs` | A hand moved by its handle. APE's `ArmGuideDriver` finds its arm, one per hand. The examples it goes by, the arm they were made for and the worker for its long searches (`HandPlace.Step`, `HandPlace.Searches`) are here |
 | `GripTables`, `TailFits`, `GhostSkins`, static | `GripTableData.cs`, `TailFit.cs`, `HandPreviewMesh.cs` | The grips' tables, a held tail's fit, the ghost's mesh |
 | `PoseView` | `PoseView.cs` | The pose to read and write: the game's, or a copy. A copy may say where its owner is taken to stand (`Stance`) |
 

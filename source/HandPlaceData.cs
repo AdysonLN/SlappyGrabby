@@ -33,27 +33,34 @@ internal static class HandPlace {
         return frame;
     }
 
-    /// <summary>One worker for the searches of all hands.</summary>
-    internal sealed class Worker {
+    /// <summary>The searches of all hands, one after another off the game's thread. On a thread only while there are any.</summary>
+    internal sealed class Worker : IThreadPoolWorkItem {
+        private const string Job = "placed arms";
         private readonly ConcurrentQueue<ArmGuideSearch> waiting = new();
-        private readonly AutoResetEvent work = new(false);
+        private int busy;
         private bool reported;
 
         internal void Post(ArmGuideSearch search) {
             waiting.Enqueue(search);
-            work.Set();
+            if(Interlocked.Exchange(ref busy, 1) == 0 && !Background.Enter(Job, this)) Volatile.Write(ref busy, 0);   // (unloading)
         }
 
-        internal void Run(CancellationToken stopping, Action<string, Exception>? failed) {
-            using var wake = stopping.Register(static signal => ((AutoResetEvent)signal!).Set(), work);
-            while(!stopping.IsCancellationRequested) {
-                work.WaitOne();
-                while(!stopping.IsCancellationRequested && waiting.TryDequeue(out var search)) {
-                    try { search.Find(); }
-                    catch(Exception ex) when(failed != null) {
-                        if(!reported) { reported = true; failed("placed arms", ex); }
-                    }
-                }
+        void IThreadPoolWorkItem.Execute() {
+            try {
+                do {
+                    while(!Background.Stopping.IsCancellationRequested && waiting.TryDequeue(out var search)) Find(search);
+                    Interlocked.Exchange(ref busy, 0);
+                    // (one posted just as this ended: whoever sets it busy again does it)
+                } while(!Background.Stopping.IsCancellationRequested && !waiting.IsEmpty && Interlocked.Exchange(ref busy, 1) == 0);
+            } finally { Background.Leave(Job); }
+        }
+
+        private void Find(ArmGuideSearch search) {
+            try { search.Find(); }
+            catch(Exception ex) {
+                if(reported) return;
+                reported = true;
+                Background.Failed?.Invoke(Job, ex);
             }
         }
     }
