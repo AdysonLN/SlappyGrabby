@@ -110,6 +110,20 @@ internal readonly unsafe struct StanceReach {
         }
     }
 
+    /// <summary>The back bent from here to bring each hand's shoulder near enough to its own spot (both in the actor's axes).</summary>
+    /// <param name="facing">Which way the body's turned by now: it bows to its own front.</param>
+    /// <param name="share">How much of the bend is shown.</param>
+    internal void Bend(ReadOnlySpan<ReachGoal> goals, float unit, Quaternion facing, float share, ReadOnlySpan<BackJoint> joints, HashSet<int> touched) {
+        if(rig == null) return;
+        var back = Quaternion.Conjugate(facing);
+        foreach(ref var bone in model.AsSpan(0, count)) bone = bone with { Position = Vector3.Transform(bone.Position, back), Rotation = Quaternion.Normalize(back * bone.Rotation) };
+        Span<ReachMove> moves = stackalloc ReachMove[BodyReach.BackMoves];
+        Span<ReachMiss> misses = stackalloc ReachMiss[2];
+        var bent = moves[..BodyReach.BendBack(Frame(new(Vector3.Zero, facing, Vector3.One), unit), goals, moves, misses, joints)];
+        foreach(ref var move in bent) move = move with { Rotation = Quaternion.Normalize(facing * Quaternion.Slerp(Quaternion.Identity, move.Rotation, share) * back) };
+        Put(bent, touched);
+    }
+
     /// <summary>Parent first. Each joint turns where the moves before it have left it.</summary>
     internal void Put(ReadOnlySpan<ReachMove> moves, HashSet<int> touched) {
         foreach(ref readonly var move in moves) {

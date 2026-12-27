@@ -397,7 +397,7 @@ public sealed partial class Plugin {
             UiLast: List(CrashNote.Phase.Ui, false,
                 // (the game's UI hidden: our windows hidden with it - the grabbing on bodies goes on; open again with the UI)
                 new("windows", () => { if(!GameGui.GameUiHidden) windows.Draw(); }),
-                new("quick bar", DrawQuickBar),   // (after the windows: something dragged from one is let go on it)
+                new("quick bar", quickBarView.Draw),   // (after the windows: something dragged from one is let go on it)
                 new("dev windows", devWindows.Draw),
                 new("perf test", perfWindow.DrawPerfTest),
                 new("consent notifications", () => consents.CloseConsentToasts()),

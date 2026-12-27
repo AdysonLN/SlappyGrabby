@@ -90,6 +90,7 @@ internal static unsafe class Program {
         NothingShared();
         GhostKeepsOff();
         ArmRedrawn();
+        AfterAMouth();
         Around();
         foreach(var (name, hands) in Cases().Where(c => !c.Name.StartsWith(Ghost))) WithGhost(name, hands);
         Around(fingers: true);
@@ -765,6 +766,66 @@ internal static unsafe class Program {
             Check($"Customize+ lifts you {mine * 100} cm and them {theirs * 100} cm",
                 End(1, new(p.X, p.Y, p.Z)) && End(2, new(-p.X, p.Y + theirs - mine, .5f - p.Z)));
         }
+    }
+
+    /// <summary>Hands that wait for a mouth: once a frame each, for as long as it has the body, and the same way as before it.</summary>
+    private static void AfterAMouth() {
+        Begin(false);
+        var (me, pal) = (people[0].Address, people[1].Address);
+        var set = (Array)h.Get(Headless.OwnHands)!;
+        object Taken() {
+            Array.Clear(set);
+            set.SetValue(Hold(0, "Penis", ("Actor", me), ("Stroking", true), ("Weight", .5f)), 0);
+            return set.GetValue(0)!;
+        }
+        var waiting = (ICollection)h.Get("liveHands.handsAfterKiss")!;
+        var runs = (IDictionary)h.Get("oral.oralRuns")!;
+        // How far the hand came on before the kiss's place in the frame, how many waited for it, and how far it has come after it.
+        (float Early, int Waited, float Late, int Left) Frame() {
+            var hold = Taken();
+            float Weight() => set.GetValue(0) is null ? -1 : (float)Headless.HandValue(hold, "Weight")!;
+            Rest();
+            Headless.Dll.GetType("GrabbySlappy.Presence", true)!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+            h.Call("BoneUpdate");
+            h["lastDt"] = h["lastDtReal"] = 1 / 60f;
+            h["inBoneUpdate"] = true;
+            h.Call("liveHands.ApplyHands");
+            var (early, waited) = (Weight(), waiting.Count);
+            h.Call("liveHands.HandsAfterKiss");
+            h["inBoneUpdate"] = false;
+            return (early, waited, Weight(), waiting.Count);
+        }
+        const float once = .5f + 1 / 60f / .25f;
+        bool Near(float a, float b) => MathF.Abs(a - b) < 1e-5f;
+        var free = Frame();
+        Check("a hand with no mouth about is posed in its own place, once", Near(free.Early, once) && free.Waited == 0 && Near(free.Late, once), free);
+        h.Going("Mouths", "", [new object?[] { me, pal, false, null, null }]);
+        var during = Frame();
+        Check("on the shaft a mouth is on it waits for that, and is posed once", Near(during.Early, .5f) && during.Waited == 1 && Near(during.Late, once) && during.Left == 0, during);
+        h.Going("Mouths", "");
+        runs[(me, pal)] = Activator.CreateInstance(runs.GetType().GetGenericArguments()[1], true);
+        var fading = Frame();
+        Check("...and still while the mouth eases out", Near(fading.Early, .5f) && fading.Waited == 1 && Near(fading.Late, once) && fading.Left == 0, fading);
+        runs.Clear();
+        Check("...no longer once it's gone", Frame() == free);
+        Array.Clear(set);
+
+        // The way a hand's arm is worked out doesn't go by when in the frame that's done. Only a phone turning the body rules the others out.
+        // (Nobody has their skeleton ready here: by the arm they told, the hand is off till it is. The plain way takes it on.)
+        bool GoesByTold(bool late, bool phone) {
+            var hold = Hold(1, "Skin", ("Weight", .5f), ("NewArm", true), ("Told", Headless.Field(Headless.Kind("ToldArm")!, "None")!.GetValue(null)));
+            var theirs = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
+            theirs.SetValue(hold, 1);
+            Rest();
+            h["inBoneUpdate"] = true;
+            if(phone) h.Call("handPoser.ApplyBesidePhone", me, theirs, false, new List<nint>(), false);
+            else h.Call("handPoser.ApplyHandSet", me, theirs, false, new List<nint>(), false, late, false);
+            h["inBoneUpdate"] = false;
+            return Headless.HandValue(hold, "Away") is true && Headless.HandValue(hold, "Weight") is 0f;
+        }
+        Check("a pair's told arm is kept, posed before a kiss or after", GoesByTold(false, false) && GoesByTold(true, false));
+        Check("...but not beside a phone", !GoesByTold(true, true));
+        Check("no errors", h.Errors.IsEmpty, h.Errors.FirstOrDefault());
     }
 
     private static void ArmRedrawn() {
