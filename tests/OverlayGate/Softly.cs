@@ -423,15 +423,15 @@ internal static partial class Program {
         elbows.SetValue(Array.CreateInstance(Headless.Kind("GhostHandMesh")!, 1), 1);
         ((IDictionary)h.Get("skins.there")!)[actor.Address] = skin;
 
-        h["holdElbowLight"] = (actor.Address, 1, 0f, true, false);
-        h.Call("LightHoldElbow");
+        h["grabbing.holdElbowLight"] = (actor.Address, 1, 0f, true, false);
+        h.Call("grabbing.LightHoldElbow");
         Check("the elbow hovered last frame lights the actor's arm", h.Get("handleGhost.handleWant") is (nint who, 1, _, _, _) && who == actor.Address);
 
         h.Call("handleGhost.BeginHandles");
-        h["holdElbowLight"] = (actor.Address, 1, 0f, true, true);
+        h["grabbing.holdElbowLight"] = (actor.Address, 1, 0f, true, true);
         Headless.Around(me);
-        h.Call("LightHoldElbow");
-        Check("an actor gone before the next frame leaves no elbow lit", h.Get("handleGhost.handleWant") == null && h.Get("holdElbowLight") == null);
+        h.Call("grabbing.LightHoldElbow");
+        Check("an actor gone before the next frame leaves no elbow lit", h.Get("handleGhost.handleWant") == null && h.Get("grabbing.holdElbowLight") == null);
     }
 
     private static void BadGrip(Headless h) {

@@ -326,7 +326,7 @@ public sealed partial class Plugin {
                 new("rp tumble", UpdateRpTumble, RpTumbleClear),   // (on its own: one bad throw doesn't take everybody's props)
                 new("leans and tipsy", () => { UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); }, () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }),
                 new("passed out", passedOut.Update, passedOut.Clear),
-                new("sign handles", () => { handleGhost.BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); LightHoldElbow(); handleGhost.EndHandles(); }),
+                new("sign handles", () => { handleGhost.BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }),
                 new("prop bubbles", DrawPropBubbles, () => bubbles.Clear()),
                 new("prop offers", DrawRpOffers),
                 new("passed out bubble", passedOutBubble.Draw),

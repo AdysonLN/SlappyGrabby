@@ -137,6 +137,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly SurfaceLook surfaceLook;
     private readonly HandleScreen handleScreen;
     private readonly HandleGhost handleGhost;
+    private readonly Grabbing grabbing;
     private readonly MouseOwner mouseOwner = new();
     private readonly DpsSpeeds dpsSpeeds;
     private readonly SpotShifts spotShifts;
@@ -339,6 +340,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         surfaceLook = new SurfaceLook(overlay, picture, Ghosts.GhostHostReady, RpSpotUnder, IsStandIn);
         handleScreen = new HandleScreen(PhoneLensNow);
         handleGhost = new HandleGhost(config, mouseOwner, handleScreen, Ghosts, overlay, picture);
+        grabbing = new Grabbing(config, holds, mouseOwner, handleScreen, handleGhost, FreeElbowSeen, SetFreeSwing,
+            () => UiScale, ComboLabel, PluginTip.Show);
         drinkColour = new DrinkColour(props, () => clock.Elapsed.TotalSeconds, (owner, slot) => propModels!.ModelOf(owner, slot), () => propPack.Folder);
         standInLooks = new StandInLooks(whose, filesAhead, propPack, () => clock.Elapsed.TotalSeconds);
         standIns = new StandIns(standInLooks, ownObjects, who => propsFrame!.Room.None(who), companions.Unparent, Who);
@@ -427,7 +430,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(dpsDevWindow);
         dpsConfigWindow = new DpsConfigWindow(this);
         toyboxWindow = new ToyboxWindow(this, toybox, toyPosing, handleScreen, mouseOwner,
-            new(handleGhost.HandleReady, handleGhost.HandleSeen, handleGhost.LightHandle, handleGhost.MouseOffHand, ElbowHandle), NoteCombos);
+            new(handleGhost.HandleReady, handleGhost.HandleSeen, handleGhost.LightHandle, handleGhost.MouseOffHand, grabbing.ElbowHandle), NoteCombos);
         windows.AddWindow(toyboxWindow);
         windows.AddWindow(dpsConfigWindow);
         perfWindow = new PerfWindowView(perf);

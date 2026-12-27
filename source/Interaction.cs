@@ -179,8 +179,12 @@ public sealed partial class Plugin {
         var draw = ImGui.GetWindowDrawList();
         // (slap fights: the other hand's button down before this click's let go of - this one slaps now, the other's a press of its own)
         if(press is { Grabbing: false } click && grabOverlayUp && ObjectAlive(click.Target.Actor) && SlapRolled(click, now)) Release(now);
+        // (a grab with its button still down: no elbow in its way - only the other button takes one. Not while the grab's only just begun: that
+        // button's a slap then)
+        var holding = press is { Grabbing: true, Hands: true } grab && !SlapRolled(grab, now) ? grab.Button == ImGuiMouseButton.Right ? 1 : 0 : -1;
         // (an elbow of yours under the mouse, or in hand: the rest waits, held as it is)
-        if(UpdateHoldElbow(mouse, group, now, draw)) {
+        if(grabbing.UpdateHoldElbow(mouse, group, now, draw, press, holding, handClicked, grabOverlayUp, phoneUp,
+            lastPick is { } last ? (last.Actor, last.Vertex, lastPickAt) : null)) {
             ResetSlidePick();
             handPreview.Stop();
             ImGui.InvisibleButton("##GrabbySlappyArea", viewport.Size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);

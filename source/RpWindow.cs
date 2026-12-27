@@ -974,7 +974,7 @@ public sealed partial class Plugin {
         for(var side = 0; side < 2; side++)
             if(props.Held(me.Address, side) is { } item && propHands.RpArmOf(me.Address, side) is { } arm) {
                 var edit = propHands.RpEditOf(item);
-                if(ElbowHandle("prop", me.Address, side, arm.Joints, edit.Swing, false, out var swing)) SetRpEdit(item, side, edit with { Swing = swing });
+                if(grabbing.ElbowHandle("prop", me.Address, side, arm.Joints, edit.Swing, false, out var swing)) SetRpEdit(item, side, edit with { Swing = swing });
             }
     }
 

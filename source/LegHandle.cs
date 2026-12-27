@@ -83,7 +83,7 @@ public sealed partial class Plugin {
             var joints = new ArmJoints(Model(hip), Model(knee), Model(ankle), default, renderFrame, standing.LegOf(me.Address, side)!.Knee, null);
             var had = legPoses[side];
             if(FootDragged()) continue;
-            if(ElbowHandle("leg", me.Address, side, joints, had.Knee, true, out var swing, PosePart.Knee)) SetLeg(side, had = swing == 0 ? had with { Knee = 0, Pitch = 0 } : had with { Knee = swing });
+            if(grabbing.ElbowHandle("leg", me.Address, side, joints, had.Knee, true, out var swing, PosePart.Knee)) SetLeg(side, had = swing == 0 ? had with { Knee = 0, Pitch = 0 } : had with { Knee = swing });
 
             bool Joint(string name, out Vector3 at) { var ok = Read(pose, BoneIndex(bones, pose, name + s), out at, out _); at = rootAt + Vector3.Transform(at * rootScale, rootTurn); return ok; }
             Vector3 Model(Vector3 world) => Vector3.Transform(world - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
@@ -95,7 +95,7 @@ public sealed partial class Plugin {
         if(!leans.TryGetValue((who, side), out var lean) || lean.Going || propHands.RpArmOf(who, side) is not { } arm || renderFrame - arm.Joints.Frame > 3 || FootDragged()) return;
         if(mouseOwner.Dragging == null && lean.Bar == 0) LeanHandHandle(who, side, lean, arm);
         if(LeanSide() >= 0) return;
-        if(ElbowHandle("lean", who, side, arm.Joints with { Swing = lean.Elbow != 0 ? lean.Elbow : lean.Swing, Room = null }, lean.Elbow, false, out var swing)) lean.Elbow = swing;
+        if(grabbing.ElbowHandle("lean", who, side, arm.Joints with { Swing = lean.Elbow != 0 ? lean.Elbow : lean.Swing, Room = null }, lean.Elbow, false, out var swing)) lean.Elbow = swing;
     }
 
     private void LeanHandHandle(nint who, int side, LeanHand lean, in RpArmView arm) {

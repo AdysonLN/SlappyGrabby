@@ -370,6 +370,7 @@
   GlassTops
   GripRow
   GposeActions
+  Grabbing
   Grips
   GripState
   GripTables
@@ -671,7 +672,6 @@
   DpsPresets.cs
   DpsRates.cs
   DpsRestHands.cs
-  ElbowHandle.cs
   FaceCapture.cs
   FaceFacts.cs
   Fight.cs
@@ -695,7 +695,6 @@
   HandHolding.cs
   Hands.cs
   HandSigns.cs
-  HoldElbow.cs
   HoldHandsKey.cs
   HolePresets.cs
   Hug.cs
