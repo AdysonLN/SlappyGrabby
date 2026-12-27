@@ -755,7 +755,6 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
 
     private void ForgetPhone(nint who) {
         phoneBodies.Forget(who);
-        phoneHips.Remove(who);
         phoneTwist.Remove(who);
         phoneFace.Remove(who);
         phoneRound.Remove(who);
@@ -887,12 +886,12 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
         var hipsIndex = BoneIndex(body, pose, "n_hara");
         var filming = SelfActor() is { } filmSelf && filmSelf.Address == actor ? phone.Filming : RemoteFor(actor)?.Phone.PhoneFilming == true;
         var hipsFree = p.Look && !filming && hipsIndex >= 0 && phoneBodies.PhoneHipsFree(actor);
-        var hipsHad = phoneHips.TryGetValue(actor, out var hipsWas) ? hipsWas : 0f;
+        var hipsHad = rising.Hips;
         // (picked up: the hips are the carry's at once - no feet to keep on the ground)
         var inCarry = InCarry(actor);
         if(inCarry && hipsHad != 0) {
             if(phoneTwist.TryGetValue(actor, out var twistAll)) phoneTwist[actor] = twistAll - hipsHad;
-            phoneHips[actor] = hipsHad = 0;
+            rising.Hips = hipsHad = 0;
         }
         if(hipsIndex >= 0 && (hipsFree || MathF.Abs(hipsHad) > .002f)) trees.AddRange(Subtree(body, pose, hipsIndex));
         foreach(var index in trees) {
@@ -1094,11 +1093,10 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
                 var backHad = (phoneTwist.TryGetValue(actor, out var twistWas) ? twistWas : 0f) - hipsHad;
                 var backNow = backHad + (wantBack - backHad) * turnShare;
                 ByAddress.MakeRoom(phoneTwist, 64, actor);
-                ByAddress.MakeRoom(phoneHips, 64, actor);
                 if(MathF.Abs(hipsNow) > .002f && (hipsIndex < 0 || !TurnHips(body, pose, hipsIndex, hipsNow, touched))) hipsNow = 0;
                 var twistNow = hipsNow + backNow;   // (all of it: how far the chest's turned)
                 phoneTwist[actor] = twistNow;
-                phoneHips[actor] = hipsNow;
+                rising.Hips = hipsNow;
                 if(MathF.Abs(twistNow) > 0.002f || MathF.Abs(hipsNow) > .002f) {
                     for(var j = 0; j < TwistJoints.Length; j++) {
                         var spineJoint = BoneIndex(body, pose, TwistJoints[j]);

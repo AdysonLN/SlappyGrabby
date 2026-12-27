@@ -30,7 +30,6 @@ internal sealed partial class PhoneBodies {
 }
 
 internal sealed partial class PhonePoser {
-    private readonly Dictionary<nint, float> phoneHips = ByAddress.Map<float>();      // (each phone holder's hips turned toward the lens: radians, + to the left, eased)
     private readonly Dictionary<nint, (float Yaw, float Pitch)> phoneFace = ByAddress.Map<(float Yaw, float Pitch)>();   // (...and their face, off the chest)
 
     /// <summary>The whole body turned round at the hips, and each foot put back where it was, turned a little with it.</summary>

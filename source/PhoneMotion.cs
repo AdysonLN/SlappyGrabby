@@ -11,6 +11,7 @@ internal sealed class PhoneHolder {
     internal ArmRise Arm = new(), Old = new();                             // (the arm that has it; the one that had it, on its way down)
     internal int Side = -1, OldSide = -1;
     internal float Since;                                                  // (seconds since it changed hands)
+    internal float Hips;                                                   // (turned toward the lens, radians, + to the left, eased)
     internal Rig? Rig;
     internal Dictionary<int, (Vector3 At, Quaternion Turn)> Shown = new(), OldShown = new();   // (each bone of it as posed - all the way up -, off the chest)
     internal (Vector3 At, Quaternion Turn)? Phone, OldPhone;               // (the phone as drawn: the body's frame)
