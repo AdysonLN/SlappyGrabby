@@ -715,6 +715,10 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
 
     internal (nint Phone, Vector3 At, Quaternion Turn)? Placed(nint who) => phonePlaced.TryGetValue(who, out var placed) ? placed : null;
 
+    /// <summary>(The toy remote's buttons on its screen) yours where your hand has it this frame. Null: it hasn't, or it isn't out to be looked at.</summary>
+    internal (Vector3 At, Quaternion Turn, float Size)? RemoteAt() => phone.IsOut && phone.Mode == 2 && !GameGui.GameUiHidden && SelfActor() is { } me && Placed(me.Address) is { } placed && Root(me.Address, out _, out _, out var scale)
+        ? (placed.At, placed.Turn, Math.Clamp(phone.SizeOf(me.Address), 0.4f, 3f) * scale.Y) : null;
+
     /// <summary>Every frame, after the leashes: the phones up - the arm holding it, the phone in the hand, the head
     /// turned to look at it (selfie: at the camera - it's where the phone is).</summary>
     internal void ApplyPhones(HeldStandIns held) {

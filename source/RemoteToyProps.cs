@@ -13,45 +13,19 @@ namespace GrabbySlappy;
 // with it: the flesh quivering, the body trembling (the DPS reactions' springs - React.cs, Jiggle.cs), moans and the
 // face on the stronger moments.
 
-/// <summary>Where a toy goes on somebody as they're posed now (all world), and what's there already.</summary>
-internal sealed class ToyPlaces {
-    internal delegate bool Way(nint who, int which, out Vector3 entry, out Vector3 way, out Vector3 mid, out Vector3 inside);
-    internal delegate bool PlugWay(nint who, out Vector3 point, out Vector3 outWay, out Vector3 left, bool moved);
-    internal delegate bool Line(nint who, out List<Vector3> line, out float radius);
-    internal delegate bool RingWay(nint who, out Vector3 centre, out Vector3 way);
-    internal delegate bool SpotWay(nint who, Vector3 rest, int side, out Vector3 point, out Vector3 outWay, float outBy);
-    internal delegate bool TipWay(nint who, int side, out Vector3 point, out Vector3 outWay, bool front);
+/// <param name="shaft">A penis' line, base to tip, and how thick it is.</param>
+internal sealed class ToysOnBodies(Settings config, ToyRemote toyRemote, HoleSpots holeSpots, OpenHoles openHoles, LeashPoints leashPoints, Leashes leashes, PenisModes penisModes,
+    PropModels propModels, SkinNow skinNow, Jiggles jiggles, Voices voices, Sounds sounds, Faces faces, ToysOnBodies.ShaftLine shaft, Phone phone) {
+    internal delegate bool ShaftLine(nint who, out List<Vector3> line, out float radius);
 
-    /// <summary>A pussy (0) or butthole (1), and the way in: somebody's in it already; how far something is in it now.</summary>
-    internal required Way Opening { get; init; }
-    internal required Func<nint, int, bool> Taken { get; init; }
-    internal required Action<nint, int, float, float, float> Filled { get; init; }
-    internal required PlugWay Plug { get; init; }
-    /// <summary>Which penis they have now; its line, base to tip; the ring on it by its bones, and how thick one is that isn't measured.</summary>
-    internal required Func<nint, int> PenisMode { get; init; }
-    internal required Line Shaft { get; init; }
-    internal required RingWay ShaftRing { get; init; }
-    internal required Func<float> UsualRadius { get; init; }
-    /// <summary>A nipple (0 left, 1 right): by a spot on their skin at rest, or by its bones.</summary>
-    internal required SpotWay NippleAt { get; init; }
-    internal required TipWay Nipple { get; init; }
-    internal required Func<nint, float> Size { get; init; }
-}
-
-/// <summary>What a toy is drawn by: a stand-in of its own, by its holder and slot.</summary>
-internal sealed class ToyStands {
-    internal required Func<nint, nint, nint> Of { get; init; }
-    internal required Action<nint, nint, string> Want { get; init; }
-    internal required Action<nint, nint, nint> Show { get; init; }
-    /// <summary>They come without a character: as many at once as are asked for.</summary>
-    internal required Func<bool> Loose { get; init; }
-    /// <summary>Your phone's is still to come.</summary>
-    internal required Func<bool> PhoneComing { get; init; }
-}
-
-internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow skinNow, Jiggles jiggles, Voices voices, Sounds sounds, Action<nint, float, int> faceDrive) {
     private readonly Retries<(nint Who, int Toy)> remoteToyRests = new();   // (one toy that failed: left out for a while, the others go on. RemoteToyCount: how they take them)
     private readonly Random toyRandom = new();      // (the bone update's own)
+
+    /// <summary>A pussy (0) or butthole (1), and the way in.</summary>
+    private bool Opening(nint who, int which, out Vector3 entry, out Vector3 way, out Vector3 mid, out Vector3 inside) =>
+        holeSpots.World(who, which, holeSpots.For(who, which) is { Set: true } set ? set : DpsDefault(which), out entry, out way, out mid, out inside);
+    /// <summary>Your phone's stand-in is still to come.</summary>
+    private bool PhoneComing() => phone.IsOut && SelfActor() is { } me && propModels.Of(me.Address, PhoneSlot) == 0;
 
     private sealed class ToyShake { public double NextQuiver, NextTremble, NextMoan, NextFace; public float MostWas; }
     private readonly Dictionary<nint, ToyShake> toyShakes = ByAddress.Map<ToyShake>();
@@ -71,8 +45,8 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow s
                     if(gear.Own) { ShakeOwnItem(run.Receiver, run.OwnBones[i], run.Felt[i]); continue; }
                     switch(i) {
                         // (a real DPS in that spot: it has it - the toy's out of the way, the opening the shaft's)
-                        case RemoteVibe when !places.Taken(run.Receiver, Math.Clamp(gear.Spot, 0, 1)): PlaceVibrator(run.Receiver, gear, run.Felt[i]); break;
-                        case RemotePlug when !places.Taken(run.Receiver, 1): PlacePlugToy(run.Receiver, gear, run.Felt[i]); break;
+                        case RemoteVibe when !toyRemote.SpotTaken(run.Receiver, Math.Clamp(gear.Spot, 0, 1)): PlaceVibrator(run.Receiver, gear, run.Felt[i]); break;
+                        case RemotePlug when !toyRemote.SpotTaken(run.Receiver, 1): PlacePlugToy(run.Receiver, gear, run.Felt[i]); break;
                         case RemoteRing: PlaceRingToy(run.Receiver, gear, run.Felt[i]); break;
                     }   // (the clamps: after the jiggle - PoseClamps)
                 } catch(Exception ex) { RemoteToyFailed(run.Receiver, i, ex); }
@@ -136,21 +110,21 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow s
         pose = null;
         skeleton = null;
         var key = (actor, RemoteToySlots[kind]);
-        var prop = stands.Of(actor, RemoteToySlots[kind]);
-        if(prop == 0 && !stands.Loose() && !toyStandInsAsked.Contains(key)) {
+        var prop = propModels.Of(actor, RemoteToySlots[kind]);
+        if(prop == 0 && !propModels.Loose && !toyStandInsAsked.Contains(key)) {
             // (made one at a time, each once the one before is drawn: several made at once loaded each other's models - a
             // whole leash drawn for each toy, the phone drawn as a plug)
             var now = clock.Elapsed.TotalSeconds;
-            toyStandInsAsked.RemoveWhere(k => stands.Of(k.Actor, k.Slot) != 0 || now - toyStandInAskedAt > 5);
-            if(toyStandInsAsked.Count > 0 || stands.PhoneComing() || now - toyStandInAskedAt < 0.5) return 0;
+            toyStandInsAsked.RemoveWhere(k => propModels.Of(k.Actor, k.Slot) != 0 || now - toyStandInAskedAt > 5);
+            if(toyStandInsAsked.Count > 0 || PhoneComing() || now - toyStandInAskedAt < 0.5) return 0;
             toyStandInsAsked.Add(key);
             toyStandInAskedAt = now;
         }
-        stands.Want(actor, RemoteToySlots[kind], look);
+        propModels.Want(actor, RemoteToySlots[kind], look);
         if(prop == 0) return 0;
         pose = MinionPose(prop, out skeleton);
         if(pose == null || skeleton == null) return 0;
-        stands.Show(prop, actor, RemoteToySlots[kind]);
+        propModels.Show(prop, actor, RemoteToySlots[kind]);
         return prop;
     }
 
@@ -168,7 +142,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow s
     private unsafe void PlaceVibrator(nint actor, RemoteToyGear gear, float felt) {
         if(!Root(actor, out _, out var bodyTurn, out var bodyScale)) return;
         var which = Math.Clamp(gear.Spot, 0, 1);
-        if(!places.Opening(actor, which, out var entry, out var way, out var midAt, out var insideAt)) return;
+        if(!Opening(actor, which, out var entry, out var way, out var midAt, out var insideAt)) return;
         var prop = ToyStandIn(actor, RemoteVibe, LookOf(RemoteVibe, gear.Color), out var pose, out var skeleton);
         if(prop == 0) return;
         var body = MathF.Max(bodyScale.Y, 0.3f);
@@ -200,7 +174,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow s
         var far = Vector3.Distance(entry, points[0]);
         if(length > 0.01f && far > 1e-4f && float.IsFinite(far)) {
             var weight = SmoothStep(Math.Clamp((2.2f * length - far) / (0.95f * length), 0f, 1f));
-            places.Filled(actor, which, length - far, weight, 1f);
+            openHoles.Note(actor, which, length - far, weight, 1f);
             using var lentLine = Spare.Array(4, out Vector3[] line);
             (line[0], line[1], line[2], line[3]) = (points[0], entry, midAt, insideAt);
             var room = far + Vector3.Distance(midAt, entry);
@@ -242,10 +216,10 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow s
     private const float RemotePlugFlange = 0.0086f;   // (the model: from its base's face to the flange's inside)
 
     private unsafe void PlacePlugToy(nint actor, RemoteToyGear gear, float felt) {
-        if(!places.Plug(actor, out var point, out var outWay, out var leftWay, moved: gear.Offset != Vector3.Zero)) return;
+        if(!leashPoints.PlugPoint(actor, out var point, out var outWay, out var leftWay, moved: gear.Offset != Vector3.Zero)) return;
         var prop = ToyStandIn(actor, RemotePlug, LookOf(RemotePlug, gear.Color), out var pose, out var skeleton);
         if(prop == 0) return;
-        var body = places.Size(actor);
+        var body = leashes.LeashBodyScale(actor);
         var size = Math.Clamp(body * Math.Clamp(gear.Size, 0.3f, 3f), 0.1f, 4f);
         var up = Vector3.Cross(outWay, leftWay);
         var frame = ToyFrame(-outWay, up, 0f);
@@ -254,7 +228,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow s
         PlaceStandIn(prop, skeleton, at, 2f);
         if(!PutModelBone(pose, skeleton, 0, at, turn, Vector3.Zero, size)) return;
         HideToyBones(pose, skeleton, 1, at, turn);
-        places.Filled(actor, 1, 0.03f * size, 1f, 1.3f);   // (the butthole round it)
+        openHoles.Note(actor, 1, 0.03f * size, 1f, 1.3f);   // (the butthole round it)
     }
 
     // ---- the shaft ring: round the shaft where its skin is now (its weights - not its bones), as thick as it is there;
@@ -267,13 +241,13 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow s
         // (a penis drawn only - the bones are there without one)
         if(PenisShown(actor) != true || !Root(actor, out _, out var bodyTurn, out var bodyScale)) return;
         var body = MathF.Max(bodyScale.Y, 0.3f);
-        var length = places.Shaft(actor, out var line, out var lineRadius) ? LineLength(line) : 0f;
+        var length = shaft(actor, out var line, out var lineRadius) ? LineLength(line) : 0f;
         var alongShaft = Math.Clamp(RemoteRingAlong + (length > 0.02f ? gear.Offset.Z * body / length : 0f), 0f, 0.92f);
         // (measured, and not moved by hand: round it as measured - MeasuredParts.cs)
-        if(!(gear.Offset == Vector3.Zero && MeasuredShaftRing(actor, RemoteRingAlong, places.PenisMode(actor) == PenisFlaccid, out var centre, out var way, out var radius)) &&
+        if(!(gear.Offset == Vector3.Zero && MeasuredShaftRing(actor, RemoteRingAlong, penisModes.PenisModeOf(actor) == PenisFlaccid, out var centre, out var way, out var radius)) &&
            !ShaftSkinRing(actor, alongShaft, out centre, out way, out radius)) {
             if(length > 0.02f) { LineAt(line, alongShaft * length, out centre, out way); radius = lineRadius; }
-            else if(places.ShaftRing(actor, out centre, out way)) radius = places.UsualRadius() * body;
+            else if(LeashPoints.ShaftRing(actor, out centre, out way, leashes.MyTune, measured: false)) radius = config.PenisRadius * body;
             else return;
         }
         var prop = ToyStandIn(actor, RemoteRing, LookOf(RemoteRing, gear.Color), out var pose, out var skeleton);
@@ -297,7 +271,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow s
     private unsafe bool ShaftSkinRing(nint actor, float along, out Vector3 centre, out Vector3 way, out float radius) {
         centre = way = default;
         radius = 0f;
-        var mode = places.PenisMode(actor);
+        var mode = penisModes.PenisModeOf(actor);
         if(mode == PenisNone) return false;
         RequestSkin(actor);
         if(Skin(actor) is not { } cloud) return false;
@@ -361,7 +335,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow s
         if(!ToyNipple(actor, 0, out var left, out var leftOut, nudged) || !ToyNipple(actor, 1, out var right, out var rightOut, nudged) || !Root(actor, out _, out var bodyTurn, out _)) return;
         var prop = ToyStandIn(actor, RemoteClamps, LookOf(RemoteClamps, gear.Color), out var pose, out var skeleton);
         if(prop == 0) return;
-        var body = places.Size(actor);
+        var body = leashes.LeashBodyScale(actor);
         var size = Math.Clamp(body * Math.Clamp(gear.Size, 0.3f, 3f), 0.1f, 4f);
         var up = Vector3.Transform(Vector3.UnitY, bodyTurn);
         var front = Vector3.Transform(Vector3.UnitZ, bodyTurn);
@@ -423,9 +397,9 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow s
                 ByAddress.MakeRoom(toyNippleRest, 128, actor);
                 toyNippleRest[actor] = known = (cloud, rest);
             }
-            if(known.Tip != Vector3.Zero && places.NippleAt(actor, known.Tip, side, out point, out outWay, 0.002f)) return true;
+            if(known.Tip != Vector3.Zero && leashPoints.NippleSpotNow(actor, known.Tip, side, out point, out outWay, 0.002f)) return true;
         }
-        return places.Nipple(actor, side, out point, out outWay, front);
+        return leashPoints.NipplePoint(actor, side, out point, out outWay, front);
     }
 
     // ---- your own item: its own bones (any its model's weighted to that aren't the body's) shaken
@@ -500,7 +474,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow s
         if(surge) {
             if(shake > 0.001f) jiggles.Flinch(actor, true, Vector3.Transform(Flat(), rootTurn), (0.3f + 0.3f * most) * MathF.Min(shake, 1.5f));
             voices.Impact(actor, 0, 1.0f + most);   // (no partner: a remote)
-            faceDrive(actor, 0.3f + 0.6f * most, 3);
+            faces.Drive(actor, 0.3f + 0.6f * most, 3);
             k.NextMoan = now + 1.2;
         }
         // moans now and then while it's strong - the stronger, the more often; the face gone further with it
@@ -510,7 +484,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow s
         }
         if(now >= k.NextFace) {
             k.NextFace = now + 0.3;
-            faceDrive(actor, 0.2f + 0.65f * most, 0);
+            faces.Drive(actor, 0.2f + 0.65f * most, 0);
         }
     }
 }

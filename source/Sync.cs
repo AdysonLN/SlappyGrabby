@@ -102,7 +102,7 @@ internal sealed class PeerInfo {
 
 internal enum PairAccess { None, Direct, Auto }
 
-internal sealed partial class PairRoster(Settings config, AutoPairs autoPairs, Dictionary<string, nint> byIdent, Func<nint, RemotePlayer?> RemoteFor) {
+internal sealed partial class PairRoster(Settings config, AutoPairs autoPairs, Dictionary<string, nint> byIdent, Func<nint, RemotePlayer?> RemoteFor, Func<nint, nint> pairOfCopy) {
     private string syncUid = string.Empty;                       // ours, from the server
     private readonly Dictionary<string, PeerInfo> syncPeers = new();
 
@@ -140,6 +140,14 @@ internal sealed partial class PairRoster(Settings config, AutoPairs autoPairs, D
         if(access == PairAccess.Auto && !autoPairs.IsLocalAutoPair(peer.Ident, actor)) return false;
         owner = actor;
         return true;
+    }
+
+    /// <summary>A paired player (sync) - they follow you for real.</summary>
+    internal bool IsPair(nint actor) {
+        if(pairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
+        foreach(var (uid, peer) in syncPeers)
+            if(byIdent.TryGetValue(peer.Ident, out var here) && here == actor && OwnerOf(uid, out _)) return true;
+        return false;
     }
 }
 
