@@ -110,7 +110,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PairPermissionsWindow pairPermissions;
     private readonly PairListView pairListView;
     private readonly SyncToolbar syncToolbar;
-    private float layoutLeft;
+    private readonly InteractionStop interactionStop;
     private readonly Sounds soundPlayer;
     private readonly OwnObjects ownObjects;
     private readonly Companions companions;
@@ -691,7 +691,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         // (each window samples the same buttons at its own pace)
         MainTiles MakeTiles() => new(mainConfig, holdHandsKey, carrying, tailDrag, kissControls, hugging, leashes, leashCommands,
             fight, () => phoneUp, PhoneCommand, dangleWindow!, idleFaceWindow, signSelection, signsWindow!, props, rpWindow, characterStatus!);
-        settingsWindow = new SettingsWindow(this, new Lazy<MainTiles>(MakeTiles), bindings, dpsButtons);
+        var rightNow = new Lazy<RightNow>(() => new(mainConfig, holds, handGrabs, kissControls, hugging, carrying, leashes, fight,
+            animationSync, propDoings, toybox, toyRemote, grabTits!, scene, NameOf, () => phoneUp, PutPhoneAway));
+        settingsWindow = new SettingsWindow(this, new Lazy<MainTiles>(MakeTiles), rightNow, why => interactionStop!.StopAll(why), bindings, dpsButtons);
         windows.AddWindow(settingsWindow);
         var pairMenu = new PairSettingsMenu(mainConfig, pairList, pairSounds, consents, animationSync,
             (ref Settings.EmotePolicy policy, float width) => optionsWindow!.EmoteSwitch(ref policy, width, true),
@@ -802,6 +804,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         signsWindow = new SignsWindow(signs, signSelection, pairEmotes, mainConfig, width => optionsWindow.EmoteSwitch(ref mainConfig.PairEmotes, width), IsDev, Save,
             new(() => quickDrag != null, QuickDragSource), signEdits);
         windows.AddWindow(signsWindow);
+        interactionStop = new InteractionStop(mainConfig, consents, propDoings, signs, wornFace, fight, LetGoOfEverything, PutPhoneAway, Save);
         signHandles = new SignHandles(signs, signEdits, signSelection, signsWindow, pairEmotes, phoneFaces, phoneCrowd, holds,
             mouseOwner, grabbing, handleGhost, handleScreen);
         stateOut = MakeStateOut();

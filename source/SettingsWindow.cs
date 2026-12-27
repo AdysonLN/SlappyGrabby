@@ -113,12 +113,19 @@ public sealed partial class Plugin {
     internal sealed class SettingsWindow : Window {
         private readonly Plugin plugin;
         private readonly Lazy<MainTiles> mainTiles;
+        private readonly Lazy<RightNow> rightNow;
+        private readonly Func<RightNow.Row, bool> showRow;
+        private readonly Action<string> stopAll;
         private readonly KeyBindings bindings;
         private readonly Lazy<DpsButtons> dpsButtons;
 
-        public SettingsWindow(Plugin plugin, Lazy<MainTiles> mainTiles, KeyBindings bindings, Lazy<DpsButtons> dpsButtons) : base($"Slappy & Grabby {BuildVersion}###GrabbySlappy") {
+        public SettingsWindow(Plugin plugin, Lazy<MainTiles> mainTiles, Lazy<RightNow> rightNow, Action<string> stopAll,
+            KeyBindings bindings, Lazy<DpsButtons> dpsButtons) : base($"Slappy & Grabby {BuildVersion}###GrabbySlappy") {
             this.plugin = plugin;
             this.mainTiles = mainTiles;
+            this.rightNow = rightNow;
+            showRow = NowRow;
+            this.stopAll = stopAll;
             this.bindings = bindings;
             this.dpsButtons = dpsButtons;
             // (as wide as it's dragged - what fits shows more: icons, then their names, then Together and Fun side by
@@ -230,7 +237,6 @@ public sealed partial class Plugin {
 
             var sideWide = MathF.Max(togetherWide + BlockGap + funWide, least);
             var layout = Math.Clamp(size.X - padding.X * 2, least, sideWide);
-            plugin.layoutLeft = left;
             if(!string.IsNullOrEmpty(plugin.hookProblem)) {
                 ExpressionNotice(layout, "Grabbing is off", plugin.hookProblem);
                 ImGui.Spacing();
@@ -372,43 +378,20 @@ public sealed partial class Plugin {
                 var stopWidth = ImGui.CalcTextSize("STOP ALL").X + 42 * Scale;
                 BeginCard(Coral);
                 var cardStartY = ImGui.GetCursorPosY();
-                nowRight = CardInsetLeft + layout - CardInset * 2 - stopWidth - 12 * Scale;
-                var anything = false;
-                anything |= NowHands();
-                // (each with its x: that one over)
-                if(plugin.kissControls.TimedKissWaiting) {
-                    if(NowRow(FontAwesomeIcon.Clock, "Kiss", $"Waiting for {plugin.NameOf(plugin.kissControls.TimedKissTarget)}", null, "kissnow")) plugin.kissControls.End();
-                    anything = true;
-                } else if(plugin.kissControls.KissingNow(out var kissed)) { if(NowRow(FontAwesomeIcon.Kiss, "Kiss", plugin.NameOf(kissed), null, "kissnow")) plugin.kissControls.End(); anything = true; }
-                if(plugin.hugging.Target != 0) { if(NowRow(FontAwesomeIcon.Heart, "Hug", plugin.NameOf(plugin.hugging.Target), null, "hugnow")) plugin.hugging.End(); anything = true; }
-                foreach(var c in plugin.carrying.CarryRows()) { if(NowRow(c.On ? FontAwesomeIcon.PeopleCarry : FontAwesomeIcon.Clock, c.On ? "Carrying" : "Carry", (c.On ? "" : "Waiting for ") + (c.Name.Length > 0 ? c.Name : plugin.NameOf(c.Target)), null, $"carry{c.Target:X}")) plugin.carrying.StopCarryTarget(c.Target); anything = true; }
-                foreach(var l in plugin.leashes.Snapshot()) { if(NowRow(FontAwesomeIcon.Link, "Leash", $"on {plugin.NameOf(l.Actor)}", null, $"leash{l.Actor:X}{l.Slot}")) plugin.leashes.Unclip(l.Actor); anything = true; }
-                if(plugin.leashes.Count == 0 && plugin.leashes.Carrying) { if(NowRow(FontAwesomeIcon.Link, "Leash", "in your hands", null, "leashcarry")) plugin.leashes.PutAway(endReach: false); anything = true; }
-                if(plugin.fight.On) { if(NowRow(FontAwesomeIcon.FistRaised, "Fight", "you're in one", null, "fightnow")) plugin.fight.FightCommand("leave"); anything = true; }
-                if(plugin.phoneUp) { if(NowRow(FontAwesomeIcon.MobileAlt, "Phone", "in your hand", null, "phonenow")) plugin.PutPhoneAway(); anything = true; }
-                var animOn = plugin.animationSync.AnimOn;
-                var animShown = NowAnimation(animOn);
-                anything |= animOn;
-                if(plugin.propDoings.RpMineNamed() is { Length: > 0 } props) { if(NowRow(FontAwesomeIcon.Smoking, "Props", props, null, "propsnow")) plugin.propDoings.PutPropsAway(false); anything = true; }
-                if(plugin.toybox.Holds) { if(NowRow(FontAwesomeIcon.HandHolding, "Toys", plugin.toybox.HeldIn(0) >= 0 && plugin.toybox.HeldIn(1) >= 0 ? "in both hands" : "in your hand", null, "toysnow")) plugin.toybox.PutAway(); anything = true; }
-                var remoteRow = 0;
-                foreach(var (label, stop) in plugin.toyRemote.RemoteToyRows()) { if(NowRow(FontAwesomeIcon.Bolt, "Toy remote", label, null, $"remotenow{remoteRow++}")) stop(); anything = true; }
-                if((config.DangleParts & LooseAll) != 0) { if(NowRow(FontAwesomeIcon.Feather, "Dangle", "your limbs hang loose", null, "danglenow")) { config.DangleParts = 0; changed = true; } anything = true; }
-                if(!anything) {
-                    var dps = plugin.grabTits.GrabbingTits;
-                    if(plugin.scene.Dps.Count > 0 && SelfActor() is { } me && plugin.scene.Dps.Has(me.Address)) dps = true;
-                    if(dps || !animShown) {
-                        ImGui.AlignTextToFramePadding();
-                        ImGui.TextColored(dps ? Amber : Muted, dps ? "DPS active" : "No active interactions");
-                    }
-                    anything = dps;
+                nowLeft = left + CardInset;
+                nowRight = nowLeft + layout - CardInset * 2 - stopWidth - 12 * Scale;
+                var summary = rightNow.Value.Rows(showRow);
+                changed |= summary.Changed;
+                if(summary.Message != null) {
+                    ImGui.AlignTextToFramePadding();
+                    ImGui.TextColored(summary.Active ? Amber : Muted, summary.Message);
                 }
-                if(!animShown && plugin.animationSync.AnimIdle() is { } idle) NowRow(FontAwesomeIcon.Film, "Animation", idle, null);
+                if(summary.Idle != null) NowRow(new(FontAwesomeIcon.Film, "Animation", summary.Idle));
                 var rowsEnd = ImGui.GetCursorPosY();
                 var height = MathF.Max(rowsEnd - cardStartY - style.ItemSpacing.Y, 30 * Scale);
-                ImGui.SetCursorPos(new Vector2(CardInsetLeft + layout - CardInset * 2 - stopWidth, cardStartY));
-                if(StopButton(new Vector2(stopWidth, height), anything)) {
-                    StopAll("settings button");
+                ImGui.SetCursorPos(new Vector2(nowLeft + layout - CardInset * 2 - stopWidth, cardStartY));
+                if(StopButton(new Vector2(stopWidth, height), summary.Active)) {
+                    stopAll("settings button");
                     Say("[Slappy & Grabby] stopped everything.");
                 }
                 if(ImGui.IsItemHovered()) PluginTip.Show("Stop all", "End current interactions, including DPS, leashes and fights. /slappy stop", ("Stop all", "LMB"));
@@ -830,55 +813,18 @@ public sealed partial class Plugin {
 
         // ---------------------------------------------------------------- right now: its rows
 
-        private float nowRight;   // (where the rows end - STOP ALL's beside them)
-
-        /// <summary>Your hands: what each holds.</summary>
-        private bool NowHands() {
-            var any = false;
-            foreach(var h in plugin.hands) {
-                if(h is not { Releasing: false } || h.Zone < 0 || h.Zone >= ZoneDef.All.Length) continue;
-                any = true;
-                var zone = ZoneDef.All[h.Zone];
-                var who = plugin.NameOf(h.Actor);
-                // (fingering: her vagina - there's no penis there - or her butthole)
-                var part = h.Finger ? (h.Grip.FingerWhich == 1 ? "butthole" : "vagina") : zone.Name.ToLowerInvariant();
-                var what = h.Leash ? $"on {who}'s leash" : zone.Kind == ZoneKind.Hand ? $"holding {who}'s hand" : $"on {who}'s {part}";
-                if(NowRow(zone.Kind == ZoneKind.Hand ? FontAwesomeIcon.HandHoldingHeart : FontAwesomeIcon.HandPaper, h.Side == 0 ? "Left hand" : "Right hand", what, null, $"hand{h.Side}"))
-                    plugin.handGrabs.EndHandFromUi(h.Side);
-            }
-            return any;
-        }
-
-        /// <summary>Plappy's: who asks you, then the one that's on or asked for and everyone's part in it, or how it ended.
-        /// Whether there was any of it.</summary>
-        private bool NowAnimation(bool on) {
-            var asks = plugin.animationSync.AnimAsks();
-            foreach(var (from, token, text) in asks)
-                if(NowRow(FontAwesomeIcon.QuestionCircle, "Asks you", text, null, $"animask{from.Uid}", endTip: "Say no")) plugin.animationSync.AnimDeny(from, token);
-            var rows = plugin.animationSync.AnimRows();
-            for(var i = 0; i < rows.Count; i++) {
-                var icon = rows[i].Mark switch {
-                    AnimMark.Asked => FontAwesomeIcon.Clock,
-                    AnimMark.Working => FontAwesomeIcon.HourglassHalf,
-                    AnimMark.Ready => FontAwesomeIcon.Check,
-                    AnimMark.Over => FontAwesomeIcon.InfoCircle,
-                    _ => FontAwesomeIcon.Film,
-                };
-                // (the first is the animation's own: its x ends it)
-                if(NowRow(icon, rows[i].What, rows[i].Rest, null, i == 0 && on ? "animnow" : null)) plugin.animationSync.AnimStop();
-            }
-            return asks.Count + rows.Count > 0;
-        }
+        private float nowLeft, nowRight;   // (where the rows fit beside STOP ALL)
 
         /// <summary>One row: its icon, what (muted), the rest - a depth bar if there is one - and an x if it can end.</summary>
-        private bool NowRow(FontAwesomeIcon icon, string what, string rest, float? deep, string? endId = null, (int Current, Action<int> Switch)? pick = null, string endTip = "End this one") {
+        private bool NowRow(RightNow.Row row) {
+            var (icon, what, rest, endId, endTip, deep, pick) = row;
             var draw = ImGui.GetWindowDrawList();
             var at = ImGui.GetCursorScreenPos();
             var line = ImGui.GetTextLineHeight();
             IconText(draw, at + new Vector2(8 * Scale, line / 2), icon, Coral, 0.9f);
             ImGui.SetCursorScreenPos(at + new Vector2(24 * Scale, 0));
             ImGui.TextColored(Muted, what);
-            ImGui.SameLine(CardInsetLeft + 110 * Scale);
+            ImGui.SameLine(nowLeft + 110 * Scale);
             // (wrapped short of STOP ALL - and of the x, if there is one)
             ImGui.PushTextWrapPos(nowRight - (endId != null ? 22 * Scale : 0f));
             ImGui.PushStyleColor(ImGuiCol.Text, Soft);
@@ -908,7 +854,7 @@ public sealed partial class Plugin {
             if(deep is { } inside) {
                 // (how deep: a bar under it, and the centimetres)
                 var windowX = ImGui.GetWindowPos().X;
-                var barLeft = windowX + CardInsetLeft + 110 * Scale;
+                var barLeft = windowX + nowLeft + 110 * Scale;
                 var barY = ImGui.GetCursorScreenPos().Y + 2 * Scale;
                 var barWidth = MathF.Max(40 * Scale, windowX + nowRight - barLeft - 80 * Scale);
                 var share = Math.Clamp(inside / 0.25f, 0f, 1f);
@@ -924,7 +870,6 @@ public sealed partial class Plugin {
 
         // ---------------------------------------------------------------- the pieces it's drawn with
 
-        private float CardInsetLeft => plugin.layoutLeft + CardInset;
         private Vector2 cardTop;
         private Vector4 cardAccent;
 
@@ -957,25 +902,161 @@ public sealed partial class Plugin {
             ImGui.Separator();
             ImGui.Spacing();
         }
+    }
+}
 
-        /// <summary>STOP ALL: everything lets go - DPS, the phone, dangling limbs (the penis's too - the dynamic penis has
-        /// it now), a fight too.</summary>
-        internal void StopAll(string why) {
-            plugin.LetGoOfEverything(why);
-            plugin.consents.EndOneTimePermissions();
-            if(plugin.phoneUp) plugin.PutPhoneAway();
-            plugin.propDoings.PutPropsAway();
-            // (your sign and your face too - unless they're set to be kept)
-            if(!plugin.mainConfig.PreserveSign) plugin.signs.LowerSign();
-            if(!plugin.mainConfig.PreserveEmotion && (plugin.mainConfig.IdleFace != 0 || plugin.mainConfig.IdleFaceMouth != 0)) {
-                plugin.wornFace.Wear(0);
-                plugin.mainConfig.IdleFaceMouth = 0;
-                plugin.Save();
-            }
-            // (the limbs stop hanging loose - all of them)
-            if((plugin.config.DangleParts & LooseAll) != 0 && !plugin.config.PermaDangle) { plugin.config.DangleParts = 0; plugin.Save(); }
-            if(plugin.fight.On) plugin.fight.FightCommand("leave");
+internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs, KissControls kissControls, Hugging hugging,
+    Carrying carrying, Leashes leashes, Fight fight, AnimationSync animationSync, PropDoings propDoings, Toybox toybox,
+    ToyRemote toyRemote, GrabTits grabTits, Scene scene, Func<nint, string> nameOf, Func<bool> phoneUp, Action putPhoneAway) {
+    internal readonly record struct Row(FontAwesomeIcon Icon, string What, string Rest, string? EndId = null,
+        string EndTip = "End this one", float? Deep = null, (int Current, Action<int> Switch)? Pick = null);
+    internal readonly record struct Summary(bool Active, bool Changed, string? Message, string? Idle);
+
+    // (an x can change the very next row - unclip the last leash and it's in your hands)
+    internal Summary Rows(Func<Row, bool> show) {
+        var active = Hands(show);
+        active |= Kiss(show);
+        active |= Hug(show);
+        active |= Carries(show);
+        active |= LeashRows(show);
+        if(fight.On) {
+            if(show(new(FontAwesomeIcon.FistRaised, "Fight", "you're in one", "fightnow"))) fight.FightCommand("leave");
+            active = true;
         }
+        if(phoneUp()) {
+            if(show(new(FontAwesomeIcon.MobileAlt, "Phone", "in your hand", "phonenow"))) putPhoneAway();
+            active = true;
+        }
+        // (a pending invitation or a note can show without an animation running)
+        var animOn = animationSync.AnimOn;
+        var animShown = Animation(show, animOn);
+        active |= animOn;
+        if(propDoings.RpMineNamed() is { Length: > 0 } props) {
+            if(show(new(FontAwesomeIcon.Smoking, "Props", props, "propsnow"))) propDoings.PutPropsAway(false);
+            active = true;
+        }
+        active |= Toys(show);
+        var changed = false;
+        if((config.DangleParts & LooseAll) != 0) {
+            if(show(new(FontAwesomeIcon.Feather, "Dangle", "your limbs hang loose", "danglenow"))) {
+                config.DangleParts = 0;
+                changed = true;
+            }
+            active = true;
+        }
+        string? message = null;
+        if(!active) {
+            active = grabTits.GrabbingTits;
+            if(scene.Dps.Count > 0 && SelfActor()?.Address is { } me && scene.Dps.Has(me)) active = true;
+            if(active) message = "DPS active";
+            else if(!animShown) message = "No active interactions";
+        }
+        return new(active, changed, message, animShown ? null : animationSync.AnimIdle());
+    }
+
+    private bool Hands(Func<Row, bool> show) {
+        var any = false;
+        foreach(var hand in holds.ActingNow.Hands) {
+            if(hand is not { Releasing: false } || hand.Zone < 0 || hand.Zone >= ZoneDef.All.Length) continue;
+            var zone = ZoneDef.All[hand.Zone];
+            var who = nameOf(hand.Actor);
+            // (fingering: her vagina - there's no penis there - or her butthole)
+            var part = hand.Finger ? (hand.Grip.FingerWhich == 1 ? "butthole" : "vagina") : zone.Name.ToLowerInvariant();
+            var rest = hand.Leash ? $"on {who}'s leash" : zone.Kind == ZoneKind.Hand ? $"holding {who}'s hand" : $"on {who}'s {part}";
+            var icon = zone.Kind == ZoneKind.Hand ? FontAwesomeIcon.HandHoldingHeart : FontAwesomeIcon.HandPaper;
+            if(show(new(icon, hand.Side == 0 ? "Left hand" : "Right hand", rest, $"hand{hand.Side}"))) handGrabs.EndHandFromUi(hand.Side);
+            any = true;
+        }
+        return any;
+    }
+
+    private bool Kiss(Func<Row, bool> show) {
+        if(kissControls.TimedKissWaiting) {
+            if(show(new(FontAwesomeIcon.Clock, "Kiss", $"Waiting for {nameOf(kissControls.TimedKissTarget)}", "kissnow"))) kissControls.End();
+        } else if(kissControls.KissingNow(out var kissed)) {
+            if(show(new(FontAwesomeIcon.Kiss, "Kiss", nameOf(kissed), "kissnow"))) kissControls.End();
+        } else return false;
+        return true;
+    }
+
+    private bool Hug(Func<Row, bool> show) {
+        if(hugging.Target == 0) return false;
+        if(show(new(FontAwesomeIcon.Heart, "Hug", nameOf(hugging.Target), "hugnow"))) hugging.End();
+        return true;
+    }
+
+    private bool Carries(Func<Row, bool> show) {
+        var rows = carrying.CarryRows();
+        foreach(var (target, name, on) in rows) {
+            var who = name.Length > 0 ? name : nameOf(target);
+            var icon = on ? FontAwesomeIcon.PeopleCarry : FontAwesomeIcon.Clock;
+            if(show(new(icon, on ? "Carrying" : "Carry", on ? who : $"Waiting for {who}", $"carry{target:X}")))
+                carrying.StopCarryTarget(target);
+        }
+        return rows.Length > 0;
+    }
+
+    private bool LeashRows(Func<Row, bool> show) {
+        var lines = leashes.Snapshot();
+        foreach(var line in lines)
+            if(show(new(FontAwesomeIcon.Link, "Leash", $"on {nameOf(line.Actor)}", $"leash{line.Actor:X}{line.Slot}")))
+                leashes.Unclip(line.Actor);
+        if(leashes.Count != 0 || !leashes.Carrying) return lines.Length > 0;
+        if(show(new(FontAwesomeIcon.Link, "Leash", "in your hands", "leashcarry"))) leashes.PutAway(endReach: false);
+        return true;
+    }
+
+    private bool Animation(Func<Row, bool> show, bool on) {
+        var asks = animationSync.AnimAsks();
+        foreach(var (from, token, text) in asks)
+            if(show(new(FontAwesomeIcon.QuestionCircle, "Asks you", text, $"animask{from.Uid}", "Say no"))) animationSync.AnimDeny(from, token);
+        var rows = animationSync.AnimRows();
+        for(var i = 0; i < rows.Count; i++) {
+            var row = rows[i];
+            var icon = row.Mark switch {
+                AnimMark.Asked => FontAwesomeIcon.Clock,
+                AnimMark.Working => FontAwesomeIcon.HourglassHalf,
+                AnimMark.Ready => FontAwesomeIcon.Check,
+                AnimMark.Over => FontAwesomeIcon.InfoCircle,
+                _ => FontAwesomeIcon.Film,
+            };
+            // (the first is the animation's own: its x ends it)
+            if(show(new(icon, row.What, row.Rest, i == 0 && on ? "animnow" : null))) animationSync.AnimStop();
+        }
+        return asks.Count + rows.Count > 0;
+    }
+
+    private bool Toys(Func<Row, bool> show) {
+        var held = toybox.Holds;
+        if(held) {
+            var where = toybox.HeldIn(0) >= 0 && toybox.HeldIn(1) >= 0 ? "in both hands" : "in your hand";
+            if(show(new(FontAwesomeIcon.HandHolding, "Toys", where, "toysnow"))) toybox.PutAway();
+        }
+        var remoteRow = 0;
+        foreach(var (label, stop) in toyRemote.RemoteToyRows())
+            if(show(new(FontAwesomeIcon.Bolt, "Toy remote", label, $"remotenow{remoteRow++}"))) stop();
+        return held || remoteRow > 0;
+    }
+}
+
+internal sealed class InteractionStop(Settings config, Consents consents, PropDoings propDoings, Signs signs,
+    WornFace wornFace, Fight fight, Action<string> letGo, Action putPhoneAway, Action save) {
+    /// <summary>The main window's STOP ALL and /slappy stop.</summary>
+    internal void StopAll(string why) {
+        letGo(why);
+        consents.EndOneTimePermissions();
+        putPhoneAway();
+        propDoings.PutPropsAway();
+        // (your sign and your face too - unless they're set to be kept)
+        if(!config.PreserveSign) signs.LowerSign();
+        if(!config.PreserveEmotion && (config.IdleFace != 0 || config.IdleFaceMouth != 0)) {
+            wornFace.Wear(0);
+            config.IdleFaceMouth = 0;
+            save();
+        }
+        // (the limbs stop hanging loose - all of them)
+        if((config.DangleParts & LooseAll) != 0 && !config.PermaDangle) { config.DangleParts = 0; save(); }
+        if(fight.On) fight.FightCommand("leave");
     }
 }
 

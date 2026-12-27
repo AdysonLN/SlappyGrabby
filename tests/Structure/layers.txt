@@ -875,6 +875,7 @@
   HolePresets
   HoleSeeThrough
   HonorificPage
+  InteractionStop
   IpcFields
   JiggleSync
   KissControls
@@ -905,6 +906,7 @@
   MainTiles
   PluginTip
   RemoteToyWindow
+  RightNow
   ServerInfoBar
   ServerLink
   SettingsConnection

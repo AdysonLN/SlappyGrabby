@@ -317,6 +317,7 @@ internal sealed class Headless {
         }
     }
 
+    public const string StopAll = "interactionStop.StopAll";
     public const string OwnHands = "handsOwn|holds.handsOwn.items|holds.handsOwn|hands";
 
     /// <summary>A pair's or an actor's two hands, kept in slots or directly on older builds.</summary>
