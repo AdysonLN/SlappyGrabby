@@ -65,14 +65,17 @@ internal sealed partial class Arms {
     internal sealed class ArmObstacles {
         private const int Owner = 1, Other = 2;
         private Matrix4x4[] model = [];
-        private BodyLink[] links = [];
-        private int count, held, collar = -1, placements;
+        private BodyLink[] links = [], unshifted = [];
+        private int count, otherCount, held, collar = -1, placements;
         private bool pending;
         private Quaternion drawnHand;
 
         internal void Prepare(int bones, int capacity) {
             if(model.Length < bones) model = new Matrix4x4[bones];
-            if(links.Length < 2 * capacity) links = new BodyLink[2 * capacity];
+            if(links.Length < 2 * capacity) {
+                links = new BodyLink[2 * capacity];
+                unshifted = new BodyLink[links.Length];
+            }
         }
 
         internal void PrepareGrip(HandHold hold) {
@@ -133,7 +136,7 @@ internal sealed partial class Arms {
         /// <summary>Before even the collar turns: what the animation already had inside a body costs nothing.</summary>
         internal unsafe void Gather(HandSolve solve, bool follow) {
             var (set, hold) = (solve.Set, solve.Hold);
-            count = placements = 0;
+            count = otherCount = placements = 0;
             held = hold.Actor == set.Actor ? Owner : Other;
             pending = solve.Nth == 0 && set.Hands[1 - solve.Side] is { Leash: false };
             drawnHand = Quaternion.Identity;
@@ -150,8 +153,21 @@ internal sealed partial class Arms {
             var undo = Quaternion.Inverse(set.RootTurn);
             var toMine = ToMatrix(Vector3.Transform(at - set.RootAt, undo), Quaternion.Normalize(undo * turn), scale) *
                 Matrix4x4.CreateScale(Vector3.One / set.RootScale);
-            // Once in our model, take their body through the same undo as the palm's target.
-            Add(Other, hold.Actor, pose, toMine * solve.HandUndo, solve);
+            var own = count;
+            Add(Other, hold.Actor, pose, toMine, solve);
+            if(solve.HandUndo.IsIdentity) return;
+            otherCount = count - own;
+            links.AsSpan(own, otherCount).CopyTo(unshifted);
+        }
+
+        // Only the spot's shift belongs to their body. The turn and size are the hand's alone.
+        // Each grip tried starts from the same body, including the one finally shown.
+        internal void ShiftOther(Vector3 shift) {
+            for(var i = 0; i < otherCount; i++) {
+                var link = unshifted[i];
+                var shape = link.Shape;
+                links[count - otherCount + i] = link with { Shape = shape with { A = shape.A + shift, B = shape.B + shift } };
+            }
         }
 
         private unsafe void Add(int actor, nint who, PoseView pose, in Matrix4x4 toMine, HandSolve solve) {

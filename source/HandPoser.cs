@@ -379,8 +379,8 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         var undoes = Matrix4x4.Invert(solve.HandDelta, out var handUndo);
         if(!undoes) handUndo = Matrix4x4.Identity;
         solve.HandUndo = handUndo;
+        PrepareReach(solve);
         if(solve.DirectedGrip) {
-            PrepareReach(solve);
             AimDirectedGrip(solve, stackOn, handUndo, placed: true);
             solve.FacePosed = solve.PalmFace;
         }
@@ -440,7 +440,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
     }
 
     // Off the skin by a hand's thickness where they meet, less as they come apart (none 8 cm off).
-    private static Vector3 PalmLater(Vector3 palm, Vector3 face, Vector3? stackOn, in Matrix4x4 handUndo) {
+    private Vector3 PalmLater(Vector3 palm, Vector3 face, Vector3? stackOn, in Matrix4x4 handUndo) {
         if(stackOn is { } underAt) {
             var apart = Vector3.Distance(underAt, palm);
             const float stackWithin = 0.08f, handThick = 0.035f;
@@ -449,7 +449,9 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
                 palm -= face * (handThick * lift * lift * (3f - 2f * lift));
             }
         }
-        return Vector3.Transform(palm, handUndo);
+        var posed = Vector3.Transform(palm, handUndo);
+        obstacles.ShiftOther(posed - palm);
+        return posed;
     }
 
     /// <summary>The collarbone turned toward where the hand's going, and which way the elbow would go.</summary>
@@ -460,11 +462,9 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         var (hold, side, def) = (solve.Hold, solve.Side, solve.Def);
         // (a spot or a turn that's no number: nothing's turned for it, the arm's left as animated - below)
         solve.Asked = float.IsFinite(solve.PalmTarget.LengthSquared() + solve.PalmFace.LengthSquared() + solve.FingerWay.LengthSquared());
-        if(solve.Asked) {
-            if(!solve.DirectedGrip) PrepareReach(solve);
+        if(solve.Asked)
             hold.Arm.Put.FollowCollar(body, pose, side, solve.PalmTarget, set.BodyUp, config.ShoulderHelp,
                 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * config.ElbowEase), touched);
-        }
         // holding hands: the elbow back and a little out, like an arm hanging relaxed (not wherever the walk / idle
         // animation had it - near straight, that can be forward, and the arm looks broken)
         if(def.Kind == ZoneKind.Hand && hold.Joined.MeetElbow is { } posedElbow) solve.ElbowWay = posedElbow;

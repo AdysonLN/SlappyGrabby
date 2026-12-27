@@ -498,8 +498,10 @@ internal static unsafe class Program {
             return (int)h.Get(path + "count")!;
         }
         static object Get(object on, string name) => on.GetType().GetProperty(name)!.GetValue(on)!;
-        bool End(int who, Vector3 at) => ((Array)h.Get(path + "links")!).Cast<object>().Take((int)h.Get(path + "count")!).Any(link =>
+        object? Link(int who, Vector3 at) => ((Array)h.Get(path + "links")!).Cast<object>().Take((int)h.Get(path + "count")!).FirstOrDefault(link =>
             (int)Get(Get(link, "Part"), "Actor") == who && Vector3.Distance((Vector3)Get(Get(link, "Shape"), "B"), at) < 1e-5f);
+        bool End(int who, Vector3 at) => Link(who, at) != null;
+        float Radius(Vector3 at) => Link(2, at) is { } link ? (float)Get(Get(link, "Shape"), "RadiusB") : float.NaN;
         Vector3 Wrist(int index) {
             var p = model[1][index].Translation;
             return new(-p.X / 2, p.Y, (.5f - p.Z) * 2);
@@ -507,12 +509,29 @@ internal static unsafe class Program {
         var hand = Array.FindIndex(rig, b => b.Name == "j_te_r");
         var free = Array.FindIndex(rig, b => b.Name == "j_te_l");
         var before = Wrist(hand);
+        // Their forearm ends 25 cm from our wrist. Only the shift at the palm goes with it.
+        var wrist = before - .25f * Vector3.UnitX;
+        ref var joint = ref model[0][free].Translation;
+        (joint.X, joint.Y, joint.Z) = (wrist.X, wrist.Y, wrist.Z);
         var both = Gather();
         Check("the other person's wrist through both roots, even while our second arm waits",
             (bool)h.Get(path + "pending")! && End(2, before));
-        var sideways = .05f * Vector3.UnitX;
-        Headless.Set(solve, "HandUndo", Matrix4x4.CreateTranslation(-sideways));
-        Check("undo the hand's shift after turning and scaling between bodies", Gather() == both && End(2, before - sideways));
+        var palm = wrist + .06f * Vector3.UnitY;
+        var radius = Radius(before);
+        foreach(var (change, undo, shift) in new[] {
+            ("shifted", Matrix4x4.CreateTranslation(-.05f * Vector3.UnitX), -.05f * Vector3.UnitX),
+            ("scaled to 1.2", Matrix4x4.CreateScale(1 / 1.2f, wrist), -.01f * Vector3.UnitY),
+            ("turned", Matrix4x4.CreateRotationZ(-MathF.PI / 2, wrist), .06f * (Vector3.UnitX - Vector3.UnitY))
+        }) {
+            Headless.Set(solve, "HandUndo", undo);
+            var count = Gather();
+            Vector3 Aim(Vector3 at) => (Vector3)h.Call("handPoser.PalmLater", at, Vector3.UnitZ, null, undo)!;
+            Aim(wrist + .04f * Vector3.UnitX);   // (a different turn tried first)
+            var posed = Aim(palm);
+            Check($"hand {change}: their forearm keeps its size and clearance through both roots",
+                count == both && End(1, wrist) && Vector3.Distance(posed, palm + shift) < 1e-5f && Radius(before + shift) == radius);
+        }
+        Rest();
         Headless.Set(solve, "HandUndo", Matrix4x4.Identity);
         Headless.Set(solve, "Nth", 1);
         model[0][hand].Translation.X += .1f;
