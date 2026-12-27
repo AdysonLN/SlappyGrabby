@@ -439,8 +439,7 @@ public sealed partial class PropScene
                     to=Resting(p.Rig,p.Size,p.PutAt,p.PutYaw+Math.Clamp(round,-most,most)-round);
                 }
                 else if(!bag&&p.Rig.Lies)to=LetGoAt(p,from);
-                var off=to.At-from;
-                var near=off.Length()>.96f*a.Reach?to with {At=from+Unit(off,Z)*(.96f*a.Reach)}:to;
+                var near=to with {At=Ape.Posing.ArmPlacer.Within(from,to.At,.96f*a.Reach)};
                 float on=Smooth(age/down);p.Placing=true;p.Away=on;
                 // (the arm over to that joint by joint. After it as it was turned, bit by bit, its hand was folded back on the way)
                 if(p.Rig.Kind is not("drink" or "gift" or "box" or "ashtray"))p.ToBe=near;   // (what stands on an open hand stays level, straight there)

@@ -872,8 +872,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         // (a number gone wrong never gets to the bones)
         if(arm.Length < .01f || !float.IsFinite(arm.WristOwn.LengthSquared() + arm.Fingers.LengthSquared() + arm.Palm.LengthSquared() + arm.Shoulder.LengthSquared())) return false;
         var shoulder = arm.Shoulder;
-        var reach = arm.WristOwn;
-        if(reach.Length() > .985f) reach = Vector3.Normalize(reach) * .985f;
+        var reach = ArmPlacer.Within(Vector3.Zero, arm.WristOwn, .985f);
         var spot = shoulder + Vector3.Transform(reach, arm.Heading) * arm.Length;
         Vector3 fingersWay = Vector3.Transform(arm.Fingers, arm.Heading), palmWay = Vector3.Transform(arm.Palm, arm.Heading);
         // (what the arm's own way was in is what the next one starts from: the chest's frame)

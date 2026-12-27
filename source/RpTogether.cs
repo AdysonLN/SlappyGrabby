@@ -56,7 +56,7 @@ public sealed partial class PropScene
     {
         float ra=ArmOf(a),rb=ArmOf(b);
         var at=Vector3.Lerp(from,to,ra/(ra+rb))-Y*(low*MathF.Min(ra,rb));
-        var off=at-from;return off.Length()>1.02f*ra?from+Unit(off,Z)*(1.02f*ra):at;
+        return ArmPlacer.Within(from,at,1.02f*ra);
     }
     static Pose OutTo(Prop p,ActorPose a,ActorPose b,Hand mine,Hand theirs)
     {
@@ -316,8 +316,7 @@ public sealed partial class PropScene
         // (as they've it easy; for somebody much smaller lower, for somebody much taller held up to them)
         float rim=Math.Clamp(Math.Clamp(from.Y-.40f*ra,to.Y-.85f*rg,to.Y-.10f*rg),from.Y-1.05f*ra,from.Y+.30f*ra);
         var at=from+ahead*out_;at.Y=MathF.Max(rim-(t.Rig.Rim[2]-t.Rig.Anchor.Z)*t.Size,from.Y-1.15f*ra);
-        var off=at-from;if(off.Length()>1.10f*ra)at=from+Unit(off,Z)*(1.10f*ra);
-        return new(at,turn);
+        return new(ArmPlacer.Within(from,at,1.10f*ra),turn);
     }
     Pose GlassUp(ActorPose a,Prop t)=>t.Guest!=0&&actors.TryGetValue(t.Guest,out var g)?HeldOutTo(a,t,g):HeldUp(a,t);
     /// <summary>(before it's held out) where a bottle's hand would be over it then.</summary>

@@ -158,8 +158,7 @@ public sealed partial class PropScene
             float u=Smooth((v-InPocket)/(UpAt-InPocket))*(1-Smooth(gone/PutBack));
             Vector3 p0=pocket+Hip(new(.008f,-.055f,-.004f)),p1=pocket+Hip(new(.045f,.095f,.075f)),p2=spot+Out(new(.085f,-.075f,.035f))*size;
             // (arms too short for it: as far down as they go)
-            var reach=p0-a.Shoulder(t.Side.Value);float most=.98f*a.Reach/1.14f;
-            if(reach.Length()>most)p0=a.Shoulder(t.Side.Value)+Unit(reach,-Y)*most;
+            p0=ArmPlacer.Within(a.Shoulder(t.Side.Value),p0,.98f*a.Reach/1.14f);
             // (dug for, and pushed well down)
             p0+=Hip(new(-.004f,-.026f,0))*(Bump(InPocket-.16f,.16f,.20f)+Ease((gone-PutBack+.16f)/.16f)*(1-Ease((gone-PutBack-.04f)/.20f)));
             float w=1-u;
@@ -265,8 +264,7 @@ public sealed partial class PropScene
                 var turn=TwoBone.Between(Y,up)*facing*Upright;
                 t.HandWay=Vector3.Transform(new Vector3(own*-.88f,.43f,.16f),facing);
                 var goal=AtSocket(t,match?TipOf(t):new Vector3(t.Rig.Tip),fire+(match?Y*(.006f*t.Size):default),turn);
-                var from=a.Shoulder(t.Side.Value);var off=goal.At-from;
-                if(off.Length()>.96f*a.Reach)goal=goal with {At=from+Unit(off,Z)*(.96f*a.Reach)};
+                goal=goal with {At=ArmPlacer.Within(a.Shoulder(t.Side.Value),goal.At,.96f*a.Reach)};
                 if(match||Jets(t))
                 {
                     // (a match, a torch: the hand as it has it easiest, the flame where it's to be)

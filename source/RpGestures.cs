@@ -155,8 +155,7 @@ public sealed partial class PropScene
         // (these are held out into the air: as far as the arm goes, not given up on)
         if(j.R.Action is Use.Present or Use.Reveal or Use.Film or Use.Photo or Use.Tug)
         {
-            var from=actor.Shoulder(p.Side.Value);var off=goal.At-from;
-            if(off.Length()>.94f*actor.Reach)goal=goal with {At=from+Unit(off,Z)*(.94f*actor.Reach)};
+            goal=goal with {At=ArmPlacer.Within(actor.Shoulder(p.Side.Value),goal.At,.94f*actor.Reach)};
         }
         // (what's held out, or up to the eye: the arm over to that joint by joint)
         if(j.R.Action is Use.Present or Use.Reveal or Use.Film or Use.Photo&&p.Rig.Kind!="drink"){Bring(p,goal,null,window,false);return true;}

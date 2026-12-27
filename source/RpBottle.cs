@@ -302,8 +302,7 @@ public sealed partial class PropScene
         // (a bottle as long as their arm, a Lalafell's: brought in to where the one hand gets to it and the other over it)
         if(!Reach(a,p.Side.Value,lid-up*tall))
         {
-            Vector3 In(Vector3 at,Vector3 from,float most){var d=at-from;return d.Length()<=most?at:from+Unit(d,Z)*most;}
-            for(int i=0;i<12;i++){lid=In(lid,a.Shoulder(Other(p.Side.Value)),.86f*a.Reach);lid=In(lid-up*tall,a.Shoulder(p.Side.Value),.93f*a.Reach)+up*tall;}
+            for(int i=0;i<12;i++){lid=ArmPlacer.Within(a.Shoulder(Other(p.Side.Value)),lid,.86f*a.Reach);lid=ArmPlacer.Within(a.Shoulder(p.Side.Value),lid-up*tall,.93f*a.Reach)+up*tall;}
         }
         var goal=new Pose(lid-up*tall,over);
         p.Placing=true;p.Away=near;p.Lipped=false;

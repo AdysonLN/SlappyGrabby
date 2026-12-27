@@ -204,8 +204,7 @@ public sealed partial class PropScene
         // (held up for a drink that's being made: from there, not from where it's only held)
         if(!p.Kept&&p.Up is {} up){goal=Pose.Blend(up,goal,near);p.Grip=p.Before;near=1-(1-Smooth(p.Raised))*(1-near);}
         p.Placing=true;p.Away=near;p.Lipped=false;
-        var from=actors[p.Owner].Shoulder(p.Side.Value);var off=goal.At-from;float most=.96f*actors[p.Owner].Reach;
-        if(off.Length()>most)goal=goal with {At=from+Unit(off,Z)*most};
+        goal=goal with {At=Ape.Posing.ArmPlacer.Within(actors[p.Owner].Shoulder(p.Side.Value),goal.At,.96f*actors[p.Owner].Reach)};
         p.ToBe=goal;p.Grip=Pose.Blend(p.Grip,goal,near);if(way is {} w)p.HandWay=w;
     }
     // (put down, a little further than an arm goes: the hand as near as it gets, the rest let be)
