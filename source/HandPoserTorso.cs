@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -38,24 +39,32 @@ internal sealed unsafe partial class HandPoser {
     /// space).</summary>
     internal unsafe Quaternion TurnUpperBody(nint actor, Body body, PoseView pose, Quaternion heading, Vector3 by, float outward, Dictionary<int, hkQsTransformf> starts, HashSet<int> touched) {
         if(!float.IsFinite(by.LengthSquared()) || by.LengthSquared() < 1e-6f || !Read(pose, BoneIndex(body, pose, "j_kao"), out _, out var headWas)) return Quaternion.Identity;
-        var all = TurnSpine(body, pose, heading, by, outward, touched);
+        Span<ReachMove> moves = stackalloc ReachMove[3];
+        moves = moves[..BodyReach.TurnBack(BackNow(body, pose), heading, new(-outward * by.X, by.Y, -outward * by.Z), TwistShare, moves)];
+        var all = Quaternion.Identity;
+        foreach(ref readonly var move in moves) {
+            PutMove(body, pose, move, touched);
+            all = Quaternion.Normalize(move.Rotation * all);
+        }
         MoveHungSkeletons(actor, pose.Live, starts);
         KeepHeadOnTarget(actor, body, pose, headWas, 1f, touched);
         return all;
     }
 
-    internal static unsafe Quaternion TurnSpine(Body body, PoseView pose, Quaternion heading, Vector3 by, float outward, HashSet<int> touched) {
-        var all = Quaternion.Identity;
-        for(var j = 0; j < TwistJoints.Length; j++) {
-            var joint = BoneIndex(body, pose, TwistJoints[j]);
-            if(joint < 0 || !Read(pose, joint, out var pivot, out _)) continue;
-            var part = by * TwistShare[j];
-            var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -outward * part.X) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, part.Y) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -outward * part.Z);
-            turn = Quaternion.Normalize(heading * turn * Quaternion.Inverse(heading));
-            RotateSubtree(body, pose, joint, pivot, turn, touched);
-            all = Quaternion.Normalize(turn * all);
+    private MotionTransform[] backModel = [];
+
+    /// <summary>The body as it is now, for APE to turn its back. <paramref name="root"/>: where it stands, for what's asked in the world.</summary>
+    private unsafe ReachFrame BackNow(Body body, PoseView pose, MotionTransform? root = null) {
+        BoneNames(body, pose);
+        var count = pose.Skeleton->Bones.Length;
+        if(body.Rig is not { } rig || count > pose.ModelPose.Length) return default;
+        if(backModel.Length < count) backModel = new MotionTransform[count];
+        for(var i = 0; i < count; i++) {
+            var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone == null) return default;
+            backModel[i] = StanceReach.Transform(*bone);
         }
-        return all;
+        return new(rig.StanceRig, backModel.AsSpan(0, count), root ?? MotionTransform.Identity);
     }
 
     // ---------------------------------------------------------------- posing (render hook)
@@ -65,8 +74,6 @@ internal sealed unsafe partial class HandPoser {
     private readonly Dictionary<nint, float> twistLook = ByAddress.Map<float>();    // (how much of the turn the neck gives back: someone targeted - 0 to 1)
     private readonly Dictionary<nint, Dictionary<int, (hkQsTransformf Base, hkQsTransformf Result)>> twistWritten = ByAddress.Map<Dictionary<int, (hkQsTransformf Base, hkQsTransformf Result)>>();
     internal static readonly float[] TwistShare = { 0.3f, 0.35f, 0.35f };
-    private const float TwistFree = 30f * MathF.PI / 180f;    // (this far round: the arm alone)
-    private const float TwistMost = 50f * MathF.PI / 180f;    // (no further than this - the hips stay as they are)
     private readonly HashSet<int> twistTouched = new();
 
     /// <summary>How much the head's kept on the one targeted (0 to 1, eased): targeting someone, not in a kiss or a mouth's
@@ -90,17 +97,11 @@ internal sealed unsafe partial class HandPoser {
     private unsafe void KeepHeadOnTarget(nint actor, Body body, PoseView pose, Quaternion was, float weight, HashSet<int> touched) {
         var neck = BoneIndex(body, pose, "j_kubi");
         var head = BoneIndex(body, pose, "j_kao");
-        if(neck < 0 || head < 0 || !Read(pose, head, out _, out var now) || !Read(pose, neck, out var neckAt, out _)) return;
-        var back = Quaternion.Normalize(was * Quaternion.Inverse(now));
-        if(back.W < 0) back = new Quaternion(-back.X, -back.Y, -back.Z, -back.W);   // (the short way round)
-        var angle = 2f * MathF.Acos(Math.Clamp(back.W, -1f, 1f));
+        if(neck < 0 || head < 0 || !Read(pose, head, out var headAt, out var now) || !Read(pose, neck, out var neckAt, out var neckNow)) return;
         if(LoggingOn && renderFrame % 60 == 0 && (Objects.LocalPlayer?.Address == actor || SelfActor()?.Address == actor))
-            Log.Trace("hands", $"head kept on the target: the reach took it {angle * 180 / MathF.PI:0}° off, given back {Math.Clamp(weight, 0f, 1f) * 100:0}%");
-        if(!float.IsFinite(angle) || angle < 0.003f) return;
-        const float most = 80f * MathF.PI / 180f;
-        if(angle > most) back = Quaternion.Slerp(Quaternion.Identity, back, most / angle);
-        back = Quaternion.Slerp(Quaternion.Identity, back, Math.Clamp(weight, 0f, 1f));
-        var want = Quaternion.Normalize(back * now);
+            Log.Trace("hands", $"head kept on the target: the reach took it {2 * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(was, now)), 0f, 1f)) * 180 / MathF.PI:0}° off, given back {Math.Clamp(weight, 0f, 1f) * 100:0}%");
+        var kept = HeadSolver.Keep(new(neckAt, headAt, default, Quaternion.Identity, neckNow, now, Quaternion.Identity, Quaternion.Identity), was, weight, 80f * MathF.PI / 180f);
+        if(!kept.Found || kept.NeckDelta == Quaternion.Identity && kept.HeadDelta == Quaternion.Identity) return;
         var tree = Subtree(body, pose, neck);
         using var lent4 = Spare.Map(out Dictionary<int, hkQsTransformf> bases);
         foreach(var index in tree) {
@@ -108,12 +109,8 @@ internal sealed unsafe partial class HandPoser {
             if(bone == null) return;
             bases[index] = *bone;
         }
-        var share = Quaternion.Slerp(Quaternion.Identity, back, 0.5f);
-        if(float.IsFinite(share.W)) RotateSubtree(body, pose, neck, neckAt, share, touched);
-        if(Read(pose, head, out var headAt, out var headNow)) {
-            var rest = Quaternion.Normalize(want * Quaternion.Inverse(headNow));
-            if(float.IsFinite(rest.W)) RotateSubtree(body, pose, head, headAt, rest, touched);
-        }
+        PutMove(body, pose, new(neck, default, kept.NeckDelta), touched);
+        PutMove(body, pose, new(head, default, kept.HeadDelta), touched);
         // (the face's, hair's, ears' skeletons hung on the head: with it)
         MoveHungSkeletons(actor, pose.Live, bases);
         // (the legs' and the turn's record of these bones kept true to what's drawn)
@@ -134,35 +131,30 @@ internal sealed unsafe partial class HandPoser {
         using var timing = old.Time("hands: twist");
         var on = SelfActor() is { } me && me.Address == actor ? config.GrabTwist : old.RemoteFor(actor)?.Grabs.GrabTwist ?? true;
         if(!may || scene.InCarryPose(actor) || old.kissing.InPose(actor)) on = false;
-        var chest = BoneIndex(body, pose, "j_sebo_c");
-        if(chest < 0 || !Read(pose, chest, out var chestAt, out _)) return false;
         // how far round it wants: from each hand's spot, by how much that hand's on
-        float want = 0, weights = 0, most = 0;
+        Span<Vector3> spots = stackalloc Vector3[2];
+        Span<float> weights = stackalloc float[2];
+        var held = 0;
         if(on)
             for(var side = 0; side < 2; side++) {
                 var hold = hands[side];
                 if(hold == null || hold.Leash || hold.Slap || hold.Actor == 0 || hold.Actor == actor || hold.Part.SurfaceWorld == Vector3.Zero) continue;
                 if(hold.Arm.NewArm == true || (local ? arms.NewArmLive(hold, side) : GoesTold(hold, actor))) continue;   // (the rebuilt arm says itself how you lean for it: ArmTrunkNow)
                 if(hold.Zone >= 0 && hold.Zone < ZoneDef.All.Length && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand) continue;   // (hand in hand: no)
-                var spot = Vector3.Transform(stances.HoldSpotNow(hold) - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
-                var way = new Vector2(spot.X - chestAt.X, spot.Z - chestAt.Z);
-                if(!float.IsFinite(way.X) || !float.IsFinite(way.Y) || way.LengthSquared() < 0.0025f) continue;
-                var yaw = MathF.Atan2(way.X, way.Y);   // (0: straight ahead; + to the left)
-                var past = MathF.Max(MathF.Abs(yaw) - TwistFree, 0f);
-                var w = SmoothStep(hold.Weight);
-                want += MathF.Sign(yaw) * MathF.Min(past * 0.75f, TwistMost) * w;
-                weights += w;
-                most = MathF.Max(most, w);
+                var spot = stances.HoldSpotNow(hold);
+                if(float.IsFinite(spot.LengthSquared())) (spots[held], weights[held++]) = (spot, hold.Weight);
             }
-        if(weights > 0.001f) want /= weights; else want = 0;
-        // (eased toward it; on only as much as the hands are - let go, it comes back with the arm, never left behind)
-        var had = handsTwist.TryGetValue(actor, out var was) ? was : 0f;
-        var eased = had + (want - had) * (1 - MathF.Exp(-Math.Clamp(dt, 0f, 0.1f) * 5f));
-        ByAddress.MakeRoom(handsTwist, 64, actor);
-        handsTwist[actor] = eased;
-        var now = eased * most;
         var lean = local && Objects.LocalPlayer?.Address == actor ? arms.ArmTrunkNow(hands, actor, on && leans.ArmsOf(actor) == 0, dt) : arms.ToldLeanNow(hands, actor, old.RemoteFor(actor)?.Grabs.Lean ?? default, on, dt);
-        if(MathF.Abs(now) < 0.002f && lean == default) { if(most <= 0.001f) { handsTwist.Remove(actor); twistWritten.Remove(actor); } return false; }
+        if(!handsTwist.TryGetValue(actor, out var yaw) && held == 0 && lean == default) { twistWritten.Remove(actor); return false; }
+        // (eased toward it; on only as much as the hands are - let go, it comes back with the arm, never left behind)
+        Span<Quaternion> leaning = stackalloc Quaternion[lean == default ? 0 : 3];
+        for(var j = 0; j < leaning.Length; j++) leaning[j] = lean.Turn(j);
+        Span<ReachMove> moves = stackalloc ReachMove[3];
+        moves = moves[..BodyReach.TurnFor(BackNow(body, pose, new(rootAt, rootTurn, rootScale)), spots[..held], weights[..held], leaning, dt, ref yaw, moves)];
+        if(moves.IsEmpty && yaw == 0) { handsTwist.Remove(actor); twistWritten.Remove(actor); return false; }
+        ByAddress.MakeRoom(handsTwist, 64, actor);
+        handsTwist[actor] = yaw;
+        if(moves.IsEmpty) return false;
         // the spine as it is now: the game's (or the legs', this frame) - or, frozen since our turn last frame, as it was before it
         var root = BoneIndex(body, pose, TwistJoints[0]);
         if(root < 0) return false;
@@ -176,13 +168,7 @@ internal sealed unsafe partial class HandPoser {
             bases[index] = *bone;
         }
         twistTouched.Clear();
-        var up = Vector3.UnitY;
-        for(var j = 0; j < TwistJoints.Length; j++) {
-            var joint = BoneIndex(body, pose, TwistJoints[j]);
-            if(joint < 0 || !Read(pose, joint, out var pivot, out _)) continue;
-            var turn = lean.Turn(j) * Quaternion.CreateFromAxisAngle(up, now * TwistShare[j]);
-            if(float.IsFinite(turn.W)) RotateSubtree(body, pose, joint, pivot, turn, twistTouched);
-        }
+        foreach(ref readonly var move in moves) PutMove(body, pose, move, twistTouched);
         // (the face's, hair's, ears' skeletons hung on the head moved with it - else the head stayed facing ahead)
         MoveHungSkeletons(actor, pose.Live, bases);
         // noted: our turn (to undo if the pose freezes), and the legs' record of these bones kept true to what's drawn
@@ -194,8 +180,7 @@ internal sealed unsafe partial class HandPoser {
             if(body.Last.TryGetValue(index, out var last) && last.Valid && SameBone(last.Result, bases[index]))
                 body.Last[index] = new Written { Valid = true, Base = last.Base, Result = *bone };
         }
-        if(local && LoggingOn && MathF.Abs(want - now) > 0.2f && renderFrame % 30 == 0)
-            Log.Trace("hands", $"turning toward the grab: wants {want * 180 / MathF.PI:0}°, at {now * 180 / MathF.PI:0}°");
+        if(local && LoggingOn && held > 0 && renderFrame % 30 == 0) Log.Trace("hands", $"turning toward the grab: at {yaw * 180 / MathF.PI:0}°");
         return true;
     }
 
@@ -204,29 +189,15 @@ internal sealed unsafe partial class HandPoser {
     private readonly Dictionary<nint, (float Kept, float Eased)> fingerBend = ByAddress.Map<(float Kept, float Eased)>();   // (radians, forward: wanted - changed only past BendKeep - and as eased)
     private readonly Dictionary<nint, Dictionary<int, (hkQsTransformf Base, hkQsTransformf Result)>> bendWritten = ByAddress.Map<Dictionary<int, (hkQsTransformf Base, hkQsTransformf Result)>>();
     private readonly Dictionary<nint, int> bendFrame = ByAddress.Map<int>();   // (the frame each one's bend last ran in)
-    private static readonly float[] BendShare = { 0.4f, 0.35f, 0.25f };   // (j_sebo_a, b, c - TwistJoints)
+    private static readonly float[] BendShare = { 0.4f, 0.35f, 0.25f, -0.3f };   // (j_sebo_a, b, c - TwistJoints - and the neck, which gives some back: she looks at what she's doing, not the floor)
     private const float BendMost = 45f * MathF.PI / 180f;
     private const float BendBehind = 20f * MathF.PI / 180f;  // (fingering your own butthole: leant forward this far)
     private const float FingerBehindTilt = 25f * MathF.PI / 180f;   // (...the hand turned this far toward its own arm: the wrist less bent)
     private const float BendSpeed = 60f * MathF.PI / 180f;   // (a second, at most)
     private const float BendKeep = 3f * MathF.PI / 180f;     // (a new want only once it's this far from the one kept: no hunting)
-    private const float BendNeckBack = 0.3f;                 // (the neck gives that much of it back: she looks at what she's doing, not the floor)
     private const float BendReachShare = 0.85f;              // (bent till the shoulder's this much of the arm's length from the knuckles' deepest spot)
     private const float BendLetUpShare = 0.80f;              // (...and let up only once it's this near, unbent)
     private readonly HashSet<int> bendTouched = new();
-
-    /// <summary>A point (on the upper body) where the bend takes it: turned round each spine joint in turn, its share of
-    /// <paramref name="angle"/> - the joints after it carried by each turn.</summary>
-    internal static Vector3 BendPoint(Vector3[] joints, Vector3 axis, Vector3 point, float angle) {
-        Span<Vector3> at = stackalloc Vector3[3];
-        for(var j = 0; j < 3; j++) at[j] = joints[j];
-        for(var j = 0; j < 3; j++) {
-            var turn = Quaternion.CreateFromAxisAngle(axis, angle * BendShare[j]);
-            point = at[j] + Vector3.Transform(point - at[j], turn);
-            for(var k = j + 1; k < 3; k++) at[k] = at[j] + Vector3.Transform(at[k] - at[j], turn);
-        }
-        return point;
-    }
 
     /// <summary>Someone fingering out of their arm's reach: bent forward at the lower back - round their hips' left - just
     /// so far that the shoulder's within 0.85 of the arm of where the knuckles go at the deepest (never the stroke's spot
@@ -288,16 +259,7 @@ internal sealed unsafe partial class HandPoser {
             var unbent = Vector3.Distance(shoulder, target);
             if(unbent > arm * BendLetUpShare) wellIn = false;
             if(unbent <= reach) continue;   // (in reach: no bend for it)
-            var angle = BendMost;
-            if(Vector3.Distance(BendPoint(spineAt, left, shoulder, BendMost), target) <= reach) {
-                float lo = 0f, hi = BendMost;
-                for(var step = 0; step < 10; step++) {
-                    var mid = (lo + hi) * 0.5f;
-                    if(Vector3.Distance(BendPoint(spineAt, left, shoulder, mid), target) > reach) lo = mid; else hi = mid;
-                }
-                angle = hi;
-            }
-            solved = MathF.Max(solved, angle);
+            solved = MathF.Max(solved, BodyReach.PitchForReach(spineAt.AsSpan(0, 3), BendShare.AsSpan(0, 3), left, shoulder, target, reach, BendMost));
         }
         // (only their own butthole: leant forward some - the hand's behind them)
         // (not in a DPS with someone: the body's where that needs it)
@@ -326,17 +288,11 @@ internal sealed unsafe partial class HandPoser {
             bases[index] = *bone;
         }
         bendTouched.Clear();
-        for(var j = 0; j < 3; j++) {
-            if(!Read(pose, spine[j], out var pivot, out _)) continue;
-            var turn = Quaternion.CreateFromAxisAngle(left, now * BendShare[j]);
-            if(float.IsFinite(turn.W)) RotateSubtree(body, pose, spine[j], pivot, turn, bendTouched);
-        }
-        // (the neck gives some back: the head kept up a little - looking at her, not the floor)
         var neck = BoneIndex(body, pose, "j_kubi");
-        if(neck >= 0 && Read(pose, neck, out var neckAt, out _)) {
-            var back = Quaternion.CreateFromAxisAngle(left, -now * BendNeckBack);
-            if(float.IsFinite(back.W)) RotateSubtree(body, pose, neck, neckAt, back, bendTouched);
-        }
+        Span<ReachMove> moves = stackalloc ReachMove[4];
+        // (forward: round their hips' left)
+        moves = moves[..BodyReach.TurnBack(BackNow(body, pose), FromTo(Vector3.UnitX, left), new(0, now, 0), BendShare.AsSpan(0, neck < 0 ? 3 : 4), moves)];
+        foreach(ref readonly var move in moves) PutMove(body, pose, move, bendTouched);
         // (the face's, hair's, ears' skeletons hung on the head moved with it)
         MoveHungSkeletons(actor, pose.Live, bases);
         // noted: our bend (to undo if the pose freezes), the legs' record of these bones kept true to what's drawn - and

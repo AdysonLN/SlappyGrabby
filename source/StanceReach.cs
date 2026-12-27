@@ -114,9 +114,7 @@ internal readonly unsafe struct StanceReach {
     internal void Put(ReadOnlySpan<ReachMove> moves, HashSet<int> touched) {
         foreach(ref readonly var move in moves) {
             if(leave is { } leg && leg.Bones.AsSpan().Contains(move.Bone)) continue;
-            MoveSubtree(body, pose, move.Bone, move.Translation, touched);
-            if(move.Rotation != Quaternion.Identity && Skeletons.Read(pose, move.Bone, out var pivot, out _))
-                RotateSubtree(body, pose, move.Bone, pivot, move.Rotation, touched);
+            PutMove(body, pose, move, touched);
         }
     }
 }
