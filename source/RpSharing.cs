@@ -14,6 +14,7 @@ namespace GrabbySlappy;
 internal interface IPropConsent {
     bool LetIn { get; }
     bool Allows(nint who);
+    bool MayHit(nint who, bool player = true, (string Uid, nint Owner)? from = null);
     bool? Feed { get; }
 }
 

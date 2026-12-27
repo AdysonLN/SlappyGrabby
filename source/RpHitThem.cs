@@ -7,6 +7,18 @@ using static GrabbySlappy.Tumbling;
 
 namespace GrabbySlappy;
 
+internal sealed partial class Consents {
+    // (Touch is between whoever threw it and whoever it hit, even when you're watching two pairs)
+    bool IPropConsent.MayHit(nint who, bool player, (string Uid, nint Owner)? from) {
+        if(from is not { } pair) {
+            if(player && !around.IsPair(who) && !around.StrangersTest() && !around.LocalOne(who)) return false;
+            return !TouchRefused(who);
+        }
+        if(SelfActor() is { } me && me.Address == who) return PairTouchAllowed(pair.Uid);
+        return around.RemoteFor(who) is not { } them || around.IdentOf(pair.Owner) is not { Length: > 0 } by || !them.Consent.Refuses(by);
+    }
+}
+
 // Thrown at somebody. Whoever you may grab or slap: your pairs, NPCs, your test copy - never anyone who's turned your touch off. It hits them where
 // you pointed, bounces off (glass goes to pieces there), and they're knocked back as by a yank on a leash (Leash.cs), away from where it came.
 // Whoever threw it says whom it hit and when; everybody's screen plays the rest by itself.
@@ -14,8 +26,7 @@ internal sealed partial class Throwing {
     /// <summary>Whether something may be thrown at them.</summary>
     private bool RpMayHit(IGameObject obj) {
         if(obj is not ICharacter || IsMinion(obj.Address) || companions.HiddenForClone(obj.Address) || !ObjectAlive(obj.Address) || RpFighting) return false;
-        if(obj is IPlayerCharacter && !participants.IsPair(obj.Address) && !participants.StrangersTest() && !participants.LocalOne(obj.Address)) return false;
-        return !consents.TouchRefused(obj.Address);
+        return consent.MayHit(obj.Address, obj is IPlayerCharacter);
     }
 
     /// <summary>The first of them a line comes to.</summary>
@@ -79,12 +90,11 @@ internal sealed partial class Tumbling {
         return new[] { new Tumble.Leg(hips, neck, .145f * size, speed), new Tumble.Leg(head, head + up * (.09f * size), .105f * size, speed), new Tumble.Leg(feet, hips, .12f * size, speed) };
     }
 
-    /// <summary>Whom a pair's throw hits, as they say - if that one's fine with being touched by them. 0: nobody.</summary>
-    private nint RpHitsWhom(RpItem item, out TumbleRun.Met? met) {
-        met = null; var said = propMessages.Tells(item.P.Id).Hits ?? string.Empty;
-        if(said.Length <= TumbleWords.Hit || !TumbleWords.ReadHit(said.AsSpan(0, TumbleWords.Hit), out var how) || !byIdent.TryGetValue(said[TumbleWords.Hit..], out var who) || !ObjectAlive(who)) return 0;
-        if(SelfActor() is { } me && me.Address == who ? !PairTouchAllowed(item.From) : RemoteFor(who) is { } them && IdentOf((nint)item.P.Owner) is { Length: > 0 } by && them.Consent.Refuses(by)) return 0;
-        met = how; return who;
+    /// <summary>Whom a pair's throw hits and how, if that one's fine with being touched by them.</summary>
+    private (nint Who, TumbleRun.Met? How) RpHitsWhom(RpItem item, string? said) {
+        if(said == null || said.Length <= TumbleWords.Hit || !TumbleWords.ReadHit(said.AsSpan(0, TumbleWords.Hit), out var how)) return default;
+        if(!byIdent.TryGetValue(said[TumbleWords.Hit..], out var who) || !ObjectAlive(who) || !consent.MayHit(who, from: (item.From, (nint)item.P.Owner))) return default;
+        return (who, how);
     }
 
     /// <summary>It's hit them: knocked back the way it was going, as by a yank. The harder and the heavier, the further.</summary>

@@ -16,7 +16,7 @@ namespace GrabbySlappy;
 internal sealed partial class Throwing(Settings config, Props props, PropHands propHands, PropDoings propDoings, PropWaits propWaits,
     PropSharing propSharing, PropMessages propMessages, PropFaces propFaces, PlacedProps placedProps, PropGhost propGhost,
     MouseOwner mouseOwner, Sounds soundPlayer, Tumbling tumbling, BallGame ballGame, Wrecks wrecks, PropPack propPack,
-    PropEffects propEffects, Companions companions, Consents consents, Consents.Participants participants) {
+    PropEffects propEffects, Companions companions, IPropConsent consent, Consents.Participants participants) {
     private const float ThrowFar = 18;
     private long rpAimsAt_; private double rpAimsSince, rpAimsFrom; private float rpAimBack; private (float Out, float Up) rpAimWay; private int rpAimSaid;
     /// <summary>One that's leaving a hand: whose arm, how far it's on.</summary>

@@ -573,7 +573,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         propSharing = new PropSharing(mainConfig, consents, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, remotes, byIdent, NameOf, RpHandsBy, type => throwing!.RpSmokeOf(type));
         wrecks = new Wrecks(looseModels, propModels, soundPlayer, propEffects);
         tumbling = new Tumbling(mainConfig, props, propOwners, propMessages, placedProps, propGhost, propFaces, mouseOwner, soundPlayer, wrecks, leashYanks,
-            byIdent, IdentOf, RemoteFor, consents.PairTouchAllowed);
+            byIdent, IdentOf, consents);
         ballGame = new BallGame(mainConfig, props, propPack, propDoings, propOwners, propMessages, tipsiness, soundPlayer, tumbling, byIdent, IdentOf, Save);
         throwing = new Throwing(mainConfig, props, propHands, propDoings, propWaits, propSharing, propMessages, propFaces, placedProps, propGhost,
             mouseOwner, soundPlayer, tumbling, ballGame, wrecks, propPack, propEffects, companions, consents, participants);

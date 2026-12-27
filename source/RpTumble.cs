@@ -57,7 +57,7 @@ internal sealed class PropFlights {
 // on the game's own collision (RagAround.cs). Whoever set it going has it (RpPlaced.cs) and says it once: how it went off and how it ends.
 internal sealed partial class Tumbling(Settings config, Props props, PropOwners propOwners, PropMessages propMessages, PlacedProps placedProps,
     PropGhost propGhost, PropFaces propFaces, MouseOwner mouseOwner, Sounds soundPlayer, Wrecks wrecks, LeashYanks leashYanks,
-    Dictionary<string, nint> byIdent, Func<nint, string> IdentOf, Func<nint, RemotePlayer?> RemoteFor, Func<string, bool> PairTouchAllowed) {
+    Dictionary<string, nint> byIdent, Func<nint, string> IdentOf, IPropConsent consent) {
     private sealed class RpFall { public int Word = -1, Heard = -1; public string Said = string.Empty; public double SaidTill; public bool Pending, Thrown; public Vector3 Foot; public string Broke = string.Empty, Hits = string.Empty, Via = string.Empty; }
     private readonly TumbleRun rpRun = new();
     private readonly Dictionary<long, RpFall> rpFalls = new();
@@ -317,7 +317,13 @@ internal sealed partial class Tumbling(Settings config, Props props, PropOwners 
                 props.Flights.SetOff(id);
                 if(!p.Placed && scene.Lie(id, RpGripOf(p, s, from, fromTurn), at)) item.Way.Dropped();   // (whoever takes it next: from where it is, not from the hand it was thrown from)
                 RpRunSet();
-                if(rpRun.Things.TryGetValue(id, out t)) { var tells = propMessages.Tells(id); var (via, clean) = RpViaRead(tells.Via, at); rpRun.Fly(t, after, from, fromTurn, speed, spin, end, turn, TumbleWords.ReadBroke(tells.Broke, out var broke) ? broke : null, RpHitsWhom(item, out var met), met == null ? null : RpBodyParts(RpHitsWhom(item, out _), default), met, via, clean); return true; }
+                if(rpRun.Things.TryGetValue(id, out t)) {
+                    var tells = propMessages.Tells(id); var (via, clean) = RpViaRead(tells.Via, at);
+                    var (who, met) = RpHitsWhom(item, tells.Hits);
+                    rpRun.Fly(t, after, from, fromTurn, speed, spin, end, turn, TumbleWords.ReadBroke(tells.Broke, out var broke) ? broke : null,
+                        who, met == null ? null : RpBodyParts(who, default), met, via, clean);
+                    return true;
+                }
             }
         }
         if(run && t!.Moving) return true;
