@@ -13,8 +13,8 @@ internal sealed unsafe class CreatureSkins {
         public readonly List<string> Bones = new();
         public readonly List<(Vector3 Spot, Vector3 Normal, int[] Bones, float[] Weights)> Points = new();
         public volatile bool Done;
-        public string Signature = string.Empty;
-        public long CheckedAt;
+        public SkinDraw Draw;
+        public long CheckedAt;   // (zero until the frame has checked the finished skin)
     }
 
     // Only the frame uses the map. The worker gets the cloud and sets Done once its points are there.
@@ -94,20 +94,31 @@ internal sealed unsafe class CreatureSkins {
     }
 
     internal CreatureCloud? CreatureSkin(nint actor) {
-        RequestCreatureSkin(actor);
-        return creatureSkins.TryGetValue(actor, out var cloud) && cloud.Done ? cloud : null;
+        if(!Presence.Has(actor)) { creatureSkins.Remove(actor); return null; }
+        var now = Environment.TickCount64;
+        if(creatureSkins.TryGetValue(actor, out var cloud)) {
+            if(!cloud.Done) return null;
+            // A redraw can finish before the next look at what's worn. Check the draw itself before giving the skin out.
+            if(cloud.CheckedAt == 0) {
+                if(!cloud.Draw.Current()) { creatureSkins.Remove(actor); return null; }
+                cloud.CheckedAt = now;
+                return cloud;
+            }
+            if(now - cloud.CheckedAt < 1000 && Outfits.Known(actor) == cloud.Draw.Look) return cloud;
+        }
+        if(Worn(actor) == null || Outfits.Known(actor) is not { Version.Draw: not 0 } look) return null;
+        var obj = ObjectAt(actor);
+        if(obj == null) return null;
+        var draw = new SkinDraw(actor, Presence.Number(actor), obj->ObjectIndex, (nint)obj->DrawObject, look);
+        if(cloud != null && cloud.Draw == draw) { cloud.CheckedAt = now; return cloud; }
+        if(draw.Current()) RequestCreatureSkin(draw);
+        return null;
     }
 
     /// <summary>A minion's skin read (once, in the background - again if its model changes).</summary>
-    private unsafe void RequestCreatureSkin(nint actor) {
-        if(!Presence.Has(actor)) return;   // (gone since: what it's drawn with isn't there to be read)
-        var now = Environment.TickCount64;
-        if(creatureSkins.TryGetValue(actor, out var old) && (!old.Done || now - old.CheckedAt < 1000) || Worn(actor) is not { } worn) return;
-        if(old != null) {
-            old.CheckedAt = now;
-            if(worn == old.Signature) return;
-        }
-        var cloud = new CreatureCloud { Signature = worn, CheckedAt = now };
+    private unsafe void RequestCreatureSkin(SkinDraw draw) {
+        var actor = draw.Actor;
+        var cloud = new CreatureCloud { Draw = draw };
         creatureSkins[actor] = cloud;
         try {
             var pose = MinionPose(actor, out _);

@@ -189,11 +189,34 @@ internal static class Program {
         });
 
         // ---- their skeleton and what they're drawn with
-        Case("the skin of a minion that has just gone: not read again", h => {
-            var (skins, was) = ((IDictionary)h.Get("creatures.creatureSkins")!, Headless.New("CreatureSkins+CreatureCloud", ("Signature", "what it was drawn with"), ("Done", true), ("CheckedAt", -10_000L)));
-            skins[Gone] = was;
-            h.Call("creatures.RequestCreatureSkin", Gone);
-            return skins[Gone] == was;
+        Case("the skin of a minion that has just gone: dropped without reading the address", h => {
+            var skins = (IDictionary)h.Get("creatures.creatureSkins")!;
+            skins[Gone] = Headless.New("CreatureSkins+CreatureCloud", ("Done", true), ("CheckedAt", -10_000L));
+            return h.Call("creatures.CreatureSkin", Gone) == null && !skins.Contains(Gone);
+        });
+        Case("a minion redrawn while its skin was being read: checked before the first leash spot", h => {
+            var who = Me.Address;
+            var skins = (IDictionary)h.Get("creatures.creatureSkins")!;
+            var number = Headless.Kind("Presence")!.GetMethod("Number", Headless.Any)!.Invoke(null, [who]);
+            object Reading(ulong signature) {
+                var draw = Headless.New("SkinDraw", ("Actor", who), ("Number", number), ("Look", h.Call("looks.Look", who, signature)));
+                return skins[who] = Headless.New("CreatureSkins+CreatureCloud", ("Draw", draw));
+            }
+            object? Skin() => h.Call("creatures.CreatureSkin", who);
+            // The stand-in has no model. The cached look still says it had one when the worker started.
+            var old = Reading(123);
+            if(Skin() != null || skins[who] != old) return false;
+            Headless.Set(old, "Done", true);
+            if(Skin() != null || skins.Contains(who)) return false;
+            // Same address and signature, another draw.
+            var replaced = Reading(0);
+            h.Call("looks.Forget", who);
+            h.Call("looks.Look", who, 0UL);
+            Headless.Set(replaced, "Done", true);
+            if(Skin() != null || skins.Contains(who)) return false;
+            var same = Reading(0);
+            Headless.Set(same, "Done", true);
+            return Skin() == same && Skin() == same;
         });
         Case("whoever asks for a bone, the race or the models of somebody gone: none, and nothing noted for the next one there", h => {
             return !Finds("FindAnyBone") && !Finds("CachedAnyBone") && !(bool)h.Call("StillPartial", Gone, GoneToo)! && !((IDictionary)h.Get("anyBoneMissing")!).Contains((Gone, "j_kao"))
