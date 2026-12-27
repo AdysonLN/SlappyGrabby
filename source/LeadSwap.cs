@@ -119,13 +119,3 @@ internal sealed partial class WalkSync {
         return to.Length == 0 ? string.Empty : $",\"fwt\":\"{to}\"";
     }
 }
-
-public sealed partial class Plugin {
-    internal RemotePlayer? RemoteFor(nint actor) {
-        if(actor == 0) return null;
-        var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
-        foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && (remote.Owner == actor || remote.Owner == real || companions.PairOfCopy(remote.Owner) == real)) return remote;
-        return null;
-    }
-}

@@ -83,7 +83,7 @@ internal static class Writers {
     private static Dictionary<string, string> Next(Headless h) {
         Headless.Set(h.Its("stateOut"), "sentAt", DateTime.MinValue);
         Headless.Set(h.Its("stateOut"), "lookedAt", 0L);
-        var text = Wire.Sent(h, "SendHands");
+        var text = Wire.Sent(h);
         if(text.Length == 0) return [];
         using var d = JsonDocument.Parse(text);
         return d.RootElement.GetProperty("d").EnumerateObject().ToDictionary(w => w.Name, w => w.Value.GetRawText());

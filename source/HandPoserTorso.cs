@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -11,7 +12,7 @@ internal sealed unsafe partial class HandPoser {
     /// <summary>Is the upper body free to go with a hand: stood on their own, no one's hands, phone, kiss or DPS on it.</summary>
     internal unsafe bool UpperBodyFree(nint actor, Body body, PoseView pose, int side) {
         var mine = SelfActor()?.Address == actor;
-        var remote = mine ? null : old.RemoteFor(actor);
+        var remote = mine ? null : old.pairs.For(actor);
         if(!(mine ? config.GrabTwist : remote?.Grabs.GrabTwist ?? true) || !phoneBodies.PhoneHipsFree(actor)) return false;
         if((mine ? old.FightActive || phone.IsOut : remote?.Fight.In == true || remote?.Phone.PhoneUp == true) || phoneBodies.InPhonePose(actor)) return false;
         var back = BoneIndex(body, pose, TwistJoints[0]);
@@ -132,7 +133,7 @@ internal sealed unsafe partial class HandPoser {
     /// before the arms are posed. True: turned some.</summary>
     private unsafe bool HandsTwist(nint actor, Body body, PoseView pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, bool may) {
         using var timing = old.Time("hands: twist");
-        var on = SelfActor() is { } me && me.Address == actor ? config.GrabTwist : old.RemoteFor(actor)?.Grabs.GrabTwist ?? true;
+        var on = SelfActor() is { } me && me.Address == actor ? config.GrabTwist : old.pairs.For(actor)?.Grabs.GrabTwist ?? true;
         if(!may || scene.InCarryPose(actor) || old.kissing.InPose(actor)) on = false;
         var chest = BoneIndex(body, pose, "j_sebo_c");
         if(chest < 0 || !Read(pose, chest, out var chestAt, out _)) return false;
@@ -161,7 +162,7 @@ internal sealed unsafe partial class HandPoser {
         ByAddress.MakeRoom(handsTwist, 64, actor);
         handsTwist[actor] = eased;
         var now = eased * most;
-        var lean = local && Objects.LocalPlayer?.Address == actor ? arms.ArmTrunkNow(hands, actor, on && leans.ArmsOf(actor) == 0, dt) : arms.ToldLeanNow(hands, actor, old.RemoteFor(actor)?.Grabs.Lean ?? default, on, dt);
+        var lean = local && Objects.LocalPlayer?.Address == actor ? arms.ArmTrunkNow(hands, actor, on && leans.ArmsOf(actor) == 0, dt) : arms.ToldLeanNow(hands, actor, old.pairs.For(actor)?.Grabs.Lean ?? default, on, dt);
         if(MathF.Abs(now) < 0.002f && lean == default) { if(most <= 0.001f) { handsTwist.Remove(actor); twistWritten.Remove(actor); } return false; }
         // the spine as it is now: the game's (or the legs', this frame) - or, frozen since our turn last frame, as it was before it
         var root = BoneIndex(body, pose, TwistJoints[0]);
@@ -214,19 +215,6 @@ internal sealed unsafe partial class HandPoser {
     private const float BendReachShare = 0.85f;              // (bent till the shoulder's this much of the arm's length from the knuckles' deepest spot)
     private const float BendLetUpShare = 0.80f;              // (...and let up only once it's this near, unbent)
     private readonly HashSet<int> bendTouched = new();
-
-    /// <summary>A point (on the upper body) where the bend takes it: turned round each spine joint in turn, its share of
-    /// <paramref name="angle"/> - the joints after it carried by each turn.</summary>
-    internal static Vector3 BendPoint(Vector3[] joints, Vector3 axis, Vector3 point, float angle) {
-        Span<Vector3> at = stackalloc Vector3[3];
-        for(var j = 0; j < 3; j++) at[j] = joints[j];
-        for(var j = 0; j < 3; j++) {
-            var turn = Quaternion.CreateFromAxisAngle(axis, angle * BendShare[j]);
-            point = at[j] + Vector3.Transform(point - at[j], turn);
-            for(var k = j + 1; k < 3; k++) at[k] = at[j] + Vector3.Transform(at[k] - at[j], turn);
-        }
-        return point;
-    }
 
     /// <summary>Someone fingering out of their arm's reach: bent forward at the lower back - round their hips' left - just
     /// so far that the shoulder's within 0.85 of the arm of where the knuckles go at the deepest (never the stroke's spot
@@ -288,16 +276,7 @@ internal sealed unsafe partial class HandPoser {
             var unbent = Vector3.Distance(shoulder, target);
             if(unbent > arm * BendLetUpShare) wellIn = false;
             if(unbent <= reach) continue;   // (in reach: no bend for it)
-            var angle = BendMost;
-            if(Vector3.Distance(BendPoint(spineAt, left, shoulder, BendMost), target) <= reach) {
-                float lo = 0f, hi = BendMost;
-                for(var step = 0; step < 10; step++) {
-                    var mid = (lo + hi) * 0.5f;
-                    if(Vector3.Distance(BendPoint(spineAt, left, shoulder, mid), target) > reach) lo = mid; else hi = mid;
-                }
-                angle = hi;
-            }
-            solved = MathF.Max(solved, angle);
+            solved = MathF.Max(solved, BodyReach.PitchForReach(spineAt.AsSpan(0, 3), BendShare, left, shoulder, target, reach, BendMost));
         }
         // (only their own butthole: leant forward some - the hand's behind them)
         // (not in a DPS with someone: the body's where that needs it)

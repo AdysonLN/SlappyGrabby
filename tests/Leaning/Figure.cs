@@ -90,10 +90,15 @@ internal sealed unsafe class Figure {
     /// <param name="size">Against somebody as the table has them.</param>
     /// <param name="yaw">Which way they stand, degrees round from the world's +Z.</param>
     /// <param name="whole">Shins and eyes too, and seen: the ones who turn to a camera need them.</param>
-    internal Figure(IPlayerCharacter who, Vector3 at, float size = 1, float yaw = 0, bool whole = false) {
+    /// <param name="without">Bones a creature hasn't got: what hung on them hangs on the one below.</param>
+    internal Figure(IPlayerCharacter who, Vector3 at, float size = 1, float yaw = 0, bool whole = false, string[]? without = null) {
         Address = who.Address;
         var all = new List<(string Name, int On, Vector3 At, Quaternion Turn)>();
-        void Add(string name, string on, Vector3 spot) => all.Add((name, all.FindIndex(b => b.Name == on), spot * size, Turned(name)));
+        void Add(string name, string on, Vector3 spot) {
+            if(without?.Contains(name) == true) return;
+            while(without?.Contains(on) == true) on = Table.First(b => b.Name == on).On;
+            all.Add((name, all.FindIndex(b => b.Name == on), spot * size, Turned(name)));
+        }
         foreach(var (name, hangs, spot) in whole ? [.. Table.TakeWhile(b => b.Name != "j_asi_d_l"), Shin, .. Table.SkipWhile(b => b.Name != "j_asi_d_l")] : Table) {
             var on = whole && name == "j_asi_d_l" ? Shin.Name : hangs;
             Add(name, on, spot);
@@ -139,6 +144,8 @@ internal sealed unsafe class Figure {
     internal float Lower;
     /// <summary>The left side of the hips so far down (m), the right one so far up.</summary>
     internal float Uneven;
+    /// <summary>The right arm's length against the left one's.</summary>
+    internal float RightArm = 1;
     /// <summary>As the game poses it, anew each frame.</summary>
     internal void Stand() {
         stands.CopyTo(new Span<hkQsTransformf>(body->ModelPose.Data, stands.Length));
@@ -146,6 +153,14 @@ internal sealed unsafe class Figure {
         if(Uneven != 0)
             for(var i = 1; i < stands.Length; i++)
                 if(names[i].StartsWith("j_asi_a_") || names[i].StartsWith("j_asi_b_")) body->ModelPose.Data[i].Translation.Y += names[i].EndsWith('l') ? -Uneven : Uneven;
+        if(RightArm != 1) {
+            var from = stands[Array.IndexOf(names, "j_ude_a_r")].Translation;
+            for(var i = 1; i < stands.Length; i++)
+                if(names[i] is "j_ude_b_r" or "j_te_r" or "j_hito_a_r" or "j_naka_a_r" or "j_ko_a_r") {
+                    ref var to = ref body->ModelPose.Data[i].Translation;
+                    (to.X, to.Y, to.Z) = (from.X + (to.X - from.X) * RightArm, from.Y + (to.Y - from.Y) * RightArm, from.Z + (to.Z - from.Z) * RightArm);
+                }
+        }
         faceStands.CopyTo(new Span<hkQsTransformf>(face->ModelPose.Data, faceStands.Length));
     }
 

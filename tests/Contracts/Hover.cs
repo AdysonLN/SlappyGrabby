@@ -314,7 +314,7 @@ internal static class Hover {
             var hold = ((Array)h.Get(Headless.OwnHands)!).GetValue(0)!;
             Headless.Set(hold, "ClickedCloud", cloud);
             Headless.Set(hold, "ClickedVertex", 1);
-            using var sent = System.Text.Json.JsonDocument.Parse(Wire.Sent(h, "SendHands"));
+            using var sent = System.Text.Json.JsonDocument.Parse(Wire.Sent(h));
             if(sent.RootElement.GetProperty("d").GetProperty("h")[0].GetProperty("c")[0].GetSingle() != .18f) wrong.Add("click moved on the wire");
             var nearest = Headless.Kind("Arms")!.GetMethod("SkinNearest", Headless.Any)!;
             var spot = new Vector3(.182f, 0, 0);

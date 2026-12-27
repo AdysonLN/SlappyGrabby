@@ -71,7 +71,7 @@ Bones | remote clamps | () => { using var read = toyRemote.ReadRuns(buzzingOnly 
 Bones | pat kicks | shafts.ApplyPatKicks
 Bones | trace: jiggle | () => headWatch.Trace("jiggle")
 Bones | climax pose | () => { climaxes.ApplyReceiverClimax(); strokeFollow.LiftHeldShafts(climaxes); climaxes.PoseClimaxShafts(); }
-Bones | finger follow | () => { if(config.Enabled) handPoser.ApplyFingerFollow(climaxes, remotes.Values); }
+Bones | finger follow | () => { if(config.Enabled) handPoser.ApplyFingerFollow(climaxes, pairs.All); }
 Bones | stroke grips | () => strokeFollow.FollowStrokeGrips(climaxes)
 Bones | leash: tied | leashRopes.TieLeashes
 Bones | trace: finger-follow | () => headWatch.Trace("finger-follow")
@@ -134,7 +134,7 @@ UiFirst | measured bodies | UpdateMeasured | MeasuredDrop
 UiFirst | status notes | statusNotes.UpdateStatusNotes | () => { statusNotes.CloseNoteToasts(); statusNotes.RemoveNoteBars(); }
 UiFirst | statuses | characterStatus.Tick
 UiFirst | honorific title | honorificTitle.UpdateHonorificTitle | honorificTitle.TakeTitleOff
-UiTurnOff | reset character effects | () => ResetCharacterEffects(false)
+UiTurnOff | reset character effects | () => interactionStop.ResetCharacterEffects(false)
 UiTurnOff | turn off | TurnOffEverything
 UiTurnOff | restore DPS speed | () => dpsSpeeds.Restore(mainConfig)
 UiOff | sync while off | () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(serverLink.Active) serverLink.StopSync(); }
@@ -142,7 +142,7 @@ UiOff | gpose settings over | () => { if(! Client.IsGPosing) UpdateGposeProfiles
 UiOff | legacy movement back | walker.LegacyMovementOff
 UiOn | sync | UpdateSync
 UiOn | code trust | () => { if(knownCodes.UpdateTrust() is { } here) serverLink.TakeSync(here); }
-UiOn | hand consent | UpdateHandConsent
+UiOn | hand consent | handAsking.Update
 UiOn | pair emotes | pairEmotes.UpdateDuo
 UiOn | animation sync | animationSync.UpdateAnimSync
 UiOn | leash consent | consents.UpdateLeashConsent
@@ -180,7 +180,7 @@ UiOn | dps rest hands | restingHands.UpdateDpsRest
 UiOn | crouch | UpdateCrouch
 UiOn | tits crouch | tits.UpdateTitsCrouch
 UiOn | command keys | UpdateCommandKeys
-UiOn | touch | UpdateTouchRefused
+UiOn | touch | handAsking.LetGoOfRefused
 UiOn | hold hands key | holdHandsKey.Tick
 UiOn | hold pose | holdPoses.Tick
 UiOn | hold hands window | holdHandsWindow.Tick
@@ -198,7 +198,7 @@ UiOn | arm body | UpdateArmBody
 UiOn | leash reach | leashReach.UpdateLeashReach
 UiOn | leash window | leashCommands.UpdateLeashWindow
 UiOn | rope grounds | leashRopes.UpdateRopeGrounds
-UiOn | moans | UpdateMoans
+UiOn | moans | moaning.Update
 UiOn | mouth sounds | mouthSounds.Update
 UiOn | sound demo | sequence.SoundBeat
 UiOn | sounds | soundPlayer.Tick
@@ -228,7 +228,7 @@ UiOn | hand debug | () => { leading.DrawLeadDebug(); leashMouse.DrawLeashSpots()
 UiOn | action watch | doings.WatchActions | () => ActionWatch.Now?.Forget()
 UiOn | draw skin dots | () => skinDots.DrawSkin(handOverlay)
 UiLast | windows | () => { if(! GameGui.GameUiHidden) windows.Draw(); }
-UiLast | quick bar | DrawQuickBar
+UiLast | quick bar | quickBarView.Draw
 UiLast | dev windows | devWindows.Draw
 UiLast | perf test | perfWindow.DrawPerfTest
 UiLast | consent notifications | () => consents.CloseConsentToasts()

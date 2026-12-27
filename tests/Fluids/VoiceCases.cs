@@ -23,7 +23,7 @@ internal static class VoiceCases {
         internal static void Beat() => h.Call("SoundBeat");
         internal static void Plap(nint on, float speed) => h.Call("plaps.Play", on, Vector3.One, speed);
         internal static void Impact(nint who, nint partner, float speed) => h.Call("voices.Impact", who, partner, speed, .5f);
-        internal static void Voices() => h.Call("UpdateMoans");
+        internal static void Voices() => h.Call("moaning.Update|UpdateMoans");
         internal static (float Stroke, float Energy)? Going(nint who) => ((IDictionary)h.Get("voices.activity")!)[who] is ITuple now ? ((float)now[0]!, (float)now[1]!) : null;
         internal static int VoicesKept => ((ICollection)h.Get("voices.voices")!).Count;
         internal static void Pace(nint[] who, float pace, double comesAt = double.PositiveInfinity) => h.Call("voices.Pace", who, pace, comesAt);

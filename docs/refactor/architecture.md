@@ -2356,6 +2356,58 @@ Step 7.3k. Commits `1c3a552b` to `9a41e5af`. Suites: `Contracts`, `PluginStarts`
 - **A feature's dev tab** is a class in `<Feature>Dev.cs` that is given what it uses, and one line in `DevPanel`. No feature opens a field for the dev window.
 - **A new number of a part** is a row in `ZoneNumber.All` (`Physics.cs`). The tuning window draws it by itself.
 
+### 5.113 Props put down, thrown and played with, their window and bubbles
+
+Steps 6.4o, 6.4p, 6.4r, 6.4s and 6.4q as far as it needs no game. Commits up to `5adc7eef`. Suites: `Props`, `PropTake`, `PropModels`, `Tumble`, `Garbage` (a scene with eight props). Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `PlacedProps` | `RpPlaced.cs` | What stands somewhere: putting down, moving, picking up, who is how near |
+| `PropGhost` | `RpGhost.cs` | The preview while placing |
+| `PropHandles` | `RpGhost.cs` and others | The handles on a prop in the hand |
+| `Throwing`, `PropFlights` | `RpThrow.cs`, `RpTossing.cs`, `RpTumble.cs` | Aim, throw, flight, fall. What a flight remembers is kept here, not on the prop |
+| `TumbleMap` | `RpTumble.cs` | Floors and walls for a flight |
+| `BallGame` | `RpBallGame.cs` | Baskets, darts, dribbling, who scored: one record per flight |
+| `PropsWindow`, `PropBubbles` | `RpWindow.cs`, `PropBubble.cs` | The window; the menus over a prop |
+| `PropGround` | `RpMore.cs` | What is under a prop |
+
+- **Who may be hit** is asked of `Consents` (`MayHit`), apart from who may catch.
+- **What a prop remembers while it flies, burns or lies** belongs to the class that does that, by the prop's number, and goes when the prop goes. Not a field of `RpItem`.
+- **Models are made before those who show them:** phone, toys, leashes and liquids are given `PropModels` itself.
+
+### 5.114 The Quick Bar
+
+Step 7.3e. Commits `1f96b15b` to `f7985ad5`. Suites: `Contracts` (209 actions, ids and order, `quickbar.txt`), `FrameSteps`, `PluginStarts`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `QuickCatalog` | `QuickBarCatalog.cs` | The list features add their buttons to; finds one, names it, does it |
+| `QuickTiles`, `QuickProps`, `QuickSigns`, `QuickFaces`, `QuickDps` | same | One feature's buttons each |
+| `QuickBar` | `QuickBar.cs` | The kept settings, the draft while they are open, what is dragged. Other windows know only this one |
+| `QuickBarView` | `QuickBar.cs` | Draws, moves, takes presses |
+| `QuickBarWindow`, `QuickPickWindow` | `QuickBarWindow.cs` | The settings, the picker |
+
+- **A feature that wants on the bar** makes a `QuickSource` and gets a `quickCatalog.Add(...)` line in `Plugin`'s constructor. The order of those lines is the picker's.
+- **A new tile, prop, sign or face is on the bar by itself** and needs its line in `tests/Contracts/quickbar.txt`. An id in there never changes: it is saved.
+- `Now` is read every frame. What costs something goes into the source's `Glance` (ten times a second at most).
+- An id with something in it that the user wrote gets a `LogName`.
+
+### 5.115 Leash and carrying: wishes here, bending in APE
+
+Solvers' lanes S13 and S19. Commits `0729be1a`, `e3cd8214`, `61d9aaa5`, `29302e74`. Suites: `Leaning` (90 ways of carrying written down by the old build, two hands at once), `Ropes`, `HandSet`, `Skeleton`, `Scene`. Not tried in the game.
+
+| Asked | By | APE |
+|---|---|---|
+| The body bent toward a pull | `LeashArms`, `Leash.cs` | `BodyReach.BendToward` |
+| The carried one's seat on the palms, two trunks apart | `CarryPoser` | `BodyReach.Align`, `Clearance.Separate` |
+| A palm on its spot, facing it | `PalmTo` in `CarryPoser` | one `ArmPlacer.ReachPalm` |
+| Legs and back for hands that reach low or high | `HandsLegs`, `StanceReach` | `Solve` with a `ReachGoal` for each hand, `BodyReach.BendBack` |
+
+- **Never average two hands.** Each has its own goal with its own arm's reach. Averaged, one shoulder stayed up to 278 mm from where its arm needed it.
+- **`AfterKiss` says when a hand is posed, `PlainOnly` which solver it may use.** They were one, and a hand waiting for a kiss lost its measured arm.
+- `PutMove` is the one place where a move from APE is put on a pose.
+- The carry lines in `tests/Leaning/leaning.txt` are written anew only from a build whose carrying looks right.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:
