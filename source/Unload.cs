@@ -112,7 +112,7 @@ public sealed partial class Plugin {
         new("floated off", companions.BringBackFloatedOff, Unloaded, TurnedOff),
         new("leader's copy", following.EndLeaderCopy, TurnedOff),
         new("being led", () => following.End(Following.EndWhy.TurnedOff), TurnedOff),
-        new("crouch wheel", () => { phoneMouse.WheelForCrouch(false); crouching.Over(); }, TurnedOff),   // (standing, in GPose too: UpdateCrouch doesn't run while it's off)
+        new("crouch wheel", () => { phoneMouse.WheelForCrouch(false); crouching.Over(); }, TurnedOff),   // (standing, in GPose too: CrouchFrame doesn't run while it's off)
         new("carried weapons", () => { carryPoser.ClearCarryPoses(); weaponFollow.HideCarried(); }, Unloaded, TurnedOff),   // (nobody carried now: their weapons shown again)
         new("sounds", sounds.Stop, Unloaded),   // (waited for with the rest, below)
         new("sequence", sequence.SequenceStop, Unloaded, TurnedOff),   // (while it's still known who's in a DPS, and the actors are there: played on at their own speed)
