@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Keys;
 using Dalamud.Interface.Utility;
@@ -282,7 +283,7 @@ public sealed partial class Plugin {
             handPreview.ForgetTargets();
             if(fixedGrab) lastPickAt = default;
         } else if(!previewHover || !handPreview.TryHoverTargets(searchActor, searchAt, targets, pickActors)) {
-            using(Time("preview: target search")) FindTargets(acting);
+            using(Time("preview: target search")) FindTargets(acting, targets, pickActors);
             if(previewHover) handPreview.KeepHoverTargets(searchActor, searchAt, targets, pickActors);
             else handPreview.ForgetTargets();
         }
@@ -392,13 +393,14 @@ public sealed partial class Plugin {
                 } else
                 hovered = targets.FindIndex(t => t.Actor == pickedActor && ZoneDef.All[t.Zone].Kind == pickedKind &&
                     (pickedSide < 0 || SideOf(t.Zone) == pickedSide));
-            } else if(hovered >= 0 && (SkinCovers(targets[hovered].Actor, ZoneDef.All[targets[hovered].Zone].Kind) ||
-                       SkinLacks(targets[hovered].Actor, ZoneDef.All[targets[hovered].Zone].Kind))) hovered = -1;
+            } else if(hovered >= 0 && SkinHidesCircle(targets[hovered].Actor, ZoneDef.All[targets[hovered].Zone].Kind)) hovered = -1;
         } else ResetSlidePick();
         if(hovered >= 0 && consents.TouchRefused(targets[hovered].Actor)) hovered = -1;
         if(hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind == ZoneKind.Hand) hovered = -1;   // (hands: the hold hands key's only)
         return new(hovered, meshVertex, meshHit, otherSlaps);
     }
+
+    private bool SkinHidesCircle(nint actor, ZoneKind kind) => SkinCovers(actor, kind) || SkinLacks(actor, kind);
 
     private (bool Picked, nint Actor, ZoneKind Kind, int Side, int Vertex, SurfaceHit Hit) PickGrabMesh(
         Holds.Slots hands, Vector2 mouse, Vector3 pickCamera, GrabInput input, bool previewHover, out bool sliding, out bool reuse, out Target reprojected) {
@@ -652,7 +654,9 @@ public sealed partial class Plugin {
 
     private IReadOnlyList<nint> PickCandidates => pickActors;
 
-    private void FindTargets(Acting acting) {
+    private bool MayPickPlayer(nint actor) => IsPair(actor) || StrangersTest || LocalOne(actor);   // (test: anyone; your test copy)
+
+    private void FindTargets(Acting acting, List<Target> targets, List<nint> pickActors) {
         targets.Clear();
         pickActors.Clear();
         if(!CameraPosition(out var camera)) return;
@@ -674,8 +678,7 @@ public sealed partial class Plugin {
                 : self != null && (obj.Address == self.Address || (gpose && Presence.IsCopyOf(obj, self)));
             if(isSelf ? !config.Self : !config.Others) continue;
             // other players: only your pairs (GPose's own copies aside); NPCs: anyone
-            if(!isSelf && obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter &&
-               !gpose && !IsPair(obj.Address) && !StrangersTest && !LocalOne(obj.Address)) continue;   // (test: anyone; your test copy)
+            if(!isSelf && obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter && !gpose && !MayPickPlayer(obj.Address)) continue;
             pickActors.Add(obj.Address);
             AddTargets(obj.Address, camera, targets);
         }
@@ -695,16 +698,43 @@ public sealed partial class Plugin {
         target = default;
         if(HairZone < 0) return false;
         hairAimTargets.Clear();
-        hairAim = (actor, key, along);
-        try { AddTargets(actor, camera, hairAimTargets); }
-        finally { hairAim = null; }
+        AddTargets(actor, camera, hairAimTargets, aimedHair: (key, along));
         var found = hairAimTargets.FindIndex(t => t.Zone == HairZone);
         if(found < 0) return false;
         target = hairAimTargets[found];
         return true;
     }
 
-    private void AddTargets(nint actor, Vector3 camera, List<Target> into, int? heldZone = null) {
+    private (string Key, float Along, Vector3 At, Vector3 Dir, float Lever)? HairForCircle(nint actor, Vector3 camera,
+        float radius, bool held, (string Key, float Along)? aimedHair) {
+        if(consents.HairRefused(actor)) return null;
+        if(aimedHair is { } aim) hairAim = (actor, aim.Key, aim.Along);
+        try {
+            return HairSpot(actor, camera, radius, held, out var key, out var along, out var at, out var dir, out var lever)
+                ? (key, along, at, dir, lever) : null;
+        } finally {
+            if(aimedHair.HasValue) hairAim = null;
+        }
+    }
+
+    private ReadOnlySpan<Vector3> LineForCircles(nint actor, ZoneDef zone) {
+        if(!LooseLine(actor, zone, looseLine)) {
+            SayLooseCircles(zone, 0);
+            return default;
+        }
+        // (the tail: only where one's drawn - not tail bones with no tail on them, a tail a mod hides. A hand
+        // on it already keeps it)
+        if(zone.Kind == ZoneKind.Tail && !HasTailMesh(actor) && !HandOnTail(actor)) return default;
+        return CollectionsMarshal.AsSpan(looseLine);
+    }
+
+    private void SayLooseCircles(ZoneDef zone, int count) {
+        if(!looseSaid.Add($"circle {zone.Name}")) return;
+        if(count == 0) Log.Debug($"[zones] {new OurText(zone.Name)}: none of its bones found - no circle");
+        else Log.Debug($"[zones] {new OurText(zone.Name)}: {count} circles");
+    }
+
+    private void AddTargets(nint actor, Vector3 camera, List<Target> into, int? heldZone = null, (string Key, float Along)? aimedHair = null) {
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
         var body = BodyFor(actor);
         try {
@@ -758,8 +788,8 @@ public sealed partial class Plugin {
                 if(zone.Kind == ZoneKind.Hair) {
                     // hair: one circle, on the lock nearest the mouse where it's nearest (everything: on the lock being
                     // pulled - where a hand on it is looked for). Their hair set not to be grabbed: none
-                    if(!consents.HairRefused(actor) && HairSpot(actor, camera, zone.Radius * size, heldZone.HasValue, out var hairLock, out var hairAlong, out var hairAt, out var hairDir, out var hairLever))
-                        AddCircle(z, zone, hairAt, hairDir, hairDir, Vector3.Zero, hairAlong, hairLever, hairLock);
+                    if(HairForCircle(actor, camera, zone.Radius * size, heldZone.HasValue, aimedHair) is { } hair)
+                        AddCircle(z, zone, hair.At, hair.Dir, hair.Dir, Vector3.Zero, hair.Along, hair.Lever, hair.Key);
                     continue;
                 }
                 if(zone.Chains != null) {
@@ -769,26 +799,20 @@ public sealed partial class Plugin {
                     if(loose) {
                         // an ear / the tail: a circle on each of its bones (near each one's end), so it can be taken
                         // anywhere along it
-                        if(!LooseLine(actor, zone, looseLine)) {
-                            if(looseSaid.Add($"circle {zone.Name}")) Log.Debug($"[zones] {new OurText(zone.Name)}: none of its bones found - no circle");
-                            continue;
-                        }
-                        // (the tail: only where one's drawn - not tail bones with no tail on them, a tail a mod hides. A hand
-                        // on it already keeps it)
-                        if(zone.Kind == ZoneKind.Tail && !HasTailMesh(actor) && !HandOnTail(actor)) continue;
+                        var line = LineForCircles(actor, zone);
                         var total = 0f;
-                        for(var k = 1; k < looseLine.Count; k++) total += Vector3.Distance(looseLine[k - 1], looseLine[k]);
+                        for(var k = 1; k < line.Length; k++) total += Vector3.Distance(line[k - 1], line[k]);
                         if(total < 1e-4f) continue;
                         var sofar = 0f;
-                        for(var k = 1; k < looseLine.Count; k++) {
-                            var piece = Vector3.Distance(looseLine[k - 1], looseLine[k]);
-                            var share = looseLine.Count == 2 ? 0.7f : 0.8f;   // (a single-bone ear: a bit in from its tip)
+                        for(var k = 1; k < line.Length; k++) {
+                            var piece = Vector3.Distance(line[k - 1], line[k]);
+                            var share = line.Length == 2 ? 0.7f : 0.8f;   // (a single-bone ear: a bit in from its tip)
                             var at = sofar + piece * share;
-                            var dirHere = SafeNormal(looseLine[k] - looseLine[k - 1], forward);
-                            AddCircle(z, zone, looseLine[k - 1] + dirHere * piece * share, dirHere, dirHere, Vector3.Zero, at / total, at);
+                            var dirHere = SafeNormal(line[k] - line[k - 1], forward);
+                            AddCircle(z, zone, line[k - 1] + dirHere * piece * share, dirHere, dirHere, Vector3.Zero, at / total, at);
                             sofar += piece;
                         }
-                        if(looseSaid.Add($"circle {zone.Name}")) Log.Debug($"[zones] {new OurText(zone.Name)}: {looseLine.Count - 1} circles");
+                        SayLooseCircles(zone, line.Length - 1);
                         continue;
                     }
                     var placed = false;
@@ -847,15 +871,16 @@ public sealed partial class Plugin {
                    MeasuredBall(actor, zone, out var itsBall, out var itsFront)) { asMeasured = itsBall; centre = itsFront; }
                 AddCircle(z, zone, centre, outward, spin, slapWay, ball: asMeasured);
             }
-        } finally {
-            // nothing touched it: don't keep it - unless it's still in use: Customize+ measured on it (your own, while
-            // your hands hold someone else - dropped, its measuring was lost every frame the key was held, and your
-            // profile's arm turns came back)
-            var any = false;
-            foreach(var spring in body.Springs) if(spring != null) { any = true; break; }
-            if(!any && press?.Target.Actor != actor && hands[0]?.Actor != actor && hands[1]?.Actor != actor && !RemoteHolds(actor) &&
-                !Follows(actor) && body.Pre == null) bodies.Remove(actor);
-        }
+        } finally { DropUnusedGrabBody(actor, body); }
+    }
+
+    private void DropUnusedGrabBody(nint actor, Body body) {
+        // nothing touched it: don't keep it - unless it's still in use: Customize+ measured on it (your own, while
+        // your hands hold someone else - dropped, its measuring was lost every frame the key was held, and your
+        // profile's arm turns came back)
+        foreach(var spring in body.Springs) if(spring != null) return;
+        if(press?.Target.Actor != actor && hands[0]?.Actor != actor && hands[1]?.Actor != actor && !RemoteHolds(actor) &&
+            !Follows(actor) && body.Pre == null) bodies.Remove(actor);
     }
 
     /// <summary>Holding: the part follows the mouse, flat to the camera, as far as its limit lets it.</summary>
