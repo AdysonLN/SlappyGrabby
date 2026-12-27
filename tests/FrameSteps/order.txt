@@ -9,7 +9,7 @@ Tick | photo key | photoKey.Tick
 Tick | combo keys | keys.ComboKeysTick
 Tick | bone updates a frame | CheckBoneUpdatesPerFrame
 Tick | ipc changes | IpcGposeTick
-Tick | skin paths | () => { if(WorldSteady()) ResolveSkinPaths(); }
+Tick | skin paths | () => { if(WorldSteady()) { ResolveSkinPaths(); CheckShaftCollection(); } }
 Tick | ask sync plugins | () => autoPairs.AskSyncPlugins(serverLink.Active) | autoPairs.ForgetSyncPlugins
 Tick | save settings | () => store.Tick(clock.Elapsed.TotalSeconds)
 Bones | emote record | emoteRecorder.Frame
@@ -129,7 +129,7 @@ Drawn | deleting objects | ownObjects.DeleteQueuedObjects
 UiFirst | frame start | FrameStart
 UiFirst | server info bar | serverInfoBar.UpdateServerInfoBar
 UiFirst | toys | UpdateToys | ownToys.StopToys
-UiFirst | tidy skins | () => { if(WorldSteady()) TidySkins(); else SkinsBetweenAreas(); }
+UiFirst | tidy skins | () => { if(WorldSteady()) { TidySkins(); UpdateShaftMeasures(); } else { SkinsBetweenAreas(); ForgetMeasurements(); } }
 UiFirst | measured bodies | UpdateMeasured | MeasuredDrop
 UiFirst | status notes | statusNotes.UpdateStatusNotes | () => { statusNotes.CloseNoteToasts(); statusNotes.RemoveNoteBars(); }
 UiFirst | statuses | characterStatus.Tick
