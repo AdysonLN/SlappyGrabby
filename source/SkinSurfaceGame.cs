@@ -261,7 +261,7 @@ internal sealed partial class SkinPicker {
             if(pick == null || pick.Mesh != surface) continue;
             // (your own arm and hand that's reaching or resting somewhere, or slapping: Grabbing.cs, ArmsNotThere)
             var ownBody = who == pickSelf;
-            // (an arm of yours that lies on a table, a wall: that's what's taken hold of there, not the arm - SurfaceHands.cs)
+            // (an arm of yours that lies on a table, a wall: that's what's taken hold of there, not the arm - LeanView.cs)
             var resting = ownBody ? grabbing.RestingArms(who) : 0;
             var gone = resting | (ownBody ? grabbing.ArmsNotThere(pickHand) : 0);
             pick.Begin(who, cloud, state, BodyFor(who), at, turn, scale, pickNoHair || who == pickNoLoose || HairRefused(who), LalaGuard(who),

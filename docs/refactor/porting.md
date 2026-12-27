@@ -229,7 +229,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Grabbing, picking, slaps | `Grabbing`, `GrabCircles`, `GrabMesh`, `SlapImpacts`, `GrabMath`, `MouseOwner`, `HandPreview`, `HandleGhost`, `FreeArms` (`FreeElbow.cs`). `Strength` is `GrabMath.Strength(config)`, `ToModel` is `GrabMath.ToModel` |
 | Springs, hair, ears, tails | `Springs` (`Bodies.cs`), `LooseChains`. `SpringFor` is `springs.Of`; a spring's fields are methods now: `Hold`, `Pull`, `Grab`, `LetGo` |
 | Leaning, swaying | `StandingBody`, `LeanStep`, `SurfaceBody.cs`. The bend search and the legs of `LeanMath` are APE's |
-| Hands on tables and walls | `Leans`, `LeanHand`, `LeanPicker`, `LeanPlans`, `LeanPoses`, `LeanPreview`, `LeanHandles`, `LeanFrame` (`SurfaceHands.cs`), `LeanAgain`; feet and knees: `LegHandles` |
+| Hands on tables and walls | `Leans`, `LeanHand`, `LeanPicker`, `LeanPlans`, `LeanPoses`, `LeanPreview`, `LeanHandles`, `LeanFrame` (a file each), `LeanAgain`; feet and knees: `LegHandles` |
 | Picking on the skin, landing on it | `SkinPicker`, `SkinLanding`, `SkinPoints`. `SkinSurface.cs` and `HandWay.cs` are APE's now |
 | Holding hands, following, tail | `HandInHand`, `HoldHandsKey`, `Following`, `WalkSync`, `TailDrag`. `UpdateWalkWithPair` is `Following.Tick` |
 | A sign's hands moved | `SignEdits`, `SignHandles` (`SignEdit.cs`) |
@@ -435,7 +435,7 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `Arms.ArmJoints` | `ArmJoints`, a type of its own | `7b5463d6` |
 | `SwingWrap`, `SwingBetween` in `Plugin` | The same names in `PlainMath`, by name alone as before | `7b5463d6` |
 | `ScreenWays`, `ScreenMove`, `PhoneHandleProjection` in `Plugin` | The same names in `handleScreen` | `c98d7ea2` |
-| `BulgeBone`, `TwistBoneAlone`; `SignJoints`, `SameFinger`; `Degrees` in `Plugin` | The same names in `BoneShape`, `FingerShape` and `PlainMath`, by name alone as before | `d6351efe`, `7dad24b1` |
+| `BulgeBone`, `TwistArm`; `SignJoints`, `SameFinger`; `Degrees` in `Plugin` | The same names in `BoneShape`, `FingerShape` and `PlainMath`, by name alone as before | `d6351efe`, `7dad24b1` |
 | `PoseSignFingers(...)` where the hand's frame is known already | `PutFingers(..., f, n, sAxis, touched)` | `4ca2eaa4` |
 | `TryGetAuthorizedOwner(code, out who)`, `syncPeers`, `syncUid`; `sync != null` | `pairRoster`: `OwnerOf`, `Peers` or the roster itself, `Uid`; `serverLink.Active` | `35873055` |
 | `AutoPrefFor`, `AutoPrefMake`, `AutoPrefAs`, `AutoPrefForUid`, `AutoPrefMakeForUid`; `PinDays` | The same names in `pairList`; `KnownCodes.PinDays` | `35873055` |
