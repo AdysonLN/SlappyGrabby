@@ -380,7 +380,7 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
     private void DrawUndressPrompt((string Uid, int Slot) asking) {
         if(!remotes.TryGetValue(asking.Uid, out var remote) || remote.Owner == 0) return;
         var name = people.NameOf(remote.Owner);
-        if(PassedOut.Me || config.AutoDenyUndress && !config.DefUndressOk) {
+        if(PassedOut.Me || consents.DeclinesUndress) {
             consents.DenyConsent(ConsentKind.Undress, asking.Uid);
             remote.Undress.UndressWanted = 0;
             if(LoggingOn) Log.Information($"[undress] {people.Who(remote)}: denied (auto)");

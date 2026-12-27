@@ -27,7 +27,7 @@ internal sealed class NamedCommands(WornFace worn, PhoneFaces phoneFaces, SignSe
         var found = Gesture.None;
         for(var i = 1; i < GestureNames.Length; i++) {
             var kind = (Gesture)i;
-            if(GestureNames[i].Length == 0 || !selection.SignShown(kind) || !SignAllowed(actor, kind)) continue;
+            if(GestureNames[i].Length == 0 || !selection.SignKnown(kind) || !SignAllowed(actor, kind)) continue;
             var own = CommandWords.NameKey(GestureNames[i]);
             if(own == key) { found = kind; break; }
             if(found == Gesture.None && own.StartsWith(key, StringComparison.Ordinal) && key.Length >= 3) found = kind;

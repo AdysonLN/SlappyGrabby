@@ -25,11 +25,15 @@ internal sealed partial class OptionsWindow {
         (Page.Diagnostics, "System", "Diagnostics", FontAwesomeIcon.Bug),
     };
 
+    // (18+: these pages whole. The options are marked one by one, those on them too: tests/AdultOptions has both lists, what's marked and what
+    // never may be. Permissions, DPS on or off and "Stop all toys" stay in sight)
+    private static bool NsfwPage(Page page) => page is Page.Undress or Page.DPS or Page.Toys;
+
     private enum Control { Toggle, Jobs, Huds, Slider, Permission, Touch, Display, Binding, Editor, Colour, Choice }
     private sealed record Option(Page Page, string Group, string Id, string Title, string Description, string Keywords,
         Func<Settings, float>? Read = null, Action<Settings, float>? Write = null, Control Kind = Control.Toggle,
         float Min = 0, float Max = 1, string Format = "", string Tip = "", string Warning = "",
-        Func<Settings, string?>? Requires = null, int Detail = -1, KeyList.Row? Key = null, Tint? Colour = null, string[]? Choices = null, Func<Settings, bool>? Shown = null) {
+        Func<Settings, string?>? Requires = null, int Detail = -1, KeyList.Row? Key = null, Tint? Colour = null, string[]? Choices = null, Func<Settings, bool>? Shown = null, bool Nsfw = false) {
         internal string Index { get; } = $"{Page} {Group} {Title} {Description} {Keywords} {Tip} {Warning}";
         internal string Heading { get; } = $"{Page}  /  {Group}";
     }
@@ -69,7 +73,7 @@ internal sealed partial class OptionsWindow {
     private static Option Detail(int id, string name, string tags, string warning = "") =>
         new(Page.DPS, "Interaction settings", "dps." + id, name, "",
             DpsSectionResets.TryGetValue(id, out var fields) ? tags + " " + string.Join(" ",fields) : tags,
-            Kind: Control.Editor, Detail: id, Warning: warning);
+            Kind: Control.Editor, Detail: id, Warning: warning, Nsfw: true);
 
     private static string? HeadRequired(Settings c) => c.PovHead ? null : "Enable Hide head in first person.";
     private static string? SoundRequired(Settings c) => c.SoundDps ? null : "Enable DPS sounds.";
@@ -111,6 +115,8 @@ internal sealed partial class OptionsWindow {
             "Your own is always shown. Pick one with the main window's Status button."),
         Toggle(Page.Interface, "Statuses", "ShowAdultStatuses", "Show 18+ statuses", "Show pairs' 18+ statuses too.", "nameplate name plate adult nsfw status line", c => ref c.ShowAdultStatuses,
             "A status is not consent: it changes no permission.", requires: c => c.ShowStatuses ? null : "Enable Show pairs' statuses."),
+        Toggle(Page.Interface, "18+ options", "ShowNsfwOptions", "Show 18+ options", "DPS, undressing and toys in the windows and menus.", "adult nsfw sfw hide dps undress toys", c => ref c.ShowNsfwOptions,
+            "Off: requests for DPS, undressing and toys are declined too, unless you allow them for that pair. Permissions, questions and stop buttons stay. Others look the same."),
         Toggle(Page.Interface, "First person", "PovHead", "Hide head in first person", "Hide your own head, hair and hat locally.", "pov+ camera", c => ref c.PovHead,
             "Shrinks and lowers the head on your screen only.", "Parts of your head may still be visible with POV+."),
         new(Page.Interface, "First person", "PovHeadSink", "Head offset", "Move the head down in first person.", "camera pov", c=>c.PovHeadSink,(c,v)=>c.PovHeadSink=v,
@@ -149,16 +155,16 @@ internal sealed partial class OptionsWindow {
         Toggle(Page.Keybinds,"Body","LipKissToggle","Toggle lip kiss","Press again to stop instead of holding the key.","",c=>ref c.LipKissToggle),
         Binding(KeyList.Hug,"Body","Hug","Hug your target."),
         Binding(KeyList.Crouch,"Body","Crouch","Use with the scroll wheel."),
-        Binding(KeyList.Undress,"Body","Undress","Use while grabbing clothing."),
+        Binding(KeyList.Undress,"Body","Undress","Use while grabbing clothing.") with { Nsfw = true },
         Binding(KeyList.HoldHands,"Together","Hold hands","Hold with your target or a nearby allowed pair."),
         Binding(KeyList.Carry,"Together","Carry","Pick up or put down your target."),
         Binding(KeyList.TailDrag,"Together","Drag by tail","Use with a target."),
         Binding(KeyList.Leash,"Together","Leash","Open the leash menu."),
-        Binding(KeyList.Climax,"DPS","Climax",""),
-        Binding(KeyList.Cum,"DPS","Cum",""),
-        Binding(KeyList.CumAim,"DPS","Aimed cum",""),
-        Binding(KeyList.Milk,"DPS","Milk","Requires milk to be enabled in Liquids."),
-        Binding(KeyList.ToyMotion,"DPS","Toy motion","Toys: the toy in your hand goes in and out of the nearest spot."),
+        Binding(KeyList.Climax,"DPS","Climax","") with { Nsfw = true },
+        Binding(KeyList.Cum,"DPS","Cum","") with { Nsfw = true },
+        Binding(KeyList.CumAim,"DPS","Aimed cum","") with { Nsfw = true },
+        Binding(KeyList.Milk,"DPS","Milk","Requires milk to be enabled in Liquids.") with { Nsfw = true },
+        Binding(KeyList.ToyMotion,"DPS","Toy motion","Toys: the toy in your hand goes in and out of the nearest spot.") with { Nsfw = true },
         Binding(KeyList.PhoneAim,"Other","Aim selfie camera","Hold to aim. Tap to face yourself."),
         Binding(KeyList.ToysStop,"Other","Stop all toys","Stops all devices and disables toys."),
         Toggle(Page.Grab,"Preview","DrawInPicture","Draw in the game's picture","Hand previews, smoke, pours and the drunk or high screen. Turn it off if the game crashes with them.", "overlay gpu graphics card crash ghost smoke pour drunk high directx",c=>ref c.DrawInPicture,
@@ -193,16 +199,16 @@ internal sealed partial class OptionsWindow {
         AnimOption,
         Permission("Touch","Touch","Receive grabs and slaps without a prompt.",c=>ref c.DefTouchOk),
         Toggle(Page.Undress,"Clothing","PartialUndress","Partial undressing","Hide just the part under the hand.", "glamourer mod",c=>ref c.PartialUndress,
-            warning:"Requires a matching option in your clothing mod."),
-        new(Page.Undress,"Layers","Layers","Clothing layers","","underwear naked layer item dye glamourer",Kind:Control.Editor),
+            warning:"Requires a matching option in your clothing mod.") with { Nsfw = true },
+        new(Page.Undress,"Layers","Layers","Clothing layers","","underwear naked layer item dye glamourer",Kind:Control.Editor,Nsfw:true),
         Toggle(Page.DPS,"Behavior","AutoAlign","Auto align","Align partners when giving or receiving.", "simpleheels",c=>ref c.AutoAlign,
-            "Uses SimpleHeels and restarts the animations together."),
-        Toggle(Page.DPS,"Behavior","DpsAutoOpen","Open DPS automatically","Show the DPS window when an interaction starts.", "window",c=>ref c.DpsAutoOpen),
+            "Uses SimpleHeels and restarts the animations together.") with { Nsfw = true },
+        Toggle(Page.DPS,"Behavior","DpsAutoOpen","Open DPS automatically","Show the DPS window when an interaction starts.", "window",c=>ref c.DpsAutoOpen) with { Nsfw = true },
         new(Page.DPS,"Behavior","DpsRestHands","Rest your hands on them","Where your free hands go during DPS.","hips thighs butt breasts hold arms",
             c=>Math.Clamp(c.DpsRestHands,0,RestingHands.DpsRestNames.Length-1),(c,v)=>c.DpsRestHands=(int)v,Control.Choice,
             Tip:"Each hand goes to the side nearer it. A hand you take off stays off until the DPS is over.",Warning:"Experimental.",
-            Requires:c=>c.MeasuredSpots ? null : "Enable Fit to each body under Grab.",Choices:RestingHands.DpsRestNames),
-        new(Page.DPS,"Setup","Setup","DPS configurations","Adjust positions and test alignment.","presets gpose give receive poses group spots",Kind:Control.Editor),
+            Requires:c=>c.MeasuredSpots ? null : "Enable Fit to each body under Grab.",Choices:RestingHands.DpsRestNames,Nsfw:true),
+        new(Page.DPS,"Setup","Setup","DPS configurations","Adjust positions and test alignment.","presets gpose give receive poses group spots",Kind:Control.Editor,Nsfw:true),
         Detail(0,"Hands","stroke finger tapping motion speed offset thumb grip thickness left right"),
         Detail(3,"Jiggle","physics reactions strength"),
         Detail(4,"Bulge","belly depth"),
@@ -219,18 +225,18 @@ internal sealed partial class OptionsWindow {
         Detail(13,"Penis","shaft cage chastity soft customize+ spacing"),
         Detail(11,"Dangling limbs","dangle"),
         Detail(17,"Sounds","audio volume moan echo impact slap gag distance range pitch voice mute"),
-        new(Page.Toys,"Devices","Devices","Device connection and routing","Requires Intiface Central running locally.", "address server connect remote maximum intensity vibration strength depth slaps impact",Kind:Control.Editor),
+        new(Page.Toys,"Devices","Devices","Device connection and routing","Requires Intiface Central running locally.", "address server connect remote maximum intensity vibration strength depth slaps impact",Kind:Control.Editor,Nsfw:true),
         Toggle(Page.Sound,"Effects","SoundLeash","Leash and chain","", "audio mute",c=>ref c.SoundLeash),
         Toggle(Page.Sound,"Effects","SoundSlaps","Slaps","", "audio mute",c=>ref c.SoundSlaps),
         Toggle(Page.Sound,"Effects","RpSounds","RP Props","Lighters, bottles opened, drinks poured, bites, balls and darts.", "smoke lighter cigarette bottle can pour bite vape straw dart ball glass rp audio mute",c=>ref c.RpSounds),
         Toggle(Page.Sound,"Effects","SoundKiss","Kisses","", "audio mute",c=>ref c.SoundKiss),
-        Toggle(Page.Sound,"Effects","SoundDps","DPS sounds","Play interaction sounds.", "audio mute moan impacts",c=>ref c.SoundDps),
-        Toggle(Page.Sound,"Effects","SoundDpsOthers","Other pairs","Hear nearby DPS interactions outside your own scene.", "audio mute",c=>ref c.SoundDpsOthers,requires:SoundRequired),
+        Toggle(Page.Sound,"Effects","SoundDps","DPS sounds","Play interaction sounds.", "audio mute moan impacts",c=>ref c.SoundDps) with { Nsfw = true },
+        Toggle(Page.Sound,"Effects","SoundDpsOthers","Other pairs","Hear nearby DPS interactions outside your own scene.", "audio mute",c=>ref c.SoundDpsOthers,requires:SoundRequired) with { Nsfw = true },
         new(Page.Sound,"Playback","SoundVolume","Volume","Relative to the game’s sound effects volume.", "audio mute",c=>c.SoundVolume*100,(c,v)=>c.SoundVolume=v/100,
             Control.Slider,0,200,"%.0f%%",Tip:"When the game mutes background audio, the plugin does too."),
         new(Page.Sound,"Playback","SoundDistance","Hearing distance","Sounds fade with distance from the camera.", "audio range",c=>c.SoundDistance,(c,v)=>c.SoundDistance=v,
             Control.Slider,5,35,"%.0f m"),
-        new(Page.Sound,"DPS","Effects","DPS sound settings","","audio volume moan impact echo mouth",Kind:Control.Editor,Requires:SoundRequired),
+        new(Page.Sound,"DPS","Effects","DPS sound settings","","audio volume moan impact echo mouth",Kind:Control.Editor,Requires:SoundRequired,Nsfw:true),
         Toggle(Page.Stats,"Tracking","StatsOn","Track statistics","Keep counts locally on this computer.", "history counters stats",c=>ref c.StatsOn,
             "Turning this off stops counting and keeps your existing statistics."),
         new(Page.Stats,"Activity","Stats","Interaction counts","","history counters reset stats statistics sfw nsfw",Kind:Control.Editor),

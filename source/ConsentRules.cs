@@ -192,6 +192,11 @@ internal sealed partial class Consents {
         DpsAccepted(remote.Uid) && (!dpsOnce.Contains(remote.Uid) || DpsTicked(remote.Uid) || dpsOnceFor.Contains((remote.Uid, DpsAskKey(remote, hole, bottom), bottom)));
     private bool DpsTicked(string uid) => ConsentFor(uid, static p => p.DpsOk, static a => a.DpsOk, config.DefDpsOk);
 
+    // (a request that gets a no without a question: Auto deny - or 18+ options are out of sight. Someone who's allowed it doesn't ask, so that stays.
+    // Toys go by DPS)
+    internal bool DeclinesDps => config.AutoDenyDps && !config.DefDpsOk || !AdultOptions.AdultShown(config);
+    internal bool DeclinesUndress => config.AutoDenyUndress && !config.DefUndressOk || !AdultOptions.AdultShown(config);
+
     // (being carried, being on a leash: the 18+ ways of it are asked about on their own - unless their DPS is allowed, or you've said always to one)
     private readonly HashSet<string> lewdOnce = new();   // (carried upside down)
     private readonly HashSet<string> leash18Once = new();
@@ -204,7 +209,7 @@ internal sealed partial class Consents {
         leash18Once.Remove(uid);
         if(onceKept.TryGetValue(uid, out var had)) onceKept[uid] = had with { Lewd = false, Leash18 = false };
     }
-    private static bool LeashLewd(WantedLeash w) => !w.Balloon && (w.Crotch || TypePart(w.Skin) is "nipple" or "plug" or "cockring");
+    private static bool LeashLewd(WantedLeash w) => !w.Balloon && (w.Crotch || LewdType(TypePart(w.Skin)));
     internal bool IAcceptLeash(string uid, WantedLeash w) => IAcceptLeash(uid, w.Balloon) && (!LeashLewd(w) || leash18Once.Contains(uid) || LewdTicked(uid));
 
     internal enum ConsentKind { Hands, Leash, Balloon, Carry, TailDrag, Lewd, Kiss, Undress, Dps, Toy, RemoteToy, Fight, Leash18 }
