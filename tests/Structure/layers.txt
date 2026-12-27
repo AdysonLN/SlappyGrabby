@@ -40,9 +40,9 @@
   IpcGates
   JsonNumbers
   KeyList
+  KissShape
   LastJob
   LeftWhy
-  LegSolver
   Logging
   LogLine
   LookKeys
@@ -212,6 +212,7 @@
   RpHandForm
   ScreenMood
   ShaftBones
+  ShaftCurve
   ShaftPath
   ShaftRoute
   ShaftsDrawn
@@ -254,9 +255,7 @@
   Written
   WrittenOn
 3 Body, not yet:
-  Bodies.cs
   JointLimits.cs
-  LooseChains.cs
   SkinPoints.cs
   SkinSurfaceGame.cs
   SkinTrack.cs
@@ -327,6 +326,7 @@
   Dangles
   DpsActors
   DpsBender
+  DpsFingers
   DpsRates
   DpsRecording
   DpsSession
@@ -394,6 +394,7 @@
   FluidLooks
   FluidPick
   FluidTypes
+  Following
   FxKey
   GhostRun
   GlassIce
@@ -404,6 +405,7 @@
   GposeActions
   Grabbing
   GrabCircles
+  GrabMesh
   Grips
   GripState
   GripTables
@@ -412,7 +414,9 @@
   HairFile
   HairStrands
   Hand
+  HandDps
   HandHold
+  HandInHand
   HandleGhost
   HandLife
   HandPlace
@@ -433,6 +437,7 @@
   HeldPlayers
   HeldStandIns
   HeldThings
+  HoldHandsKey
   HoldPoseData
   HoldPoses
   Holds
@@ -469,6 +474,7 @@
   KissBones
   Kissing
   Knots
+  LeadInfo
   Leading
   Lean
   Leaning
@@ -487,6 +493,7 @@
   Lips
   LiveLook
   LookMaterials
+  LooseChains
   LooseGrip
   LooseLooks
   McdfLook
@@ -514,6 +521,7 @@
   OwnPoint
   OwnToys
   PairEmotes
+  PairHand
   PairHolds
   PairRoster
   PairSounds
@@ -658,6 +666,9 @@
   ShotPiece
   Shots
   SignArm
+  SignEditData
+  SignEdits
+  SignEditTarget
   SignExpression
   Signs
   SignSelection
@@ -676,6 +687,7 @@
   SoundFx
   Sounds
   SpotShifts
+  Springs
   Stances
   StandardMovement
   StandardWhy
@@ -687,10 +699,12 @@
   StrapWay
   StringPhysics
   Strings
+  StrokeSettings
   SurfaceLook
   SurfaceSpots
   Sweeps
   SweptSpots
+  TailDrag
   Tally
   TestCopy
   TestToy
@@ -755,7 +769,6 @@
   Doings.cs
   DpsRestHands.cs
   FaceFacts.cs
-  FollowNatural.cs
   Forward/Names.cs
   Forward/Perf.cs
   Forward/PropModels.cs
@@ -764,11 +777,7 @@
   GposeScene.cs
   GposeStance.cs
   HandDemo.cs
-  HandDps.cs
-  HandDpsEdit.cs
-  HandHolding.cs
   Hands.cs
-  HoldHandsKey.cs
   IdleFace.cs
   Interaction.cs
   LeadSwap.cs
@@ -777,7 +786,6 @@
   LeashSkins.cs
   LegHandle.cs
   PairEmotes.cs
-  PairMove.cs
   PartialUndress.cs
   Phone.cs
   PhoneBack.cs
@@ -808,12 +816,10 @@
   RpTossing.cs
   RpTumble.cs
   SelfieStick.cs
-  SignEdit.cs
   SlapBack.cs
   SlapSwing.cs
   StrokeFollow.cs
   SurfaceHands.cs
-  TailDrag.cs
   TouchPresets.cs
   WalkWithPair.cs
   Watchers.cs
@@ -843,7 +849,9 @@
   DpsWindow
   FaceCaptureWindow
   FightWindow
+  HandDpsEdit
   HiddenNamePlates
+  HoldHandsWindow
   HolePresets
   HoleSeeThrough
   HonorificPage
@@ -878,6 +886,7 @@
   ServerLink
   ShaftTipPick
   SharpFonts
+  SignHandles
   SignsWindow
   SoundOptions
   StateIn
@@ -901,6 +910,7 @@
   Toggles
   UiTidy
   UndressControls
+  WalkSync
   WindowScale
   Zoom
   ZoomDrag
@@ -909,7 +919,6 @@
   Commands.cs
   DevWindow.cs
   DpsSearch.cs
-  HoldHandsWindow.cs
   IntroWindow.cs
   Ipc.cs
   IpcAlign.cs
@@ -1019,6 +1028,7 @@ plain data, handed from one to another:
   KeptPoint
   KeptStrand
   KissStance
+  LeadInfo
   LeashLine
   LedOne
   MeasuredNeeds
@@ -1044,4 +1054,5 @@ plain data, kept by the one class it stands in, which nobody else sees:
   Leading.Retake
   Shafts.SoftState
   StandIns.StandIn
+  TailDrag.TailDragOne
   ToyRemote.RemoteSession

@@ -41,7 +41,7 @@ public sealed partial class Plugin {
         new("measuring", perf.Stop, Unloaded),
         new("unsaved options", () => { optionsWindow.FlushChanges(); remoteToyWindow.FlushChanges(); }, Unloaded),
         new("holes seen through", holeSeeThrough.Off, Unloaded),
-        new("slaps waiting", SlapsForget, Unloaded),
+        new("slaps waiting", grabbing.SlapsForget, Unloaded),
         new("line up", lineUps.Over, Unloaded),
         new("face record", faceRecorder.Stop, Unloaded),
         new("face capture", capturedFaces.CloseFaceCapture, Unloaded),
@@ -120,17 +120,12 @@ public sealed partial class Plugin {
         new("target arrow", targetCircle.RestoreArrow, Unloaded, TurnedOff),
         new("sync", serverLink.StopSync, Unloaded),   // (turned off: 1.5 s later, the let go sent first - Frame.cs)
         new("toy links", ownToys.ShutdownToys, Unloaded),
-        new("leader", () => ShowLeader(0, null, default), Unloaded, TurnedOff),   // (the one leading you: drawn where they are again)
+        new("leader", following.RestoreLeader, Unloaded, TurnedOff),   // (the one leading you: drawn where they are again)
         new("led", leading.EndLed, TurnedOff),
         new("led and copies", StopLead, Unloaded),   // (every character we made with them)
         new("floated off", companions.BringBackFloatedOff, Unloaded, TurnedOff),
-        new("leader's copy", EndLeaderCopy, TurnedOff),
-        new("being led", () => {
-            carrying.EndCarryFollow();
-            walker.End();
-            followingPair = false;
-            followedOwner = 0;
-        }, TurnedOff),
+        new("leader's copy", following.EndLeaderCopy, TurnedOff),
+        new("being led", () => following.End(Following.EndWhy.TurnedOff), TurnedOff),
         new("crouch wheel", () => { phoneMouse.WheelForCrouch(false); crouching.Over(); }, TurnedOff),   // (standing, in GPose too: UpdateCrouch doesn't run while it's off)
         new("carried weapons", () => { carryPoser.ClearCarryPoses(); weaponFollow.HideCarried(); }, Unloaded, TurnedOff),   // (nobody carried now: their weapons shown again)
         new("sounds", sounds.Stop, Unloaded),   // (waited for with the rest, below)
@@ -170,7 +165,7 @@ public sealed partial class Plugin {
         new("action watch", () => ActionWatch.Now?.Forget(), TurnedOff, LoggedOut),
 
         // ---- last
-        new("who was there", () => Presence.Leave(why), Unloaded, TurnedOff, LoggedOut),   // (logged out: what's kept of them, ByAddress.cs - after the hands on them)
+        new("who was there", () => { if(why != TurnedOff) arms.DropGrasps(); Presence.Leave(why); }, Unloaded, TurnedOff, LoggedOut),   // (logged out: what's kept of them, ByAddress.cs - after the hands on them)
         new("support log's session", () => { if(SupportLog.Now is { } log) log.LoggedOut = true; }, LoggedOut),   // (the next character: another - Doings.cs)
         new("settings written", () => store.Flush(), LoggedOut),
         new("background work", BackgroundEnds, Unloaded),   // (after the last that begins any: files deleted, counts written)
@@ -188,8 +183,7 @@ public sealed partial class Plugin {
     private void ResetCharacterEffects(bool sessionEnding) {
         var oldFace = mainConfig.IdleFace;
         ClearCharacterSelections(sessionEnding);
-        if(signEditDirty) EndSignDrag();
-        else if(mainConfig.IdleFace != oldFace) Save();
+        if(!signEdits.SavePending() && mainConfig.IdleFace != oldFace) Save();
     }
 
     private void ClearCharacterSelections(bool sessionEnding) {

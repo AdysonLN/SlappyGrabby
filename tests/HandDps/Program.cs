@@ -31,6 +31,7 @@ internal static class Program {
         Slapped();
         OfAnActor();
         Over();
+        StrokeThenPat();
         Posed();
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
         return failed;
@@ -70,12 +71,12 @@ internal static class Program {
 
     private static void LetGo() {
         var grab = (object?)null;
-        void Grabbing() { Fresh(); Hands(grab = Hold(Left), stroking); h["press"] = Press(Left, On(), hands: true); }
+        void Grabbing() { Fresh(); Hands(grab = Hold(Left), stroking); h["grabbing.press"] = Press(Left, On(), hands: true); }
         Grabbing();
-        h.Call("Release", 5.0);
+        h.Call("grabbing.Release", 5.0);
         Check("a grab let go of: that hand lets go, the stroking one stays", Going(grab!) && Stays);
         Grabbing();
-        h.Call("EndGrab");
+        h.Call("grabbing.EndGrab");
         Check("a grab cut short: the same", Going(grab!) && Stays);
         Grabbing();
         h.Call("ReleaseHands", false, true);
@@ -113,7 +114,7 @@ internal static class Program {
         Check("...with the other: that hand", Planned(On(), null, Left));
         Check("...both cheeks: no hand", !Planned(On(), On(nth: 1), null));
         Check("...and the stroking hand's as it was", Stays && Hand(Left) == null);
-        bool Walks(object press) => !(bool)h.Call("DpsHasHandFor", press)!;
+        bool Walks(object press) => !(bool)h.Call("DpsHasHandFor|dpsHands.DpsHasHandFor", press)!;
         Check("nobody walks over for the stroking hand, nor for both", !Walks(Press(Right, On())) && !Walks(Press(Left, On(), On(nth: 1))) && Walks(Press(Left, On())));
         // (one of their hands held already: the free hand takes the other, whichever button)
         Hands(Hold(Left, "Hand"), stroking);
@@ -131,7 +132,7 @@ internal static class Program {
 
     private static void Slapped() {
         Fresh();
-        void Click(int side, double now, object? pair = null) { h["press"] = Press(side, On(), pair); h.Call("Release", now); }
+        void Click(int side, double now, object? pair = null) { h["grabbing.press"] = Press(side, On(), pair); h.Call("grabbing.Release", now); }
         Click(Right, 1);
         Check("a click with the stroking hand's button: a slap at once, that hand stays", Slaps == 1 && Stays, Slaps);
         Click(Left, 3, On(nth: 1));
@@ -171,6 +172,24 @@ internal static class Program {
         h["handLock"] = true;
         h.Call("LetGoOfEverything", "test");
         Check("...with the hand lock on: too", Going(stroking));
+    }
+
+    private static void StrokeThenPat() {
+        const int leftDps = 3, rightDps = 4;
+        Fresh();
+        void Count(int which, double now) {
+            h.Going("Dps", "dpsNow", [new object[] { other.Address, me.Address, which, Headless.New("DpsHole") }]);
+            h.Call("dpsHands.CountStrokes", me.Address, (nint)0, 0.016f, now);
+        }
+        var history = (IDictionary)h.Get("dpsHands.handStrokeSeen")!;
+        Headless.Set(stroking, "PatMode", 1);
+        Count(rightDps, 1);
+        Check("the right hand's stroke is remembered", history.Contains((other.Address, me.Address, rightDps)));
+        var pat = Hold(Left, "Penis");
+        Headless.Set(pat, "PatMode", 2);
+        Hands(pat, null);
+        Count(leftDps, 1.016);
+        Check("the right lets go as the left starts patting: no stroke left", (bool)Headless.HandValue(pat, "Pat")! && history.Count == 0);
     }
 
     /// <summary>What GPose's list puts there, as it's published for everybody (source/Scene.cs): a mouth and a hand said to be on the butthole, one said

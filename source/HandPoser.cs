@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 /// <summary>Poses the hands of one character on whatever they hold: where the palm goes (HandPoserAim.cs), the arm to it, the fingers
 /// round it (HandPoserFingers.cs), the upper body after them (HandPoserTorso.cs). What's eased from one frame to the next is its own: the hands you see have one,
 /// the ghost of the hand under the mouse another. <paramref name="glance"/>: the ghost's, it leaves nothing on a measured body.</summary>
-internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPoses holdPoses, Arms arms, SkinNow skinNow, Scene scene, Crouching crouching, Stances stances, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, HoleSpots holeSpots, TestToy testToy, Shafts shafts,
+internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPoses holdPoses, LooseChains looseChains, Arms arms, SkinNow skinNow, Scene scene, Crouching crouching, Stances stances, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, HoleSpots holeSpots, TestToy testToy, Shafts shafts,
     MeasuredGlance? glance) {
     private Settings config => old.config;
 
@@ -228,7 +228,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         // (an ear / the tail / a lock of hair: where it is now - just bent by its pull this frame (the physics, before
         // the hands) - not where the UI found it before that: the hand a frame behind what it holds)
         // (only while they're still there: reading a gone character's skeletons crashed the game)
-        if(hold.Loose && !hold.Releasing && ObjectAlive(hold.Actor)) old.LooseGripFromPose(hold);
+        if(hold.Loose && !hold.Releasing && ObjectAlive(hold.Actor)) looseChains.GripFromPose(hold);
         // a slap: swung back and in, the hit, and home (SlapSwing.cs)
         var slapHits = hold.Slap && SlapStep(hold, dt);
         if(!hold.Slap) hold.Weight = Math.Clamp(hold.Weight + (hold.GoesBack ? -dt / ReleaseTime : dt / (hold.Arm.NewArm == true ? ArmReachTime : ReachTime)), 0, 1);   // (eased: see the blend)
@@ -244,7 +244,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         if(!Read(pose, upper, out solve.Shoulder, out _) || !Read(pose, fore, out _, out _) || !Read(pose, hand, out _, out _)) {
             if(local) Log.Warning($"[hands] hand dropped (side {side}): its arm bones couldn't be read");
             hands.Drop(side);
-            if(hold.Zone == HairZone) old.ForgetHairIfFree(hold.Actor);
+            if(hold.Zone == LooseChains.HairZone) looseChains.ForgetHairIfFree(hold.Actor);
             return false;
         }
         if(hold.Leash) {
@@ -316,7 +316,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         var grasped = false;
         if(local ? old.GraspFor(hold, actor, afterKiss, solve.Grip, solve.Fingering) : GoesToldGrasp(hold, actor, afterKiss, solve.Grip, solve.Fingering))
             using(old.Time("hands: grasp"))
-                grasped = local ? arms.PoseGrasp(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose.Live, solve.Fingering, solve.FingerGraspDepth, solve.FingerGraspDeepest, config.PenisFit, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt)
+                grasped = local ? arms.PoseGrasp(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose.Live, solve.Fingering, solve.FingerGraspDepth, solve.FingerGraspDeepest, config.PenisFit, solve.DirectedGrip ? this : null, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt)
                     : arms.PoseToldGrasp(hold, side, actor, body, pose.Live, solve.Fingering, solve.FingerGraspDepth, solve.FingerGraspDeepest, config.PenisFit, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt);
         if(local && !grasped) hold.Arm.GraspTold = null;   // (placed as any other hand here, below: the pairs aren't told otherwise)
         if(grasped) {
@@ -331,7 +331,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             if(solve.StrokeChain >= 0 && !hold.Releasing && !hold.Away && hold.Weight > .01f && !testToy.Held(hold.Actor) && Read(pose, hand, out var graspWrist, out var graspWristTurn))
                 old.strokeLinks.Add(new StrokeLink(hold, actor, side, hold.Actor, solve.StrokeChain, solve.StrokeT, solve.StrokePoint, solve.StrokeDir,
                     set.ToWorld(graspWrist), Quaternion.Normalize(rootTurn * graspWristTurn), SmoothStep(hold.Weight)));
-            if(hold.Releasing && hold.Weight <= 0) hands.Drop(side);
+            if(hold.Releasing && hold.Weight <= 0 && hold.Arm.Grasp != true) hands.Drop(side);
             return false;
         }
         // on skin, the rebuilt way: the whole arm worked out and written there, the way to it and back too (ArmHold.cs)
@@ -611,7 +611,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         (hold.Spot.SeatLift, hold.Spot.SeatSlope, hold.Grip.GripAroundKnown) = (0, Vector2.Zero, false);
         if(!preview && hold.Releasing && hold.Weight <= 0) {
             hands.Drop(side);
-            if(hold.Zone == HairZone) old.ForgetHairIfFree(hold.Actor);
+            if(hold.Zone == LooseChains.HairZone) looseChains.ForgetHairIfFree(hold.Actor);
         }
         return false;
     }
@@ -656,7 +656,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
                 }
             }
             else if(hold.Pat) ExactHand(body, pose, side, side == 0 ? PatHands.PatShapeLeft : PatHands.PatShapeRight, touched);   // (tapping: the example's flat hand)
-            else if(def.Kind == ZoneKind.Hand) ExactHand(body, pose, side, hold.Joined.MeetShape ?? HoldShape(hold.Joined.MeetLead, side), touched);
+            else if(def.Kind == ZoneKind.Hand) ExactHand(body, pose, side, hold.Joined.MeetShape ?? HandInHand.HoldShape(hold.Joined.MeetLead, side), touched);
             else if(def.Kind == ZoneKind.Skin) {
                 // resting on the skin: the area's hand shape (else the open hand), then each finger (and the thumb)
                 // curls until it lies on it
@@ -754,13 +754,15 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             // stretch off - and past 30 cm left as it was, so it flicked between the two)
             if(hold.Finger && hold.Grip.FollowFrame == renderFrame) old.FingerFollowNote(hold, body, pose.Live, side, rootAt, rootTurn, rootScale);
         }
+        if(set.Local && hold.Arm.Grasp == false && arms.FromGrasp(hold, side, actor, body, pose.Live, rootScale, touched, set.Dt) && hold.Releasing) return;
+        if(!set.Local && hold.Arm.Grasp == true && hold.Arm.GraspTold == null && arms.FromToldGrasp(hold, side, actor, body, pose.Live, rootScale, touched, set.Dt) && hold.Releasing) return;
         if(solve.StrokeChain >= 0 && !hold.Releasing && !hold.Away && w > .01f && !testToy.Held(hold.Actor) &&
            Read(pose, hand, out var wristAt, out var wristTurn))
             old.strokeLinks.Add(new StrokeLink(hold, actor, side, hold.Actor, solve.StrokeChain, solve.StrokeT, solve.StrokePoint, solve.StrokeDir,
                 set.ToWorld(wristAt), Quaternion.Normalize(rootTurn * wristTurn), w));
         if(hold.Releasing && hold.Weight <= 0) {
             hands.Drop(side);
-            if(hold.Zone == HairZone) old.ForgetHairIfFree(hold.Actor);
+            if(hold.Zone == LooseChains.HairZone) looseChains.ForgetHairIfFree(hold.Actor);
         }
     }
 

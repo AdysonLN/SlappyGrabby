@@ -945,7 +945,7 @@ public sealed partial class Plugin {
     private void DrawRpHandles() {
         RpShoutsDrawn();
         propBench.RpCountDrawn();
-        if(RpTossAims() || RpThrowAims() || propOffers.RpTheirsHover(RpPlacing || rpSliding != 0, GrabPressed, rpWindow is { IsOpen: true })) RpPlacedNone(); else RpPlacedHover();
+        if(RpTossAims() || RpThrowAims() || propOffers.RpTheirsHover(RpPlacing || rpSliding != 0, grabbing.GrabPressed, rpWindow is { IsOpen: true })) RpPlacedNone(); else RpPlacedHover();
         if(rpEditDirty && mouseOwner.Dragging is not (MouseOwner.Kind.PropHand or MouseOwner.Kind.Elbow)) { rpEditDirty = false; Save(); }
         // (being put down: from the bubble too, the window shut)
         if(rpPlacing != 0 && !GameGui.GameUiHidden && SelfActor() is { } placer) { mouseOwner.End(MouseOwner.Kind.PropHand); RpPlaceClick(placer.Address); return; }
@@ -1008,7 +1008,7 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse)) {
             ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             hovered = ImGui.IsItemHovered();
-            if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, ImGui.IsMouseDown(ImGuiMouseButton.Right))) mine = true;
+            if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, right: !ImGui.IsMouseClicked(ImGuiMouseButton.Left))) mine = true;
             held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
                 mouseOwner.BlockGrab();

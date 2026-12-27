@@ -18,7 +18,7 @@ public sealed class UndressPiece {
 //     own character - so it's their Glamourer, their choice, and whoever syncs with them sees it as they do.
 //   - anyone else (NPCs, players who aren't pairs): nothing.
 // What was worn is remembered the first time, and "/slappy redress" puts it all back.
-internal sealed class Undressing(Settings config, SkinNow skinNow, Func<HandHold, ZoneKind> SlidOnto, CountStat Count, Func<bool> PutPartsBack) {
+internal sealed class Undressing(Settings config, SkinNow skinNow, CountStat Count, Func<bool> PutPartsBack) {
     // (Glamourer's slots: head 3, body 4, hands 5, legs 7, feet 8)
     private static readonly (int Slot, string Name)[] UndressSlots = { (3, "headwear"), (4, "top"), (5, "gloves"), (7, "legwear"), (8, "shoes") };
     internal static string UndressName(int slot) { foreach(var s in UndressSlots) if(s.Slot == slot) return s.Name; return "clothes"; }
@@ -66,7 +66,7 @@ internal sealed class Undressing(Settings config, SkinNow skinNow, Func<HandHold
         if(kind == ZoneKind.Breasts) { slot = 4; return true; }
         if(kind is ZoneKind.Butt or ZoneKind.Thighs or ZoneKind.Penis or ZoneKind.Balls) { slot = 7; return true; }
         // (a resting hand slides: by where it is now, not by where it was first put)
-        if(kind == ZoneKind.Skin && SlidOnto(hold) is var part and not ZoneKind.Skin) { slot = part == ZoneKind.Breasts ? 4 : 7; return true; }
+        if(kind == ZoneKind.Skin && GrabMesh.SlidOnto(hold) is var part and not ZoneKind.Skin) { slot = part == ZoneKind.Breasts ? 4 : 7; return true; }
         if(!ObjectAlive(hold.Actor) || !Root(hold.Actor, out var at, out var turn, out var scale)) return false;
         var body = BodyFor(hold.Actor);
         var size = MathF.Max(scale.Y, 0.01f);

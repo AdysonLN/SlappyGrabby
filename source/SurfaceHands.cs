@@ -685,6 +685,7 @@ public sealed partial class Plugin {
             lean.Bends = LeanFingers(form, Array.ConvertAll(spot.Points, p => In(Own(p - b.Shoulder) - wrist) / knuckles), Array.ConvertAll(spot.Facing, w => In(Own(w))));
         }
         (lean.Wrist, lean.HandWay, lean.PalmWay) = (b.Shoulder + World(wrist), World(f), World(n));
+        b = standing.ArmPlanned(who, side, b, lean, goesOn);
         // (its far side, from here: not through it)
         if(spot.Thick <= 0 && spot.Out.Y <= .5f && Vector3.Dot(b.Shoulder - spot.At, spot.Out) < (spot.Post == default ? .04f : -.04f) * b.Scale) lean.Short += .3f;
         return lean;
@@ -1026,7 +1027,7 @@ public sealed partial class Plugin {
                     if(leans.TryGetValue((self.Address, one), out var lies) && !lies.Going && propHands.RpArmOf(self.Address, one) is { } its && SegmentTo(seenAt, its.WristWorld, its.WristWorld + its.FingersWorld * (.16f * its.WorldScale)) < .05f * its.WorldScale) leanOnHand = one;
                 if(places[side / 2 * side + side / 2] is { } m) surfaceLook.Saw(camera, m);
                 // (nothing moved since that spot was found: it, not another one just like it)
-                if(sliding == null && !HandDown(0) && !HandDown(1) && leanSeen.Spot is { } still && LeanAlike(places, leanSeen.From, camera)) { leanSeen.Patch = seen.Patch; return still; }
+                if(sliding == null && !grabbing.HandDown(0) && !grabbing.HandDown(1) && leanSeen.Spot is { } still && LeanAlike(places, leanSeen.From, camera)) { leanSeen.Patch = seen.Patch; return still; }
                 var spot = LeanFrom(places, side, camera, LeanBehind(camera, camera + way * 3));
                 places.CopyTo(leanSeen.From, 0);
                 (leanSeen.Patch, leanSeen.Spot) = (seen.Patch, spot);
@@ -1073,14 +1074,14 @@ public sealed partial class Plugin {
         var under = LeanUnder(mouse, rootAt, null);
         // (your own hand, lying there: that one's button takes hold of it as it lies, whatever's seen under it)
         leanOnHandAt = leanOnHand >= 0 ? now : 0;
-        if(leanOnHand is >= 0 and var lying && HandClicked(lying) && leans.TryGetValue((me.Address, lying), out var its) && !its.Going && its.Bar == 0) {
+        if(leanOnHand is >= 0 and var lying && grabbing.HandClicked(lying) && leans.TryGetValue((me.Address, lying), out var its) && !its.Going && its.Bar == 0) {
             if(!mouseOwner.TryTakeByHand(new(MouseOwner.Kind.Lean, me.Address, lying), lying)) return;
             handPreview.RememberHand(lying);
             LeanGlideFrom(its.At);
             return;
         }
         // (nothing pressed: that hand lit, no other one shown on top of it)
-        if(leanOnHand >= 0 && !HandDown(0) && !HandDown(1)) { leanWish = null; return; }
+        if(leanOnHand >= 0 && !grabbing.HandDown(0) && !grabbing.HandDown(1)) { leanWish = null; return; }
         if(under is not { } spot || Vector3.Distance(spot.At, rootAt) > 6 || LeanOnSomeone(spot.Seen) || !propHands.RpTrack(me.Address)) return;
         LeanLookWide(me.Address, spot.At);
         // (the same look, the same spot: how near you can go is known a moment later)
@@ -1089,10 +1090,10 @@ public sealed partial class Plugin {
         if(ask.From is { } known && ReferenceEquals(known, spot) && MathF.Abs(ask.To!.Keep - keep) < .05f) spot = ask.To;
         else { var with = spot with { Keep = keep, Seen = spot.Seen }; (ask.From, ask.To) = (spot, with); spot = with; }
         // (held on: tried again and again till it gets there - you may be walking up to it)
-        var clicked = HandClicked(1) && !HandClicked(0) ? 1 : HandClicked(0) ? 0 : leanTries >= 0 && HandDown(leanTries) ? leanTries : -1;
+        var clicked = grabbing.HandClicked(1) && !grabbing.HandClicked(0) ? 1 : grabbing.HandClicked(0) ? 0 : leanTries >= 0 && grabbing.HandDown(leanTries) ? leanTries : -1;
         leanTries = clicked;
         if(clicked >= 0) {
-            if(!LeanMay(me.Address, clicked) || propHands.RpArmOf(me.Address, clicked) is not { } arm || !HandClicked(clicked) && now - leanTriedAt < 60) { if(leanWish is { } shown) leanWish = shown with { At = now }; return; }
+            if(!LeanMay(me.Address, clicked) || propHands.RpArmOf(me.Address, clicked) is not { } arm || !grabbing.HandClicked(clicked) && now - leanTriedAt < 60) { if(leanWish is { } shown) leanWish = shown with { At = now }; return; }
             leanTriedAt = now;
             ask.For = null;
             if(!leans.TryGetValue((me.Address, clicked), out var lean) || lean.Going) lean = new LeanHand();
@@ -1101,7 +1102,7 @@ public sealed partial class Plugin {
             var goes = LeanPlan(me.Address, clicked, arm, spot, 0);
             if(!LeanPut(me.Address, clicked, arm, lean, spot, goes)) {
                 if(goes is { } short_) leanWish = new LeanWish(spot, short_, clicked, true, now, now);
-                if(HandClicked(clicked)) Log.Trace("hands", $"no {new OurText(SideName[clicked])} hand on what's there: {(goes is { } far ? $"{far.Short:0.00} m short" : "its form or grip isn't known yet")}, {Vector3.Distance(spot.At, rootAt):0.00} m off, body measured {standing.Known(me.Address)}, free {standing.Free(me.Address)}");
+                if(grabbing.HandClicked(clicked)) Log.Trace("hands", $"no {new OurText(SideName[clicked])} hand on what's there: {(goes is { } far ? $"{far.Short:0.00} m short" : "its form or grip isn't known yet")}, {Vector3.Distance(spot.At, rootAt):0.00} m off, body measured {standing.Known(me.Address)}, free {standing.Free(me.Address)}");
                 return;
             }
             Log.Trace("hands", $"{new OurText(SideName[clicked])} hand on what's there, {Vector3.Distance(spot.At, rootAt):0.00} m off{(spot.Thick > 0 ? $", a bar {spot.Thick * 200:0.0} cm thick" : "")}");
@@ -1281,9 +1282,10 @@ public sealed partial class Plugin {
     /// <summary>That hand of yours has nothing else to do.</summary>
     private bool LeanCan(nint me, int side) => props.Held(me, side) == null && toybox.HeldIn(side) < 0 && !(phoneUp && PhoneHandSide == side) && !HandBusy(side);
 
-    // Letting go of the handle leaves it there. Only the hand's own button lifts it.
+    // Letting go of the handle leaves it there. Taken by the hand's own button it goes, whatever ended that - but an actor's stays put: the
+    // mouse only slides yours.
     private void LeanReleased(MouseOwner.Handle up) {
-        if(!handLock && leans.TryGetValue((up.Who, up.Side), out var lean)) lean.Going = true;
+        if(up.Kind == MouseOwner.Kind.Lean && !handLock && up.Who == leanMe && leans.TryGetValue((up.Who, up.Side), out var lean)) lean.Going = true;
     }
 
     private nint leanMe;

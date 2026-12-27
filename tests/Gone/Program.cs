@@ -81,30 +81,30 @@ internal static class Program {
         });
         Case("a pair gone who only held a leash: the leash and who held it dropped together", h => {
             var remote = Remote(h, Gone, [null, null], Line(Me.Address));
-            h.Call("DropGoneHolds");
+            h.Call("DropGoneHolds|holds.DropGoneHolds");
             return Owner(remote) == 0 && Leashes(remote) == 0;
         });
         Case("a pair gone with hands on you: all of it dropped", h => {
             var remote = Remote(h, Gone, [Hold(Me.Address), null], Line(Me.Address));
-            h.Call("DropGoneHolds");
+            h.Call("DropGoneHolds|holds.DropGoneHolds");
             return Owner(remote) == 0 && Leashes(remote) == 0 && Hands(remote).All(x => x == null);
         });
         Case("a pair who's there: what's on you kept, what's on somebody gone dropped", h => {
             var remote = Remote(h, Pal.Address, [Hold(Me.Address), Hold(Gone, 1)], Line(Me.Address), Line(Gone, 1));
-            h.Call("DropGoneHolds");
+            h.Call("DropGoneHolds|holds.DropGoneHolds");
             return Owner(remote) == Pal.Address && Leashes(remote) == 1 && Hands(remote) is [not null, null];
         });
         Case("your hands: on somebody there kept, on the test toy that's gone dropped", h => {
             h.Put(Headless.OwnHands, Hold(Pal.Address), Hold(Gone, 1));
             var toy = h.Get("testToy")!;
             Headless.Field(toy.GetType(), "shaft")!.SetValue(toy, Headless.New("PropShaft", ("Actor", Gone)));
-            h.Call("DropGoneHolds");
+            h.Call("DropGoneHolds|holds.DropGoneHolds");
             return ((Array)h.Get(Headless.OwnHands)!).Cast<object?>().ToArray() is [not null, null];
         });
         Case("your hand on a copy the game took away: dropped, though it's still in our list", h => {
             h.Put(Headless.OwnHands, Hold(Gone), null);
             h.Put("npcClones|companions.npcClones", Headless.New("NpcClone", ("Clone", Gone)));
-            h.Call("DropGoneHolds");
+            h.Call("DropGoneHolds|holds.DropGoneHolds");
             return ((Array)h.Get(Headless.OwnHands)!).GetValue(0) == null;
         });
         Case("the test toy not there: nothing left of it for the hands", h => {
@@ -160,12 +160,12 @@ internal static class Program {
         });
         Case("the one leading you gone: neither shown, copied nor followed", h => {
             var lead = Headless.New("LeadInfo", ("Leader", Vector3.One), ("Spot", Vector3.Zero), ("Moving", true));
-            h.Call("ShowLeader", Gone, lead, Vector3.Zero, false);
-            h.Call("LeaderCopy", Gone, lead, Vector3.Zero);
-            h.Call("FollowWithGame", Gone, lead, Me);
-            return (nint)h.Get("shownLeader")! == 0 && (nint)h.Get("gameFollowing")! == 0 && Count(h, "led|leading.led") == 0;
+            h.Call("ShowLeader|following.ShowLeader", Gone, lead, Vector3.Zero, false);
+            h.Call("LeaderCopy|following.LeaderCopy", Gone, lead, Vector3.Zero);
+            h.Call("FollowWithGame|following.FollowWithGame", Gone, lead, Me);
+            return (nint)h.Get("shownLeader|following.shownLeader")! == 0 && (nint)h.Get("gameFollowing|following.gameFollowing")! == 0 && Count(h, "led|leading.led") == 0;
         });
-        Case("somebody led gone: said without reading them", h => { h.Call("LeadWhy", Gone, "invented"); return true; });
+        Case("somebody led gone: said without reading them", h => { h.Call("LeadWhy|walkSync.LeadWhy", Gone, "invented"); return true; });
         Case("a minion taken away: its old address no longer counts, even with its kind still there", h => {
             var pet = Headless.Someone("", 1, default);
             unsafe { ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)pet.Address)->ObjectKind = FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Companion; }
@@ -189,7 +189,7 @@ internal static class Program {
             var hand = Enumerable.Range(0, 64).First(z => ZoneKind(z) == "Hand");
             h.Put(Headless.OwnHands, Headless.New("HandHold", ("Side", 0), ("Actor", Pal.Address), ("Zone", hand)), null);
             using var said = JsonDocument.Parse("{\"hswn\":1,\"hsw\":\"invented\"}");
-            h.Call("ReceiveHoldChain", remote, said.RootElement);
+            h.Call("handInHand.ReceiveHoldChain|ReceiveHoldChain", remote, said.RootElement);
             var now = ((Array)h.Get(Headless.OwnHands)!).GetValue(0)!;
             return (nint)Of(now, "Actor")! == Pal.Address && !(bool)Of(now, "Releasing")!;
         });
