@@ -565,8 +565,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         // ---- leashes, leading and walking
         heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, who => WalkSync.SaysWhere(pairs.For(who)), who => leading!.IsLed(who), companions.CloneSay);
         leashes = new Leashes(mainConfig, companions, carrying, pairs, consents.LeashVisible, consents.LeashAcceptedBy,
-            GposeSession.GposeCopyOf, leashLines,
-            names, soundPlayer, holder => propModels.Hide(holder, 0), () => statCounts.Count(ref config.StatLeashesClipped));
+            GposeSession.GposeCopyOf, leashLines, names, soundPlayer, holder => propModels.Hide(holder, 0), () => statCounts.Count(ref config.StatLeashesClipped));
         balloons = new Balloons(mainConfig, leashes, companions, pairs,
             (nint holder, int side, out System.Numerics.Vector3 hand) =>
                 leashRopes!.FistDrawn(holder, side, phoneBodies.PhoneTurned(holder) || phonePoser!.InCarry(holder), out hand) || leashArms!.FistPoint(holder, side, out hand, out _));
@@ -680,8 +679,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             (from, on, which) => dpsCommands!.DpsEnd(from, on, which));
         tits = new Tits(mainConfig, scene, breastShape, dpsBender, holeSpots, dpsSpeeds, crouching, leaning, kissing, oral, handPoser, holds, handGrips, springs, ownToys,
             pairs, (from, now) => climaxes!.Of(from).Shot(now, after: 0.5) != null);
-        leashArms = new LeashArms(mainConfig, leashes, holds, scene, handPoser, leashPoints, pairs,
-            handFrame);
+        leashArms = new LeashArms(mainConfig, leashes, holds, scene, handPoser, leashPoints, pairs, handFrame);
         leashYanks = new LeashYanks(mainConfig, leashes, leading, ledAnimation, soundPlayer, names, leashArms.FistPoint);
         leashReach = new LeashReach(mainConfig, leashes, leading, leadPeople, soundPlayer, leashPoints, leashArms, who => leashCommands.AttachLeash(who));
         leashMouse = new LeashMouse(mainConfig, keys, mouseOwner, leashes, leashReach, leashYanks, leashPoints, creatures, leading, consents, cameraZoom,
