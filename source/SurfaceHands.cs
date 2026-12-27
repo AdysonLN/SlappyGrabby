@@ -1132,7 +1132,7 @@ internal sealed class LeanView(Overlay overlay, Leans leans, StandIns standIns) 
     internal void LookedAt(long at) => leanLooks = Math.Max(leanLooks, at);
     internal void LeanReached() => LookedAt(Environment.TickCount64 - 250);
 
-    internal static Vector2 SurfaceUv(Vector2 mouse) { var view = ImGui.GetMainViewport(); return (mouse - view.Pos) / view.Size; }
+    private static Vector2 SurfaceUv(Vector2 mouse) { var view = ImGui.GetMainViewport(); return (mouse - view.Pos) / view.Size; }
 
     /// <summary>The wider look asked for: from you to the spot.</summary>
     private static (Vector2 At, float Radius)? LeanWideWish(nint me, Vector3 at, float tall, Vector3 camera) {
@@ -1140,6 +1140,12 @@ internal sealed class LeanView(Overlay overlay, Leans leans, StandIns standIns) 
         var middle = new Vector3((rootAt.X + at.X) / 2, rootAt.Y + .65f * rootScale.Y, (rootAt.Z + at.Z) / 2);
         if(!GameGui.WorldToScreen(middle, out var on)) return null;
         return (SurfaceUv(on), Math.Clamp((new Vector2(rootAt.X - at.X, rootAt.Z - at.Z).Length() / 2 + .28f) * tall / MathF.Max(Vector3.Distance(camera, middle), .5f), .04f, .6f));
+    }
+
+    /// <summary>A place that's there without the mouse on it, and what's between you and it.</summary>
+    internal void LookAt(nint me, Vector3 at, Vector2 on) {
+        overlay.Show(OverlayLayer.Surface, new SurfaceWish(SurfaceUv(on), .05f, at, leanLooks, OverlayView()));
+        LeanLookWide(me, at);
     }
 
     internal void LeanLookWide(nint me, Vector3 at) {

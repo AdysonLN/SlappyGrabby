@@ -655,7 +655,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         slapBack = new SlapBack(holds, handModes, propDoings, consents.TouchRefused);
         restingHands = new RestingHands(mainConfig, scene, holds, hugging, propDoings, arms, skinNow, names, leans);
         propOwners = new PropOwners(consents, propKeys, props, propHands, propDoings, looseModels, remotes, RpStopPlacing);
-        propSharing = new PropSharing(mainConfig, consents, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, remotes, byIdent, NameOf, leans.HandsBy, RpSmokeOf);
+        propSharing = new PropSharing(mainConfig, consents, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, remotes, byIdent, NameOf, leans, RpSmokeOf);
         propWords = new PropWords(mainConfig, props, propPack, propHands, drinkColour, propOwners, propSharing, propMessages, remotes, pairRoster,
             IdentOf, new(id => rpSliding == id || rpLifted == id, RpTumbleWaits, RpTossSay, RpTumbleSay, RpTumbleHears));
         plainModels = new PlainModels(mainConfig, props, propPack, propModels, looseModels, ownObjects, standInLooks, propMessages, id => rpSliding == id);

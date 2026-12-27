@@ -18,7 +18,7 @@ internal sealed partial class PropDoings {
 
     /// <summary>Does that hand get there from where you are?</summary>
     private bool RpArmGets(nint me, int side, Vector3 at, float share = .80f) =>
-        propHands.RpTrack(me) && propHands.RpArmOf(me, side) is { } arm && surfaces.Arm(me, side, arm) is { } b && Vector3.Distance(at, b.Shoulder) <= share * arm.Length * b.Scale;
+        propHands.RpTrack(me) && propHands.RpArmOf(me, side) is { } arm && LeanPoses.LeanArm(me, side, arm) is { } b && Vector3.Distance(at, b.Shoulder) <= share * arm.Length * b.Scale;
 
     /// <summary>hand: where that wrist's to be for it, if that's not just over it (a bottle's beside the glass it's poured into, not above it).</summary>
     internal void RpUpTo(Vector3 at, int side, Action does, Vector3? hand = null) {
@@ -31,10 +31,10 @@ internal sealed partial class PropDoings {
         if(rpStep is not { } step) return;
         if(SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) { rpStep = null; return; }
         var waited = clock.Elapsed.TotalSeconds - step.Since;
-        surfaces.Look();                 // (the body's read, what stands there's looked at)
+        surfaces.View.Look(Environment.TickCount64);                 // (the body's read, what stands there's looked at)
         if(step.Hand is { } to) standing.Reaches(me.Address, step.Side, to);
         if(!step.Went) {
-            if(GameGui.WorldToScreen(step.At, out var on)) surfaces.LookWide(me.Address, step.At, on);
+            if(GameGui.WorldToScreen(step.At, out var on)) surfaces.View.LookAt(me.Address, step.At, on);
             var known = standing.Known(me.Address);
             if(waited < .22 || !known && waited < 1) return;
             if(!known || !standing.Free(me.Address)) { rpStep = null; step.Does(); return; }
@@ -98,7 +98,7 @@ internal sealed class BarSips(PropDoings propDoings, Props props, PropHands prop
 
     /// <summary>The hand off it.</summary>
     internal void RpBarEnd() {
-        if(rpBar is { } bar && SelfActor() is { } me && surfaces.On(me.Address, bar.Side) is { } lean && lean.Bar == bar.Id) lean.LetGo();
+        if(rpBar is { } bar && SelfActor() is { } me && surfaces.Leans.At(me.Address, bar.Side) is { } lean && lean.Bar == bar.Id) lean.LetGo();
         if(rpBar is { } over && props.Find(over.Id, out var item)) { item.P.GoesBack = false; if(item.P.Placed) item.P.AsGripped = null; }
         rpBar = null;
     }
@@ -106,7 +106,7 @@ internal sealed class BarSips(PropDoings propDoings, Props props, PropHands prop
     /// <summary>A hand wanted for something else: off what it's on.</summary>
     internal void RpHandOff(nint me, int side) {
         surfaces.Remember(me, side);
-        if(surfaces.On(me, side) is { } lean) lean.LetGo();
+        if(surfaces.Leans.At(me, side) is { } lean) lean.LetGo();
         if(rpBar is { } bar && bar.Side == side) RpBarEnd();
     }
 
@@ -122,7 +122,7 @@ internal sealed class BarSips(PropDoings propDoings, Props props, PropHands prop
         placed.TakeUp(item, bar.Side, true);
         if(item.P.Placed) return;
         item.P.GoesBack = false;
-        if(surfaces.On((nint)item.P.Owner, bar.Side) is { } lean && lean.Bar == bar.Id) lean.LetGo();
+        if(surfaces.Leans.At((nint)item.P.Owner, bar.Side) is { } lean && lean.Bar == bar.Id) lean.LetGo();
         rpBar = null;
     }
 
@@ -138,7 +138,7 @@ internal sealed class BarSips(PropDoings propDoings, Props props, PropHands prop
         // (which way round it is in that hand: taken up, it's to stay so)
         p.AsGripped = RpRollIn(lean.Fingers, p.Grip.Turn);
         grips.Ready(RpCupHow(p), arm.Form!, arm.HandLength * arm.WorldScale, p.Size, p.Rig.Anchor.Z);
-        surfaces.Rest(me, side, lean);
+        surfaces.Leans.Rest(me, side, lean);
         return true;
     }
 
@@ -161,9 +161,9 @@ internal sealed class BarSips(PropDoings propDoings, Props props, PropHands prop
         var p = item.P;
         var now = clock.Elapsed.TotalSeconds;
         var waited = now - bar.Since;
-        surfaces.LookedAt(Environment.TickCount64 - (bar.Stage is 0 or 4 ? 0 : 1000));
+        surfaces.View.LookedAt(Environment.TickCount64 - (bar.Stage is 0 or 4 ? 0 : 1000));
         void To(int stage) => (bar.Stage, bar.Since, bar.Tries) = (stage, now, 0);
-        var lean = surfaces.On(me.Address, bar.Side);
+        var lean = surfaces.Leans.At(me.Address, bar.Side);
         var on = lean is { Going: false } && lean.Bar == bar.Id;
         var arm = propHands.RpArmOf(me.Address, bar.Side);
         // (only had up for it: held from where it stands, and they stay leant to that)
@@ -196,7 +196,7 @@ internal sealed class BarSips(PropDoings propDoings, Props props, PropHands prop
             case 4:                                          // and the hand stays
                 if(!p.Placed) { if(waited > 4) To(9); break; }
                 // (the very same grip as before, not another found for it)
-                if(!on && bar.Hand is { } same && p.AsGripped != null && surfaces.Can(me.Address, bar.Side)) { same.Resume(); surfaces.Rest(me.Address, bar.Side, same); bar.Hand = null; on = true; }
+                if(!on && bar.Hand is { } same && p.AsGripped != null && surfaces.Can(me.Address, bar.Side)) { same.Resume(); surfaces.Leans.Rest(me.Address, bar.Side, same); bar.Hand = null; on = true; }
                 if(on || RpBarHand(me.Address, item, bar.Side)) { To(5); bar.Next = now + 9 + 16 * Random.Shared.NextDouble(); }
                 else if(waited > 2.2) To(9);
                 break;

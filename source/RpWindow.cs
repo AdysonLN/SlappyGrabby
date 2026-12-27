@@ -135,7 +135,7 @@ internal sealed partial class PropDoings {
     private void RpLight(RpItem item) {
         if(props.Scene is not { } scene || SelfActor() is not { } me) return;
         for(var side = 1; side >= 0; side--) if(props.Has(me.Address, side) is { } had && had != item && RpLighterReady(had)) { RpDo(item, Use.LightUp, had.P.Id); return; }
-        foreach(var side in surfaces.HandsBy(me.Address)) {
+        foreach(var side in surfaces.Leans.HandsBy(me.Address)) {
             if(!FreeHand(me.Address, side)) continue;
             if(Equip(me.Address, side, "rp_lighter", 0) is not { } lent) return;
             lent.Lent = true;

@@ -46,16 +46,14 @@ public sealed partial class Plugin {
     }
 
     private PropHands MakePropHands() => new(props, propFaces, propEffects, faces, leaning, tipsiness, grips, handPoser, placedHands, toyPosing, () => standing, () => config,
-        new(() => leans.Any, leans.At, leans.Owners, leans.Forget, leanView.LeanReached, LeanPoses.LeanArm, leanPoses.LeanRoundReady, leanPoses.LeanAim, LeanElbow),
+        new(leans, leanPoses, leanView, LeanElbow),
         new(RpBallClear, RpFollows, RpThrowPast, RpThrowHand),
         new(RpStowed, flameDrag.RpDraggedBy, PhoneIn, RpCarryPhone, StartAfterPhone, RememberAfterPhone, scene.Posed.Has, handPoser.PoseSignFingers, CurrentTransform,
             (who, cloud, points, keep, which) => SkinPointsNow(who, cloud, points, which: which, keep: keep)));
 
     private PropDoings MakePropDoings() => new(props, toybox, propWaits, propModels, propHands, drinkColour, grips, () => config, Save,
         new(item => propOwners.RpAdopt(item), RpHandFor, RpTakeUp, RpStartPlacing, RpIsPlacing),
-        new(() => standing, leans.HandsBy, LeanPoses.LeanArm, () => leanView.Look(Environment.TickCount64),
-            (me, at, on) => { overlay.Show(OverlayLayer.Surface, new SurfaceWish(LeanView.SurfaceUv(on), .05f, at, leanView.LastLook, OverlayView())); leanView.LeanLookWide(me, at); },
-            leanView.LookedAt, leans.At, leans.Rest, (me, side) => leanAgain.Remember(me, side), (me, side) => leanAgain.Can(me, side),
+        new(() => standing, leans, leanView, (me, side) => leanAgain.Remember(me, side), (me, side) => leanAgain.Can(me, side),
             (me, side, arm, lean, spot) => leanPlans.LeanPut(me, side, arm, lean, spot)),
         new(() => phoneUp, () => PhoneHandSide, HandBusy, () => propsFrame.KeepNone(), RpSmokeOf, item => RpTossIt(item), RpAimThrow, RpTossStep,
             id => rpSix.One == id, (item, use, target, does) => propSharing.RpUpToThem(item, use, target, does), dt => propSharing.RpSharingStep(dt)));
