@@ -756,19 +756,24 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
         foreach(var who in recorded) { RecordPre(who); Follow(who); }
     }
 
+    private void ForgetPhone(nint who) {
+        phoneBodies.Forget(who);
+        phoneSwing.Remove(who);
+    }
+
     private unsafe void ApplyPhone(nint who, List<nint> recorded, HeldStandIns? held) {
         var item = phonesWanted.Find(w => w.Who == who);
         var up = item.Who != 0;
         var arm = phoneBodies.Want(who);
         PhoneArmStep(arm, phone.SideOf(who), up, lastDt);
         var w = arm.Whole.At;
-        if(!ObjectAlive(who)) { phoneBodies.Forget(who); return; }
+        if(!ObjectAlive(who)) { ForgetPhone(who); return; }
         var offset = up ? item.Offset : arm.Offset ?? phone.MeSpot;
         // (yours, selfie: worked out here from the camera as it is this very frame - not last frame's)
         var live = up && phone.Mode == 0 && GameCameraKnown && SelfActor() is { } liveSelf && liveSelf.Address == who;
         var hand = PoseArmWithPhone(who, offset, arm, w <= 0 && !up, live);
         if(SelfActor() is { } meNow && meNow.Address == who) phone.InHand(hand, up);
-        if(w <= 0 && !up) { phoneBodies.Forget(who); return; }
+        if(w <= 0 && !up) { ForgetPhone(who); return; }
         recorded.Add(who);
         // (it's changed hands: passed over)
         if(hand is { } now && Root(who, out var bodyAt, out var bodyTurn, out _)) {

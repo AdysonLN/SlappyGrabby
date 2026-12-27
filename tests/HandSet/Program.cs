@@ -85,6 +85,7 @@ internal static unsafe class Program {
         LooseGrips();
         DirectedGrips();
         PhoneArm();
+        PhonePutAway();
         ArmObstacles();
         NothingShared();
         GhostKeepsOff();
@@ -268,6 +269,20 @@ internal static unsafe class Program {
         var carried = (Vector3)h.Call("StickGripInCarry", people[0].Address, new Vector3(-.05f, 1.4f, .8f), 1f, MyPlace, MyTurn, new Vector3(2, 1, .5f), Vector3.UnitX)!;
         Check("the fist clears the carrier's torso before the head in the holder's space", Vector3.Distance(carried, new(-.05f, 1.65f, .8f)) < .0001f, carried);
         Rest();
+    }
+
+    private static void PhonePutAway() {
+        Begin(false);
+        Rest();
+        Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+        h.Call("BoneUpdate");
+        h["lastDt"] = .1f;
+        var (me, other) = (people[0].Address, people[1].Address);
+        h.Put("phoneBodies.holders", me, .05f, other, 1f);
+        h.Put("phoneSwing", me, .7f, other, .4f);
+        h.Call("ApplyPhone", me, new List<nint>(), null);
+        var swings = (Dictionary<nint, float>)h.Get("phoneSwing")!;
+        Check("putting my phone away forgets only my elbow's swing", !swings.ContainsKey(me) && swings.TryGetValue(other, out var kept) && kept == .4f);
     }
 
     /// <summary>The hand turns faster than 180 degrees a second while the wrist hardly moves.</summary>
