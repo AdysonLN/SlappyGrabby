@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using SlappyProps;
 
 namespace GrabbySlappy;
@@ -162,13 +163,12 @@ internal sealed class Shatter {
                 scale = new(grown, grown, MathF.Min(grown, 1)); if(onWall) { scale.Y *= 1 + .9f * Ease(age / 5); spot -= Vector3.UnitY * (.09f * wide * Ease(age / 5)); }
             } else if(b.What == Kind.Drop && !b.Off) {
                 // (drawn out the way it flies)
-                var fast = b.Speed.Length(); var z = Unit(b.Speed, Vector3.UnitY); q = Onto(z); scale = new Vector3(1, 1, 1 + MathF.Min(fast * .28f, 1.8f)) * Ease((age - b.Late) / .05f);
+                var fast = b.Speed.Length(); var z = Unit(b.Speed, Vector3.UnitY); q = TwoBone.Between(Vector3.UnitZ, z); scale = new Vector3(1, 1, 1 + MathF.Min(fast * .28f, 1.8f)) * Ease((age - b.Late) / .05f);
             }
             scale = Vector3.Max(scale, new(.0001f));
             parts[i] = Part.Map(own, Vector3.Transform(spot - at, back) / size + anchor, Quaternion.Normalize(back * q), scale);
         }
     }
-    private static Quaternion Onto(Vector3 z) { var d = z.Z; if(d < -.9999f) return Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI); var c = Vector3.Cross(Vector3.UnitZ, z); return Quaternion.Normalize(new(c.X, c.Y, c.Z, 1 + d)); }
 
     /// <summary>How hard something has to hit it, metres a second. Thin glass goes sooner than a bottle; thrown on purpose, nearly at once.</summary>
     internal static float Breaks(string type, bool thrown) {

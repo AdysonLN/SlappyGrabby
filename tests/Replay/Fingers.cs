@@ -201,6 +201,20 @@ internal sealed class ExactFingers : FingerReplay {
     }
 }
 
+/// <summary>Closed tight round a strap: that grip, curled on in, the thumb out and in again.</summary>
+internal sealed class StrapFingers : FingerReplay {
+    protected override void Ask(float t, HashSet<int> touched) {
+        var (curl, thumb) = (Wave(t, -20, 70, 5), t < 1 ? -16 : Wave(t, -60, 80, 4));
+        h.Setting("LeashGripCurl", curl);
+        h.Setting("LeashThumbCurl", thumb);
+        h.Call("leashArms.LeashGripFingers", body, Raw, side, touched);
+        was.PoseFingers(Its<(string, string, Vector3)[]>("HandPoser", "GripJoints"), 0, 1);
+        var exact = Its<Quaternion[]>("HandPoser", side == 1 ? "ThumbPenisRight" : "ThumbPenisLeft");
+        was.ExactHand([("j_oya_a", exact[0]), ("j_oya_b", exact[1])]);
+        was.StrapCurl(curl, thumb);
+    }
+}
+
 /// <summary>Two fingers' joints at spots that move, a hand without the last joints by its angles.</summary>
 internal sealed class AimedFingers : FingerReplay {
     protected override void Ask(float t, HashSet<int> touched) {

@@ -252,6 +252,18 @@ internal sealed class FingersWas {
         }
     }
 
+    internal void StrapCurl(float curl, float thumb) {
+        var (f, n, _, _) = Frame();
+        foreach(var (joint, next, share) in new[] { ("j_oya_a", "j_oya_b", .45f), ("j_oya_b", "iv_oya_c", .55f) }) {
+            int i = Index(joint), on = Index(next);
+            if(i >= 0) Rotate(i, At[i], Quaternion.CreateFromAxisAngle(Unit(Vector3.Cross(on >= 0 ? Unit(At[on] - At[i], f) : f, n), Vector3.UnitX), thumb * share * MathF.PI / 180));
+        }
+        foreach(var finger in new[] { "hito", "naka", "kusu", "ko" }) foreach(var (part, share) in new[] { ("a", .4f), ("b", .6f) }) {
+            var i = Index($"j_{finger}_{part}");
+            Rotate(i, At[i], Quaternion.CreateFromAxisAngle(Unit(Vector3.Cross(f, n), Vector3.UnitX), curl * share * MathF.PI / 180));
+        }
+    }
+
     internal void ExactHand(IEnumerable<(string Joint, Quaternion K)> joints) {
         var hand = Index("j_te");
         var carry = Turn[hand] * Quaternion.Inverse(rest[hand].Turn);
