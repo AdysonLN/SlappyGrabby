@@ -927,7 +927,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         faceReasons = new FaceReasons(mainConfig, scene, actorSettings, faces, idleWearers, drool, voices, climaxes, dpsFingers, grabbedBreasts, testToy, toyPosing, toyRemote,
             propFaces, phoneCrowd, crowdLooks, handFrame, RemoteFor, phone);
         var quickCatalog = new QuickCatalog();
-        quickBar = new QuickBar(mainConfig, quickCatalog, Save, () => InCutscene || InPvPMatch);
+        quickBar = new QuickBar(mainConfig, quickCatalog, Save);
         signsWindow = new SignsWindow(signs, signSelection, pairEmotes, mainConfig, width => optionsWindow.EmoteSwitch(ref mainConfig.PairEmotes, width), IsDev, Save,
             quickBar, signEdits);
         windows.AddWindow(signsWindow);
@@ -954,7 +954,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         quickCatalog.Add(new QuickProps(mainConfig, propPack, props, propDoings, propWaits, holds, IsDev, RpSetUp, RpTogglePlacing).Source);
         quickCatalog.Add(new QuickSigns(mainConfig, phone, phoneFaces, signSelection, pairEmotes, signs).Source);
         quickCatalog.Add(new QuickFaces(mainConfig, phone, phoneFaces, wornFace, heldFaces, Save).Source);
-        quickCatalog.Add(new QuickDps(mainConfig, dps, lineUps, dpsCommands, () => NoFollowHere).Source);
+        quickCatalog.Add(new QuickDps(mainConfig, dps, lineUps, dpsCommands).Source);
         var quickPickWindow = new QuickPickWindow(quickBar, quickCatalog);
         quickBarWindow = new QuickBarWindow(quickBar, quickCatalog, quickPickWindow);
         windows.AddWindow(quickBarWindow);

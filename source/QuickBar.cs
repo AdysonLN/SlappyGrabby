@@ -14,11 +14,10 @@ internal sealed class QuickBar {
     private readonly Settings config;
     private readonly QuickCatalog catalog;
     private readonly Action save;
-    private readonly Func<bool> notHere;            // (in a cutscene or a PvP match)
     private QuickBarSettings? draft;
 
-    internal QuickBar(Settings config, QuickCatalog catalog, Action save, Func<bool> notHere) {
-        (this.config, this.catalog, this.save, this.notHere) = (config, catalog, save, notHere);
+    internal QuickBar(Settings config, QuickCatalog catalog, Action save) {
+        (this.config, this.catalog, this.save) = (config, catalog, save);
         config.QuickBar = (config.QuickBar ?? new()).Tidy();
     }
 
@@ -70,7 +69,7 @@ internal sealed class QuickBar {
     }
 
     internal bool Shown() => config.Enabled && (Draft ?? Kept) is { On: true } bar && !GameGui.GameUiHidden && !Client.IsGPosing &&
-        !notHere() && WorldSteady() && Objects.LocalPlayer != null &&
+        !InCutscene && !InPvPMatch && WorldSteady() && Objects.LocalPlayer != null &&
         (bar.ShowInCombat || !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]);
 }
 

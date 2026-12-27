@@ -335,7 +335,7 @@ internal sealed class QuickFaces(Settings config, Phone phone, PhoneFaces phoneF
 }
 
 /// <summary>A DPS with your target, by the spot.</summary>
-internal sealed class QuickDps(Settings config, DpsSession dps, LineUps lineUps, DpsCommands dpsCommands, Func<bool> NoFollowHere) {
+internal sealed class QuickDps(Settings config, DpsSession dps, LineUps lineUps, DpsCommands dpsCommands) {
     private readonly bool[] quickDpsLit = new bool[DpsNames.Length * 2], quickDpsAsked = new bool[DpsNames.Length * 2];
 
     internal QuickSource Source => new("DPS", FontAwesomeIcon.Fire, Look.Amber, QuickDpsAll, QuickDpsFind) { Glance = new(QuickLook) };
@@ -368,7 +368,7 @@ internal sealed class QuickDps(Settings config, DpsSession dps, LineUps lineUps,
             Look.Amber, bottom ? Look.DpsPinkLit : Look.AmberLit, () => {
                 if(!config.Enabled) return QuickOff;
                 if(!config.DpsOn) return new(QuickState.Unavailable, "DPS is switched off.");
-                if(NoFollowHere() || Client.IsGPosing) return new(QuickState.Unavailable, "Not in a duty, PvP or GPose.");
+                if(NoFollowHere || Client.IsGPosing) return new(QuickState.Unavailable, "Not in a duty, PvP or GPose.");
                 if(lineUps.GoingFor(which, bottom)) return new(QuickState.Waiting);
                 if(quickDpsLit[which * 2 + (bottom ? 1 : 0)]) return new(QuickState.On);
                 if(quickDpsAsked[which * 2 + (bottom ? 1 : 0)]) return new(QuickState.Waiting);
