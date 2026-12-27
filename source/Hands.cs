@@ -796,6 +796,8 @@ internal sealed class HandModes(Settings config, Keys keys, Holds holds, Action 
         leansLetGo();
     }
 
+    internal void LetGo() { if(handLock) Unlock(); }
+
     internal void Unlock() {
         handLock = false;
         leansLetGo();

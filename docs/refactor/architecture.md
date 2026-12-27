@@ -1156,7 +1156,7 @@ Suite `tests/PassedOut`. Commits `eebcaabb` (the test, before), `43943868`, `cd6
 
 - **`PassedOut.Is(who)` and `PassedOut.Me`** are static and may be asked on any thread: both are read from one object that is never changed, only replaced. `LalaGuard` asks them, `LalaOnly` doesn't, so an arm isn't placed otherwise because somebody passes out.
 - **`Clear` empties that too.** It runs when the plugin is turned off, at a logout, at unloading and when the step fails; else hands, kisses and DPS stay refused.
-- **What ends as you go down** is a list, `EndsPassedOut` in `Watchers.cs`, beside `LetGoOfEverything`. Each row is guarded by itself and logs `[out] ... couldn't be ended`. Something new that goes on with you gets a row there. Planned: 4.6 and 6.6 put their own methods in.
+- **What ends as you go down** is a list, `EndsPassedOut` in `Watchers.cs`, apart from who lets go when everything is let go of (`LetGoOfAll`: `letGo.Add` in `Plugin`'s constructor, in the order it runs). Each row is guarded by itself and logs `[out] ... couldn't be ended`. Something new that goes on with you gets a row there. Planned: 4.6 and 6.6 put their own methods in.
 - **The body is posed with its own scratch,** no longer the kiss's.
 - **Keys:** a movement key is kept from the game while you're out, unless Alt, Ctrl or Shift is held; Space always is (`Stops`). `WalkDetour` stops the walking either way. The fight has its own rule (`FightKeysTick`).
 - For what draws a face, a swaying body or the screen: `Lids(who)` (null: not out), `Wave(who)`, `Screen`. Planned: 6.4g asks them.

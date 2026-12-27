@@ -59,7 +59,7 @@ internal static class Writers {
         var before = h.Errors.Count;
         (h["carries|carrying.carries"], h["HairOff"]) = (null, true);
         var second = Next(h);
-        h["letGoCount"] = 77;
+        h["letGoCount|letGo.Count"] = 77;
         var third = Next(h);
         if(!first.ContainsKey("cys") || first.ContainsKey("nh")) wrong.Add("it isn't as it should be to begin with");
         if(second.GetValueOrDefault("cys") != first["cys"]) wrong.Add($"its words: {second.GetValueOrDefault("cys", "gone")}, not {first["cys"]}");
@@ -67,11 +67,11 @@ internal static class Writers {
         if(h.Errors.Count - before != 1) wrong.Add($"said {h.Errors.Count - before} times");
         h["carries|carrying.carries"] = carries;
         h.Put("carries|carrying.carries");
-        h["letGoCount"] = 78;
+        h["letGoCount|letGo.Count"] = 78;
         if(Next(h).ContainsKey("cys")) wrong.Add("right again, and still what it was");
         // (somebody else by now: nothing of the last one's)
         h.Put("carries|carrying.carries", Headless.New("CarryOne", ("To", "INVENTED"), ("Kind", 2), ("Slot", 1)));
-        h["letGoCount"] = 79;
+        h["letGoCount|letGo.Count"] = 79;
         if(!Next(h).ContainsKey("cys")) wrong.Add("nothing carried again");
         h["carries|carrying.carries"] = null;
         h.Call("ResetSyncSession");

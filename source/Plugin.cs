@@ -23,6 +23,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Holds holds;
     private Holds.Slots hands => holds.ActingNow.Hands;
     private readonly HandModes handModes;
+    private readonly LetGoOfAll letGo;
     private readonly HandDemo handDemo = new();
     private readonly HandDemoWindow handDemoWindow;
     private readonly StrokeFollow strokeFollow;
@@ -314,6 +315,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         knownCodes = new KnownCodes(mainConfig, filesAhead, byIdent, pairRoster, NameOf, Save);
         keys = new Keys(config);
         keyConditions = new KeyConditions(config);
+        letGo = new LetGoOfAll(config, keys);
         var kissStances = new Dictionary<nint, KissStance>();
         var handsPosedNow = new Dictionary<nint, HashSet<int>>();
         scene = new Scene(kissStances, handsPosedNow);
@@ -663,7 +665,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             (t, button) => tailDrag!.Clicked(t, button));
         tailDrag = new TailDrag(mainConfig, holds, carrying, carryPoser, carryPeople, leashes, leading, looseChains, grabbing, handPlans, handGrips,
             consents.TouchRefused, consents.TailDragAccepted);
-        following = new Following(mainConfig, walker, holds, holdHandsKey, leading, leadPeople, companions, carrying, leashes, grabbing, names, remotes, consents,
+        following = new Following(mainConfig, walker, holds, holdHandsKey, leading, leadPeople, companions, carrying, leashes, grabbing, names, remotes, consents, letGo,
             new(IsDev, () => NoFollowHere, Count, () => SaveStats()));
         walkSync = new WalkSync(following, leading, leadPeople, ledAnimation, holds, holdHandsKey, consents);
         propOffers = new PropOffers(mainConfig, props, propDoings, propSharing, propHands, standing, tipsyScreen, flameDrag, mouseOwner.BlockGrab, Image);
@@ -719,6 +721,24 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(consents.TouchRefused, consents.DpsOkFrom, consents.PairTouchAllowed), Save, () => NoFollowHere, IsDev);
         dpsCommands = new DpsCommands(actorSettings, dps, posedDps, lineUps, dpsRecording, openMouths, openHoles, shafts, toybox, consents,
             dpsWindow, remotes, toyRemote, dpsLiveAsks, grabTits, () => NoFollowHere, Save);
+        // (who lets go when everything's let go of, in this order: tests/StopAll/order.txt)
+        letGo.Add("slaps waiting", grabbing.SlapsForget);
+        letGo.Add("hands leaning on something", LeansLetGo);
+        letGo.Add("the hand lock", handModes.LetGo);
+        letGo.Add("a partner animation", animationSync.AnimStop);   // (and the DPS it brought)
+        letGo.Add("a kiss", kissControls.End);   // (one kept on too: by the hand lock, a kiss key set to toggle)
+        letGo.Add("a DPS", dpsCommands.DpsStopAll);
+        letGo.Add("a line up", () => lineUps.Cancel(false));
+        letGo.Add("carrying", carrying.CarryStopAll);
+        letGo.Add("dragging by the tail", () => tailDrag.Stop(string.Empty));
+        letGo.Add("a grab", grabbing.EndGrab);
+        letGo.Add("hands on something", () => holds.ReleaseAllHands(hands));
+        letGo.Add("what springs", Springs.LetGo);
+        letGo.Add("elbows swung by hand", grabbing.FreeElbowsLetGo);   // (back to the animation's)
+        letGo.Add("leading somebody", leading.LetGoLed);
+        letGo.Add("holding hands", () => holdHandsKey.Stop());
+        letGo.Add("leashes", leashes.LetGo);
+        letGo.Add("pairs' leashes on you", () => consents.SlipLeashes());   // (off on your side at once, whatever theirs does)
         hearts = new ClimaxHearts(mainConfig, actorSettings, scene, climaxes, sequence, sharedClimax, shafts, shaftTips, shaftOpening, shaftTipPick,
             standIns, floorDebug, bodyView, dpsSpeeds, dpsCommands, names, penisModes, holeSpots, toyPosing, keptFluid, shots, drips, jets, flood, cumAim, cumGroup, grabTits, grabbedBreasts,
             new(() => ownActors.Controlled?.Address ?? 0, () => ownActors.ControlOn, dpsFingers.FingeredInWords, Save, speed => DpsSpeedSet = speed, settingsWindow.HeartBindPopup, CountClimax));

@@ -192,11 +192,11 @@ internal static class Program {
         h.Call("handModes.ReleaseHands", false, false);
         Check("the DPS over: a hand like any other", Going(stroking));
         Fresh();
-        h.Call("LetGoOfEverything", "test");
+        h.Call("LetGoOfEverything|letGo.Now", "test");
         Check("everything let go of: the stroking hand too", Going(stroking));
         Fresh();
         h.Call("handModes.SetLock", true);
-        h.Call("LetGoOfEverything", "test");
+        h.Call("LetGoOfEverything|letGo.Now", "test");
         Check("...with the hand lock on: too", Going(stroking));
     }
 
