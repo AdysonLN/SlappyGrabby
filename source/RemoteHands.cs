@@ -1161,7 +1161,7 @@ public sealed partial class Plugin {
                 // the clicked spot: the nearest skin point of that part here (their skin and ours are the same models)
                 if(w.Clicked != hold.Spot.ClickedRest) { hold.Spot.ClickedRest = w.Clicked; hold.Spot.ClickedCloud = null; hold.Spot.ClickedVertex = -1; hold.Spot.ClickedHit = default; }
                 // (slid onto a breast or the butt, and one of them is a Lalafell now, or you: looked up again, on plain skin)
-                if(SlidOnto(hold) != ZoneKind.Skin && (LalaGuard(target) || DrawnLalafell(owner))) {
+                if(GrabMesh.SlidOnto(hold) != ZoneKind.Skin && (LalaGuard(target) || DrawnLalafell(owner))) {
                     hold.Spot.ClickedCloud = null;
                     hold.Spot.ClickedVertex = -1;
                     hold.Spot.ClickedHit = default;
@@ -1205,7 +1205,7 @@ public sealed partial class Plugin {
                 // (...and their hand has it on their screen: it's let go of there, not here - Hands.cs. Not while you drag it about
                 // with the mouse: it isn't at their spot then)
                 // (and only from where an arm and a tail between you can be: further off than that it's judged here, as any)
-                hold.Wrap.PairHolds = spotHere && w.HasIt && PairNearEnough(remote.Owner, target) && !(PressedPart is { Grabbing: true } yours && yours.Actor == target && yours.Zone == w.Zone);
+                hold.Wrap.PairHolds = spotHere && w.HasIt && PairNearEnough(remote.Owner, target) && !(grabbing.PressedPart is { Grabbing: true } yours && yours.Actor == target && yours.Zone == w.Zone);
                 if(hold.Wrap.PairHolds) pairHasPart.Add(partKey);
                 if(!hold.Away && pulls) {
                     var spring = SpringFor(BodyFor(target), w.Zone);
@@ -1299,7 +1299,7 @@ public sealed partial class Plugin {
             if(hold is not { Releasing: false } || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand || !Refused(hold.Actor, hold.Zone)) continue;
             hold.LetGo(HandRelease.Refused);
         }
-        if(PressedPart is { } pressed && ZoneDef.All[pressed.Zone].Kind != ZoneKind.Hand && Refused(pressed.Actor, pressed.Zone)) Release(clock.Elapsed.TotalSeconds);
+        if(grabbing.PressedPart is { } pressed && ZoneDef.All[pressed.Zone].Kind != ZoneKind.Hand && Refused(pressed.Actor, pressed.Zone)) grabbing.Release(clock.Elapsed.TotalSeconds);
     }
 
     private double handNoSaidAt = -100;

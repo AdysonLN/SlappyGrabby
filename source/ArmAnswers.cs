@@ -13,7 +13,7 @@ public sealed partial class Plugin {
         var me = Client.IsGPosing ? 0 : Objects.LocalPlayer?.Address ?? 0;
         armBodiesWanted.Clear();
         if(me != 0) WantArmBodies(me);
-        arms.UpdateArmBodies(me, armBodiesWanted, PickedWithin(ArmPointIdle)?.Actor ?? 0);
+        arms.UpdateArmBodies(me, armBodiesWanted, grabMesh.PickedWithin(ArmPointIdle)?.Actor ?? 0);
         for(var side = 0; side < 2; side++) arms.PrepareGrasp(side, me != 0 && config.MeasuredSpots ? hands[side] : null);
     }
 

@@ -76,7 +76,7 @@ public sealed partial class Plugin {
             hold.Grip.GripGoal = along;
             // (the mouse still on it: it lets go of it - the hand's kept, but the tail bends to the hand now, not to where
             // the mouse dragged it)
-            if(PressedPart is { } p && p.Zone == TailZone && p.Actor == hold.Actor) ForgetGrabPress();
+            if(grabbing.PressedPart is { } p && p.Zone == TailZone && p.Actor == hold.Actor) grabbing.ForgetGrabPress();
             looseDrag.Remove((hold.Actor, ZoneDef.All[TailZone].Name));
         } else {
             var anyFree = false;

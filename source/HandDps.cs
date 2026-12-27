@@ -41,7 +41,7 @@ internal sealed partial class Holds {
 public sealed partial class Plugin {
     /// <summary>...or one of yours that this press would send: nothing to walk over for.</summary>
     private bool DpsHasHandFor(Press p) => (SelfActor()?.Address ?? 0) is var me and not 0 &&
-        (p.Pair != null ? holds.DpsHasHand(me, 0) || holds.DpsHasHand(me, 1) : holds.DpsHasHand(me, HandForTheirs(me, p.Target, SlapSide(p.Button))));
+        (p.Pair != null ? holds.DpsHasHand(me, 0) || holds.DpsHasHand(me, 1) : holds.DpsHasHand(me, HandForTheirs(me, p.Target, p.Side)));
     private readonly Dictionary<(nint On, int Side), double> handDpsPhase = ByAddress.Map<(nint On, int Side), double>(k => k.On);
     // (since when a hand's hold has been the wrong way for the body - fingering a shaft, stroking a pussy)
     private readonly Dictionary<(nint On, int Side), double> handDpsWrongSince = ByAddress.Map<(nint On, int Side), double>(k => k.On);
