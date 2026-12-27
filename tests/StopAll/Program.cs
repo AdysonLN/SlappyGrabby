@@ -70,6 +70,7 @@ internal static class Program {
         SceneOver();
         Kneels();
         Forgets();
+        Leash();
 
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
@@ -210,6 +211,22 @@ internal static class Program {
         var told = Failing(() => h.Call("OnLogout", 0, 0));
         Check("logged out: forgotten in each", Left().Length == 0 && told.Count == 0 && (nint)h.Get("actorSettings.gposeEditing")! == 0, Left() + string.Join(" / ", told));
         Check("...yours from before GPose are not", h.Get("actorSettings.gposeMineBefore") is "{}");
+    }
+
+    /// <summary>Everything let go of once: no leash is left, clipped on somebody, in your hands or on its way to a throat.</summary>
+    private static void Leash() {
+        foreach(var (was, clipped, carried) in new[] { ("clipped on somebody", true, false), ("carried", false, true), ("clipped on somebody and another carried", true, true) }) {
+            var h = Start();
+            var leashes = h.Get("leashes")!;
+            object? Of(string property) => Program.Of(leashes, property);
+            if(clipped) h.Put("leashes.leashLines", Headless.New("LeashLine", ("Actor", Pal.Address), ("Slot", 0)));
+            h["leashes.leashCarry"] = carried;
+            h.Call("leashes.BeginReach", Pal.Address, Headless.New("Leashes+ClipSpot"));
+            var before = (Of("Count"), Of("Carrying"), Of("Reaching"));
+            h.Call("LetGoOfEverything", "test");
+            Check($"let go of everything, a leash {was}: gone at once", before.Equals(((object)(clipped ? 1 : 0), (object)carried, (object)Pal.Address)) && Of("Count") is 0 && Of("Carrying") is false && Of("Reaching") is (nint)0,
+                $"{before} -> {(Of("Count"), Of("Carrying"), Of("Reaching"))}");
+        }
     }
 
     private sealed class FullDisk : MemoryStream {

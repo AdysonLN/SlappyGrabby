@@ -1197,7 +1197,7 @@ public sealed partial class Plugin {
                     changed |= HideNoteTick(KeyList.HandLock.Number, ref config.HideLockNote);
                     changed |= KeyRow(config, KeyList.UpDownMirror, "Mirror hands", "Press: group grabs move one side up, the other down.\nPress again: both sides move the same way.");
                     changed |= HideNoteTick(KeyList.UpDownMirror.Number, ref config.HideMirrorNote);
-                    changed |= KeyRow(config, KeyList.LetGo, "Let go of all", "Everything lets go: your hands, your leashes (back in your hands), walking with anyone -\nand you slip off a pair's leash. Also: /slappy stop");
+                    changed |= KeyRow(config, KeyList.LetGo, "Let go of all", "Everything lets go: your hands, your leashes (put away), walking with anyone -\nand you slip off a pair's leash. Also: /slappy stop");
                 ImGui.EndTable();
             }
             if(Group("Body", "##keysbody")) {
