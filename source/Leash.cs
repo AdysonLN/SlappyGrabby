@@ -631,10 +631,14 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
         else reaching.Spot = default;
     }
 
-    // Let go of everything: put away, those clipped on someone too.
+    // Let go of everything: clipped on someone - back in your hands. Only carried - put away.
     internal void LetGo() {
-        leashLines.Clear();
-        PutAway();
+        if(leashLines.Count > 0) {
+            leashCarrySkin = leashLines[0].Skin;
+            leashLines.Clear();
+            leashCarry = true;
+        } else if(leashCarry) { PutAway(); return; }
+        EndReach();
     }
 
     /// <summary>This one's leash unclipped (back in your hands as the free one).</summary>
