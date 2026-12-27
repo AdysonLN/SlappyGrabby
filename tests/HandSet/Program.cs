@@ -777,6 +777,8 @@ internal static unsafe class Program {
 
     // ---- the skin round a hand
 
+    private delegate float FingerGap(in Ape.Posing.HandPatch patch, Vector3 at);
+
     /// <summary>The nearest skin found by its boxes is the nearest there is.</summary>
     private static void Skins() {
         var contact = Activator.CreateInstance(Headless.Kind("Contact")!, true)!;
@@ -803,6 +805,14 @@ internal static unsafe class Program {
         Check("nowhere near the skin: off it", prepare().Gap(new Vector3(5, 5, 5)) > Trust);
         Fill(contact, Hold(0, "Skin"), []);
         Check("no skin at all: off it", prepare().Gap(skin[0].At) > Trust);
+
+        var gap = contact.GetType().GetMethod("FingerGap")!.CreateDelegate<FingerGap>(contact);
+        var tip = new Vector3(0, 0, -.125f);
+        var clear = gap(prepare(), tip);
+        Fill(contact, Hold(0, "Skin"), [(tip + Vector3.UnitX * .06f, Vector3.UnitX)]);
+        var measured = gap(prepare(), tip);
+        Check("six centimetres to a skin point keeps its own rounding when a finger can't reach",
+            clear == Vector3.Distance(tip, tip - Vector3.UnitZ * .06f) && measured == .06f && measured != clear, (clear, measured));
     }
 
     /// <summary>What a hand touches is its own: not the other hand's, not the ghost's, not that of the hold before.</summary>

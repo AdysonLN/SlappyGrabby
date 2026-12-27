@@ -458,7 +458,7 @@ internal sealed unsafe partial class HandPoser {
             var drawn = solve.HandDelta;   // (the drawn hand vs ours: Customize+ & co)
             float Gap(Vector3 q, in HandPatch skin) {
                 q = Vector3.Transform(q, drawn);   // where that point of the finger is drawn
-                return (onSkin ? skin.Gap(q) : surface.Gap(q)) - thickness;
+                return (onSkin ? contact.FingerGap(skin, q) : surface.Gap(q)) - thickness;
             }
             // how far the digit is off the skin (its nearest point; negative: in it) at a curl
             float Closest(float t, in HandPatch skin, bool stopOnContact = false) {
