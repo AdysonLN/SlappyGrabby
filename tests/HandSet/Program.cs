@@ -85,10 +85,12 @@ internal static unsafe class Program {
         LooseGrips();
         DirectedGrips();
         PhoneArm();
+        PhonePutAway();
         ArmObstacles();
         NothingShared();
         GhostKeepsOff();
         ArmRedrawn();
+        AfterAMouth();
         Around();
         foreach(var (name, hands) in Cases().Where(c => !c.Name.StartsWith(Ghost))) WithGhost(name, hands);
         Around(fingers: true);
@@ -244,6 +246,15 @@ internal static unsafe class Program {
             MathF.Abs(low + .4f * MathF.Atan(.25f)) < .0001f && MathF.Abs(high - 31 * MathF.PI / 180) < .0001f &&
             MathF.Abs(stick - .4f * 1.15f * .25f * MathF.PI / 2) < .0001f, (low, high, stick));
 
+        // Two 25 cm bones put the elbow halfway along the reach, with 1 mm to spare at either end.
+        var shoulder = new Vector3(0, 1.5f, 0);
+        var elbow = shoulder + .25f * Vector3.UnitZ;
+        foreach(var (reach, along) in new[] { (0f, .002f), (.4f, .8f), (.7f, .998f) }) {
+            var fore = (Vector3)h.Call("StickForearm", shoulder, elbow, elbow + .25f * Vector3.UnitY, shoulder + reach * Vector3.UnitX, Vector3.UnitX, -Vector3.UnitY)!;
+            var expected = new Vector3(along, MathF.Sqrt(1 - along * along), 0);
+            Check($"stick forearm at {reach} m with the elbow down", Vector3.Distance(fore, expected) < .0001f, fore);
+        }
+
         int BoneAt(string name) => Array.FindIndex(rig, b => b.Name == name);
         var hips = model[0][BoneAt("j_kosi")].Translation;
         var grip = new Vector3(hips.X, hips.Y + .1f, hips.Z);
@@ -259,6 +270,46 @@ internal static unsafe class Program {
         var carried = (Vector3)h.Call("StickGripInCarry", people[0].Address, new Vector3(-.05f, 1.4f, .8f), 1f, MyPlace, MyTurn, new Vector3(2, 1, .5f), Vector3.UnitX)!;
         Check("the fist clears the carrier's torso before the head in the holder's space", Vector3.Distance(carried, new(-.05f, 1.65f, .8f)) < .0001f, carried);
         Rest();
+    }
+
+    private static void PhonePutAway() {
+        Begin(false);
+        Rest();
+        Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+        h.Call("BoneUpdate");
+        h["lastDt"] = .1f;
+        var (me, other) = (people[0].Address, people[1].Address);
+        h.Put("phoneBodies.holders", me, .05f, other, 1f);
+        object Holder(nint who) => h.Call("phoneBodies.Want", who)!;
+        var swing = Headless.Field(Headless.Kind("PhoneHolder")!, "Swing")!;
+        swing.SetValue(Holder(me), .7f);
+        swing.SetValue(Holder(other), .4f);
+        (Vector3, Vector3, float) Stick(nint who, float reach) =>
+            ((Vector3, Vector3, float))h.Call("StickAtPace", Holder(who), Vector3.UnitX * reach, Vector3.UnitZ * reach, reach)!;
+        var touched = new HashSet<int>();
+        var upper = Array.FindIndex(rig, b => b.Name == "j_ude_a_l");
+        void Arm(bool stick) => h.Call("EaseArmSwitch", Holder(me), h.Call("HandBody", me), Pointer.Box(ghost, typeof(hkaPose*)), upper, stick, touched);
+        (float Head, float Back) Turn(nint who) => ((float, float))h.Call("PhoneLookShare", who, Holder(who))!;
+        Stick(me, .2f);
+        var theirs = Stick(other, .4f);
+        Arm(true);
+        Turn(me);
+        Turn(other);
+
+        h.Call("BoneUpdate");
+        h.Call("ApplyPhone", me, new List<nint>(), null);
+        h.Call("BoneUpdate");
+        Check("putting my phone away forgets only my elbow's swing", swing.GetValue(Holder(me)) == null && swing.GetValue(Holder(other)) is .4f);
+        Arm(false);
+        Check("taken out again by hand, the arm doesn't ease from the old stick", touched.Count == 0);
+        h["placedHands.tick60"] = false;
+        Check("between body updates only the stick still out keeps its grip",
+            Stick(me, .6f) == (Vector3.UnitX * .6f, Vector3.UnitZ * .6f, .6f) && Stick(other, .6f) == theirs);
+
+        h.Put("kissing.kissWeight", me, 1f, other, 1f);
+        var (fresh, kept) = (Turn(me), Turn(other));
+        Check("taking the phone out during a kiss leaves my head and back alone while theirs ease away",
+            fresh == (0f, 0f) && kept.Head is > 0 and < 1 && kept.Back == kept.Head, (fresh, kept));
     }
 
     /// <summary>The hand turns faster than 180 degrees a second while the wrist hardly moves.</summary>
@@ -697,6 +748,66 @@ internal static unsafe class Program {
         }
     }
 
+    /// <summary>Hands that wait for a mouth: once a frame each, for as long as it has the body, and the same way as before it.</summary>
+    private static void AfterAMouth() {
+        Begin(false);
+        var (me, pal) = (people[0].Address, people[1].Address);
+        var set = (Array)h.Get(Headless.OwnHands)!;
+        object Taken() {
+            Array.Clear(set);
+            set.SetValue(Hold(0, "Penis", ("Actor", me), ("Stroking", true), ("Weight", .5f)), 0);
+            return set.GetValue(0)!;
+        }
+        var waiting = (ICollection)h.Get("liveHands.handsAfterKiss")!;
+        var runs = (IDictionary)h.Get("oral.oralRuns")!;
+        // How far the hand came on before the kiss's place in the frame, how many waited for it, and how far it has come after it.
+        (float Early, int Waited, float Late, int Left) Frame() {
+            var hold = Taken();
+            float Weight() => set.GetValue(0) is null ? -1 : (float)Headless.HandValue(hold, "Weight")!;
+            Rest();
+            Headless.Dll.GetType("GrabbySlappy.Presence", true)!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+            h.Call("BoneUpdate");
+            h["lastDt"] = h["lastDtReal"] = 1 / 60f;
+            h["inBoneUpdate"] = true;
+            h.Call("liveHands.ApplyHands");
+            var (early, waited) = (Weight(), waiting.Count);
+            h.Call("liveHands.HandsAfterKiss");
+            h["inBoneUpdate"] = false;
+            return (early, waited, Weight(), waiting.Count);
+        }
+        const float once = .5f + 1 / 60f / .25f;
+        bool Near(float a, float b) => MathF.Abs(a - b) < 1e-5f;
+        var free = Frame();
+        Check("a hand with no mouth about is posed in its own place, once", Near(free.Early, once) && free.Waited == 0 && Near(free.Late, once), free);
+        h.Going("Mouths", "", [new object?[] { me, pal, false, null, null }]);
+        var during = Frame();
+        Check("on the shaft a mouth is on it waits for that, and is posed once", Near(during.Early, .5f) && during.Waited == 1 && Near(during.Late, once) && during.Left == 0, during);
+        h.Going("Mouths", "");
+        runs[(me, pal)] = Activator.CreateInstance(runs.GetType().GetGenericArguments()[1], true);
+        var fading = Frame();
+        Check("...and still while the mouth eases out", Near(fading.Early, .5f) && fading.Waited == 1 && Near(fading.Late, once) && fading.Left == 0, fading);
+        runs.Clear();
+        Check("...no longer once it's gone", Frame() == free);
+        Array.Clear(set);
+
+        // The way a hand's arm is worked out doesn't go by when in the frame that's done. Only a phone turning the body rules the others out.
+        // (Nobody has their skeleton ready here: by the arm they told, the hand is off till it is. The plain way takes it on.)
+        bool GoesByTold(bool late, bool phone) {
+            var hold = Hold(1, "Skin", ("Weight", .5f), ("NewArm", true), ("Told", Headless.Field(Headless.Kind("ToldArm")!, "None")!.GetValue(null)));
+            var theirs = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
+            theirs.SetValue(hold, 1);
+            Rest();
+            h["inBoneUpdate"] = true;
+            if(phone) h.Call("handPoser.ApplyBesidePhone", me, theirs, false, new List<nint>(), false);
+            else h.Call("handPoser.ApplyHandSet", me, theirs, false, new List<nint>(), false, late, false);
+            h["inBoneUpdate"] = false;
+            return Headless.HandValue(hold, "Away") is true && Headless.HandValue(hold, "Weight") is 0f;
+        }
+        Check("a pair's told arm is kept, posed before a kiss or after", GoesByTold(false, false) && GoesByTold(true, false));
+        Check("...but not beside a phone", !GoesByTold(true, true));
+        Check("no errors", h.Errors.IsEmpty, h.Errors.FirstOrDefault());
+    }
+
     private static void ArmRedrawn() {
         Begin(false);
         var body = h.Call("HandBody", people[0].Address);
@@ -957,7 +1068,9 @@ internal static unsafe class Program {
         var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
         set.SetValue(Shaft(0, "Penis", new(0.1f, 1, -0.2f), ("Stroking", true), ("StrokeSpeed", 60f), ("StrokeAmount", 0.5f)), 0);
         set.SetValue(Hold(1, "Butt"), 1);
-        var shared = Headless.PluginType.GetFields(Headless.Any).Where(f => !f.IsStatic && f.FieldType.IsClass).Select(f => f.GetValue(h.Plugin)).Append(h.Plugin).OfType<object>().ToHashSet(ReferenceEqualityComparer.Instance);
+        var shared = Headless.PluginType.GetFields(Headless.Any).Where(f => !f.IsStatic && f.FieldType.IsClass).Select(f => f.GetValue(h.Plugin)).Append(h.Plugin)
+            .Append(Headless.Field(Headless.Kind("HandPoser")!, "<spares>P")!.GetValue(h.Get("handPoser")))   // (lent for a moment and emptied: whose it was last says nothing)
+            .OfType<object>().ToHashSet(ReferenceEqualityComparer.Instance);
         string All(object of) { var said = new System.Text.StringBuilder(); Told(of, new(ReferenceEqualityComparer.Instance), shared, said, 0); return said.ToString(); }
         object?[] Statics(string of) => [.. Headless.Kind(of)!.GetFields(Headless.Any).Where(f => f.IsStatic && !f.IsLiteral).Select(f => f.GetValue(null))];
         string Bytes() => Convert.ToHexString(MemoryMarshal.AsBytes(Yours()));

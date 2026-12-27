@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using FFXIVClientStructs.Havok.Animation.Rig;
-using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
@@ -10,42 +9,11 @@ namespace GrabbySlappy;
 // the hands. A grab's own crouch: done with the hands, already before the phone. A kiss, a mouth's DPS, a bob: they come
 // late in the frame, and move the head themselves - their phone's held after them, the head left where they have it.
 // (Carried or carrying: after that too - PhoneCarry.cs.)
-public sealed partial class Plugin {
-    // (which bones a crouch, a kiss's legs or lean moved this frame: started from as they are now, not from what the game
-    // had - an arm put back to that came off the lowered shoulder and stretched up to where it'd be standing)
-    private readonly Dictionary<nint, (int Frame, HashSet<int> Bones)> loweredNow = ByAddress.Map<(int Frame, HashSet<int> Bones)>();
-
-    internal void NoteLowered(nint actor, HashSet<int> moved) {
-        if(!loweredNow.TryGetValue(actor, out var had)) {
-            ByAddress.MakeRoom(loweredNow, 64, actor);
-            had = (0, new HashSet<int>());
-        }
-        if(had.Frame != renderFrame) had.Bones.Clear();
-        had.Bones.UnionWith(moved);
-        loweredNow[actor] = (renderFrame, had.Bones);
-    }
-
-    internal bool Lowered(nint actor, int index) => loweredNow.TryGetValue(actor, out var had) && had.Frame == renderFrame && had.Bones.Contains(index);
-
-    /// <summary>A bone's start: as it is if the body's been lowered this frame, else put back as the game had it.</summary>
-    private hkQsTransformf StartLowered(Body body, nint actor, int index, hkQsTransformf current) =>
-        Lowered(actor, index) ? current : StartOf(body, index, current);
-
-    /// <summary>What the game had under a bone that was started from <paramref name="start"/>.</summary>
-    internal hkQsTransformf GameUnder(Body body, nint actor, int index, hkQsTransformf start) =>
-        Lowered(actor, index) && body.Last.TryGetValue(index, out var had) && had.Valid ? had.Base : start;
-
-    /// <summary>What was written on a bone kept track of, or forgotten if it was left alone.</summary>
-    private void RememberLowered(Body body, nint actor, int index, hkQsTransformf start, hkQsTransformf result, bool touched) {
-        if(touched) body.Last[index] = new Written { Valid = true, Base = GameUnder(body, actor, index, start), Result = result };
-        else if(!Lowered(actor, index)) body.Last.Remove(index);
-    }
-
+internal sealed partial class PhonePoser {
     // ---- who's lowered when
 
     private readonly HashSet<nint> phoneHolders = new();
     private readonly List<nint> phonesLate = new();                                 // (their phone's held after the kisses)
-    private readonly Dictionary<nint, float> phoneLookShare = ByAddress.Map<float>(), phoneBackShare = ByAddress.Map<float>();   // (how much of the head, of the back is the phone's: less, something else moving them)
 
     /// <summary>A kiss, a mouth's DPS or a bob has their body: it moves them late in the frame.</summary>
     private bool PhoneBodyTaken(nint who) {
@@ -71,10 +39,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bone update, before the hands) everyone with a phone out: down already where they'll be this frame.</summary>
-    private unsafe void LowerPhoneHolders() {
+    internal unsafe void LowerPhoneHolders() {
         phoneHolders.Clear();
-        phoneHolders.UnionWith(phoneWeight.Keys);
-        if(phoneUp && SelfActor() is { } me) phoneHolders.Add(me.Address);
+        foreach(var who in phoneBodies.Holders) phoneHolders.Add(who);
+        if(phone.IsOut && SelfActor() is { } me) phoneHolders.Add(me.Address);
         foreach(var remote in remotes.Values) if(remote.Owner != 0 && remote.Phone.PhoneUp) phoneHolders.Add(remote.Owner);
         foreach(var who in phoneHolders) {
             if(!ObjectAlive(who) || PhoneLate(who)) continue;
@@ -103,25 +71,24 @@ public sealed partial class Plugin {
         if(count <= 0 || count > 4096) return false;
         for(var i = 0; i < count; i++) {
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone != null) *bone = StartOf(body, i, *bone);
+            if(bone != null) StanceReach.StartBone(body, i, bone, fromStart: true);
         }
         return true;
     }
 
     /// <summary>How much of the head and the back the phone turns now, eased: neither while a kiss or a DPS has them, the
     /// head alone while they're carried or carrying.</summary>
-    private (float Head, float Back) PhoneLookShare(nint who) {
+    private (float Head, float Back) PhoneLookShare(nint who, PhoneHolder holder) {
         var taken = PhoneBodyTaken(who);
-        return (PhoneShare(phoneLookShare, who, taken ? 0f : 1f), PhoneShare(phoneBackShare, who, taken || InCarry(who) ? 0f : 1f));
+        var head = PhoneShare(holder.HeadShare, taken ? 0f : 1f);
+        holder.HeadShare = head;
+        var back = PhoneShare(holder.BackShare, taken || InCarry(who) ? 0f : 1f);
+        holder.BackShare = back;
+        return (SmoothStep(head), SmoothStep(back));
     }
 
-    private float PhoneShare(Dictionary<nint, float> shares, nint who, float to) {
-        if(!shares.TryGetValue(who, out var share)) {
-            if(shares.Count > 64) shares.Clear();
-            share = to;
-        }
-        share = Math.Clamp(share + Math.Clamp(to - share, -lastDt / .35f, lastDt / .35f), 0f, 1f);
-        shares[who] = share;
-        return SmoothStep(share);
+    private static float PhoneShare(float? previous, float to) {
+        var share = previous ?? to;
+        return Math.Clamp(share + Math.Clamp(to - share, -lastDt / .35f, lastDt / .35f), 0f, 1f);
     }
 }

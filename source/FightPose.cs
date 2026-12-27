@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -166,7 +167,7 @@ internal sealed partial class Fight {
     private unsafe void FightAim(Body body, hkaPose* pose, string bone, string next, Vector3 way, float weight, HashSet<int> touched) {
         var index = BoneIndex(body, pose, bone);
         if(index < 0 || weight <= 0 || !Read(pose, index, out var at, out _) || !Read(pose, BoneIndex(body, pose, next), out var nextAt, out _)) return;
-        var turn = FromTo(nextAt - at, way);
+        var turn = TwoBone.Between(nextAt - at, way);
         RotateSubtree(body, pose, index, at, Quaternion.Slerp(Quaternion.Identity, turn, Math.Clamp(weight, 0f, 1f)), touched);
     }
 

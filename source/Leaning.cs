@@ -41,13 +41,13 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
     internal readonly record struct People(Func<nint, Vector3> LipsClicked, Func<nint, Holds.Slots?> Hands, Func<nint, bool> Carried);
 
     /// <param name="Legs">The legs put where the spot wants them. False: they don't help.</param>
-    /// <param name="PalmBack">An arm bent and swung to put its palm on a spot.</param>
+    /// <param name="PalmBack">An arm bent and swung to put its palm back on a spot, the hand turned as it was.</param>
     /// <param name="Done">What's been turned is kept track of.</param>
     /// <param name="EaseLick">How far the back reaches as the knees come down.</param>
     internal readonly record struct Limbs(LegsFor Legs, PalmOnto PalmBack, Posed Done, Func<KissStance, bool, float, float> EaseLick);
     /// <param name="hang">How much of an arm's hang is given back to it after: less, folded forward by hand.</param>
     internal delegate bool LegsFor(nint actor, Body body, hkaPose* pose, int count, float unit, Vector3 lips, Vector3 goal, Vector3 facing, Lean lean, HashSet<int> touched, out float hang);
-    internal delegate void PalmOnto(hkaPose* pose, Body body, HashSet<int> touched, int upper, int fore, int hand, int side, Vector3 palmTo);
+    internal delegate void PalmOnto(hkaPose* pose, Body body, HashSet<int> touched, int upper, int fore, int hand, int side, Vector3 palmTo, Quaternion handWas);
     internal delegate void Posed(nint actor, Body body, hkaPose* pose, int count, Dictionary<int, hkQsTransformf> before, HashSet<int> touched);
 
     // ---------------------------------------------------------------- where the lips are
@@ -308,16 +308,11 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         var after = StanceReach.Read(body, pose, ref model);
         after.Put(moves[..ApeReach.RestoreArms(after.Frame(MotionTransform.Identity, unit), hasLeft && !holding[0] ? armLeftWas : null, hasRight && !holding[1] ? armRightWas : null, armsKissHang, moves)], touched);
         // (the holding hands: the body's leant away from under them - each arm bent and swung to put its palm back where it
-        // was, the hand turned back as it was, the palm put back once more)
+        // was, the hand turned as it was)
         for(var side = 0; side < 2; side++) {
             var upper = side == 0 ? armLeft : armRight;
             if(!holding[side] || upper < 0 || upper >= count) continue;
-            limbs.PalmBack(pose, body, touched, upper, foreBone[side], handBone[side], side, palmWas[side]);
-            if(Read(pose, handBone[side], out var wristNow, out var handNow)) {
-                var back = Quaternion.Normalize(handWas[side] * Quaternion.Inverse(handNow));
-                if(float.IsFinite(back.W) && float.IsFinite(back.X)) RotateSubtree(body, pose, handBone[side], wristNow, back, touched);
-            }
-            limbs.PalmBack(pose, body, touched, upper, foreBone[side], handBone[side], side, palmWas[side]);
+            limbs.PalmBack(pose, body, touched, upper, foreBone[side], handBone[side], side, palmWas[side], handWas[side]);
         }
         leanPhase.Dispose();
         leanPhase = time("lean: 5 done");

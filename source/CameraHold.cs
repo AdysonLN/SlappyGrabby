@@ -17,7 +17,7 @@ internal sealed unsafe class CameraHold(Action first) {
     internal bool Held => held != null;
 
     /// <summary>Every frame: the camera kept that far out. True: it's only now taken hold of.</summary>
-    internal bool At(Camera* camera, float distance) {
+    internal bool At(Camera* camera, float distance, float? pitchBefore) {
         var fresh = held != camera;
         if(fresh) {
             LetGo();
@@ -25,7 +25,7 @@ internal sealed unsafe class CameraHold(Action first) {
             minWas = camera->MinDistance; maxWas = camera->MaxDistance; distanceWas = camera->Distance;
             tiltWas = camera->TiltOffset;
             yawWas = camera->DirH;
-            pitchWas = camera->DirV;
+            pitchWas = pitchBefore ?? camera->DirV;
             wasFirstPerson = *(int*)&camera->ZoomMode == 0;
             fovWas = CamFov(camera, 0); fovMinWas = CamFov(camera, 1); fovMaxWas = CamFov(camera, 2); fovAddedWas = CamFov(camera, 3);
             held = camera;

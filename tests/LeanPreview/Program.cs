@@ -156,9 +156,11 @@ internal static unsafe class Program {
 
     private static void Bounds() {
         h.Call("propHands.RpTrack", me, false);
-        var solver = Of(Of(Arms[Key(0)]!, "Placed"), "Arm");
-        var attempt = solver.GetType().GetMethod("Try", Headless.Any)!;
-        float Try(Vector3 at, Vector3 f, Vector3 n, float most) => (float)attempt.Invoke(solver, [at, f, n, most])!;
+        var place = Headless.Kind("HandPlace")!;
+        var guide = place.GetProperty("Guide", Headless.Any)!.GetValue(null)!;
+        var goal = guide.GetType().Assembly.GetType("Ape.Posing.ArmGuideGoal")!;
+        var estimate = guide.GetType().GetMethod("Estimate")!;
+        float Try(Vector3 at, Vector3 f, Vector3 n, float most) => (float)estimate.Invoke(guide, [Activator.CreateInstance(goal, at, f, n), -1, most])!;
         var random = new Random(7);
         Vector3 Way() => Vector3.Normalize(new Vector3(random.NextSingle() - .5f, random.NextSingle() - .5f, random.NextSingle() - .5f));
         int below = 0, above = 0, wrong = 0;

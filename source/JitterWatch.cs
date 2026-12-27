@@ -81,7 +81,7 @@ internal sealed class JitterWatch(Scene scene, Crouching crouching, WatchPeople 
             track.At = rootAt;
             track.Posed = (scene.Carrier(actor) ? "carrying " : "") + (scene.CarryMoved(actor) ? "carried " : "") + (scene.Stances.Has(actor) ? "legs-stance " : "") +
                 (poses.KissWeight(actor) != null ? "kissing " : "") + (bowed(actor) ? "hands-bow " : "") + (crouching.Level(actor) > 0.001f ? "crouch-key " : "") +
-                (scene.Posed.Has(actor) ? "hands " : "") + (poses.Phone.ContainsKey(actor) ? "phone " : "") + (BodyFor(actor).LocalDelta != null ? "C+ " : "");
+                (scene.Posed.Has(actor) ? "hands " : "") + (poses.Phone(actor) ? "phone " : "") + (BodyFor(actor).LocalDelta != null ? "C+ " : "");
             var undo = Quaternion.Inverse(hipsTurn);
             for(var k = 0; k < WatchedLegs.Length; k++) {
                 if(!Read(pose, BoneIndex(body, pose, WatchedLegs[k]), out var at, out _)) { track.Known[k] = false; continue; }
@@ -126,7 +126,7 @@ internal sealed class JitterWatch(Scene scene, Crouching crouching, WatchPeople 
             var leash = poses.Leash();
             if(leash.Cancelled(actor)) track.Cancelled++;
             var posed = (scene.Posed.Has(actor) ? "hands " : "") + (leash.Fist(actor, 0) || leash.Fist(actor, 1) ? "leash-fists " : "") +
-                (poses.Phone.ContainsKey(actor) ? "phone " : "") + (leash.Carrying(actor) ? "carrying " : "");
+                (poses.Phone(actor) ? "phone " : "") + (leash.Carrying(actor) ? "carrying " : "");
             if(posed.Length > 0) track.Posed = posed;
             for(var side = 0; side < 2; side++) {
                 if(!Read(pose, BoneIndex(body, pose, $"j_te_{sideNames[side]}"), out var wrist, out var wristTurn)) continue;

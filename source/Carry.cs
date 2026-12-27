@@ -268,7 +268,10 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
 
     private Window carryWindow = null!;
     internal Window MakeCarryWindow() => carryWindow = new CarryWindow(this);
-    internal void ToggleCarryWindow() => carryWindow.Toggle();
+    internal void CarriesCommand() {
+        if(CarryCount > 0) carryWindow.Toggle();
+        else Say("[Slappy & Grabby] you aren't carrying anyone.");
+    }
 
     // (a row can put someone down while the list is being drawn)
     internal (nint Target, string Name, bool On)[] CarryRows() {

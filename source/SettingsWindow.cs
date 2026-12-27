@@ -21,6 +21,9 @@ internal sealed class MainTiles {
         Func<bool, (bool Waiting, bool NeedsTarget)>? State = null) {
         internal string Command => CommandTable.Text(Verb);
         internal int Combo(Settings config) => Key?.Field(config) ?? 0;
+        /// <summary>Something else it does while it's on, for the Quick Bar (Shift and a right click). OtherName: what that is now - null: nothing.</summary>
+        internal Action? Other { get; init; }
+        internal Func<string?>? OtherName { get; init; }
         internal bool Lit { get; private set; }
         internal void Refresh() => Lit = IsOn();
 
@@ -39,7 +42,7 @@ internal sealed class MainTiles {
 
     internal MainTiles(Settings config, HoldHandsKey holdHandsKey, Carrying carrying, TailDrag tailDrag,
         KissControls kissControls, Hugging hugging, Leashes leashes, LeashCommands leashCommands, Fight fight,
-        Func<bool> phoneUp, Action phoneCommand, Window dangleWindow, Window idleFaceWindow, SignSelection signSelection,
+        Phone phone, PhoneSnap phoneSnap, Window dangleWindow, Window idleFaceWindow, SignSelection signSelection,
         Window signsWindow, Props props, Window rpWindow, CharacterStatus characterStatus) {
         tiles = [
             new(Group.Together, "hold", FontAwesomeIcon.HandHoldingHeart, "Hands", Verb.Hold, KeyList.HoldHands,
@@ -76,8 +79,9 @@ internal sealed class MainTiles {
                 () => fight.On, () => fight.FightCommand(string.Empty),
                 "A fight with your target - or the fight's menu.  (/slappy fight)", OnTarget: true),
             new(Group.Fun, "phone", FontAwesomeIcon.MobileAlt, "Phone", Verb.Phone, null,
-                phoneUp, phoneCommand,
-                "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)"),
+                () => phone.IsOut, phone.Toggle,
+                "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)") {
+                Other = phoneSnap.Take, OtherName = () => phone.IsOut && !phoneSnap.Taking ? "Take photo" : null },
             new(Group.Fun, "dangle", FontAwesomeIcon.Feather, "Dangle", Verb.Dangle, null,
                 () => (config.DangleParts & LooseAll) != 0, dangleWindow.Toggle,
                 "Which of your limbs hang loose.  (/slappy dangle)"),
@@ -142,7 +146,7 @@ internal sealed class SettingsWindow : Window {
 
 internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles rows, RightNow rightNow, InteractionStop interactionStop,
     GhostPicture ghosts, Window introWindow, Window devWindow, Window statsWindow, OptionsWindow optionsWindow,
-    QuickBarWindow quickBarWindow, Action toggleBar, Func<bool> barDragging, Func<string, bool> dragSource,
+    QuickBarWindow quickBarWindow, QuickBar quickBar,
     DpsButtons dpsButtons, ClimaxHearts hearts, DpsCommands dpsCommands, PluginLinks pluginLinks, AnimationSync animationSync,
     PairListView pairListView, SyncToolbar syncToolbar, Dictionary<string, RemotePlayer>.ValueCollection remotes,
     OnlineCount onlineCount, ServerLink serverLink, Action saveSettings) {
@@ -632,7 +636,7 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
         }
         if(ImGui.IsItemHovered()) PluginTip.Action("Edit layout");
         ImGui.SameLine(0, 5 * Scale);
-        if(RoundIcon("quickbar", FontAwesomeIcon.GripHorizontal, round)) toggleBar();
+        if(RoundIcon("quickbar", FontAwesomeIcon.GripHorizontal, round)) quickBar.Toggle();
         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) quickBarWindow.OpenFor(-1);
         if(ImGui.IsItemHovered()) PluginTip.Show(null, null, (config.QuickBar.On ? "Hide the Quick Bar" : "Show the Quick Bar", "LMB"), ("Quick Bar settings", "RMB"));
         ImGui.SameLine(0, 5 * Scale);
@@ -693,8 +697,8 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
             ImGui.SetCursorScreenPos(start + new Vector2(x, (height - round) / 2));
             var (waiting, missing) = t.Now();
             if(ActionTile(id + t.Id, waiting ? FontAwesomeIcon.Clock : t.Icon, names ? t.Label : null,
-                new Vector2(w, round), t.Lit || waiting, accent, lit, missing, coloured: true) && !barDragging()) t.Do();   // (dragged to the Quick Bar and back: not a click)
-            dragSource("main:" + t.Id);
+                new Vector2(w, round), t.Lit || waiting, accent, lit, missing, coloured: true) && !quickBar.Dragging) t.Do();   // (dragged to the Quick Bar and back: not a click)
+            quickBar.DragFrom("main:" + t.Id);
             if(ImGui.IsItemHovered()) {
                 var key = t.Combo(config);
                 var target = t.OnTarget ? Targets.Target : null;
@@ -751,9 +755,9 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
                 var which = spot.Which;
                 var lit = dpsButtons.Lit(which, bottom);
                 ImGui.SetCursorScreenPos(new Vector2(rowAt.X + DpsControls + i * (cell + gap), top));
-                if(ActionTile($"dps{key}{which}", null, names ? spot.Short : spot.Letter, new Vector2(cell, height), lit, Amber, AmberLit) && !barDragging())
+                if(ActionTile($"dps{key}{which}", null, names ? spot.Short : spot.Letter, new Vector2(cell, height), lit, Amber, AmberLit) && !quickBar.Dragging)
                     dpsButtons.DpsSpotClicked(which, bottom);
-                dragSource($"dps:{(bottom ? "bot" : "top")}:{which}");
+                quickBar.DragFrom($"dps:{(bottom ? "bot" : "top")}:{which}");
                 var command = DpsButtons.DpsCommandText(which, bottom);
                 if(ImGui.IsItemHovered()) PluginTip.Show(spot.Name, command, (bottom ? "Receive" : "Give", "LMB"), ("Command", "RMB"));
                 bindings.BindPopup($"{key}{which}", spot.Name, null, command);
@@ -931,7 +935,7 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
 
 internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs, KissControls kissControls, Hugging hugging,
     Carrying carrying, Leashes leashes, Fight fight, AnimationSync animationSync, PropDoings propDoings, Toybox toybox,
-    ToyRemote toyRemote, GrabTits grabTits, Scene scene, Func<nint, string> nameOf, Func<bool> phoneUp, Action putPhoneAway) {
+    ToyRemote toyRemote, GrabTits grabTits, Scene scene, Func<nint, string> nameOf, Phone phone) {
     internal readonly record struct Row(FontAwesomeIcon Icon, string What, string Rest, string? EndId = null,
         string EndTip = "End this one", float? Deep = null, (int Current, Action<int> Switch)? Pick = null);
     internal readonly record struct Summary(bool Active, bool Changed, string? Message, string? Idle);
@@ -947,8 +951,8 @@ internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs
             if(show(new(FontAwesomeIcon.FistRaised, "Fight", "you're in one", "fightnow"))) fight.FightCommand("leave");
             active = true;
         }
-        if(phoneUp()) {
-            if(show(new(FontAwesomeIcon.MobileAlt, "Phone", "in your hand", "phonenow"))) putPhoneAway();
+        if(phone.IsOut) {
+            if(show(new(FontAwesomeIcon.MobileAlt, "Phone", "in your hand", "phonenow"))) phone.PutAway();
             active = true;
         }
         // (a pending invitation or a note can show without an animation running)
@@ -1064,12 +1068,12 @@ internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs
 }
 
 internal sealed class InteractionStop(Settings config, Consents consents, PropDoings propDoings, Signs signs,
-    WornFace wornFace, Fight fight, Action<string> letGo, Action putPhoneAway, Action save) {
+    WornFace wornFace, Fight fight, Action<string> letGo, Phone phone, Action save) {
     /// <summary>The main window's STOP ALL and /slappy stop.</summary>
     internal void StopAll(string why) {
         letGo(why);
         consents.EndOneTimePermissions();
-        putPhoneAway();
+        phone.PutAway();
         propDoings.PutPropsAway();
         // (your sign and your face too - unless they're set to be kept)
         if(!config.PreserveSign) signs.LowerSign();

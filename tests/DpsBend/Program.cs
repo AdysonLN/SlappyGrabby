@@ -23,7 +23,7 @@ namespace GrabbySlappy.Tests;
 // test toy: on skeletons made up here, against bent.txt, which was written by the build from before all this left Plugin.
 //   dotnet run            today's Debug build
 //   dotnet run -- write   writes bent.txt anew: only for a new case, or where a number is meant to change
-internal static unsafe class Program {
+internal static unsafe partial class Program {
     private const float Near = 2e-5f;   // (m, and of a turn or a size: what working it out in another order may do)
     private static int failed;
     private static Headless h = null!;
@@ -392,6 +392,12 @@ internal static unsafe class Program {
         Toy("the toy in the left hand, tugged", 3, .45, () => { ToySet("tug", .03f); ToySet("bob", .2f); });
         Toy("the toy, no stand-in yet", 0, .45, () => { ToySet("HandActor", toy.Address); ToySet("shaft", Headless.New("PropShaft", ("Actor", toy.Address))); }, stands: false);
         Toy("the toy put away", 5, .45, () => { ToySet("On", false); ToySet("HandActor", toy.Address); ToySet("shaft", Headless.New("PropShaft", ("Actor", toy.Address))); });
+
+        StrokeGrips();
+        RoundedRoute();
+        DrawnChain();
+        ChestLevel();
+        ChestGrip();
 
         // ---- against what it was
         var file = Path.Combine(Headless.Meta("Here"), "bent.txt");

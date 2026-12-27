@@ -1,7 +1,7 @@
 namespace GrabbySlappy;
 
 /// <summary>What's counted of a DPS (the statistics): yours only, given and taken. There's one with every impact, so they aren't written one by
-/// one: what waits is taken now and then, and as the plugin's unloaded (SaveStats).</summary>
+/// one: what waits is taken now and then, and as the plugin's unloaded (StatCounts).</summary>
 /// <param name="yours">Your settings: the counts are kept in there.</param>
 internal sealed class Tally(Settings yours) {
     /// <summary>Something's counted that nobody has written yet.</summary>

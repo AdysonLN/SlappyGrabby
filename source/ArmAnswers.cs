@@ -102,7 +102,7 @@ public sealed partial class Plugin {
 
     /// <summary>Whether nothing else poses this arm: only then it's this one's to move.</summary>
     private bool ArmFree(nint actor, int side) {
-        if(Client.IsGPosing || phoneWeight.ContainsKey(actor) || kissing.InPose(actor) || scene.InCarryPose(actor) || balloons.Dangles(actor) ||
+        if(Client.IsGPosing || phoneBodies.InPhonePose(actor) || kissing.InPose(actor) || scene.InCarryPose(actor) || balloons.Dangles(actor) ||
            signs.InSign(actor, side) || holds.Partners.TryGetValue(actor, out var held) && held[side] != null ||
            leashArms.ArmBusy(actor, side)) return false;
         if(SelfActor()?.Address == actor ? this.fight.Active || hands[side] != null : RemoteFor(actor)?.Fight is { } fight && (fight.In || fight.Down)) return false;
@@ -118,8 +118,8 @@ public sealed partial class Plugin {
 
     /// <summary>Whether this hold of yours may go by the grasp this frame: the settings, a stroking grip or fingering, nothing the
     /// plain way alone knows. Settled false once it's been refused.</summary>
-    internal bool GraspFor(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
-        hold.Arm.Grasp != false && config.MeasuredSpots && !afterKiss && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
+    internal bool GraspFor(HandHold hold, nint actor, bool plainOnly, bool grip, bool fingering) =>
+        hold.Arm.Grasp != false && config.MeasuredSpots && !plainOnly && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
         (hold.Releasing && hold.Arm.Grasp == true || grip && hold.Stroking && !hold.Finger && testToy.ShaftOf(hold.Actor) == null || fingering && hold.Grip.FingerHole is { } hole && MeasuredSpots.LeftAlone(hole, hold.Grip.FingerWhich)) &&
         actor == Objects.LocalPlayer?.Address && !LalaOnly(actor) && !LalaOnly(hold.Actor);
 }

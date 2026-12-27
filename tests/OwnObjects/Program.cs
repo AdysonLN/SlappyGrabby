@@ -331,7 +331,8 @@ internal static class BuiltPlugin {
         Case("unloading: every copy of ours there still is, nobody else's", h => {
             Made(h, 10, Ours); Made(h, 11, OursToo); Made(h, 12, Gone);
             (inSlot[10], inSlot[11]) = (Ours, Theirs);
-            h.Call("StopLead");
+            foreach(var stop in (Array)h.Call("Stops", Enum.Parse(Headless.Dll.GetType("GrabbySlappy.LeftWhy", true)!, "Unloaded"))!)
+                if(stop!.GetType().GetProperty("Name")!.GetValue(stop) is "led and copies") ((Action)stop.GetType().GetProperty("Do")!.GetValue(stop)!)();
             return deleted.SequenceEqual([10]);
         });
         void Penumbra(List<string> deletes) => Headless.Plugins(new() {
@@ -463,9 +464,9 @@ internal static class BuiltPlugin {
             var me = Headless.Someone("Testa Probe", 0, new(100, 5, 80));
             Headless.Around(me);
             nint At(nint who) => (nint)System.Reflection.Pointer.Unbox(h.Call("ObjectAt", who, "the test")!);
-            var known = (bool)h.Call("ObjectAlive", body)! && (nint)h.Call("LeashActorOf", Ours, (nint)1)! == body;
+            var known = (bool)h.Call("ObjectAlive", body)! && (nint)h.Call("propModels.Of", Ours, (nint)1)! == body;
             // (who has to hide it asks its owner)
-            h.Call("HideNow", Ours, (nint)1);
+            h.Call("propModels.Hide", Ours, (nint)1);
             return known && At(body) == 0 && At(me.Address) == me.Address && (((SceneDraw*)model)->Flags & 1) == 0;
         });
 

@@ -21,7 +21,7 @@ internal sealed class ShotPiece {
 }
 
 internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictionary<string, RemotePlayer> remotes, CumGroup cumGroup,
-    FluidLooks fluidLooks, KeptFluid keptFluid, FloorDebug floorDebug, ShotHits hits, CumAim cumAim, CumEyes eyes, Shots.Needs needs) {
+    FluidLooks fluidLooks, KeptFluid keptFluid, FloorDebug floorDebug, ShotHits hits, CumAim cumAim, CumEyes eyes, PropModels propModels, Shots.Needs needs) {
     internal sealed class Needs {
         internal delegate bool TipOf(nint from, nint me, out Vector3 at, out Vector3 dir);
         internal required TipOf Tip { get; init; }
@@ -30,8 +30,6 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
         internal required Func<bool> CumOn { get; init; }
         internal required Func<nint, int> CageSquirtMode { get; init; }
         internal required Func<nint, bool> Caged { get; init; }
-        internal required Action<nint, nint> HideNow { get; init; }
-        internal required KeptDrawing.Needs.StandIn StandInFor { get; init; }
     }
 
     private const int CumShotPieces = ShotPerStandIn * 2;
@@ -139,7 +137,7 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
         foreach(var s in cumStrands)
             if(s.On && Array.Exists(s.P, x => x.State == 2 && Left(x.Actor))) { s.On = false; any = true; }
         if(!any || SelfActor() is not { } self) return;
-        foreach(var slot in FluidSlots.Shots.Concat(FluidSlots.OthersShots)) needs.HideNow(self.Address, slot);
+        foreach(var slot in FluidSlots.Shots.Concat(FluidSlots.OthersShots)) propModels.Hide(self.Address, slot);
 
         // (each body looked up once - gone already: not touched)
         bool Left(nint actor) {
@@ -298,7 +296,7 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
         // (each look gets its own stand-ins, in its owner's colour)
         foreach(var one in fluidLooks.Live(me, shotPieces, cumStrands)) {
             for(var a = 0; a < one.Slots.Count; a++) {
-                if(!needs.StandInFor(me, one.Slots[a], one.Look, standFrom, 2f, CumSolid, out var stand, "ApplyClimax")) continue;
+                if(!propModels.StandInFor(me, one.Slots[a], one.Look, standFrom, 2f, CumSolid, out var stand, "ApplyClimax")) continue;
                 for(var k = 0; k < ShotPerStandIn; k++) {
                     var i = a * ShotPerStandIn + k;
                     if(i >= one.Blobs.Count) { PutShotBone(stand, k, standFrom, Quaternion.Identity, new Vector3(0.0001f)); continue; }

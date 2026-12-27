@@ -68,7 +68,7 @@ internal sealed partial class Arms {
 
     /// <summary>The arm that comes to a hand on it, and how (<paramref name="goal"/>) - or is on its way back from that (none). -1: neither.
     /// Yours: noted with the hold, for the pairs.</summary>
-    internal unsafe int MetArm(nint actor, Holds.Slots set, PoseView pose, bool local, bool preview, bool afterKiss, out Vector3 goal) {
+    internal unsafe int MetArm(nint actor, Holds.Slots set, PoseView pose, bool local, bool preview, bool plainOnly, out Vector3 goal) {
         goal = default;
         var met = -1;
         if(!preview && metArms.Count > 0)
@@ -77,7 +77,7 @@ internal sealed partial class Arms {
                 if(metArms.TryGetValue((actor, side), out var was) && renderFrame - was.Frame <= 2 && (was.Frame != renderFrame || set[side] != null)) met = side;
         for(var side = 0; side < 2; side++) {
             if(set[side] is not { } hold) continue;
-            var to = !hold.Releasing && hold.Actor == actor && set[1 - side] == null && met != side && !afterKiss ? Goal(hold, side) : default;
+            var to = !hold.Releasing && hold.Actor == actor && set[1 - side] == null && met != side && !plainOnly ? Goal(hold, side) : default;
             if(local && !preview) hold.Arm.Meet = to;
             if(to == default) continue;
             goal = to;

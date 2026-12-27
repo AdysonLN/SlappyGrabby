@@ -14,7 +14,7 @@ namespace GrabbySlappy.Tests;
 
 // A body leant till its mouth is on a spot (source/Leaning.cs), and the legs that take it there (source/KissLegs.cs): the built
 // GrabbySlappy.dll outside the game (tests/Contracts/Headless.cs), on people made up here (Figure.cs), frame by frame. What came out before they
-// were taken out of Plugin is in leaning.txt; that somebody's lips do get where they're wanted is checked beside it.
+// were taken out of Plugin is in leaning.txt (and one body carried by another, source/CarryPoser.cs, before APE placed the palms); that somebody's lips do get where they're wanted is checked beside it.
 //   dotnet run            today's Debug build against leaning.txt
 //   dotnet run -- write   writes leaning.txt: only when a lean is meant to come out otherwise
 //   dotnet run -- frames <dll> <file> [fps], against <old file> <new file>   two builds bone by bone (Frames.cs)
@@ -53,6 +53,7 @@ internal static partial class Program {
         if(args is ["frames", _, var into, ..]) return Recorded(into, args.Length > 3 ? float.Parse(args[3], CultureInfo.InvariantCulture) : 60);
         if(args is ["against", var older, var newer]) return Against(older, newer);
         Leans(args is ["show", ..]);
+        Carries(args is ["show", ..]);
         if(args is ["show", ..]) {
             foreach(var line in said) Console.WriteLine(line);
             foreach(var (what, ok, saw) in held) Console.WriteLine($"{(ok ? "right" : "wrong")} {what}: {saw}");
@@ -81,6 +82,11 @@ internal static partial class Program {
         WheelFromReach();
         WheelUpFromKnees();
         PausedLegs();
+        HandsReachDown();
+        FingerPitch();
+        LeashBends();
+        LeashCarried();
+        LeashAllocates();
         var was = File.ReadAllLines(file);
         for(var i = 0; i < Math.Min(was.Length, said.Count); i++)
             Check(said[i].Split(" | ")[0], Near(Compare(i, was[i]), Compare(i, said[i])), $"{said[i]}, and was {was[i]}");

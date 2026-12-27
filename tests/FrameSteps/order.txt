@@ -30,21 +30,21 @@ Bones | crouch before hands | CrouchBeforeHands
 Bones | tipsy | standing.PoseBeforeHands
 Bones | passed out bodies | passedOut.Pose
 Bones | trace: crouch-first | () => headWatch.Trace("crouch-first")
-Bones | free elbows | () => grabbing.SwingFreeElbows(ownActors.HandsShown, grabOverlayUp)
+Bones | free elbows | () => grabbing.SwingFreeElbows(ownActors.HandsShown, interaction.OverlayUp)
 Bones | dps prop in hand | () => { if(testToy.InHands) testToy.Apply(); }
 Bones | soft | () => { shafts.ApplyPenisSoft(toyPosing.Taken(), toysOnBodies); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }
 Bones | holds gone | holds.DropGoneHolds
 Bones | waiting arms | () => { holds.GposeHandAsksRun(); MarkWaitingArms(); }
 Bones | hand preview | handPreview.DrawHandPreviewRender
 Bones | lean ghost | leanPreview.LeanGhost
-Bones | hands before | () => { held.Begin(); strokeFollow.Clear(); liveHands.ForgetWaiting(); handsWithPhone.Clear(); handsAfterPhones.Clear(); handFrame.ClearPosed(); }
+Bones | hands before | () => { held.Begin(); strokeFollow.Clear(); liveHands.ForgetWaiting(); phonePoser.ForgetPhoneHands(); handFrame.ClearPosed(); }
 Bones | pose record | () => PoseRecorder.Now?.Before()
 Bones | hands | liveHands.ApplyHands
 Bones | trace: hands | () => { jitterWatch.LegTrace("hands"); headWatch.Trace("hands"); }
 Bones | leash | () => leashRopes.ApplyLeashes(held, leashes.CrotchPicked)
-Bones | phones | () => ApplyPhones(held)
-Bones | crowd | () => crowdLooks.Apply(phoneUp)
-Bones | hands after phones | HandsAfterPhones
+Bones | phones | () => phonePoser.ApplyPhones(held)
+Bones | crowd | () => crowdLooks.Apply(phone.IsOut)
+Bones | hands after phones | phonePoser.HandsAfterPhones
 Bones | signs | signs.ApplySigns
 Bones | stand-ins unheld | () => standIns.HideUnheld(held)
 Bones | fight: pose | fight.ApplyFight
@@ -55,7 +55,7 @@ Bones | trace: carry | () => { jitterWatch.LegTrace("carry"); headWatch.Trace("c
 Bones | kiss: pose | ApplyKiss
 Bones | trace: kiss | () => { jitterWatch.LegTrace("kiss"); headWatch.Trace("pet"); }
 Bones | dangle | () => dangles.ApplyDangle(false, config, balloons)
-Bones | limits | ApplyJointLimits
+Bones | limits | armsHeldBack.Apply
 Bones | tipsy late | standing.PoseLate
 Bones | trace: dangle+limits | () => headWatch.Trace("dangle+limits")
 Bones | dps: pose | dpsBender.Apply
@@ -63,7 +63,7 @@ Bones | dps prop | testToy.Apply
 Bones | remote toys: pose | () => { using var read = toyRemote.ReadRuns(buzzingOnly : true); toysOnBodies.PoseToys(read.Runs, toyPosing.WandOn, clock.Elapsed.TotalSeconds); }
 Bones | toybox: pose | toybox.PoseHeld
 Bones | rp props: pose | propsFrame.Pose
-Bones | free elbows seen | () => grabbing.SeeFreeElbows(ownActors.HandsShown, grabOverlayUp)
+Bones | free elbows seen | () => grabbing.SeeFreeElbows(ownActors.HandsShown, interaction.OverlayUp)
 Bones | trace: dps | () => headWatch.Trace("dps")
 Bones | belly | ApplyBellyFill
 Bones | jiggle | () => { var strokesPossible = scene.Dps.Count != 0 || testToy.Actor != 0 || toyPosing.HasStandIns; jiggles.ApplyJiggle(slapsFelt, strokesPossible, scene.CarrierCount, scene.CarriedCount); MeasuredBodies.Jiggled(); }
@@ -77,7 +77,7 @@ Bones | leash: tied | leashRopes.TieLeashes
 Bones | trace: finger-follow | () => headWatch.Trace("finger-follow")
 Bones | expression capture | expressionCapture.Capture
 Bones | face capture | capturedFaces.Frame
-Bones | faces | ApplyFaceMoods
+Bones | faces | faceReasons.Apply
 Bones | hair | hairFalls.HairEnd
 Bones | trace: faces | () => headWatch.Trace("faces")
 Bones | mouth | openMouths.Apply
@@ -119,7 +119,7 @@ Bones | spots used | MeasuredBodies.MeasuredRecordUsed
 Bones | shafts as left | shafts.ShaftsLeft
 Bones | soft spacing off | shafts.SoftSpacingTakeOff
 Drawn | soft spacing as drawn | shafts.SoftSpacingAsDrawn | shafts.SoftSpacingOver
-Drawn | faces as drawn | RecordFacesDrawn | ForgetFacesDrawn
+Drawn | faces as drawn | () => { faces.Record(); PosedBones.Drawn(); } | () => { faces.ForgetDrawn(); PosedBones.ForgetDrawn(); }
 Drawn | prop hands as drawn | () => { propHands.RecordRpHeads(); propHands.RecordRpHands(); }
 Drawn | handle ghost | () => { try { overlay.Follow(); } catch(Exception ex) { Ghosts.OverlayFollowFailed(ex); } handleGhost.RecordHandleGhost(); } | handleGhost.DropHandleGhost
 Drawn | shafts as drawn | shafts.RecordShaftsDrawn | shafts.ForgetDrawn
@@ -205,31 +205,31 @@ UiOn | sounds | soundPlayer.Tick
 UiOn | leash actors | UpdateStandIns
 UiOn | render order | () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)
 UiOn | soft spacing profile | shafts.SoftProfileUpdate
-UiOn | held faces | () => heldFaces.Apply(phoneUp || faceCaptureWindow.IsOpen)
+UiOn | held faces | () => heldFaces.Apply(phone.IsOut || faceCaptureWindow.IsOpen)
 UiOn | test copy kept | copyForTests.Update
 UiOn | actors kept | ownActors.UpdateActors
-UiOn | phone crowd | () => phoneCrowd.Find(phoneUp)
+UiOn | phone crowd | () => phoneCrowd.Find(phone.IsOut)
 UiOn | scene align | () => sceneAligns.Update(externalTiming.TimingIsTheirs)
-UiOn | standard movement | StandardMovementTick
-UiOn | phone | UpdatePhone
+UiOn | standard movement | () => walker.StandardMovementTick(following.StandardWhyNow(phone.IsOut, fight.Active))
+UiOn | phone | phone.Update
 UiOn | toybox | () => toybox.UpdateToybox(mouseOwner.Dragging is MouseOwner.Kind.Toy or MouseOwner.Kind.Elbow)
 UiOn | rp props | () => { propWords.UpdateRpPairs(); propDoings.RpLetUp(); propsFrame.Update(); propBench.UpdateRpTest(); } | props.Clear
-UiOn | rp tumble | UpdateRpTumble | RpTumbleClear
+UiOn | rp tumble | throwing.UpdateRpTumble | throwing.RpTumbleClear
 UiOn | leans and tipsy | () => { leanFrame.UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); } | () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }
 UiOn | passed out | passedOut.Update | passedOut.Clear
-UiOn | sign handles | () => { handleGhost.BeginHandles(); signHandles.Draw(phoneUp, phoneCam); handDpsEdit.DrawDpsHandGizmos(); handDemoWindow.DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); leanHandles.DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }
-UiOn | prop bubbles | DrawPropBubbles | () => bubbles.Clear()
+UiOn | sign handles | () => { handleGhost.BeginHandles(); signHandles.Draw(); handDpsEdit.DrawDpsHandGizmos(); handDemoWindow.DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); ballGame.RpShoutsDrawn(static() => UiScale, Look.BigText); propBench.RpCountDrawn(); propHandles.Draw(throwing.RpTossAims(tipsyScreen) || throwing.RpThrowAims(propBubbles.Input, tipsyScreen), rpWindow.IsOpen, rpGrabPlaceAt); leanHandles.DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }
+UiOn | prop bubbles | propBubbles.Draw | propBubbles.Clear
 UiOn | prop offers | propOffers.DrawRpOffers
 UiOn | passed out bubble | passedOutBubble.Draw
 UiOn | face pose export | facePose.Update
-UiOn | interaction | () => { handFrame.NoteTarget(Targets.Target != null || Targets.SoftTarget != null); if(! fight.Down && ! PassedOut.Me && ! drool.UpdateDroolPick() && ! mouseOwner.BlocksGrab && ! dpsPick.UpdateDpsPick(mainConfig) && ! shaftTipPick.UpdatePenisTipPick() && ! fluidPick.UpdateFluidPick() && ! kissControls.UpdateLipsPick() && ! cumAim.UpdateCumAim() && ! leashMouse.Update(grabOverlayUp)) ownActors.UpdateInteractionAs(handModes.Locked, kissControls.Mine); else if(mouseOwner.ByHand) UpdateHandButtons(); } | grabbing.EndGrab
+UiOn | interaction | () => { handFrame.NoteTarget(Targets.Target != null || Targets.SoftTarget != null); if(! fight.Down && ! PassedOut.Me && ! drool.UpdateDroolPick() && ! mouseOwner.BlocksGrab && ! dpsPick.UpdateDpsPick(mainConfig) && ! shaftTipPick.UpdatePenisTipPick() && ! fluidPick.UpdateFluidPick() && ! kissControls.UpdateLipsPick() && ! cumAim.UpdateCumAim() && ! leashMouse.Update(interaction.OverlayUp)) ownActors.UpdateInteractionAs(handModes.Locked, kissControls.Mine); else if(mouseOwner.ByHand) interaction.HandButtons(); } | grabbing.EndGrab
 UiOn | zoom lock | leashMouse.UpdateZoomLock
 UiOn | hand debug | () => { leading.DrawLeadDebug(); leashMouse.DrawLeashSpots(); handOverlay.DrawHandDebug(); }
-UiOn | action watch | WatchActions | () => ActionWatch.Now?.Forget()
+UiOn | action watch | doings.WatchActions | () => ActionWatch.Now?.Forget()
 UiOn | draw skin dots | () => skinDots.DrawSkin(handOverlay)
 UiLast | windows | () => { if(! GameGui.GameUiHidden) windows.Draw(); }
-UiLast | quick bar | DrawQuickBar
+UiLast | quick bar | quickBarView.Draw
 UiLast | dev windows | devWindows.Draw
 UiLast | perf test | perfWindow.DrawPerfTest
 UiLast | consent notifications | () => consents.CloseConsentToasts()
-UiLast | phone screen | DrawPhoneScreen | PutPhoneAway
+UiLast | phone screen | phoneToolbar.Draw | phone.PutAway

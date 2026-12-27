@@ -139,6 +139,8 @@ internal sealed unsafe class Figure {
     internal float Lower;
     /// <summary>The left side of the hips so far down (m), the right one so far up.</summary>
     internal float Uneven;
+    /// <summary>The right arm's length against the left one's.</summary>
+    internal float RightArm = 1;
     /// <summary>As the game poses it, anew each frame.</summary>
     internal void Stand() {
         stands.CopyTo(new Span<hkQsTransformf>(body->ModelPose.Data, stands.Length));
@@ -146,6 +148,14 @@ internal sealed unsafe class Figure {
         if(Uneven != 0)
             for(var i = 1; i < stands.Length; i++)
                 if(names[i].StartsWith("j_asi_a_") || names[i].StartsWith("j_asi_b_")) body->ModelPose.Data[i].Translation.Y += names[i].EndsWith('l') ? -Uneven : Uneven;
+        if(RightArm != 1) {
+            var from = stands[Array.IndexOf(names, "j_ude_a_r")].Translation;
+            for(var i = 1; i < stands.Length; i++)
+                if(names[i] is "j_ude_b_r" or "j_te_r" or "j_hito_a_r" or "j_naka_a_r" or "j_ko_a_r") {
+                    ref var to = ref body->ModelPose.Data[i].Translation;
+                    (to.X, to.Y, to.Z) = (from.X + (to.X - from.X) * RightArm, from.Y + (to.Y - from.Y) * RightArm, from.Z + (to.Z - from.Z) * RightArm);
+                }
+        }
         faceStands.CopyTo(new Span<hkQsTransformf>(face->ModelPose.Data, faceStands.Length));
     }
 

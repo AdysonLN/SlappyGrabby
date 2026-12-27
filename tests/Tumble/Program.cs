@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Text;
 
 namespace GrabbySlappy.Tests;
 
@@ -17,19 +18,18 @@ internal static class Program {
 
     private const float TableTop = .75f;
     /// <summary>A floor at 0, a table on it: 1.2 m by 0.8 m.</summary>
-    private static TumbleRun Room() => new() {
-        Budget = 1000, AtOnce = 1000,
-        Look = (world, at, reach) => {
-            world.Clear(at, reach);
-            world.AddBox(new(at.X, -.5f, at.Z), new(8, .5f, 8), Quaternion.Identity);
-            world.AddBox(new(0, TableTop / 2, 0), new(.6f, TableTop / 2, .4f), Quaternion.Identity);
-        },
-    };
+    private static TumbleRun Room(HashSet<RagWorld>? looked = null) => new(new TumbleMap((world, at, reach) => {
+        looked?.Add(world);
+        world.Clear(at, reach);
+        world.AddBox(new(at.X, -.5f, at.Z), new(8, .5f, 8), Quaternion.Identity);
+        world.AddBox(new(0, TableTop / 2, 0), new(.6f, TableTop / 2, .4f), Quaternion.Identity);
+    }, static (_, _, _) => null)) { Budget = 1000, AtOnce = 1000 };
     private static readonly Quaternion Upright = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2);
     private static void Till(TumbleRun run, Func<bool> so) { for(var i = 0; i < 1200 && !so(); i++) run.Step(TumbleRun.Tick); }
 
     private static int Main() {
         Falls();
+        Wall();
         Knocked();
         Again();
         Words();
@@ -79,6 +79,20 @@ internal static class Program {
         Check("a pair's: it ends where they said it does", highest > TableTop && there.Idle && Vector3.Distance(theirs.At, flight.EndAt) < .01f && MathF.Abs(Quaternion.Dot(theirs.Turn, flight.EndTurn)) > .999f, $"{theirs.At}, not {flight.EndAt}");
     }
 
+    // (the wall isn't in the triangles. In one step the middle goes 10 cm, the rim reaches the wall at 11)
+    private static void Wall() {
+        static (Vector3, Vector3)? Hit(Vector3 from, Vector3 way, float far) {
+            if(way.X <= 0) return null;
+            var d = (.11f - from.X) / way.X;
+            return d >= 0 && d <= far ? (from + way * d, -Vector3.UnitX) : null;
+        }
+        var run = new TumbleRun(new TumbleMap((w, at, reach) => w.Clear(at, reach), Hit)) { Budget = 0 };
+        var can = run.Rest(1, TumbleShapes.Of("can_cola", 1)!, Vector3.Zero, Upright, false);
+        run.Throw(can, Vector3.Zero, Upright, new(6, 0, 0), default);
+        run.Step(TumbleRun.Tick);
+        Check("a can bounces off a wall before its middle gets there", can.Count > 1 && can.Path[1].At.X < .1f && can.Path[1].Speed.X < 0);
+    }
+
     /// <summary>Two of a pair's knocked over by yours: one you may not have is forgotten as the ends are told, the rest goes on.</summary>
     private static void Knocked() {
         var shape = TumbleShapes.Of("can_cola", 1)!;
@@ -101,7 +115,6 @@ internal static class Program {
     /// <summary>What was looked at round one throw is used again for the next, and nothing of it is left in that.</summary>
     private static void Again() {
         var shape = TumbleShapes.Of("highball", 1)!;
-        TumbleRun Counting(HashSet<RagWorld> looked) { var run = Room(); var look = run.Look; run.Look = (world, at, reach) => { looked.Add(world); look(world, at, reach); }; return run; }
         (Vector3 At, Quaternion Turn) Throw(TumbleRun run, float x) {
             var glass = run.Rest(1, shape, new(x, 1, 2), Upright, false);
             run.Throw(glass, new(x, 1, 2), Upright, new(5, 2, 1), new(2, 3, 1));
@@ -110,7 +123,7 @@ internal static class Program {
             return (glass.At, glass.Turn);
         }
         var looked = new HashSet<RagWorld>(ReferenceEqualityComparer.Instance);
-        var many = Counting(looked);
+        var many = Room(looked);
         Throw(many, 0);
         var first = looked.Count;
         var ends = new[] { 30f, -60, 0 }.Select(x => (Here: Throw(many, x), Alone: Throw(Room(), x))).ToArray();
@@ -147,11 +160,23 @@ internal static class Program {
         var hit = TumbleWords.SayHit(met);
         Check("somebody hit: there and back", TumbleWords.ReadHit(hit, out var m) && m.K == 40 && Vector3.Distance(m.Speed, met.Speed) < .005f && m.Hard == 5, m);
 
+        // (a pair on an older version still has to read it)
+        var resting = new StringBuilder();
+        TumbleWords.Say(resting, new(-.5f, .5f, -.5f, .5f));
+        var lies = resting.ToString();
+        var flies = TumbleWords.Say(62, 321, from + new Vector3(-2, 1, .5f), new(0, .6f, 0, .8f), smash.Speed, smash.Spin, from);
+        Check("q: how it lies", lies == "AL5pNsE", lies);
+        Check("v: how it flew", flies == "-BFA49P4fgDAcyOAQhHap1wjMGChIli", flies);
+        Check("y: when and how hard it hit", hit == "oAlWGeIPcP", hit);
+        Check("z: how it broke", broke == "NBjCirXUgAA-_PAghHap1wjMGChIliR", broke);
+
         // (what nobody says)
         var good = TumbleWords.Say(1, 2, from, Upright, default, default, from);
+        bool Lying(string s) => TumbleWords.Read(s, out _);
         bool Thrown(string s) => TumbleWords.Read(s, from, out _, out _, out _, out _, out _, out _);
         bool Everywhere(string s, Func<string, bool> taken) => Enumerable.Range(0, s.Length).Any(i => new[] { ' ', '+', '"', '\0', '\u624b' }.Any(c => taken(s[..i] + c + s[(i + 1)..])));
         Check("a wrong letter anywhere in it: refused", Thrown(good) && !Everywhere(good, Thrown));
+        Check("...in how it lies", Lying(lies) && !Everywhere(lies, Lying) && !Lying(lies[1..]) && !Lying(lies + "A"));
         Check("...in how it broke, whom it hit", !Everywhere(broke, s => TumbleWords.ReadBroke(s, out _)) && !Everywhere(hit, s => TumbleWords.ReadHit(s, out _)));
         Check("too short, too long, nothing: refused", !Thrown(good[1..]) && !Thrown(good + "A") && !Thrown("") && !TumbleWords.ReadBroke("", out _) && !TumbleWords.ReadHit(hit + "A", out _));
         Check("hit from no way at all: refused", !TumbleWords.ReadBroke(TumbleWords.SayBroke(smash with { Way = default }), out _));

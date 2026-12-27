@@ -140,7 +140,7 @@ internal static class ToyMaths {
         var inside = new[] { entry, midAt, insideAt };
         var round = MathF.Max(length * 0.15f, 0.01f);
         Vector3 Path(float sAlong) {
-            if(sAlong >= arc) return DpsPath(inside, round, sAlong - arc);
+            if(sAlong >= arc) return Ape.Posing.PinSolver.PathPoint(inside, round, sAlong - arc);
             var k = 1;
             while(k < N && curveAt[k] < sAlong) k++;
             var span = curveAt[k] - curveAt[k - 1];

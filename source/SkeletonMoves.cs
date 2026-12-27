@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Ape.Posing;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
@@ -115,6 +116,13 @@ internal static unsafe partial class Skeletons {
             touched.Add(index);
             bone->Translation.X += by.X; bone->Translation.Y += by.Y; bone->Translation.Z += by.Z;
         }
+    }
+
+    /// <summary>One of the moves APE worked out. They come parents first: each joint turns where the ones before it have left it.</summary>
+    internal static unsafe void PutMove(Body body, PoseView pose, in ReachMove move, HashSet<int> touched, [CallerMemberName] string reader = "") {
+        MoveSubtree(body, pose, move.Bone, move.Translation, touched, reader);
+        if(move.Rotation != Quaternion.Identity && Read(pose, move.Bone, out var pivot, out _))
+            RotateSubtree(body, pose, move.Bone, pivot, move.Rotation, touched, reader);
     }
 
     private static readonly Dictionary<nint, int> hungMovedFrame = new();   // (each hung skeleton: the frame it was last moved in)

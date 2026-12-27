@@ -99,13 +99,13 @@ public sealed partial class Plugin {
         new("server info bar", serverInfoBar.RemoveServerInfoBar, Unloaded),
 
         // ---- what's given back bit by bit, every frame, while it's on: all of it now
-        new("phone", PutPhoneAway, Unloaded, TurnedOff, LoggedOut),
+        new("phone", phone.PutAway, Unloaded, TurnedOff, LoggedOut),
         new("camera zoom", cameraZoom.LetGo, Unloaded, TurnedOff),   // (as it was. The phone never has the camera with this held: it lets it go first - Phone.cs)
         new("faces", heldFaces.Release, Unloaded, TurnedOff),
         new("commands", () => { foreach(var name in CommandNames) Commands.RemoveHandler(name); }, Unloaded),
         new("main button", () => Interface.UiBuilder.OpenMainUi -= OpenSettings, Unloaded),
         new("settings button", () => Interface.UiBuilder.OpenConfigUi -= OpenSettings, Unloaded),
-        new("counts", () => SaveStats(true), Unloaded),
+        new("counts", () => { knownCodes.SaveKnownCodes(true, true); statCounts.Save(true); }, Unloaded),
         new("legacy movement", walker.LegacyMovementBack, Unloaded, TurnedOff),
         new("walking", walker.RestoreWalkToggle, Unloaded, TurnedOff),   // (your walk / run as it was)
         new("settings store", () => store.Stop(), Unloaded),   // (what these changed too: written. Whatever's saved after it: at once)
@@ -122,7 +122,11 @@ public sealed partial class Plugin {
         new("toy links", ownToys.ShutdownToys, Unloaded),
         new("leader", following.RestoreLeader, Unloaded, TurnedOff),   // (the one leading you: drawn where they are again)
         new("led", leading.EndLed, TurnedOff),
-        new("led and copies", StopLead, Unloaded),   // (every character we made with them)
+        new("led and copies", () => {
+            leading.EndLed();
+            standIns.KindsBack();   // (the game takes them away by their kind)
+            ownObjects.LetGoOfAll();
+        }, Unloaded),
         new("floated off", companions.BringBackFloatedOff, Unloaded, TurnedOff),
         new("leader's copy", following.EndLeaderCopy, TurnedOff),
         new("being led", () => following.End(Following.EndWhy.TurnedOff), TurnedOff),
@@ -171,7 +175,7 @@ public sealed partial class Plugin {
         new("background work", BackgroundEnds, Unloaded),   // (after the last that begins any: files deleted, counts written)
         new("ears", ears.Dispose, Unloaded),   // (after it: the sounds end in the background, and go through them till then)
         new("hooks left", GameHooks.GiveBackLeft, Unloaded),   // (none should be: said if there is one)
-        new("support log", StopSupportLog, Unloaded),   // (what failed above is in it)
+        new("support log", SupportSessions.Stop, Unloaded),   // (what failed above is in it)
         new("crash note", CrashNote.Stop, Unloaded),   // (it tells how far unloading got)
     };
 

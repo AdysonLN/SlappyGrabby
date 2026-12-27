@@ -26,7 +26,7 @@ internal static unsafe partial class Program {
         internal static void In(nint on, float inside, float girth = 1f) => Call("openMouths.Note", on, inside, 1f, girth);
         internal static void Lick(nint on, float phase) => Call("openMouths.Lick", on, 1f, true, phase);
         internal static void Mouths() => Call("openMouths.Apply");
-        internal static void Drawn() => Call("RecordFacesDrawn");
+        internal static void Drawn() { Call("faces.Record"); Of("PosedBones").GetMethod("Drawn", Headless.Any)!.Invoke(null, null); }
         internal static Vector3? Middle(nint on) { object?[] args = [on, null]; return (bool)h.Get("openMouths")!.GetType().GetMethod("Middle", Headless.Any)!.Invoke(h.Get("openMouths"), args)! ? (Vector3)args[1]! : null; }
         internal static float Room(nint on) => (float)Call("openMouths.RoomNow", on)!;
         internal static void Hole(nint on, int which, float inside, float girth = 1f) => Call("openHoles.Note", on, which, inside, 1f, girth);

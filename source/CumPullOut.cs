@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // little way off - each half hanging from its end a moment and drawn back; what's at the opening drips on as a stringy
 // drip. A mess round the opening and round the tip as it comes out. Your own holes - the drips sent: pairs see them too.
 internal sealed class PullOutRope(Settings mainConfig, ActorSettings whose, HoleSpots holeSpots, Scene scene, Shots shots,
-    Flood flood, Drips drips, Strings strings, Strings.TipWorld penisTipWorld, Func<string> shotLook, KeptDrawing.Needs.StandIn standInFor) {
+    Flood flood, Drips drips, Strings strings, Strings.TipWorld penisTipWorld, Func<string> shotLook, PropModels propModels) {
     private const int PullPoints = 9;
 
     private readonly double[] holeUsed = new double[2];     // (how long each of your holes has been used - pussy, anus)
@@ -185,7 +185,7 @@ internal sealed class PullOutRope(Settings mainConfig, ActorSettings whose, Hole
     /// <summary>The rope on its stand-in: two of the cum model's tubes end to end (after it snaps: one each half) - thick
     /// at the ends, thin where it's drawn out; the rest folded away.</summary>
     private void DrawPullRope(nint me, Vector3 mouth, float holeFade, float tipFade) {
-        if(!standInFor(me, FluidSlots.PullRope, shotLook(), mouth, 3f, CumSolid, out var stand, nameof(DrawPullRope))) return;
+        if(!propModels.StandInFor(me, FluidSlots.PullRope, shotLook(), mouth, 3f, CumSolid, out var stand, nameof(DrawPullRope))) return;
         CameraPosition(out var camera);
         var thick = Math.Clamp(whose.Yours().CumThickness, 0.4f, 2.5f);
         var drawn = MathF.Max(pullSeg * (PullPoints - 1), 0.001f);
