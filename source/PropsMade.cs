@@ -34,6 +34,7 @@ public sealed partial class Plugin {
             drinkColour.Forget(item.P.Id);
             propMessages.Forget(item.P.Id);
             props.Exchanges.Forget(item.P.Id);
+            props.Flights.Forget(item.P.Id);
             heldThings.Forget(item.P.Id);
             plainModels.Forget(item.P.Id);
             propHands.RpForgetEdit(item.P.Id);

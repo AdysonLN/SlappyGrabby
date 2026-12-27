@@ -223,7 +223,7 @@ public sealed partial class Plugin {
         // (between two others: stopped there till one of them says)
         if(item.From.Length > 0) { rpRun.Forget(id); rpBallsWere.Remove(id); props.Exchanges.Caught(id, RpClock); scene.Lie(id, RpGripOf(p, s, at, turn), at - Vector3.UnitY * TumbleWords.Under(s, turn)); return; }
         var foot = at - Vector3.UnitY * TumbleWords.Under(s, turn); var fall = RpFallOf(id);
-        rpRun.Forget(id); props.Exchanges.Caught(id, RpClock); item.Via = string.Empty; propMessages.Changed(id); (fall.Pending, fall.Said, fall.Foot) = (false, "q" + RpTurnSaid(turn), foot); scene.Lie(id, RpGripOf(p, s, at, turn), foot);
+        rpRun.Forget(id); props.Exchanges.Caught(id, RpClock); fall.Via = string.Empty; propMessages.Changed(id); (fall.Pending, fall.Said, fall.Foot) = (false, "q" + RpTurnSaid(turn), foot); scene.Lie(id, RpGripOf(p, s, at, turn), foot);
     }
     private void RpDropThere(RpItem item) {
         if(RpShape(item.P) is not { } s) return;
@@ -257,7 +257,7 @@ public sealed partial class Plugin {
     private void RpDartIn(RpItem dart) {
         foreach(var board in props.All) {
             if(board.P.Rig.Kind != "dartboard" || !board.P.Placed || RpDartOn(dart, board) is not { } at) continue;
-            var (points, says) = BallShapes.Worth(at.X, at.Y); dart.InBoard = RpClock;
+            var (points, says) = BallShapes.Worth(at.X, at.Y); props.Flights.HitBoard(dart.P.Id, RpClock);
             soundPlayer.Play("rp_dart_hit", dart.P.Grip.At, .30f * (.92f + .16f * random.NextSingle()), far: 10, source: (nint)dart.P.Owner);
             var top = RpBullOf(board.P) + Vector3.UnitY * (.36f * board.P.Size);
             RpShoutAt(top, says, points >= 40); RpRound(dart, top, points);

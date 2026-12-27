@@ -9,10 +9,52 @@ using SlappyProps;
 
 namespace GrabbySlappy;
 
+// A prop that lands upright keeps its longer viewing distance and its timer after we stop telling pairs how it flew.
+internal sealed class PropFlights {
+    private sealed class Flight {
+        public bool Flew, Thrown;
+        public double Lain, InBoard;
+        public int LainFor;
+    }
+
+    private readonly Dictionary<long, Flight> flights = new();
+    private Flight For(long id) => flights.TryGetValue(id, out var one) ? one : flights[id] = new();
+    internal void Forget(long id) => flights.Remove(id);
+    internal (bool Flew, bool Thrown) Status(long id) => flights.TryGetValue(id, out var one) ? (one.Flew, one.Thrown) : default;
+
+    internal void SetOff(long id) => For(id).Flew = true;
+    internal void Thrown(long id, double now) {
+        var one = For(id);
+        (one.Thrown, one.Lain) = (true, now);
+    }
+
+    internal void Landed(long id, bool adopted, double now) {
+        var one = For(id);
+        if(one.Thrown || adopted && one.Flew) (one.Thrown, one.Lain) = (true, now);
+        one.Flew = true;
+    }
+
+    internal void HitBoard(long id, double now) => For(id).InBoard = now;
+
+    internal bool UpdatePlacement(Prop p) {
+        if(!flights.TryGetValue(p.Id, out var one)) return false;
+        if(p.Placed) return one.Flew;
+        one.Flew = false;
+        if(one.Thrown && p.Side != null) (one.Thrown, one.InBoard) = (false, 0);
+        return false;
+    }
+
+    internal (double Lain, double InBoard) UpdateRest(long id, int touched, bool active, double now) {
+        var one = flights[id];
+        if(active || touched != one.LainFor) (one.Lain, one.LainFor) = (now, touched);
+        return (one.Lain, one.InBoard);
+    }
+}
+
 // Props with weight, in the game: dropped, thrown, kicked, lifted with the mouse. What's where and how it falls is worked out in TumbleRun.cs,
 // on the game's own collision (RagAround.cs). Whoever set it going has it (RpPlaced.cs) and says it once: how it went off and how it ends.
 public sealed partial class Plugin {
-    private sealed class RpFall { public int Word = -1, Heard = -1; public string Said = string.Empty; public double SaidTill; public bool Pending, Thrown; public Vector3 Foot; public string Broke = string.Empty, Hits = string.Empty; }
+    private sealed class RpFall { public int Word = -1, Heard = -1; public string Said = string.Empty; public double SaidTill; public bool Pending, Thrown; public Vector3 Foot; public string Broke = string.Empty, Hits = string.Empty, Via = string.Empty; }
     private readonly TumbleRun rpRun = new();
     private readonly Dictionary<long, RpFall> rpFalls = new();
     private readonly Vector3[] rpFeetWas = new Vector3[6]; private double rpFeetAt;
@@ -115,14 +157,13 @@ public sealed partial class Plugin {
         var id = one.Thing.B.Id;
         if(!props.Find(id, out var item) || props.Scene is not { } scene) return;
         // (somebody else's you've knocked over: yours now)
-        var flew = item.From.Length > 0 && item.Flew;
+        var theirs = item.From.Length > 0;
         // (there may have been room for one, and two knocked over)
-        if(item.From.Length > 0 && !propOwners.RpAdopt(item)) { rpRun.Forget(id); rpFalls.Remove(id); return; }
+        if(theirs && !propOwners.RpAdopt(item)) { rpRun.Forget(id); rpFalls.Remove(id); return; }
         var fall = RpFallOf(id); fall.Pending = false;
-        if(flew || item.Thrown) (item.Thrown, item.Lain) = (true, RpClock);
-        item.Flew = true;
+        props.Flights.Landed(id, theirs, RpClock);
         fall.Foot = one.EndAt - Vector3.UnitY * TumbleWords.Under(one.Thing.B.S, one.EndTurn); fall.Word = (fall.Word + 1) & 63;
-        fall.Said = "q" + RpTurnSaid(one.EndTurn) + (one.Speed == default && one.Spin == default ? string.Empty : ";v" + TumbleWords.Say(fall.Word, one.After, one.At, one.Turn, one.Speed, one.Spin, fall.Foot)); item.Via = RpViaSaid(item, one, fall.Foot);
+        fall.Said = "q" + RpTurnSaid(one.EndTurn) + (one.Speed == default && one.Spin == default ? string.Empty : ";v" + TumbleWords.Say(fall.Word, one.After, one.At, one.Turn, one.Speed, one.Spin, fall.Foot)); fall.Via = RpViaSaid(item, one, fall.Foot);
         fall.SaidTill = RpClock + rpRun.Ahead * TumbleRun.Tick + 2;
         scene.Lie(id, RpGripOf(item.P, one.Thing.B.S, one.Thing.At, one.Thing.Turn), fall.Foot);
         fall.Broke = one.Breaks is { } broke ? TumbleWords.SayBroke(broke) : string.Empty;
@@ -141,7 +182,7 @@ public sealed partial class Plugin {
         var grip = item.Shown && item.DrawnAt != default ? new SlappyProps.Pose(item.DrawnAt, item.DrawnTurn) : p.Grip;
         var at = RpMiddle(p, s, grip); var foot = at - Vector3.UnitY * TumbleWords.Under(s, grip.Turn);
         if(!scene.Lie(p.Id, grip, foot)) return false;
-        item.Flew = true;
+        props.Flights.SetOff(p.Id);
         item.Way.Dropped();  // (from where it's seen: nothing to go over from)
         var fall = RpFallOf(p.Id); (fall.Pending, fall.Said, fall.Foot, fall.Thrown, fall.Broke, fall.Hits) = (true, string.Empty, foot, false, string.Empty, string.Empty);
         RpRunSet(); if(!rpRun.Things.TryGetValue(p.Id, out var t)) return false;
@@ -257,7 +298,7 @@ public sealed partial class Plugin {
         if(!p.Placed || p.Lies is not { } turn) return;
         if(rpFalls.TryGetValue(p.Id, out var fall) && fall.Said.Length > 0 && rpLifted != p.Id) {
             add('q', fall.Said[1..(1 + TumbleWords.Turned)]);
-            if((item.P.Smashed || RpClock < fall.SaidTill) && fall.Said.Length > TumbleWords.Turned + 3) { add('v', fall.Said[(TumbleWords.Turned + 3)..]); if(item.Via.Length > 0) add('i', item.Via); }
+            if((item.P.Smashed || RpClock < fall.SaidTill) && fall.Said.Length > TumbleWords.Turned + 3) { add('v', fall.Said[(TumbleWords.Turned + 3)..]); if(fall.Via.Length > 0) add('i', fall.Via); }
             if(fall.Hits.Length > 0 && (item.P.Smashed || RpClock < fall.SaidTill)) add('y', fall.Hits);
             if(fall.Broke.Length > 0) add('z', fall.Broke);      // (...and that it goes to pieces there)
         } else add('q', RpTurnSaid(turn));
@@ -278,7 +319,7 @@ public sealed partial class Plugin {
             // (only just come, too far off, too much going on: there, without the way there)
             var see = fall.Heard >= 0 || item.Shown; fall.Heard = word; var flying = 0; foreach(var one in rpRun.Things.Values) if(one.Moving) flying++;
             if(config.RpTumble && see && flying < rpRun.T.Most && CameraPosition(out var camera) && Vector3.Distance(camera, at) < PropRoom.FlewSeen) {
-                item.Flew = true;
+                props.Flights.SetOff(id);
                 if(!p.Placed && scene.Lie(id, RpGripOf(p, s, from, fromTurn), at)) item.Way.Dropped();   // (whoever takes it next: from where it is, not from the hand it was thrown from)
                 RpRunSet();
                 if(rpRun.Things.TryGetValue(id, out t)) { var tells = propMessages.Tells(id); var (via, clean) = RpViaRead(tells.Via, at); rpRun.Fly(t, after, from, fromTurn, speed, spin, end, turn, TumbleWords.ReadBroke(tells.Broke, out var broke) ? broke : null, RpHitsWhom(item, out var met), met == null ? null : RpBodyParts(RpHitsWhom(item, out _), default), met, via, clean); return true; }

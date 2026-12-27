@@ -210,7 +210,7 @@ public sealed partial class Plugin {
                         var speed = PropScene.Plays(item.P) ? RpHowFast(item, from, to, s, out spin) : RpThrowSpeed(from, to, s.Arc); if(!PropScene.Plays(item.P)) spin = RpThrowSpin(item.P, speed);
                         if(LoggingOn) Log.Trace("props", $"aimed at {to:0.00}, arc {s.Arc:0.0}, from {from:0.00}, {new OurText(s.At != 0 ? "somebody" : s.Goal.What.ToString())}, {Vector3.Distance(from, to):0.0} m");
                         if(!RpLetFly(item, speed, spin, s.At, s.At != 0 ? RpBodyParts(s.At, goes) : null, true)) { scene.Wind(s.Id, 0); rpSwings.RemoveAt(i); continue; }
-                        (item.Thrown, item.Lain) = (true, RpClock); RpFallOf(s.Id).Thrown = true; if(rpRun.Things.TryGetValue(s.Id, out var t)) t.B.Breaks = RpBreaksAt(item);
+                        props.Flights.Thrown(s.Id, RpClock); RpFallOf(s.Id).Thrown = true; if(rpRun.Things.TryGetValue(s.Id, out var t)) t.B.Breaks = RpBreaksAt(item);
                     }
                 }
             }

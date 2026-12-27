@@ -54,6 +54,7 @@ internal sealed class Props(PropPack pack, Settings config, Props.Others others)
     /// <summary>What they do together: who drinks what, what's poured where. Null: none has ever been taken. (All that's done with one is asked of it.)</summary>
     internal PropScene? Scene => scene;
     internal PropExchanges Exchanges { get; } = new();
+    internal PropFlights Flights { get; } = new();
     internal Dictionary<long, RpItem>.ValueCollection All => items.Values;
     internal int Count => items.Count;
     internal bool Has(long id) => items.ContainsKey(id);
@@ -218,13 +219,12 @@ internal sealed class RpItem {
     public HashSet<string>? StillSay;                  // (taken by you: the pairs who said it was theirs then, till they've let go of it - RpKeepInHand)
     public Dictionary<string, int>? Refused;           // (how often each pair's claim on it was refused, while you have it and they're there)
     public Part[]? DrinkParts;
-    public string Via = string.Empty; public long Row;   // (a ball: which hoop at - RpBallGame.cs)
+    public long Row;                                    // (a ball: which hoop at - RpBallGame.cs)
     public int Calm; public nint CalmModel; public Vector3 CalmAt; public FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf[] CalmBones = [];   // (one of a lot: how long it's lain there as it is; what it was drawn with, where)
     public Part[] CalmParts = []; public AsIs CalmAs; public int CalmFor;   // (...and how it was as that began: RpCalm.cs)
     public Vector3 LevelUp; public float LevelFill = -1;   // (which way up its drink was last levelled for, how full)
     public bool Test;                                 // (one of a lot, only here: RpPropTest.cs)
-    public bool Thrown; public double Lain, InBoard; public long ForBoard; public int LainFor;   // (thrown, and since when nobody's done anything with it)
-    public bool Flew;                                 // (thrown, fallen, kicked since it was last in a hand: seen further off than what's been put down)
+    public long ForBoard;
     public BallAir? Air;                              // (a ball: off its hand, how it's rolled round)
     public EvenHand? Even;
     public string Dyes = string.Empty;

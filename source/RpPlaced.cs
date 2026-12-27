@@ -138,9 +138,10 @@ internal sealed class PlacedProps(Props props, Func<long> lifted, Func<long, boo
         foreach(var item in mine) {
             if(item.Test) continue;
             var id = item.P.Id;
-            if(item.Thrown && RpLeftLying(item)) { props.Remove(id); continue; }
+            var (flew, thrown) = props.Flights.Status(id);
+            if(thrown && RpLeftLying(item)) { props.Remove(id); continue; }
             var far = Vector3.Distance(here, item.P.PutAt);
-            var within = item.Flew ? PropRoom.FlewSeen : RpPlacedWithin;
+            var within = flew ? PropRoom.FlewSeen : RpPlacedWithin;
             var was = left.GetValueOrDefault(id);
             var seconds = far > (was > 0 ? within - 2 : within) ? was + dt : 0;
             if(seconds > RpPlacedGrace || far > RpPlacedFar) props.Remove(id);
@@ -154,9 +155,9 @@ internal sealed class PlacedProps(Props props, Func<long> lifted, Func<long, boo
     /// <summary>One that was thrown and nobody's touched since, for so long: it goes. Drunk from, moved, knocked about - from the start again.</summary>
     private bool RpLeftLying(RpItem item) {
         var now = RpClock; var id = item.P.Id;
-        if(item.P.Busy || lifted() == id || rpSliding == id || item.Touched != item.LainFor || moving(id)) (item.Lain, item.LainFor) = (now, item.Touched);
+        var (lain, inBoard) = props.Flights.UpdateRest(id, item.Touched, item.P.Busy || lifted() == id || rpSliding == id || moving(id), now);
         // (in a board: not that long)
-        return item.InBoard > 0 && lifted() != id ? now - item.InBoard > RpInBoard : now - item.Lain > RpLiesFor;
+        return inBoard > 0 && lifted() != id ? now - inBoard > RpInBoard : now - lain > RpLiesFor;
     }
 }
 

@@ -571,6 +571,7 @@
   PropFaces
   PropFiles
   PropFlash
+  PropFlights
   PropGhost
   PropHands
   PropHeads
