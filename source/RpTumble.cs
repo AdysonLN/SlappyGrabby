@@ -173,6 +173,9 @@ public sealed partial class Plugin {
     private static string RpTurnSaid(Quaternion q) { var to = new StringBuilder(TumbleWords.Turned); TumbleWords.Say(to, q); return to.ToString(); }
     private RpFall RpFallOf(long id) { if(!rpFalls.TryGetValue(id, out var f)) rpFalls[id] = f = new RpFall(); return f; }
 
+    // (we may have heard how it lies without ever seeing it fly)
+    private void RpTumbleGone(long id) => rpFalls.Remove(id);
+
     // ---------------------------------------------------------------- dropped, thrown, lifted, kicked
 
     /// <summary>Out of a hand: like that, so fast.</summary>

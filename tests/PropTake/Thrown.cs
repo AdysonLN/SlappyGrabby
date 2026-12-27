@@ -92,6 +92,13 @@ internal static unsafe class Thrown {
         check(later.EndsWith($";q{lies}", StringComparison.Ordinal) && more == later + $";v{flies}", "...later, only how it lies");
         Headless.Set(fall, "SaidTill", until);
 
+        var resting = Item(stood, test: true);
+        Headless.Set(resting, "From", "TESTPAL22");
+        var other = Id(resting);
+        check(h.Call("RpTumbleHears", resting, stood, lies, "") is true && falls.Contains(other) && !things.Contains(other), "a pair's can already lying there, no flight seen");
+        h.Call("props.Remove", other);
+        check(!falls.Contains(other) && falls[Id(mine)] == fall, "...put away, only its own fall is forgotten");
+
         // (as the pair's word for it does each frame)
         var back = stood + new Vector3(theirs.IndexOf(left[0]) * .075f, 0, 0);
         check(h.Call("RpTumbleHears", left[0], back, "", "") is false, "...the pair can put it straight back");

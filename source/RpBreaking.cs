@@ -80,7 +80,7 @@ public sealed partial class Plugin {
                 if(item.P.Smashed) { if(item.From.Length == 0 && (!rpFalls.TryGetValue(id, out var fall) || !fall.Pending && RpClock > fall.SaidTill)) rpRunBroke.Add(id); continue; }
                 if(id == rpBreakSoon && RpBreaksAt(item) > 0 || rpRun.Things.TryGetValue(id, out var t) && t is { Moving: true, Breaks: not null }) RpWreckOf(item);
             }
-            foreach(var id in rpRunBroke) { rpFalls.Remove(id); props.Remove(id); }
+            foreach(var id in rpRunBroke) props.Remove(id);
             rpRunBroke.Clear();
         }
         rpBreakSoon = 0;

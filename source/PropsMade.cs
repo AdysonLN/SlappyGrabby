@@ -35,6 +35,7 @@ public sealed partial class Plugin {
             propMessages.Forget(item.P.Id);
             props.Exchanges.Forget(item.P.Id);
             props.Flights.Forget(item.P.Id);
+            RpTumbleGone(item.P.Id);
             heldThings.Forget(item.P.Id);
             plainModels.Forget(item.P.Id);
             propHands.RpForgetEdit(item.P.Id);
