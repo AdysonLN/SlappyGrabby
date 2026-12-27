@@ -236,7 +236,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
             if(Stowed) return -7f;
             if(Past is { } past) return past.Since < .46f ? 2 : -1.9f;
             if(Lean is { } lean) {
-                if(lean.Going) return -1.9f;
+                if(lean.Going) return -lean.Falls;
                 return weight < .3f && toGo > .20f ? -.4f : 1.9f;
             }
             if(phone) return -4f;
@@ -815,7 +815,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(!lean.Going) lean.ForgetLift();
         if(lean.Going && lean.Shown && arm.Hold != null && arm.Type.StartsWith("lean", StringComparison.Ordinal)) {
             var size = arm.Length * b.Scale;
-            arm.WristOwn = lean.Lifted(arm.WristOwn, b.Frame, arm.Weight, arm.Length);
+            arm.WristOwn = lean.Lifted(arm.WristOwn, b.Frame, arm.Weight, arm.Length, b.Outward);
             arm.ShapeNow = RpShapeNow(arm, arm.Hold, 0);
             (arm.WristWorld, arm.FingersWorld, arm.PalmWorld) = (b.Shoulder + Vector3.Transform(arm.WristOwn, b.Frame) * size, Vector3.Transform(arm.Fingers, b.Frame), Vector3.Transform(arm.Palm, b.Frame));
             return;
