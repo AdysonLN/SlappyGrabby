@@ -167,7 +167,7 @@ public sealed partial class Plugin {
                 new("pose record", () => PoseRecorder.Now?.Before()),
                 new(HandsStep, ApplyHands),
                 new("trace: hands", () => { jitterWatch.LegTrace("hands"); headWatch.Trace("hands"); }),
-                new("leash", () => ApplyLeashes(held)),
+                new("leash", () => leashRopes.ApplyLeashes(held, crotchPicked)),
                 new("phones", () => ApplyPhones(held)),
                 new("crowd", () => crowdLooks.Apply(phoneUp)),
                 new("hands after phones", HandsAfterPhones),
@@ -206,7 +206,7 @@ public sealed partial class Plugin {
                 new("climax pose", () => { ApplyReceiverClimax(); LiftHeldShafts(); PoseClimaxShafts(); }),
                 new("finger follow", ApplyFingerFollow),
                 new("stroke grips", FollowStrokeGrips),
-                new("leash: tied", TieLeashes),              // (last: the hands and collars as they've ended up)
+                new("leash: tied", leashRopes.TieLeashes),              // (last: the hands and collars as they've ended up)
                 new("trace: finger-follow", () => headWatch.Trace("finger-follow")),
                 new("expression capture", expressionCapture.Capture),   // (dev: your face as posed, taken before ours goes on it)
                 new("face capture", FaceCaptureFrame),       // (dev: /slappy face capture - the game's expressions, one after another, named)
@@ -342,7 +342,7 @@ public sealed partial class Plugin {
                 new("arm body", UpdateArmBody),
                 new("leash reach", leashReach.UpdateLeashReach),
                 new("leash window", leashCommands.UpdateLeashWindow),
-                new("rope grounds", UpdateRopeGrounds),
+                new("rope grounds", leashRopes.UpdateRopeGrounds),
                 new("moans", UpdateMoans),
                 new("mouth sounds", mouthSounds.Update),
                 new("sound demo", SoundBeat),

@@ -18,7 +18,12 @@ namespace GrabbySlappy;
 // minion mod (the Wind-Up Leviathan, rigged: j_leash_00 the clip .. j_leash_14 along the chain, j_leash_15 the handle):
 // whoever of the two has it out, its bones are posed every frame - the clip at the leashed one's throat, the handle in
 // the holder's fist, the chain hanging between them (a rope: gravity, the floor, its links' length).
-public sealed partial class Plugin {
+internal sealed partial class LeashRopes(Settings config, Leashes leashes, LeashArms leashArms, LeashYanks leashYanks,
+    Holds holds, Companions companions, LeashPoints leashPoints, SkinNow skinNow, PropModels propModels,
+    StandIns standIns, StandInLooks standInLooks, Sounds soundPlayer, Perf perf, Func<nint, RemotePlayer?> RemoteFor,
+    Func<nint, LeashTune> TuneFor, LeashRopes.FindClamp NippleEnd) {
+    internal delegate bool FindClamp(nint holder, nint leashed, LeashLine? line, int side, out Vector3 point, out Vector3 outWay);
+
     internal const int LeashBones = 16;               // j_leash_00 .. j_leash_15 (15 the handle)
     private const float LeashLink = 0.0876f;          // between bone heads (metres, as modelled)
     private const float PlugEyeOut = 0.012f;          // the plug model: from its flange to its eye (bone 1's head)
@@ -27,7 +32,7 @@ public sealed partial class Plugin {
     private const float LeashGrip = 0.215f;           // from the handle bone's head (the ring) to the loop's far end (the old flat loop: 0.326)
     private const float LeashReelGrip = 0.1204f;      // a retractable's: from the handle bone's head to the D handle's grip
 
-    internal sealed class LeashRope {
+    private sealed class LeashRope {
         public readonly Vector3[] At = new Vector3[LeashBones], Was = new Vector3[LeashBones];
         public bool Started;
         public Rig? Rig;                              // (the minion's skeleton the bone indices are for)
@@ -45,7 +50,7 @@ public sealed partial class Plugin {
 
     // the ground under each chain: its ends written by the bone update, the ground along the line between them looked up
     // on the UI thread (the game's collision - not from the bone update), read back by the bone update
-    internal sealed class RopeGround {
+    private sealed class RopeGround {
         public Vector3 A, B;              // (the chain's ends, as last posed)
         public Vector3 SampledA, SampledB;
         public float[]? Samples;          // (the ground's height at RopeGroundSamples points from A to B)
@@ -56,7 +61,7 @@ public sealed partial class Plugin {
     private const int RopeGroundSamples = 9;
 
     /// <summary>The ground under a point of the chain: between the samples it's over (along the line between the ends).</summary>
-    internal static float GroundAlong(RopeGround ground, float[] samples, Vector3 p) {
+    private static float GroundAlong(RopeGround ground, float[] samples, Vector3 p) {
         var ab = new Vector2(ground.SampledB.X - ground.SampledA.X, ground.SampledB.Z - ground.SampledA.Z);
         var ap = new Vector2(p.X - ground.SampledA.X, p.Z - ground.SampledA.Z);
         var t = ab.LengthSquared() > 1e-6f ? Math.Clamp(Vector2.Dot(ap, ab) / ab.LengthSquared(), 0, 1) : 0;
@@ -66,10 +71,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Every frame (UI): the ground under each chain looked up again - once its ends have moved a little.</summary>
-    private void UpdateRopeGrounds() {
+    internal void UpdateRopeGrounds() {
         if(ropeGrounds.IsEmpty) return;
         var now = DateTime.UtcNow;
-        using(Time("leash: ground")) {
+        using(perf.Time("leash: ground")) {
             foreach(var (key, ground) in ropeGrounds) {
                 if((now - ground.SeenAt).TotalSeconds > 2) { ropeGrounds.TryRemove(key, out _); continue; }
                 Vector3 a = ground.A, b = ground.B;
@@ -97,10 +102,12 @@ public sealed partial class Plugin {
             }
         }
     }
+}
 
+internal sealed partial class Leashes {
     /// <summary>How high this one's neck is standing (m): their skeleton's rest pose - race and height, not how they
     /// stand now. 0 if it can't be read.</summary>
-    private unsafe float NeckHeight(nint actor) {
+    internal static unsafe float NeckHeight(nint actor) {
         var pose = Pose(actor, out _);
         if(pose == null || !Root(actor, out _, out _, out var rootScale)) return 0;
         var neck = BoneIndex(HandBody(actor), pose, "j_kubi");
@@ -120,12 +127,35 @@ public sealed partial class Plugin {
         var height = at.Y * rootScale.Y;
         return float.IsFinite(height) && height >= 0.2f ? height : 0;
     }
+}
+
+internal sealed partial class LeashArms(Settings config, Leashes leashes, Holds holds, Scene scene, HandPoser handPoser,
+    LeashPoints leashPoints, Func<nint, RemotePlayer?> RemoteFor, Leashes.FindClip PickedClip, LeashArms.Bones bones) {
+    internal sealed record Bones(Func<nint, int, bool> Lowered, Action<nint, HashSet<int>> NoteLowered,
+        Func<Body, nint, int, hkQsTransformf, hkQsTransformf> StartLowered,
+        Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> RememberLowered,
+        Func<Body, nint, int, hkQsTransformf, hkQsTransformf> StartAfterHands,
+        Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> RememberAfterHands);
+
+    private readonly Dictionary<nint, float> carryWeight = ByAddress.Map<float>();   // (the carrying arms, eased in / out, per character)
+
+    internal bool Cuffed(nint actor) => cuffs.ContainsKey(actor);
+    internal bool Carrying(nint actor) => carryWeight.ContainsKey(actor);
+    internal bool Fist(nint actor, int side) => leashFistPosed.ContainsKey((actor, side));
+    internal bool Cancelled(nint actor) => leashCancelled.Contains(actor);
+    internal bool ArmBusy(nint actor, int side) =>
+        Cuffed(actor) || Carrying(actor) || Fist(actor, side) || frontArmWeight.GetValueOrDefault(actor) > 0;
+
+    internal void Begin() {
+        leashCancelled.Clear();
+        leashFistPosed.Clear();
+    }
 
     // ------------------------------------------------------------------ (test) the tall bending down to a small one's leash
 
     // Only while being clipped on: they bend down to the hand reaching for their throat (as it reaches), stay down a
     // moment once it's on, and straighten up again - not bent all the while they're on the leash.
-    internal sealed class LeashBendState {
+    private sealed class LeashBendState {
         public float Weight, Amount, Hold;
         public Vector3 Toward;
         public nint Holder;
@@ -141,13 +171,13 @@ public sealed partial class Plugin {
         if(!leashBends.TryGetValue(leashed, out var state)) leashBends[leashed] = state = new LeashBendState();
         state.Holder = holder;
         state.Side = side;
-        var taller = NeckHeight(leashed) - NeckHeight(holder);
+        var taller = Leashes.NeckHeight(leashed) - Leashes.NeckHeight(holder);
         state.Amount = config.LeashBendAlways ? 1 : Math.Clamp(taller / Math.Max(config.LeashBendRange, 0.05f), 0, 1);
         return state;
     }
 
     /// <summary>(Bone update) your clip hand reaching for their throat: they bend toward it as far as it's got.</summary>
-    private void BendWithReach(nint leashed, nint holder, int clipSide, float reach) {
+    private void BendWithReach(nint leashed, nint holder, int clipSide, float reach, nint crotchPicked) {
         if(crotchPicked == leashed) return;   // (clipped on lower down: no bending to it)
         if(BendStateFor(leashed, holder, clipSide, TypePart(leashes.CarrySkin)) is not { } state) return;
         state.Weight = MathF.Max(state.Weight, Math.Clamp(reach, 0, 1));
@@ -158,10 +188,10 @@ public sealed partial class Plugin {
 
     /// <summary>The types the one clipped on bends down to the hand for: the throat's - and the nipple chain (not the
     /// plug, not handcuffs).</summary>
-    internal static bool BendsFor(string type) => type is not ("plug" or "cuffs" or "cockring");
+    private static bool BendsFor(string type) => type is not ("plug" or "cuffs" or "cockring");
 
     /// <summary>(Bone update) a leash just clipped on with no reach seen: down to the hand and up again.</summary>
-    private void BendOnce(nint leashed, nint holder, int side, string type, LeashLine? line) {
+    internal void BendOnce(nint leashed, nint holder, int side, string type, LeashLine? line) {
         if(leashBends.TryGetValue(leashed, out var known) && known.Weight > 0) return;   // (already bending - the reach)
         if(line is { Crotch: true }) return;
         if(BendStateFor(leashed, holder, side, type) is not { } state) return;
@@ -170,7 +200,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Bone update, after the leashes) everyone bending: eased down / held / back up, and posed.</summary>
-    private unsafe void UpdateLeashBends() {
+    internal void UpdateLeashBends(LeashYanks leashYanks) {
         // (one bend per character a frame: the clip-on bend or a yank, whichever's further)
         var bends = new Dictionary<nint, (Vector3 Toward, float Degrees)>();
         List<nint>? gone = null;
@@ -401,7 +431,9 @@ public sealed partial class Plugin {
         leashYanks.TriggerYank(self.Address, hit.Actor);
         return true;   // (the click is the yank's - not a grab or slap)
     }
+}
 
+internal sealed partial class LeashArms {
     /// <summary>The back and neck bent toward a spot (world) - <paramref name="amount"/> of the furthest bend (never
     /// past pointing right at it); the head turned back up part of the way.</summary>
     private unsafe void BendBody(nint actor, Vector3 towardWorld, float degrees, bool done) {
@@ -415,12 +447,12 @@ public sealed partial class Plugin {
         foreach(var index in Subtree(body, pose, waist)) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
-            var start = StartAfterHands(body, actor, index, *bone);
+            var start = bones.StartAfterHands(body, actor, index, *bone);
             *bone = start;
             starts[index] = start;
         }
         if(done || degrees <= 0.01f) {
-            foreach(var index in starts.Keys) if(!HandsPosed(actor, index) && !Lowered(actor, index)) body.Last.Remove(index);
+            foreach(var index in starts.Keys) if(!scene.Posed.Has(actor, index) && !bones.Lowered(actor, index)) body.Last.Remove(index);
             return;
         }
         if(!Read(pose, waist, out var waistAt, out _) || !Read(pose, neck, out var neckAt, out _)) return;
@@ -466,7 +498,7 @@ public sealed partial class Plugin {
         foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
-            RememberAfterHands(body, actor, index, start, *bone, touched.Contains(index));
+            bones.RememberAfterHands(body, actor, index, start, *bone, touched.Contains(index));
         }
     }
 }
@@ -503,9 +535,9 @@ internal sealed class LeashLine {
 internal sealed partial class Leashes(Settings config, Companions companions, Carrying carrying,
     Dictionary<string, RemotePlayer>.ValueCollection pairs, Func<LeashLine, bool> LeashVisible, Func<LeashLine, bool> LeashAcceptedBy,
     Func<nint, RemotePlayer?> RemoteFor, Func<nint, nint> GposeCopyOf, List<LeashLine> lines,
-    Func<nint, float> NeckHeight,
-    Names names, Func<nint, string> NameOf, Sounds soundPlayer, Action HideMyLeashNow, Action CountClip) {
+    Names names, Func<nint, string> NameOf, Sounds soundPlayer, Action<nint> HideCarried, Action CountClip) {
     internal delegate bool FindFist(nint actor, int side, out Vector3 point, out Vector3 strapWay);
+    internal delegate bool FindClip(nint actor, out Vector3 point);
 
     internal const int PerHand = 3;
     internal const int HandleSide = 1;   // the handle's hand (the clip's in the other while carried)
@@ -1042,8 +1074,7 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
 }
 
 internal sealed class LeashReach(Settings config, Leashes leashes, Leading leading, Leading.People people, Sounds soundPlayer,
-    LeashReach.FindClip PickedClip, Leashes.FindFist FistPoint, Func<nint, bool> ArmOut, Action<nint> AttachLeash) {
-    internal delegate bool FindClip(nint actor, out Vector3 point);
+    Leashes.FindClip PickedClip, LeashArms leashArms, Action<nint> AttachLeash) {
 
     /// <summary>Clipping the carried leash on someone: the clip hand reaches to their throat first, then it's on.</summary>
     internal void StartLeashReach(nint who) {
@@ -1066,7 +1097,7 @@ internal sealed class LeashReach(Settings config, Leashes leashes, Leading leadi
         // (where it goes is well below your hand - a minion on the ground: you kneel down to it - the game's own /kneel,
         // everyone sees it; moving gets you up)
         if(config.LeashKneel && Objects.LocalPlayer is { } kneeler && leading.OwnVelocity.Length() < 0.4f &&
-           PickedClip(who, out var clipAt) && FistPoint(kneeler.Address, 1 - Leashes.HandleSide, out var handAt, out _) &&
+           PickedClip(who, out var clipAt) && leashArms.FistPoint(kneeler.Address, 1 - Leashes.HandleSide, out var handAt, out _) &&
            clipAt.Y < handAt.Y - config.LeashKneelBelow) {
             Log.Information($"[leash] kneeling to clip it on ({handAt.Y - clipAt.Y:0.00} m below the hand)");
             GameCommand("/kneel");
@@ -1093,7 +1124,7 @@ internal sealed class LeashReach(Settings config, Leashes leashes, Leading leadi
                 TurnYouToward(leashes.Reaching, dt);
             }
             if(leashes.AdvanceReach(dt)) { AttachLeash(leashes.Reaching); leashTurned.Clear(); }
-        } else if(Objects.LocalPlayer is not { } me || !ArmOut(me.Address)) leashes.EndReach();   // (the arm's back)
+        } else if(Objects.LocalPlayer is not { } me || !leashArms.Carrying(me.Address)) leashes.EndReach();   // (the arm's back)
     }
     private readonly Dictionary<nint, float> leashTurned = ByAddress.Map<float>();   // (turned to face you while being clipped on: as they faced before)
 
@@ -1129,7 +1160,6 @@ internal sealed class LeashReach(Settings config, Leashes leashes, Leading leadi
 }
 
 public sealed partial class Plugin {
-    private readonly Dictionary<nint, float> carryWeight = ByAddress.Map<float>();   // (the carrying arms, eased in / out, per character)
     private bool leashMouseWas;
     private const float LeashClickRange = 12f;       // (how far off a throat can be clicked to clip the leash on)
 
@@ -1215,15 +1245,19 @@ public sealed partial class Plugin {
         leashReach.StartLeashReach(best);
         return true;   // (the click is the leash's - not a grab)
     }
+}
 
-    private void SayIfNoLeashMinion(nint holder, nint leashed) {
+internal sealed partial class Leashes {
+    /// <summary>Your leash hidden right now - before anything lets go of it (putting it away, let go of everything).</summary>
+    private void HideMyLeashNow() { if(Objects.LocalPlayer is { } me) HideCarried(me.Address); }
+}
+
+internal sealed partial class LeashRopes {
+    internal void SayIfNoLeashMinion(nint holder, nint leashed) {
         if(!standInLooks.OwnFailed) return;   // (the plugin brings its own leash)
         if(LeashMinion(holder, leashed) != 0) return;
         Say("[Slappy & Grabby] Penumbra isn't there to show the leash - one of you summons the Wind-Up Leviathan with the Slappy Leash mod on instead.");
     }
-
-    /// <summary>Your leash hidden right now - before anything lets go of it (putting it away, let go of everything).</summary>
-    private void HideMyLeashNow() { if(Objects.LocalPlayer is { } me) propModels.Hide(me.Address, 0); }
 
     // ------------------------------------------------------------------ the minion
 
@@ -1261,22 +1295,21 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame, after the hands: the arms holding leashes, and which leashes there are - they're tied on once
     /// every body's where it's going to be (TieLeashes, PhoneCarry.cs).</summary>
-    private void ApplyLeashes(HeldStandIns standIns) {
+    internal void ApplyLeashes(HeldStandIns standIns, nint crotchPicked) {
         var now = DateTime.UtcNow;
-        leashCancelled.Clear();
-        leashFistPosed.Clear();
+        leashArms.Begin();
         ropesNow.Clear();
         using var lent2 = Spare.List(out List<nint> carrying);
         using var lent3 = Spare.List(out List<(nint Who, bool Left, bool Right)> fists);
         using var lentLines = Spare.List(out List<Leashes.Held> lines);
         leashes.LeashesOf(lines, carrying, fists);
 
-        PoseLeashFists(fists);
+        leashArms.PoseLeashFists(fists, leashYanks);
         // (test) the tall bending down to the hand clipping a leash on them - before the arms reach and the leashes are posed
         // (the hand reaches for, and the clip goes to, where the neck ended up)
-        UpdateLeashBends();
-        PoseLeashCuffs(lines);
-        PoseCarriedLeashes(carrying, standIns, now);
+        leashArms.UpdateLeashBends(leashYanks);
+        leashArms.PoseLeashCuffs(lines);
+        PoseCarriedLeashes(carrying, standIns, now, crotchPicked);
         QueueAttachedLeashes(lines, standIns, now);
         RecordLeashes(fists, lines);
         standIns.Done(HeldStandIns.Whose.Leashes);
@@ -1305,38 +1338,40 @@ public sealed partial class Plugin {
                 return;
             }
             ropes[(holder, leashed)] = rope = new LeashRope();
-            var reached = SelfActor() is { } me && me.Address == holder && leashes.Reaching == leashed;
+            var reached = holds.ActingNow.Self is { } me && me.Address == holder && leashes.Reaching == leashed;
             if(leashed != 0 && !reached) {
                 var type = TypePart(leashes.LookOf(holder, leashed, out var line));
                 var popped = type == "plug";
-                if(!popped || SelfActor() is not { } popper || popper.Address != holder)   // (yours popped as it went on)
+                if(!popped || holds.ActingNow.Self is not { } popper || popper.Address != holder)   // (yours popped as it went on)
                     soundPlayer.Play(popped ? "plug_pop" : "clip_click", (Vector3)((GameObjectStruct*)leashed)->Position + Vector3.UnitY * (popped ? 0.9f : 1.4f), 1, popped ? 0 : 0.75f, source: holder);
-                BendOnce(leashed, holder, side, type, line);
+                leashArms.BendOnce(leashed, holder, side, type, line);
             }
         }
         rope.SeenAt = now;
         ropesNow.Add((rope, holder, side, leashed, minion, slot));
     }
+}
 
-    private void PoseLeashFists(List<(nint Who, bool Left, bool Right)> fists) {
+internal sealed partial class LeashArms {
+    internal void PoseLeashFists(List<(nint Who, bool Left, bool Right)> fists, LeashYanks leashYanks) {
         // the hands holding leashes (not carrying one): closed round the handles - the arms as animated, or (walking
         // them in front of you) reaching forward a little
         foreach(var (who, left, right) in fists) {
-            var front = SelfActor() is { } meNow && meNow.Address == who ? leashes.LeashFront : RemoteFor(who) is { Leashes.LeashFrontMode: true };
+            var front = holds.ActingNow.Self is { } meNow && meNow.Address == who ? leashes.LeashFront : RemoteFor(who) is { Leashes.LeashFrontMode: true };
             var was = frontArmWeight.TryGetValue(who, out var known) ? known : 0;
             var w = Math.Clamp(was + (front ? lastDt : -lastDt) / 0.4f, 0, 1);
             frontArmWeight[who] = w;
-            LeashFists(who, left, right, SmoothStep(w), was > 0 && w <= 0);
+            LeashFists(leashYanks, who, left, right, SmoothStep(w), was > 0 && w <= 0);
         }
         using var lent4 = Spare.List(frontArmWeight.Keys, out var heldBefore);
         foreach(var who in heldBefore) {
             var stillHeld = false;
             foreach(var f in fists) if(f.Who == who) stillHeld = true;
-            if(!stillHeld) { if(frontArmWeight[who] > 0) LeashFists(who, true, true, 0, true, false); frontArmWeight.Remove(who); }
+            if(!stillHeld) { if(frontArmWeight[who] > 0) LeashFists(leashYanks, who, true, true, 0, true, false); frontArmWeight.Remove(who); }
         }
     }
 
-    private void PoseLeashCuffs(List<Leashes.Held> lines) {
+    internal void PoseLeashCuffs(List<Leashes.Held> lines) {
         // handcuffs: the cuffed ones' hands behind their backs (or in front) - before the leashes go on their wrists
         foreach(var (holder, line, from, far) in lines) {
             if(from == Leashes.Source.GPose || far || holder == 0) continue;
@@ -1348,26 +1383,45 @@ public sealed partial class Plugin {
         UpdateCuffs();
     }
 
-    private void PoseCarriedLeashes(List<nint> carrying, HeldStandIns standIns, DateTime now) {
-        // carried: both forearms out in front, the handle in one hand, the clip in the other
+    internal void Carriers(List<nint> carrying, List<nint> carriedBefore) {
         foreach(var who in carrying) if(!carryWeight.ContainsKey(who)) carryWeight[who] = 0;
-        using var lent5 = Spare.List(carryWeight.Keys, out var carriedBefore);
-        foreach(var who in carriedBefore) {
-            var wanted = carrying.Contains(who);
-            var w = Math.Clamp(carryWeight[who] + (wanted ? lastDt : -lastDt) / 0.35f, 0, 1);
-            carryWeight[who] = w;
-            if(!ObjectAlive(who)) { carryWeight.Remove(who); continue; }
-            // (yours: the clip hand reaching to a throat - and once clipped on, only that arm eases back, the other
-            // has the handle now)
-            var mine = SelfActor() is { } me && me.Address == who;
-            var reachTo = mine && ObjectAlive(leashes.Reaching) ? leashes.Reaching : 0;   // (looked at in the game's update: they can have gone since)
-            var reach = !mine || reachTo == 0 ? 0 : leashes.ReachClipped ? 1 : SmoothStep(Math.Clamp(leashes.ReachProgress, 0, 1));
-            if(mine && reachTo != 0 && !leashes.ReachClipped) BendWithReach(reachTo, who, 1 - Leashes.HandleSide, SmoothStep(Math.Clamp(leashes.ReachProgress, 0, 1)));
-            var onlyClipArm = false;   // (both arms ease back together - the handle hand closes again as it settles)
-            PoseCarryArms(who, SmoothStep(w), w <= 0, onlyClipArm, reachTo, reach);
-            if(w <= 0 && !wanted) carryWeight.Remove(who);
-            else if(wanted) QueueLeash(standIns, now, who, Leashes.HandleSide, 0);
-        }
+        carriedBefore.AddRange(carryWeight.Keys);
+    }
+
+    internal bool PoseCarriedLeash(nint who, bool wanted, nint crotchPicked) {
+        // carried: both forearms out in front, the handle in one hand, the clip in the other
+        var w = Math.Clamp(carryWeight[who] + (wanted ? lastDt : -lastDt) / 0.35f, 0, 1);
+        carryWeight[who] = w;
+        if(!ObjectAlive(who)) { carryWeight.Remove(who); return false; }
+        // (yours: the clip hand reaching to a throat - and once clipped on, only that arm eases back, the other
+        // has the handle now)
+        var mine = holds.ActingNow.Self is { } me && me.Address == who;
+        var reachTo = mine && ObjectAlive(leashes.Reaching) ? leashes.Reaching : 0;   // (looked at in the game's update: they can have gone since)
+        var reach = !mine || reachTo == 0 ? 0 : leashes.ReachClipped ? 1 : SmoothStep(Math.Clamp(leashes.ReachProgress, 0, 1));
+        if(mine && reachTo != 0 && !leashes.ReachClipped) BendWithReach(reachTo, who, 1 - Leashes.HandleSide, SmoothStep(Math.Clamp(leashes.ReachProgress, 0, 1)), crotchPicked);
+        var onlyClipArm = false;   // (both arms ease back together - the handle hand closes again as it settles)
+        PoseCarryArms(who, SmoothStep(w), w <= 0, onlyClipArm, reachTo, reach);
+        if(w <= 0 && !wanted) carryWeight.Remove(who);
+        return wanted;
+    }
+
+    internal void AimBends() {
+        // (where the hands are now, posed: what the bending ones bend toward next frame)
+        foreach(var state in leashBends.Values)
+            if(ObjectAlive(state.Holder) && FistPoint(state.Holder, state.Side, out var bendHand, out _)) state.Toward = bendHand;
+    }
+
+    internal void AddCarriers(List<nint> withLeash) {
+        foreach(var who in carryWeight.Keys) if(!withLeash.Contains(who)) withLeash.Add(who);
+    }
+}
+
+internal sealed partial class LeashRopes {
+    private void PoseCarriedLeashes(List<nint> carrying, HeldStandIns standIns, DateTime now, nint crotchPicked) {
+        using var lent5 = Spare.List(out List<nint> carriedBefore);
+        leashArms.Carriers(carrying, carriedBefore);
+        foreach(var who in carriedBefore)
+            if(leashArms.PoseCarriedLeash(who, carrying.Contains(who), crotchPicked)) QueueLeash(standIns, now, who, Leashes.HandleSide, 0);
     }
 
     private void QueueAttachedLeashes(List<Leashes.Held> lines, HeldStandIns standIns, DateTime now) {
@@ -1387,15 +1441,13 @@ public sealed partial class Plugin {
     }
 
     private void RecordLeashes(List<(nint Who, bool Left, bool Right)> fists, List<Leashes.Held> lines) {
-        // (where the hands are now, posed: what the bending ones bend toward next frame)
-        foreach(var state in leashBends.Values)
-            if(ObjectAlive(state.Holder) && FistPoint(state.Holder, state.Side, out var bendHand, out _)) state.Toward = bendHand;
+        leashArms.AimBends();
         leashYanks.AimYanks();
         // the arms holding leashes: as we leave them, recorded - next frame, what Customize+ did to them is measured
         // against it (and undone)
         using var lent6 = Spare.List(out List<nint> withLeash);
         foreach(var (who, _, _) in fists) withLeash.Add(who);
-        foreach(var who in carryWeight.Keys) if(!withLeash.Contains(who)) withLeash.Add(who);
+        leashArms.AddCarriers(withLeash);
         // (and whoever has a clip / clamps on a spot of their skin: where that skin's drawn - after Customize+ & co have
         // sized them - is what the clip goes on, not where it was before that)
         foreach(var (_, line, from, far) in lines) {
@@ -1422,7 +1474,7 @@ public sealed partial class Plugin {
     // How each type's 16 bones hang together (the models are made to match: make_leash's leashtypes.py). Each bone points
     // at its Next; Runs are the stretches turned on from one to the next (no twisting flips); Pinned ends are put where
     // they go (the throat, the plug, nipples, wrists - and 15, the handle, in the fist).
-    internal sealed class LeashTopology {
+    private sealed class LeashTopology {
         public int[] Next = new int[LeashBones];
         public bool[] Pinned = new bool[LeashBones];
         public int[][] Runs = Array.Empty<int[]>();
@@ -1433,7 +1485,7 @@ public sealed partial class Plugin {
         public bool[] NoBody = new bool[LeashBones];   // (kept off the body: not these, by the ends on it)
     }
 
-    internal static LeashTopology MakeTopology(string type) {
+    private static LeashTopology MakeTopology(string type) {
         var t = new LeashTopology();
         var edges = new List<(int, int)>();
         void Chain(int from, int to) { for(var i = from; i < to; i++) { t.Next[i] = i + 1; edges.Add((i, i + 1)); } }
@@ -1488,10 +1540,10 @@ public sealed partial class Plugin {
         return t;
     }
 
-    internal readonly record struct LeashEnds(Vector3[] At, Vector3[] Facing, Quaternion?[] Turn);
-    internal readonly record struct LeashSizes(float Chain, float Hand, float Ring, float HandleLength, float Reel);
-    internal readonly record struct LeashSpan(bool[] Pinned, int Free, Vector3 End, float Distance, float Link);
-    internal readonly record struct LeashObstacles(float Floor, RopeGround Ground, float[]? Samples,
+    private readonly record struct LeashEnds(Vector3[] At, Vector3[] Facing, Quaternion?[] Turn);
+    private readonly record struct LeashSizes(float Chain, float Hand, float Ring, float HandleLength, float Reel);
+    private readonly record struct LeashSpan(bool[] Pinned, int Free, Vector3 End, float Distance, float Link);
+    private readonly record struct LeashObstacles(float Floor, RopeGround Ground, float[]? Samples,
         bool Body, Vector3 Chest, Vector3 Hips, float Clearance, Vector3 Outward);
 
     private unsafe void PoseLeash(LeashRope rope, nint holder, int side, nint leashed, nint minion, int slot = 0) {
@@ -1506,7 +1558,7 @@ public sealed partial class Plugin {
         var type = TypePart(leashes.LookOf(holder, leashed, out var leashedLine));
         var topo = TopologyOf(type);
         if(rope.Type != type) { rope.Type = type; rope.Started = false; }
-        if(!FistPoint(holder, side, out var grip, out var strapWay)) return;
+        if(!leashArms.FistPoint(holder, side, out var grip, out var strapWay)) return;
         // the ends: where each goes - and the way each faces ("up" for its bone), and for some their own way to point
         using var lentAt = Spare.Array(LeashBones, out Vector3[] endAt);
         using var lentFacing = Spare.Array(LeashBones, out Vector3[] endFacing);
@@ -1546,7 +1598,7 @@ public sealed partial class Plugin {
         collarFacing = Vector3.UnitZ;
         if(leashed == 0) {
             // (carried: every end in the other fist)
-            if(!FistPoint(holder, 1 - side, out collar, out _)) return false;
+            if(!leashArms.FistPoint(holder, 1 - side, out collar, out _)) return false;
             collarFacing = Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, ((GameObjectStruct*)holder)->Rotation));
             foreach(var e in topo.Ends) { endAt[e] = collar; endFacing[e] = collarFacing; }
         } else if(type == "plug") {
@@ -1610,7 +1662,7 @@ public sealed partial class Plugin {
         // (the chain sized to the one on it - or, carried, to you; the handle to the hand holding it)
         var holderTune = TuneFor(holder);   // (theirs, for a pair's leash - drawn as on their screen)
         // (and the holder's own "chain scale" on top of that: the links bigger / smaller - not the handle)
-        var chainScale = Client.IsGPosing || (SelfActor() is { } meScaling && meScaling.Address == holder) ? config.LeashChainScale
+        var chainScale = Client.IsGPosing || (holds.ActingNow.Self is { } meScaling && meScaling.Address == holder) ? config.LeashChainScale
             : RemoteFor(holder) is { } scaler && float.IsFinite(scaler.Leashes.LeashChainScale) ? scaler.Leashes.LeashChainScale : 1f;
         var size = Math.Clamp(holderTune.Size * leashes.LeashBodyScale(leashed != 0 ? leashed : holder) * Math.Clamp(chainScale, 0.5f, 2f), 0.1f, 8f);
         var handSize = Math.Clamp(holderTune.Size * leashes.LeashBodyScale(holder), 0.2f, 4f);
@@ -1622,7 +1674,7 @@ public sealed partial class Plugin {
         return new(size, handSize, ringSize, handleLong, reel);
     }
 
-    internal static void FitLeashClip(LeashRope rope, nint leashed, LeashEnds ends, Vector3 grip, Vector3 collar,
+    private static void FitLeashClip(LeashRope rope, nint leashed, LeashEnds ends, Vector3 grip, Vector3 collar,
         Vector3 collarFacing, LeashSizes sizes, float link) {
         var type = rope.Type;
         var at = rope.At;
@@ -1674,7 +1726,7 @@ public sealed partial class Plugin {
         var freeEnd = ring;
         {
             // (GPose: nobody walks anywhere - as short as free mode's)
-            var holderFree = Client.IsGPosing || (SelfActor() is { } meHolding && meHolding.Address == holder ? leashes.LeashFree : RemoteFor(holder) is { Leashes.LeashMode: 2 });
+            var holderFree = Client.IsGPosing || (holds.ActingNow.Self is { } meHolding && meHolding.Address == holder ? leashes.LeashFree : RemoteFor(holder) is { Leashes.LeashMode: 2 });
             var wound = 0;
             // (every type but the reel, which winds itself in: from the handle back along its one chain - two links of
             // that always left, past where it forks or meets what it's clipped to)
@@ -1694,7 +1746,7 @@ public sealed partial class Plugin {
         return new(pinned, free, freeEnd, freeSpan, link);
     }
 
-    internal static void LayOutLeash(LeashRope rope, LeashTopology topo, Vector3[] endAt, bool[] pinned, Vector3 collar, Vector3 ring) {
+    private static void LayOutLeash(LeashRope rope, LeashTopology topo, Vector3[] endAt, bool[] pinned, Vector3 collar, Vector3 ring) {
         var at = rope.At;
         var was = rope.Was;
         var last = LeashBones - 1;
@@ -1732,13 +1784,13 @@ public sealed partial class Plugin {
         var bodyScale = 1f;
         var body = leashed != 0 && TorsoLine(leashed, out chestAt, out hipAt, out bodyScale);
         // (how far off it: the holder's own setting - a pair's leash drawn as on their screen)
-        var keepsOff = Client.IsGPosing || (SelfActor() is { } meKeeping && meKeeping.Address == holder) ? config.LeashClearance
+        var keepsOff = Client.IsGPosing || (holds.ActingNow.Self is { } meKeeping && meKeeping.Address == holder) ? config.LeashClearance
             : RemoteFor(holder) is { } keeper && float.IsFinite(keeper.Leashes.LeashClearance) ? keeper.Leashes.LeashClearance : config.LeashClearance;
         var clearance = keepsOff * bodyScale;
         return new(floor, ground, samples, body, chestAt, hipAt, clearance, collarFacing);
     }
 
-    internal static void RelaxLeash(LeashRope rope, LeashTopology topo, LeashSpan span, Vector3 collar, LeashObstacles obstacles, float dt) {
+    private static void RelaxLeash(LeashRope rope, LeashTopology topo, LeashSpan span, Vector3 collar, LeashObstacles obstacles, float dt) {
         var at = rope.At;
         var was = rope.Was;
         var (pinned, free, freeEnd, freeSpan, link) = span;
@@ -1773,7 +1825,7 @@ public sealed partial class Plugin {
         }
     }
 
-    internal static void KeepLeashClear(Vector3[] at, bool[] pinned, LeashTopology topo, in LeashObstacles obstacles, int round) {
+    private static void KeepLeashClear(Vector3[] at, bool[] pinned, LeashTopology topo, in LeashObstacles obstacles, int round) {
         var (floor, ground, samples, body, chestAt, hipAt, clearance, collarFacing) = obstacles;
         for(var i = 0; i < LeashBones; i++) {
             if(pinned[i]) continue;
@@ -1804,7 +1856,7 @@ public sealed partial class Plugin {
         rope.WasTight = tight;
     }
 
-    internal static void LeashTurns(LeashTopology topo, Vector3[] at, LeashEnds ends, Vector3 collarFacing, Quaternion handleTurn, Quaternion[] turns) {
+    private static void LeashTurns(LeashTopology topo, Vector3[] at, LeashEnds ends, Vector3 collarFacing, Quaternion handleTurn, Quaternion[] turns) {
         // the bones: each run's links from their heads toward the next (turned on from the one before - no twisting
         // flips); a run's first turned by its end's facing (or the end's own turn: the plug, the cuffs)
         var (_, endFacing, endTurn) = ends;
@@ -1876,9 +1928,11 @@ public sealed partial class Plugin {
             bone->Scale.W = 1;
         }
     }
+}
 
+internal sealed partial class LeashArms {
     // ---- handcuffs: the cuffed one's arms - wrists together behind the back (or in front), eased in and out
-    internal sealed class CuffState { public float Weight; public bool Front, Seen; }
+    private sealed class CuffState { public float Weight; public bool Front, Seen; }
     private readonly Dictionary<nint, CuffState> cuffs = ByAddress.Map<CuffState>();
 
     private void WantCuffs(nint who, bool front) {
@@ -1915,13 +1969,13 @@ public sealed partial class Plugin {
             foreach(var index in Subtree(body, pose, uppers[side])) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
                 if(bone == null) continue;
-                var start = StartLowered(body, actor, index, *bone);
+                var start = bones.StartLowered(body, actor, index, *bone);
                 *bone = start;
                 starts[index] = start;
             }
         }
         if(done) {
-            foreach(var index in starts.Keys) if(!Lowered(actor, index)) body.Last.Remove(index);
+            foreach(var index in starts.Keys) if(!bones.Lowered(actor, index)) body.Last.Remove(index);
             return;
         }
         if(!Read(pose, BoneIndex(body, pose, "j_kosi"), out var hips, out _) || !Read(pose, BoneIndex(body, pose, "j_kubi"), out var neck, out _)) return;
@@ -1941,11 +1995,13 @@ public sealed partial class Plugin {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
             if(weight < 0.999f && touched.Contains(index)) *bone = Blend(start, *bone, weight);
-            RememberLowered(body, actor, index, start, *bone, touched.Contains(index));
+            bones.RememberLowered(body, actor, index, start, *bone, touched.Contains(index));
         }
-        NoteLowered(actor, touched);   // (the phone's turn takes them along - not puts them back)
+        bones.NoteLowered(actor, touched);   // (the phone's turn takes them along - not puts them back)
     }
+}
 
+public sealed partial class Plugin {
     private Leashes.ClipSpot PickedSpot(nint actor) => new(crotchPicked == actor,
         minionPicked is { } minion && minion.Actor == actor ? minion.Spot : null,
         nipplePicked is { } nipple && nipple.Actor == actor ? nipple.Spot : null);
@@ -1965,7 +2021,9 @@ public sealed partial class Plugin {
     }
 
     private nint crotchPicked;   // (clipping a throat leash on: clicked on their crotch - it goes there)
+}
 
+internal sealed partial class LeashArms {
     /// <summary>Carrying the leash: upper arms down at the sides, forearms straight out in front (elbows at 90), the
     /// hands closed - blended with the animation by <paramref name="weight"/>. <paramref name="done"/>: eased right out -
     /// what was written is forgotten.</summary>
@@ -1985,13 +2043,13 @@ public sealed partial class Plugin {
             foreach(var index in Subtree(body, pose, uppers[side])) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
                 if(bone == null) continue;
-                var start = StartLowered(body, actor, index, *bone);
+                var start = bones.StartLowered(body, actor, index, *bone);
                 *bone = start;
                 starts[index] = start;
             }
         }
         if(done) {
-            foreach(var index in starts.Keys) if(!Lowered(actor, index)) body.Last.Remove(index);
+            foreach(var index in starts.Keys) if(!bones.Lowered(actor, index)) body.Last.Remove(index);
             return;
         }
         for(var k = 0; k < sides; k++) {
@@ -2035,14 +2093,14 @@ public sealed partial class Plugin {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
             if(weight < 0.999f && touched.Contains(index)) *bone = Blend(start, *bone, weight);
-            RememberLowered(body, actor, index, start, *bone, touched.Contains(index));
+            bones.RememberLowered(body, actor, index, start, *bone, touched.Contains(index));
         }
-        NoteLowered(actor, touched);   // (the phone's turn takes them along - not puts them back)
+        bones.NoteLowered(actor, touched);   // (the phone's turn takes them along - not puts them back)
     }
 
     /// <summary>A hand closed tight round a leash's strap: the fist round a handle, the fingers curled on in further
     /// (a strap's much thinner than what that grip was made for).</summary>
-    private unsafe void LeashGripFingers(Body body, hkaPose* pose, int side, HashSet<int> touched) {
+    internal unsafe void LeashGripFingers(Body body, hkaPose* pose, int side, HashSet<int> touched) {
         handPoser.GripFingersPose(body, pose, side, touched, 0);
         if(!handPoser.HandFrame(body, pose, side, out var f, out var n, out _)) return;
         var s = SideName[side];
@@ -2091,7 +2149,7 @@ public sealed partial class Plugin {
 
     /// <summary>Hands holding leash handles: closed in fists - the arms as animated, or swung forward a little (by
     /// <paramref name="forward"/>: walking them in front of you).</summary>
-    private unsafe void LeashFists(nint actor, bool left, bool right, float forward = 0, bool done = false, bool grip = true) {
+    private unsafe void LeashFists(LeashYanks leashYanks, nint actor, bool left, bool right, float forward = 0, bool done = false, bool grip = true) {
         if(!ObjectAlive(actor)) return;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0) return;
@@ -2111,14 +2169,14 @@ public sealed partial class Plugin {
                 foreach(var index in Subtree(body, pose, upper)) {
                     var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
                     if(bone == null) continue;
-                    var start = StartLowered(body, actor, index, *bone);
+                    var start = bones.StartLowered(body, actor, index, *bone);
                     *bone = start;
                     starts[index] = start;
                 }
             }
         if(done) {
             // (back as animated: nothing of ours left on the arms)
-            foreach(var index in starts.Keys) if(!Lowered(actor, index)) body.Last.Remove(index);
+            foreach(var index in starts.Keys) if(!bones.Lowered(actor, index)) body.Last.Remove(index);
             arms = false;
             forward = 0;
         }
@@ -2146,19 +2204,23 @@ public sealed partial class Plugin {
         foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
-            RememberLowered(body, actor, index, start, *bone, touched.Contains(index));
+            bones.RememberLowered(body, actor, index, start, *bone, touched.Contains(index));
         }
-        NoteLowered(actor, touched);   // (the phone's turn takes them along - not puts them back)
+        bones.NoteLowered(actor, touched);   // (the phone's turn takes them along - not puts them back)
     }
+}
 
-    internal static unsafe void PinMinion(nint minion, Vector3 at) {
+internal sealed partial class LeashRopes {
+    private static unsafe void PinMinion(nint minion, Vector3 at) {
         var obj = (GameObjectStruct*)minion;
         obj->Position = at;
         var draw = obj->DrawObject;
         if(draw != null) draw->Object.Position = at;
     }
+}
 
-    private bool FistPoint(nint actor, int side, out Vector3 point, out Vector3 strapWay) {
+internal sealed partial class LeashArms {
+    internal bool FistPoint(nint actor, int side, out Vector3 point, out Vector3 strapWay) {
         if(leashFistPosed.TryGetValue((actor, side), out var posed)) { point = posed.At; strapWay = posed.Strap; return true; }
         return leashPoints.FistFromBones(actor, side, out point, out strapWay);
     }

@@ -1233,7 +1233,7 @@ public sealed partial class Plugin {
             pole = lateral * elbowWay.X + armUp * elbowWay.Y + ahead * elbowWay.Z;
         }
         handPoser.PlaceArm(body, pose, phoneSide, wristGoes, fit != null ? gripTop : top, fit != null ? gripPalm : screen, pole, 0, PutArmOf(phonePuts, actor), touched);
-        if(sticking) LeashGripFingers(body, pose, phoneSide, touched);
+        if(sticking) leashArms.LeashGripFingers(body, pose, phoneSide, touched);
         else if(fit != null)
             PoseSignFingers(body, pose, phoneSide, BoneIndex(body, pose, $"iv_hito_c_{s}") >= 0 ? fit.Fingers : fit.FingersTwo, touched);
         else if(MathF.Abs(p.FingerBend - 1) < .001f && MathF.Abs(p.ThumbBend - 1) < .001f && MathF.Abs(p.ThumbAcross) < .001f)

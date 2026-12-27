@@ -38,7 +38,7 @@ public sealed partial class Plugin {
     private bool ArmFree(nint actor, int side) {
         if(Client.IsGPosing || phoneWeight.ContainsKey(actor) || kissing.InPose(actor) || scene.InCarryPose(actor) || balloons.Dangles(actor) ||
            signWeight.ContainsKey(actor) || signArms.ContainsKey((actor, side)) || holds.Partners.TryGetValue(actor, out var held) && held[side] != null ||
-           cuffs.ContainsKey(actor) || carryWeight.ContainsKey(actor) || leashFistPosed.ContainsKey((actor, side)) || frontArmWeight.GetValueOrDefault(actor) > 0) return false;
+           leashArms.ArmBusy(actor, side)) return false;
         if(SelfActor()?.Address == actor ? this.fight.Active || hands[side] != null : RemoteFor(actor)?.Fight is { } fight && (fight.In || fight.Down)) return false;
         if(scene.Dps.Has(actor)) return false;
         foreach(var t in toybox.Now) if(t.Actor == actor && t.Toy.Side == side) return false;

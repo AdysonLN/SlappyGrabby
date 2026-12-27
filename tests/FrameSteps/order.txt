@@ -40,7 +40,7 @@ Bones | hands before | () => { held.Begin(); ForgetHandsPosed(); }
 Bones | pose record | () => PoseRecorder.Now?.Before()
 Bones | hands | ApplyHands
 Bones | trace: hands | () => { jitterWatch.LegTrace("hands"); headWatch.Trace("hands"); }
-Bones | leash | () => ApplyLeashes(held)
+Bones | leash | () => leashRopes.ApplyLeashes(held, crotchPicked)
 Bones | phones | () => ApplyPhones(held)
 Bones | crowd | () => crowdLooks.Apply(phoneUp)
 Bones | hands after phones | HandsAfterPhones
@@ -72,7 +72,7 @@ Bones | trace: jiggle | () => headWatch.Trace("jiggle")
 Bones | climax pose | () => { ApplyReceiverClimax(); LiftHeldShafts(); PoseClimaxShafts(); }
 Bones | finger follow | ApplyFingerFollow
 Bones | stroke grips | FollowStrokeGrips
-Bones | leash: tied | TieLeashes
+Bones | leash: tied | leashRopes.TieLeashes
 Bones | trace: finger-follow | () => headWatch.Trace("finger-follow")
 Bones | expression capture | expressionCapture.Capture
 Bones | face capture | FaceCaptureFrame
@@ -195,7 +195,7 @@ UiOn | refresh hands | () => { DropGoneHolds(); RefreshHands(); }
 UiOn | arm body | UpdateArmBody
 UiOn | leash reach | leashReach.UpdateLeashReach
 UiOn | leash window | leashCommands.UpdateLeashWindow
-UiOn | rope grounds | UpdateRopeGrounds
+UiOn | rope grounds | leashRopes.UpdateRopeGrounds
 UiOn | moans | UpdateMoans
 UiOn | mouth sounds | mouthSounds.Update
 UiOn | sound demo | SoundBeat

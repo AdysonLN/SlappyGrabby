@@ -445,10 +445,12 @@
   Lean
   Leaning
   LeanMath
+  LeashArms
   Leashes
   LeashLine
   LeashPoints
   LeashReach
+  LeashRopes
   LeashTune
   LeashYanks
   LedAnimation

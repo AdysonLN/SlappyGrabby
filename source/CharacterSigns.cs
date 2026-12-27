@@ -180,7 +180,7 @@ public sealed partial class Plugin {
                 remote?.Fight.In == true || remote?.Hands[side] != null)
             || (who != self && remote == null && holds.Others.TryGetValue(who, out var held) && held[side] != null)
             || (HoldingPhone(who, remote) ? side == PhoneSideOf(who) : phoneWeight.ContainsKey(who)) || signWeight.ContainsKey(who)
-            || leashFistPosed.ContainsKey((who, side)) || carryWeight.ContainsKey(who)
+            || leashArms.Fist(who, side) || leashArms.Carrying(who)
             || scene.InCarryPose(who) || balloons.Dangles(who);
         void Want(nint who, SignChoice? choice, RemotePlayer? remote, ActorOne? actor = null) {
             if(who == 0 || choice == null || choice.Kind == Gesture.None || !ObjectAlive(who) || !SignAllowed(who, choice.Kind)) return;
