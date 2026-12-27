@@ -17,6 +17,7 @@ namespace GrabbySlappy;
 internal sealed class PartialLookup {
     public DateTime AskedAt, StartedAt = DateTime.UtcNow;
     public int Slot;                               // (the slot asked for: what comes off when no part is found)
+    public HandHold? Hold;                         // (your own key, pressed while your skin was being read: begun with this hand once it's there)
     public SkinDraw? Draw;
     public Guid Collection;
     public bool Changed;
@@ -59,6 +60,10 @@ public sealed partial class Plugin {
     /// saying whether the piece really went.</summary>
     private void UpdatePartialUndress() {
         if(partialSelf is { } stale && (DateTime.UtcNow - stale.StartedAt).TotalSeconds > 15) partialSelf = null;   // (not handled in time: the plugin was off)
+        if(partialSelf is { Hold: { } hand } early && !SpotWaits(hand, early.StartedAt)) {
+            partialSelf = StartPartial(early.Slot, hand);
+            if(partialSelf == null) undressing.TakeOff(early.Slot, "you");
+        }
         if(partialSelf is { } mine && (mine.Done || (DateTime.UtcNow - mine.StartedAt).TotalSeconds > 10)) {
             partialSelf = null;
             if(!FinishPartial(mine, "you")) undressing.TakeOff(mine.Slot, "you");
@@ -73,6 +78,29 @@ public sealed partial class Plugin {
         }
     }
 
+    /// <summary>Your own undress key: the lookup begun, or waiting for your skin. False: none - the whole slot.</summary>
+    private bool StartOwnPartial(int slot, HandHold hold) {
+        partialSelf = config.PartialUndress && UndressSlotKnown(slot) && SpotWaits(hold, DateTime.UtcNow) ? new() { Slot = slot, Hold = hold } : StartPartial(slot, hold);
+        return partialSelf != null;
+    }
+
+    /// <summary>Where the hand is can't be told yet, your skin is being read again: a moment, three seconds at most.</summary>
+    private static bool SpotWaits(HandHold? hold, DateTime askedAt) {
+        if(hold == null || (DateTime.UtcNow - askedAt).TotalSeconds >= 3 || Objects.LocalPlayer is not { } self) return false;
+        if(hold.Spot.ClickedVertex < 0 ? hold.Spot.ClickedRest == null : Skin(self.Address) != null) return false;
+        RequestSkin(self.Address);
+        return true;
+    }
+
+    /// <summary>The point of your skin under the hand. A hold keeps the reading it was clicked on: read again since, it's the nearest
+    /// point there is now. Null: no spot clicked.</summary>
+    private static SkinVertex? PointUnder(HandHold? hold, SkinCloud skin) {
+        if(hold is not { Spot.ClickedCloud: { } clicked } || (uint)hold.Spot.ClickedVertex >= (uint)clicked.Vertices.Count) return null;
+        var point = clicked.Vertices[hold.Spot.ClickedVertex];
+        if(clicked == skin) return point;
+        return Arms.SkinNearest(skin, point.Rest, point.RestNormal) is >= 0 and var now ? skin.Vertices[now] : null;
+    }
+
     /// <summary>(A pair's ask:) still looking up which piece their hand is on - started the first time it's seen.</summary>
     private bool PartialWaiting(RemotePlayer remote, nint self) {
         if(!config.PartialUndress || !UndressSlotKnown(remote.Undress.UndressWanted)) return false;
@@ -81,8 +109,7 @@ public sealed partial class Plugin {
             HandHold? hold = null;
             foreach(var h in remote.Hands)
                 if(h is { Releasing: false } && h.Actor == self && (hold == null || h.PlacedAt > hold.PlacedAt)) hold = h;
-            // (their spot isn't on your skin yet - it's being read again: a moment)
-            if(hold is { Spot.ClickedVertex: < 0, Spot.ClickedRest: not null } && (DateTime.UtcNow - remote.Undress.UndressAskedAt).TotalSeconds < 3) return true;
+            if(SpotWaits(hold, remote.Undress.UndressAskedAt)) return true;
             lookup = StartPartial(remote.Undress.UndressWanted, hold) ?? new PartialLookup { Done = true };
             lookup.AskedAt = remote.Undress.UndressAskedAt;
             lookup.Agreed = consents.UndressAgreed(remote.Uid, consume: false);
@@ -144,10 +171,8 @@ public sealed partial class Plugin {
     /// (partial undressing off, no spot clicked, Penumbra not there).</summary>
     private unsafe PartialLookup? StartPartial(int slot, HandHold? hold) {
         if(!config.PartialUndress || !UndressSlotKnown(slot) || Objects.LocalPlayer is not { } self) return null;
-        if(hold is not { Spot.ClickedVertex: >= 0, Spot.ClickedCloud: { Done: true, Draw: { } look, Outfit: { } outfit, Input: { } input } cloud } ||
-            cloud != Skin(self.Address) || hold.Spot.ClickedVertex >= cloud.Vertices.Count) return null;
-        var spot = cloud.Vertices[hold.Spot.ClickedVertex];
-        if(spot.RestNormal.LengthSquared() < 1e-6f) return null;
+        if(Skin(self.Address) is not { Draw: { } look, Outfit: { } outfit, Input: { } input } cloud || PointUnder(hold, cloud) is not { } spot ||
+            spot.RestNormal.LengthSquared() < 1e-6f) return null;
         try {
             var body = ((GameCharacter*)self.Address)->GameObject.DrawObject;
             if(body == null || body->Object.GetObjectType() != ObjectType.CharacterBase) return null;

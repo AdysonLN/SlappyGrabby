@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 /// <param name="handsRunning">Hands can be posed: we're on the bone update, and their part of it isn't left out for now.</param>
 /// <param name="phoneHand">The hand the phone's in, while it's out.</param>
 internal sealed class Interaction(Settings config, Keys keys, HandModes handModes, Grabbing grabbing, HandPreview handPreview, KissControls kissControls,
-    Func<bool> handsRunning, Func<int?> phoneHand, Func<int> pickHandNow) {
+    Func<bool> handsRunning, Func<int?> phoneHand) {
     /// <summary>The grab keys held: our see-through window over the screen is up, the mouse on it - "over a window", but not one over it.</summary>
     internal bool OverlayUp => overlayUp;
     private bool overlayUp;
@@ -49,7 +49,7 @@ internal sealed class Interaction(Settings config, Keys keys, HandModes handMode
             if(lips || !(grabOn || group)) held = false;
             kissControls.UpdateKissInput(acting, mouth, lips, handModes.Locked, buttons.RightClicked, buttons.Left, buttons.Slide);
         }
-        return held ? new Grabbing.GrabInput(group, grabOn, phoneHand(), pickHandNow(), handModes.Mirror) : null;
+        return held ? new Grabbing.GrabInput(group, grabOn, phoneHand(), grabbing.PickHandNow, handModes.Mirror) : null;
     }
 
     internal void SayGrabKeyUp() =>

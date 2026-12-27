@@ -170,7 +170,6 @@
   HandPreviewMeshes
   HandPreviewRequest
   HandPreviewResult
-  HandSeat
   HiddenHead
   IOverlayFrame
   KeptSkin
@@ -225,6 +224,8 @@
   SkinLibrary
   SkinMoves
   SkinNow
+  SkinPicker
+  SkinPoints
   SkinRaces
   SkinVertex
   SkinWorld
@@ -243,9 +244,7 @@
   StandInBones
   StandInFrame
   SurfaceHit
-  SurfaceMesh
   SurfaceSeen
-  SurfaceSource
   SurfaceWish
   TailFit
   TailFits
@@ -256,10 +255,6 @@
   WornLooks
   Written
   WrittenOn
-3 Body, not yet:
-  SkinPoints.cs
-  SkinSurfaceGame.cs
-  SkinTrack.cs
 4 Features:
   Access
   Acting
@@ -443,8 +438,6 @@
   HandSet
   HandSolve
   HandSpot
-  HandWay
-  HandWayChoice
   HeadWatch
   HeartArt
   HeldFaces
@@ -712,6 +705,8 @@
   SignTables
   SignText
   SkeletonFinder
+  SkinDots
+  SkinLanding
   SkinSpotPicker
   SlapArm
   SlapBack
@@ -1014,7 +1009,6 @@ plain data, read once from a file or a model and then only asked:
   PoseFile
   PropRig
   SkinVertex
-  SurfaceSource
   ZoneDef
 plain data, what is known of a skeleton, a body or a skin (docs/refactor/architecture.md, rule 15):
   Body
@@ -1071,6 +1065,9 @@ plain data, handed from one to another:
   RemoteToySide
   Press
   ShotPiece
+  SkinCloud.PickState
+  SkinCloud.SurfaceLanding
+  SkinCloud.SurfacePick
   StrandPoint
   StrapWay
   ToyHeld

@@ -226,7 +226,7 @@ UiOn | interaction | () => { handFrame.NoteTarget(Targets.Target != null || Targ
 UiOn | zoom lock | leashMouse.UpdateZoomLock
 UiOn | hand debug | () => { leading.DrawLeadDebug(); leashMouse.DrawLeashSpots(); handOverlay.DrawHandDebug(); }
 UiOn | action watch | WatchActions | () => ActionWatch.Now?.Forget()
-UiOn | draw skin dots | DrawSkin
+UiOn | draw skin dots | () => skinDots.DrawSkin(handOverlay)
 UiLast | windows | () => { if(! GameGui.GameUiHidden) windows.Draw(); }
 UiLast | quick bar | DrawQuickBar
 UiLast | dev windows | devWindows.Draw
