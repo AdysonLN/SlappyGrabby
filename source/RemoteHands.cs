@@ -534,20 +534,20 @@ public sealed partial class Plugin {
             if(config.GrabCrouchOn) text.Append(",\"gc\":1");   // (you crouch and kneel to reach a grab: pairs see you do it)
         }),
         new("ways of holding hands", holdPoses.State),
-        new("lead", LeadState),
-        new("claims", text => text.Append(",\"lc\":").Append(leading.ClaimCount)),
+        new("lead", walkSync.LeadState),
+        new("claims", walkSync.Claims),
         new("hands' consent", HandConsentState),
         new("leashes' consent", consents.LeashConsentState),
         new("letting go", text => text.Append(",\"lg\":").Append(letGoCount)),
         new("leash carried", text => { if(leashes.Carrying) text.Append(",\"lo\":1,\"lks\":\"").Append(leashes.CarrySkin).Append('"'); }),
-        new("own spot", SelfSpotState),
+        new("own spot", walkSync.SelfSpotState),
         new("phone", PhoneState),
         new("sign", signs.SignState),
         new("elbows", FreeElbowState),
         new("face", () => heldFaces.State(phoneUp)),
         new("crouch", crouching.State),
         new("dangle", () => DangleState(config)),
-        new("follow", FollowState),
+        new("follow", walkSync.FollowState),
         new("undressing", UndressState),
         new("hug", hugging.State),
         new("fight", fight.FightState),
@@ -802,8 +802,8 @@ public sealed partial class Plugin {
         new("fight", fight.ReceiveFight),
         new("yank", ReceiveYank),
         new("leash on you", (r, _) => LeashedLetsGo(r)),
-        new("lead", ReceiveLead),
-        new("walk", ReceiveWalk),
+        new("lead", walkSync.ReceiveLead),
+        new("walk", WalkSync.ReceiveWalk),
     ]);
 
     private void ReceiveHolds(RemotePlayer remote, JsonElement d) {
@@ -864,7 +864,7 @@ public sealed partial class Plugin {
             wanted[side] = w;
         }
         // (their hand holding yours changing over while you follow late: shown when you've got there too - FollowNatural.cs)
-        var swapLate = HandSwapLate(remote, wanted);
+        var swapLate = following.HandSwapLate(remote, wanted);
         if(swapLate > 0 && remote.Grabs.WantedLate == null) { remote.Grabs.WantedLate = wanted; remote.Grabs.WantedLateDue = Environment.TickCount64 / 1000.0 + swapLate; }
         else if(remote.Grabs.WantedLate != null && Array.Exists(wanted, w => w != null && w.To == MyIdent() && ZoneDef.All[w.Zone].Kind == ZoneKind.Hand)) remote.Grabs.WantedLate = wanted;   // (still waiting: the newest, when its moment comes)
         else { remote.Grabs.Wanted = wanted; remote.Grabs.WantedLate = null; }   // (...let go of meanwhile: at once)
@@ -951,7 +951,9 @@ public sealed partial class Plugin {
             remote.Grabs.LetGoCount = letGo;
         }
     }
+}
 
+internal sealed partial class WalkSync {
     internal static void ReceiveWalk(RemotePlayer remote, JsonElement d) {
         // (where they really are - sent while they follow: the one leading them holds their character on screen, so the
         // game's own idea of it isn't it)
@@ -965,7 +967,9 @@ public sealed partial class Plugin {
             remote.Walk.ClaimCount = claims;
         }
     }
+}
 
+public sealed partial class Plugin {
     internal static int Int(JsonElement e, string name, int fallback) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.NumInt32(out var i) ? i : fallback;
 
@@ -978,7 +982,7 @@ public sealed partial class Plugin {
         consents.DropConsent(uid, remote);
         remote.Soft.PenisSoftTransfer = false;   // (their copy in GPose still goes by this one)
         keptFluidSync.Forget(uid);   // (gone and back between two sends - a reconnect, a new body: new to you all the same - CumKeepSync.cs)
-        leadFrom.Remove(uid);
+        following.Forget(uid);
         foreach(var item in props.All) item.Refused?.Remove(uid);
         ReleaseRemoteHands(remote);
     }

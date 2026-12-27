@@ -104,18 +104,23 @@ internal static class PairHolds {
     }
 }
 
-public sealed partial class Plugin {
+internal sealed partial class Following {
     private DateTime followingSince;      // when the pair you follow last took the lead (your keys held from before: let go of)
     private bool followingPair;           // (last frame: walking after a pair)
     private nint followedOwner;           // (...that pair)
+}
 
+internal sealed partial class WalkSync {
     /// <summary>Added to your state: whom you walk after now - a chain's next one along follows you, not the other way.</summary>
-    private string FollowState() {
-        if(!followingPair || followedOwner == 0) return string.Empty;
-        var to = IdentOf(followedOwner);
+    internal string FollowState() {
+        var followedOwner = following.Owner;
+        if(followedOwner == 0) return string.Empty;
+        var to = people.IdentOf(followedOwner);
         return to.Length == 0 ? string.Empty : $",\"fwt\":\"{to}\"";
     }
+}
 
+public sealed partial class Plugin {
     internal RemotePlayer? RemoteFor(nint actor) {
         if(actor == 0) return null;
         var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;

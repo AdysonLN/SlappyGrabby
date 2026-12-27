@@ -128,12 +128,12 @@ internal static class Program {
         });
         Case("the one leading you gone: neither shown, copied nor followed", h => {
             var lead = Headless.New("LeadInfo", ("Leader", Vector3.One), ("Spot", Vector3.Zero), ("Moving", true));
-            h.Call("ShowLeader", Gone, lead, Vector3.Zero, false);
-            h.Call("LeaderCopy", Gone, lead, Vector3.Zero);
-            h.Call("FollowWithGame", Gone, lead, Me);
-            return (nint)h.Get("shownLeader")! == 0 && (nint)h.Get("gameFollowing")! == 0 && Count(h, "led|leading.led") == 0;
+            h.Call("ShowLeader|following.ShowLeader", Gone, lead, Vector3.Zero, false);
+            h.Call("LeaderCopy|following.LeaderCopy", Gone, lead, Vector3.Zero);
+            h.Call("FollowWithGame|following.FollowWithGame", Gone, lead, Me);
+            return (nint)h.Get("shownLeader|following.shownLeader")! == 0 && (nint)h.Get("gameFollowing|following.gameFollowing")! == 0 && Count(h, "led|leading.led") == 0;
         });
-        Case("somebody led gone: said without reading them", h => { h.Call("LeadWhy", Gone, "invented"); return true; });
+        Case("somebody led gone: said without reading them", h => { h.Call("LeadWhy|walkSync.LeadWhy", Gone, "invented"); return true; });
         Case("a minion taken away: its old address no longer counts, even with its kind still there", h => {
             var pet = Headless.Someone("", 1, default);
             unsafe { ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)pet.Address)->ObjectKind = FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Companion; }

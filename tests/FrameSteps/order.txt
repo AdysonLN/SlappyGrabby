@@ -149,7 +149,7 @@ UiOn | balloons off | companions.DespawnFloatedOff
 UiOn | lead | () => { using(heldPlayers.Placing()) leading.UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime); }
 UiOn | tidy held | heldPlayers.TidyHeld
 UiOn | floor to copies | companions.CopyFloorToCopies
-UiOn | being led | UpdateBeingLed
+UiOn | being led | following.UpdateBeingLed
 UiOn | let go key | UpdateLetGoKey
 UiOn | undress | () => { UpdateUndressKey(); UpdateUndressConsent(); }
 UiOn | fight | fightWindow.UpdateFight
@@ -186,8 +186,8 @@ UiOn | hold hands window | HoldHandsWindowTick
 UiOn | parked hands | ParkedHandsTick
 UiOn | slap back | SlapBackTick
 UiOn | gpose | GposeTick
-UiOn | late hands | LateHandsTick
-UiOn | walk with pair | UpdateWalkWithPair | walker.Stop
+UiOn | late hands | following.LateHandsTick
+UiOn | walk with pair | following.Tick | walker.Stop
 UiOn | first person camera | walker.TurnFirstPersonCamera
 UiOn | watching pairs | leading.UpdateWatchers
 UiOn | target circle | targetCircle.Update

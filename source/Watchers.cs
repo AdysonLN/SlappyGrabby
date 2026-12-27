@@ -25,7 +25,7 @@ internal sealed partial class Leading {
                     if(!byIdent.TryGetValue(w.To, out var follower) || follower == 0 || follower == self.Address) continue;
                     if(!ObjectAlive(follower) || follower == leaderReal) continue;
                     // (a spot far from where they really are: not taken - as for you led by them, WalkWithPair.cs)
-                    if(people.LeaderReallyAt(remote.Owner) is { } really && Vector3.Distance(really, w.Leader) > 12) continue;
+                    if(LeaderReallyAt(remote.Owner) is { } really && Vector3.Distance(really, w.Leader) > 12) continue;
                     links.Add((remote, leaderReal, follower, w));
                 }
             }
@@ -141,7 +141,6 @@ public sealed partial class Plugin {
     // ------------------------------------------------------------------ let go of everything
 
     private int letGoCount;
-    private DateTime letGoUntil;
     private bool letGoWas;
 
     /// <summary>The let go key: every hand lets go, nobody led, no walking with anyone - and pairs holding yours let go too.</summary>
@@ -172,7 +171,7 @@ public sealed partial class Plugin {
         leashes.LetGo();
         consents.SlipLeashes();                                  // (off pairs' leashes on your side at once - whatever theirs does)
         letGoCount++;                                   // (sent: pairs' hands on you let go)
-        letGoUntil = DateTime.UtcNow.AddSeconds(2);     // (not walking with anyone meanwhile)
+        following.LetGo();                              // (not walking with anyone meanwhile)
         Log.Event("let go", $"let go of everything ({new OurText(why)})");
     }
 

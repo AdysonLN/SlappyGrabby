@@ -7,69 +7,54 @@ using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
+internal sealed class LeadInfo {
+    public Vector3 Spot;            // where they want you (world)
+    public Vector2 Velocity;        // how they move (world XZ, per second)
+    public bool Walking;            // walking, not running
+    public bool Jumping;            // jumping (you jump with them)
+    public float Facing = float.NaN; // the way they face (radians) - you face the same way (or them, face to face)
+    public bool FaceToFace;
+    public bool Calling;            // they hold their hold hands key: come over to their side (hands not joined yet)
+    public string To = string.Empty; // who it's for (their ident)
+    public bool Turning;            // turning on the spot (you turn with them, by as much)
+    public bool Moving;             // walking / running (not just standing there)
+    public bool Led;                // they're leading you off (not just holding your hand standing)
+    public ushort Anim;             // their own movement animation now (a walk, run, strafe - 0: none)
+    public float DrawnFacing = float.NaN;   // the way their model's drawn facing (turned from their facing in a diagonal strafe)
+    public Vector3 Leader = new(float.NaN);   // where they are (on their screen) - you show them there, against you
+    public DateTime At;
+}
+
 // Walking with a pair who leads you by the hand (opt-in: "Walk with a pair who leads me"): their plugin sends the spot
 // beside them (or in front, face to face) and how they move; yours walks you there - through the game's own movement
 // input, the very thing your keys / stick feed (what navigation plugins use): never a position set, nothing sped up.
 // Any key or stick of yours takes over at once (and for a couple of seconds after).
-public sealed partial class Plugin {
-    internal sealed class LeadInfo {
-        public Vector3 Spot;            // where they want you (world)
-        public Vector2 Velocity;        // how they move (world XZ, per second)
-        public bool Walking;            // walking, not running
-        public bool Jumping;            // jumping (you jump with them)
-        public float Facing = float.NaN; // the way they face (radians) - you face the same way (or them, face to face)
-        public bool FaceToFace;
-        public bool Calling;            // they hold their hold hands key: come over to their side (hands not joined yet)
-        public string To = string.Empty; // who it's for (their ident)
-        public bool Turning;            // turning on the spot (you turn with them, by as much)
-        public bool Moving;             // walking / running (not just standing there)
-        public bool Led;                // they're leading you off (not just holding your hand standing)
-        public ushort Anim;             // their own movement animation now (a walk, run, strafe - 0: none)
-        public float DrawnFacing = float.NaN;   // the way their model's drawn facing (turned from their facing in a diagonal strafe)
-        public Vector3 Leader = new(float.NaN);   // where they are (on their screen) - you show them there, against you
-        public DateTime At;
-    }
+internal sealed partial class Following(Settings config, Walker walker, Holds holds, HoldHandsKey holdHandsKey,
+    Leading leading, Leading.People people, Companions companions, Carrying carrying, Leashes leashes,
+    Dictionary<string, RemotePlayer> remotes, Following.Input input) {
+    internal delegate bool Approach(out Vector3 goal, out float facing);
+    internal delegate void CountStat(ref int stat);
+    internal sealed record Input(Func<bool> IsDev, Func<bool> NoFollowHere, Func<RemotePlayer, bool> HandsAgreed,
+        Approach UpdateGrabApproach, CountStat Count, Action SaveStats);
+
+    private Holds.Slots hands => holds.ActingNow.Hands;
+    internal bool Active => followingPair;
+    internal nint Owner => followingPair ? followedOwner : 0;
 
     private bool walkSaid, leadWasJumping;
     private float? turnOffset;   // turning on the spot with them: how you faced against them when it started
     private bool catchingUp;
     private readonly CammyFreeCam cammyFreeCam = new(() => clock.Elapsed.TotalSeconds);
+    private DateTime letGoUntil;
 
-    /// <summary>All there is just now that needs standard movement.</summary>
-    private StandardWhy StandardWhyNow =>
-        (followingPair ? StandardWhy.Following : 0) | (carrying.CarryingNow ? StandardWhy.Carrying : 0) | (phoneUp ? StandardWhy.Phone : 0) | (fight.Active ? StandardWhy.Fight : 0);
+    internal void LetGo() => letGoUntil = DateTime.UtcNow.AddSeconds(2);
 
-    private void StandardMovementTick() => walker.StandardMovementTick(StandardWhyNow);
-
-    /// <summary>Every frame: a pair leading you by the hand (and saying where): walk there.</summary>
-    /// <summary>Where the one leading you is by the game (not by what they send): their real character's place - held on
-    /// your screen, where the game would have had them.</summary>
-    private unsafe Vector3? LeaderReallyAt(nint owner) {
-        var real = companions.PairOfCopy(owner) is var r and not 0 ? r : owner;
-        if(real == 0 || !ObjectAlive(real)) return null;
-        if(heldPlayers.ServerSpot(real) is { } held) return held;
-        var at = (Vector3)((GameObjectStruct*)real)->Position;
-        return float.IsFinite(at.X) && float.IsFinite(at.Y) && float.IsFinite(at.Z) ? at : null;
-    }
-
-    /// <summary>Where a pair says they really are (sent while they follow someone). Null: they don't, or not lately.</summary>
-    private Vector3? SaysWhere(nint who) =>
-        RemoteFor(who) is { Walk.SaysAt: { } says } remote && (DateTime.UtcNow - remote.Walk.SaysAtTime).TotalSeconds < 2 ? says : null;
-
-    /// <summary>(Your hands' state, following someone:) where you really are - rounded to 10 cm, so it isn't a change
-    /// every frame.</summary>
-    private string SelfSpotState() {
-        if(!followingPair || Objects.LocalPlayer is not { } self) return string.Empty;
-        static string R(float v) => (MathF.Round(v * 10) / 10).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
-        return $",\"me\":[{R(self.Position.X)},{R(self.Position.Y)},{R(self.Position.Z)}]";
-    }
-
-    private bool VanillaFollowOn => config.VanillaFollow && IsDev();
-    private bool LeashPlaceNowOn => config.LeashPlaceNow && IsDev();
+    private bool VanillaFollowOn => config.VanillaFollow && input.IsDev();
     private bool statOnLeash, statHoldingHand;
     private DateTime notWalkedSince;       // (on a leash or carried, but you can't be walked: since when)
 
-    private unsafe void UpdateWalkWithPair() {
+    /// <summary>Every frame: a pair leading you by the hand (and saying where): walk there.</summary>
+    internal unsafe void Tick() {
         walker.StartHook();
         bool carryLocked, leashLocked, onTheirLeash;
         {
@@ -86,16 +71,16 @@ public sealed partial class Plugin {
                 stuck = SelfRiding();
                 foreach(var remote in remotes.Values)
                     if(remote.Owner != 0 && leashes.LeashedBy(remote.Owner) &&
-                       (remote.Walk.Lead != null || (LeaderReallyAt(remote.Owner) is { } theirs && Vector3.Distance(theirs, heldOne.Position) > 20))) stuck = true;
+                       (remote.Walk.Lead != null || (leading.LeaderReallyAt(remote.Owner) is { } theirs && Vector3.Distance(theirs, heldOne.Position) > 20))) stuck = true;
             }
             if(!stuck) notWalkedSince = default;
             else if(notWalkedSince == default) notWalkedSince = DateTime.UtcNow;
             var walkedByThem = config.WalkWithPair && (notWalkedSince == default || (DateTime.UtcNow - notWalkedSince).TotalSeconds < 2);
-            carryLocked = carrying.CarriedBy != 0 && walkedByThem && config.Enabled && !Client.IsGPosing && !NoFollowHere;   // (carried: moved by the one carrying you, like on a leash - Carry.cs)
-            if(onAnyLeash && !statOnLeash) Count(ref config.StatTimesLeashed);
+            carryLocked = carrying.CarriedBy != 0 && walkedByThem && config.Enabled && !Client.IsGPosing && !input.NoFollowHere();   // (carried: moved by the one carrying you, like on a leash - Carry.cs)
+            if(onAnyLeash && !statOnLeash) input.Count(ref config.StatTimesLeashed);
             statOnLeash = onAnyLeash;
-            leashLocked = onLeash && walkedByThem && config.Enabled && !Client.IsGPosing && !VanillaFollowOn && !NoFollowHere;
-            onTheirLeash = onLeash && config.Enabled && !Client.IsGPosing && !NoFollowHere;
+            leashLocked = onLeash && walkedByThem && config.Enabled && !Client.IsGPosing && !VanillaFollowOn && !input.NoFollowHere();
+            onTheirLeash = onLeash && config.Enabled && !Client.IsGPosing && !input.NoFollowHere();
         }
         // holding someone's hand: you slow-walk (your walk toggle on - put back as it was once you let go)
         var holdingHand = false;
@@ -104,19 +89,19 @@ public sealed partial class Plugin {
                 if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != holder.Address) holdingHand = true;
         if(Objects.LocalPlayer is { } heldBy)
             foreach(var remote in remotes.Values) if(HoldsMyHand(remote, heldBy.Address)) holdingHand = true;
-        if(holdingHand && !statHoldingHand) Count(ref config.StatHandsHeld);
+        if(holdingHand && !statHoldingHand) input.Count(ref config.StatHandsHeld);
         statHoldingHand = holdingHand;
-        SaveStats();
+        input.SaveStats();
         if(holdHandsKey.Down) holdingHand = true;   // (the hold hands key held: slow-walking at once)
         if(holdingHand) cammyFreeCam.Off();
         // (a player on your leash: slow-walking too, like holding a hand - only minions / NPCs on it: you can run)
         var leashing = false;
-        foreach(var line in leashes.Mine) if(!leashes.FreeFor(line) && ObjectAlive(line.Actor) && IsPlayer(line.Actor)) { leashing = true; break; }   // (free mode: no slow walk)
+        foreach(var line in leashes.Mine) if(!leashes.FreeFor(line) && ObjectAlive(line.Actor) && people.IsPlayer(line.Actor)) { leashing = true; break; }   // (free mode: no slow walk)
         // (a player you drag by the tail too (TailDrag.cs) - a pair: once agreed: they come along walking backwards - a walk
         // they can keep up with)
         if(config.LeadByHand && Objects.LocalPlayer is { } tailHolder)
             foreach(var h in hands)
-                if(leading.TailLeadHold(h, tailHolder.Address) && IsPlayer(h!.Actor) && (!IsPair(h.Actor) || WalkAgreedWith(h.Actor))) leashing = true;
+                if(leading.TailLeadHold(h, tailHolder.Address) && people.IsPlayer(h!.Actor) && (!people.IsPair(h.Actor) || people.WalkAgreedWith(h.Actor))) leashing = true;
         // (carrying someone: slow-walking too - and on standard movement, like the one being led: StandardWhyNow; Carry.cs)
         var carryingSomeone = carrying.CarryingNow;
         var slowWalk = (holdingHand || leashing || carryingSomeone) && config.WalkWhenHolding;
@@ -125,19 +110,19 @@ public sealed partial class Plugin {
             walker.SetOrder(new(target, facing, pace, followingPair ? followingSince : null, onTheirLeash, leashLocked, carryLocked));
 
         void Finish(string reason) {
-            EndFollowing(reason);
+            End(reason);
             if(!slowWalk) pace = WalkPace.Restore;
         }
         walker.CancelIdleJump();
         // (a duty / PvP: nothing walks you anywhere)
-        if(NoFollowHere) {
+        if(input.NoFollowHere()) {
             if(followingPair) Finish("in a duty / PvP");
             WalkWhy("in a duty / PvP - nobody leads you here");
             Go();
             return;
         }
-        if(walker.UpdateClickMove(config.ClickMoveTest && IsDev(), out var click, out var clickFace)) { Go(click, clickFace); walker.StuckJump(true); return; }
-        if(UpdateGrabApproach(out var goal, out var grabFace)) { Go(goal, grabFace); return; }
+        if(walker.UpdateClickMove(config.ClickMoveTest && input.IsDev(), out var click, out var clickFace)) { Go(click, clickFace); walker.StuckJump(true); return; }
+        if(input.UpdateGrabApproach(out var goal, out var grabFace)) { Go(goal, grabFace); return; }
         if(!config.WalkWithPair || !walker.IsOn || Client.IsGPosing || SelfRiding() || Objects.LocalPlayer is not { } self) {
             var whyNot = !config.WalkWithPair ? "off in settings" : !walker.IsOn ? "no movement hook" : "gpose / riding / not logged in";
             if(followingPair) Finish(whyNot);
@@ -163,16 +148,16 @@ public sealed partial class Plugin {
             // (hands joined - or were a moment ago: a hand swap / re-grip on either side takes a moment, and the walk
             // carries on through it rather than stopping and dropping their copy back to where they really are)
             // (or they're calling you over with their hold hands key - whitelisted only)
-            var calling = lead.Calling && consents.HandsAgreed(remote);
+            var calling = lead.Calling && input.HandsAgreed(remote);
             if(leashes.LeashedBy(remote.Owner)) holdsMine = true;   // (on their leash - accepted: LeashConsent.cs)
             if(holdsMine || leading.IHoldHandOf(remote.Owner)) remote.Walk.JoinedAt = DateTime.UtcNow;
             else if(!calling && (DateTime.UtcNow - remote.Walk.JoinedAt).TotalSeconds > 1.5) { why = "they send where to walk, but your hands aren't joined here"; continue; }
-            if(!WalkAgreed(remote)) { why = "hand holding / the leash not accepted yet"; continue; }
+            if(!people.WalkAgreed(remote)) { why = "hand holding / the leash not accepted yet"; continue; }
             if(!calling && leading.ILead(remote)) { why = "you lead (you pressed a movement key last)"; continue; }
             // (too far for a hand to be held: not this)
             // (fallen behind - a backpedal, a strafe, a wall: still following, running to catch up; only really far is it off -
             // the leader lets go of one stuck that far anyway)
-            if(LeaderReallyAt(remote.Owner) is { } leaderAt && Vector3.Distance(leaderAt, lead.Spot) > 12) { why = "their spot for you is far from where they are"; continue; }
+            if(leading.LeaderReallyAt(remote.Owner) is { } leaderAt && Vector3.Distance(leaderAt, lead.Spot) > 12) { why = "their spot for you is far from where they are"; continue; }
             if(Vector3.Distance(self.Position, lead.Spot) > 20) { why = $"their spot for you is {Vector3.Distance(self.Position, lead.Spot):0.0} m away (over 20)"; continue; }
             WalkWhy("walking with them");
             // ("Delayed random following": what they sent a moment ago - all of it - FollowNatural.cs)
@@ -231,8 +216,7 @@ public sealed partial class Plugin {
         }
         // let go of: not stopped dead wherever you'd got to - on to your place beside them, facing as they do (FollowNatural.cs)
         if(SettleStep(self.Position, self.Rotation, followingPair)) {
-            followingPair = false;
-            followedOwner = 0;
+            ClearLeader();
             StopGameFollow(why);
             leadWasJumping = false;
             turnOffset = null;
@@ -249,11 +233,15 @@ public sealed partial class Plugin {
         WalkWhy(why);
     }
 
-    /// <summary>Not following anyone (any more): your walk and the one who led you as they were.</summary>
-    private void EndFollowing(string why) {
-        walkSaid = false;
+    internal void ClearLeader() {
         followingPair = false;
         followedOwner = 0;
+    }
+
+    /// <summary>Not following anyone (any more): your walk and the one who led you as they were.</summary>
+    private void End(string why) {
+        walkSaid = false;
+        ClearLeader();
         StopGameFollow(why);
         leadWasJumping = false;
         turnOffset = null;
@@ -330,7 +318,7 @@ public sealed partial class Plugin {
     private bool leaderMapKnown;
     private int leaderMode, leaderVotes;
 
-    private unsafe void ShowLeader(nint who, LeadInfo? lead, Vector3 me, bool late = false) {
+    internal unsafe void ShowLeader(nint who, LeadInfo? lead, Vector3 me, bool late = false) {
         if(shownLeader != 0 && shownLeader != who) {
             if(ObjectAlive(shownLeader)) ((GameObjectStruct*)shownLeader)->SetDrawOffset(0, 0, 0);
             shownLeader = 0;
@@ -412,9 +400,58 @@ public sealed partial class Plugin {
         leaderCopyOffset = eased;
         leading.PlaceLeader(owner, realLeader, obj, lead, me + meStep + eased, dt);
     }
+
+    internal void EndLeaderCopy() {
+        leading.LetGoLeader();
+        leaderCopyOffset = null;
+    }
+
+    private string walkWhyWas = string.Empty;
+    /// <summary>(Log: why you are / aren't walking with a pair - when it changes.)</summary>
+    private void WalkWhy(string why) {
+        if(why == walkWhyWas) return;
+        walkWhyWas = why;
+        Log.Information($"[walk] with a pair: {new OurText(why)}");
+    }
+
+    private readonly System.Collections.Generic.List<Vector3> pairTrail = new();
+    private DateTime trailAt;
+
+    /// <summary>The pair's trail: the spots they want you at, in order - walked through so turns aren't cut across.</summary>
+    // (carried: always, at a second - Carry.cs)
+    private bool FollowLateOn(bool leashed) => carrying.CarriedBy != 0 || (config.DelayedFollowing && !leashed);
+
+    private Vector3 FollowTrail(LeadInfo lead, Vector3 me) {
+        void Add(Vector3 spot) {
+            if(pairTrail.Count == 0 || FlatDistance(pairTrail[^1], spot) > 0.3f) pairTrail.Add(spot);
+            if(pairTrail.Count > 60) pairTrail.RemoveAt(0);
+        }
+        if(lead.At != trailAt) {
+            trailAt = lead.At;
+            Add(lead.Spot);
+        }
+        // passed / reached: gone - and one further along already as close: a shortcut, everything before it goes
+        for(var i = pairTrail.Count - 1; i >= 0; i--)
+            if(FlatDistance(pairTrail[i], me) < 0.6f) { pairTrail.RemoveRange(0, i + 1); break; }
+        // (the last stretch - or nothing queued: where they want you now, a little ahead by how they move)
+        // (what's sent only comes when something changes: an old one is them standing - no running ahead)
+        var fresh = (DateTime.UtcNow - lead.At).TotalSeconds < 0.5;
+        if(pairTrail.Count <= 1) return fresh ? lead.Spot + new Vector3(lead.Velocity.X, 0, lead.Velocity.Y) * 0.2f : lead.Spot;
+        return pairTrail[0];
+    }
 }
 
 internal sealed partial class Leading {
+    /// <summary>Where the one leading you is by the game (not by what they send): their real character's place - held on
+    /// your screen, where the game would have had them.</summary>
+    internal unsafe Vector3? LeaderReallyAt(nint owner) {
+        var real = companions.PairOfCopy(owner) is var r and not 0 ? r : owner;
+        if(real == 0 || !ObjectAlive(real)) return null;
+        if(heldPlayers.ServerSpot(real) is { } held) return held;
+        var at = (Vector3)((GameObjectStruct*)real)->Position;
+        return float.IsFinite(at.X) && float.IsFinite(at.Y) && float.IsFinite(at.Z) ? at : null;
+    }
+
     private DateTime copyRetryAt;
 
     internal unsafe void PlaceLeader(nint owner, nint realLeader, GameObjectStruct* obj, LeadInfo lead, Vector3 want, float dt) {
@@ -460,21 +497,12 @@ internal sealed partial class Leading {
 }
 
 public sealed partial class Plugin {
-    private void EndLeaderCopy() {
-        leading.LetGoLeader();
-        leaderCopyOffset = null;
-    }
+    /// <summary>All there is just now that needs standard movement.</summary>
+    private StandardWhy StandardWhyNow =>
+        (following.Active ? StandardWhy.Following : 0) | (carrying.CarryingNow ? StandardWhy.Carrying : 0) | (phoneUp ? StandardWhy.Phone : 0) | (fight.Active ? StandardWhy.Fight : 0);
 
-    private string walkWhyWas = string.Empty;
-    /// <summary>(Log: why you are / aren't walking with a pair - when it changes.)</summary>
-    private void WalkWhy(string why) {
-        if(why == walkWhyWas) return;
-        walkWhyWas = why;
-        Log.Information($"[walk] with a pair: {new OurText(why)}");
-    }
-
-    private readonly System.Collections.Generic.List<Vector3> pairTrail = new();
-    private DateTime trailAt;
+    private void StandardMovementTick() => walker.StandardMovementTick(StandardWhyNow);
+    private bool LeashPlaceNowOn => config.LeashPlaceNow && IsDev();
 
     /// <summary>A grab out of your hand's reach (the button still held): walking over to them - to just in front of
     /// them, on your side. False: not now (any key / stick of yours stops it).</summary>
@@ -502,39 +530,35 @@ public sealed partial class Plugin {
         if(left < 0.9f) facing = MathF.Atan2(part.X - me.Position.X, part.Z - me.Position.Z);
         return true;
     }
+}
 
-    /// <summary>The pair's trail: the spots they want you at, in order - walked through so turns aren't cut across.</summary>
-    // (carried: always, at a second - Carry.cs)
-    private bool FollowLateOn(bool leashed) => carrying.CarriedBy != 0 || (config.DelayedFollowing && !leashed);
+internal sealed partial class WalkSync(Following following, Leading leading, Leading.People people, LedAnimation ledAnimation,
+    Holds holds, HoldHandsKey holdHandsKey, Consents consents) {
+    private Holds.Slots hands => holds.ActingNow.Hands;
 
-    private Vector3 FollowTrail(LeadInfo lead, Vector3 me) {
-        void Add(Vector3 spot) {
-            if(pairTrail.Count == 0 || FlatDistance(pairTrail[^1], spot) > 0.3f) pairTrail.Add(spot);
-            if(pairTrail.Count > 60) pairTrail.RemoveAt(0);
-        }
-        if(lead.At != trailAt) {
-            trailAt = lead.At;
-            Add(lead.Spot);
-        }
-        // passed / reached: gone - and one further along already as close: a shortcut, everything before it goes
-        for(var i = pairTrail.Count - 1; i >= 0; i--)
-            if(FlatDistance(pairTrail[i], me) < 0.6f) { pairTrail.RemoveRange(0, i + 1); break; }
-        // (the last stretch - or nothing queued: where they want you now, a little ahead by how they move)
-        // (what's sent only comes when something changes: an old one is them standing - no running ahead)
-        var fresh = (DateTime.UtcNow - lead.At).TotalSeconds < 0.5;
-        if(pairTrail.Count <= 1) return fresh ? lead.Spot + new Vector3(lead.Velocity.X, 0, lead.Velocity.Y) * 0.2f : lead.Spot;
-        return pairTrail[0];
+    /// <summary>Where a pair says they really are (sent while they follow someone). Null: they don't, or not lately.</summary>
+    internal static Vector3? SaysWhere(RemotePlayer? pair) =>
+        pair is { Walk.SaysAt: { } says } remote && (DateTime.UtcNow - remote.Walk.SaysAtTime).TotalSeconds < 2 ? says : null;
+
+    /// <summary>(Your hands' state, following someone:) where you really are - rounded to 10 cm, so it isn't a change
+    /// every frame.</summary>
+    internal string SelfSpotState() {
+        if(!following.Active || Objects.LocalPlayer is not { } self) return string.Empty;
+        static string R(float v) => (MathF.Round(v * 10) / 10).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+        return $",\"me\":[{R(self.Position.X)},{R(self.Position.Y)},{R(self.Position.Z)}]";
     }
 
+    internal void Claims(System.Text.StringBuilder text) => text.Append(",\"lc\":").Append(leading.ClaimCount);
+
     /// <summary>(The leader:) for each pair you lead by the hand, the spot you want them at - added to your hands' state.</summary>
-    private unsafe string LeadState() {
+    internal unsafe string LeadState() {
         if(Objects.LocalPlayer is not { } self) return string.Empty;
         var text = new System.Text.StringBuilder();
         var told = 0;
         var turning = ledAnimation.SelfTurning() != 0 ? 1 : 0;
         var movingNow = leading.OwnVelocity.LengthSquared() > 0.09f ? 1 : 0;
         void Tell(nint who, Vector3 spot, bool faceToFace, bool isLed, bool calling = false) {
-            var to = IdentOf(who);
+            var to = people.IdentOf(who);
             if(to.Length == 0) { LeadWhy(who, "a pair, but not known as a player here - not told"); return; }
             LeadWhy(who, "a synced pair - telling them where to walk");
             told++;
@@ -549,10 +573,10 @@ public sealed partial class Plugin {
         using var lent = Spare.List(out List<(nint Who, Vector3 At, bool FaceToFace)> spots);
         leading.LeadSpots(spots);
         foreach(var (who, at, face) in spots) {
-            if(!IsPair(who)) {
+            if(!people.IsPair(who)) {
                 // (a player who isn't your pair: they can't be told - but your pairs watching are, so on their screens
                 // they walk with you too, as on yours)
-                if(IsPlayer(who)) Tell(who, at, face, true);
+                if(people.IsPlayer(who)) Tell(who, at, face, true);
                 else LeadWhy(who, "not a synced pair - not told where to walk");
                 continue;
             }
@@ -560,12 +584,12 @@ public sealed partial class Plugin {
         }
         // holding a pair's hand, not walked off yet: where they stand (so they turn with you on the spot)
         foreach(var h in hands) {
-            if(h is not { Releasing: false } || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand || h.Actor == self.Address || leading.IsLed(h.Actor) || !ObjectAlive(h.Actor) || !IsPair(h.Actor) || !consents.HandsAgreedWith(h.Actor)) continue;   // (a copy of them the game took away: hands are looked over after this)
-            if(text.ToString().Contains(IdentOf(h.Actor))) continue;   // (both hands: once)
+            if(h is not { Releasing: false } || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand || h.Actor == self.Address || leading.IsLed(h.Actor) || !ObjectAlive(h.Actor) || !people.IsPair(h.Actor) || !consents.HandsAgreedWith(h.Actor)) continue;   // (a copy of them the game took away: hands are looked over after this)
+            if(text.ToString().Contains(people.IdentOf(h.Actor))) continue;   // (both hands: once)
             Tell(h.Actor, ((GameObjectStruct*)h.Actor)->Position, holds.HoldsBoth(self.Address, h.Actor), false);
         }
         // the hold hands key: the pair you're calling over - where to come to, beside you
-        if(holdHandsKey.With != 0 && holdHandsKey.CallSpot(holdHandsKey.With) is { } callSpot && !text.ToString().Contains(IdentOf(holdHandsKey.With)))
+        if(holdHandsKey.With != 0 && holdHandsKey.CallSpot(holdHandsKey.With) is { } callSpot && !text.ToString().Contains(people.IdentOf(holdHandsKey.With)))
             Tell(holdHandsKey.With, callSpot, false, false, true);
         return text.Length == 0 ? string.Empty : ",\"l\":[" + text + "]";
     }
@@ -578,7 +602,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The one led:) what a pair's state says about where they want you - and (watching) who else they lead.</summary>
-    private void ReceiveLead(RemotePlayer remote, System.Text.Json.JsonElement d) {
+    internal void ReceiveLead(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.Walk.Watching = null;
         if(!d.TryGetProperty("l", out var list) || list.ValueKind != System.Text.Json.JsonValueKind.Array || Objects.LocalPlayer is not { } self) { remote.Walk.Lead = null; return; }
         var mine = CharacterIdent(self.Name.TextValue, self.HomeWorld.RowId);

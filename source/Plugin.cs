@@ -114,6 +114,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HeldPlayers heldPlayers;
     private readonly LedAnimation ledAnimation;
     private readonly Leading leading;
+    private readonly Following following;
+    private readonly WalkSync walkSync;
     private readonly HoldHandsKey holdHandsKey;
     private readonly TailDrag tailDrag;
     private readonly Leashes leashes;
@@ -388,7 +390,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var penumbra = new ActorPenumbra();
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
-        heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, who => leading!.IsLed(who), companions.CloneSay);
+        heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, who => WalkSync.SaysWhere(RemoteFor(who)), who => leading!.IsLed(who), companions.CloneSay);
         leashes = new Leashes(mainConfig, companions, carrying, remotes.Values, consents.LeashVisible, consents.LeashAcceptedBy,
             RemoteFor, GposeCopyOf, leashLines,
             names, NameOf, soundPlayer, holder => propModels!.Hide(holder, 0), () => Count(ref config.StatLeashesClipped));
@@ -397,8 +399,8 @@ public sealed partial class Plugin : IDalamudPlugin {
                 leashRopes!.FistDrawn(holder, side, PhoneTurned(holder) || InCarry(holder), out hand) || leashArms!.FistPoint(holder, side, out hand, out _));
         leashCommands = new LeashCommands(mainConfig, leashes, balloons, carrying, holds, holdPoses, consents, companions, remotes.Values,
             names, NameOf, soundPlayer, Save, PutPhoneAway, TakePickedSpot, (holder, leashed) => leashRopes!.SayIfNoLeashMinion(holder, leashed));
-        var leadPeople = new Leading.People(RemoteFor, IsPair, LocalOne, IdentOf, NameOf, LeaderReallyAt, () => StrangersTest, WalkAgreedWith,
-            WalkAgreed, consents.LeashCrossed, () => followingPair ? followedOwner : 0);
+        var leadPeople = new Leading.People(RemoteFor, IsPair, LocalOne, IdentOf, NameOf, IsPlayer, () => StrangersTest, WalkAgreedWith,
+            WalkAgreed, consents.LeashCrossed, () => following!.Owner);
         var handActions = new Leading.HandActions((hold, at) => StartGrip(hold, at), ParkedOn, real => holdHandsKey!.Stop(real),
             LoosePointWorld, HandReaches, () => tailDrag!.Dragged, why => tailDrag!.Stop(why));
         leading = new Leading(mainConfig, holds, holdPoses, carrying, companions, heldPlayers, ledAnimation, perf, remotes, byIdent, leadPeople, handActions,
@@ -471,6 +473,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         leashReach = new LeashReach(mainConfig, leashes, leading, leadPeople, soundPlayer, PickedClip, leashArms, who => leashCommands.AttachLeash(who));
         holdHandsKey = new HoldHandsKey(mainConfig, keys, holds, leading, leadPeople, leashes, leashReach, companions, names,
             consents.HandsAgreed, ReleaseHandsOn, handActions.StartGrip);
+        following = new Following(mainConfig, walker, holds, holdHandsKey, leading, leadPeople, companions, carrying, leashes, remotes,
+            new(IsDev, () => NoFollowHere, consents.HandsAgreed, UpdateGrabApproach, Count, () => SaveStats()));
+        walkSync = new WalkSync(following, leading, leadPeople, ledAnimation, holds, holdHandsKey, consents);
         spotShifts = new SpotShifts(() => config.MeasuredSpots, holeSpots, measuredSpots);
         bodyView = new BodyView(new BodyAims(mainConfig, holeSpots, spotShifts, openMouths, measuredSpots), dpsPick, WorldSteady);
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, dps, shafts, animByOther, Who);

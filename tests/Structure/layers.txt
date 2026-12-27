@@ -382,6 +382,7 @@
   FluidLooks
   FluidPick
   FluidTypes
+  Following
   FxKey
   GhostRun
   GlassIce
@@ -454,6 +455,7 @@
   KissBones
   Kissing
   Knots
+  LeadInfo
   Leading
   Lean
   Leaning
@@ -737,7 +739,6 @@
   DpsRestHands.cs
   ElbowHandle.cs
   FaceFacts.cs
-  FollowNatural.cs
   Forward/Names.cs
   Forward/Perf.cs
   Forward/PropModels.cs
@@ -888,6 +889,7 @@
   ToySettings
   Toggles
   UiTidy
+  WalkSync
   WindowScale
   Zoom
   ZoomDrag
@@ -1006,6 +1008,7 @@ plain data, handed from one to another:
   KeptPoint
   KeptStrand
   KissStance
+  LeadInfo
   LeashLine
   LedOne
   MeasuredNeeds

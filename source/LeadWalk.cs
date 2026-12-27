@@ -32,7 +32,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
     Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent, Leading.People people, Leading.HandActions grip,
     Leashes leashes, Func<bool> placeNow) {
     internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, bool> IsPair, Func<nint, bool> LocalOne,
-        Func<nint, string> IdentOf, Func<nint, string> NameOf, Func<nint, Vector3?> LeaderReallyAt, Func<bool> StrangersTest,
+        Func<nint, string> IdentOf, Func<nint, string> NameOf, Func<nint, bool> IsPlayer, Func<bool> StrangersTest,
         Func<nint, bool> WalkAgreedWith, Func<RemotePlayer, bool> WalkAgreed, Func<string, bool> LeashCrossed, Func<nint> Following);
 
     internal delegate bool LoosePoint(nint actor, ZoneDef zone, float t, out Vector3 at, out float length);
@@ -1349,25 +1349,28 @@ public sealed partial class Plugin {
         // (a balloon: the copy floats on where the real one was - the real one isn't let go of, floating off)
         balloons.Retarget(from, to);
     }
+}
 
-    // ---------------------------------------------------------------- being led (a pair holds your hand and walks off)
-
+// Being led (a pair holds your hand and walks off).
+internal sealed partial class Following {
     private nint followingLeader;
     private DateTime followAskedAt;
     private readonly Dictionary<string, Vector3> leadFrom = new();
 
+    internal void Forget(string uid) => leadFrom.Remove(uid);
+
     /// <summary>Every frame (UI thread): a pair holding your hand walks off - your game follows them (/follow).</summary>
-    private unsafe void UpdateBeingLed() {
+    internal unsafe void UpdateBeingLed() {
         var self = Objects.LocalPlayer;
         // (walking with them by the game's movement input instead: no /follow)
-        if(self == null || !config.FollowWhenLed || Client.IsGPosing || NoFollowHere || VanillaFollowOn || (config.WalkWithPair && walker.IsOn)) { leadFrom.Clear(); followingLeader = 0; if(self != null && (!config.WalkWithPair || !walker.IsOn)) PutTargetBack(); return; }
+        if(self == null || !config.FollowWhenLed || Client.IsGPosing || input.NoFollowHere() || VanillaFollowOn || (config.WalkWithPair && walker.IsOn)) { leadFrom.Clear(); followingLeader = 0; if(self != null && (!config.WalkWithPair || !walker.IsOn)) PutTargetBack(); return; }
         var stillHeld = false;
         foreach(var (uid, remote) in remotes) {
             if(remote.Owner == 0) { leadFrom.Remove(uid); continue; }
             var holdsMine = false;
             foreach(var h in remote.Hands)
                 if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor == self.Address) holdsMine = true;
-            if(!holdsMine || !WalkAgreed(remote)) { leadFrom.Remove(uid); continue; }   // (only one you accepted - like walking with them)
+            if(!holdsMine || !people.WalkAgreed(remote)) { leadFrom.Remove(uid); continue; }   // (only one you accepted - like walking with them)
             var leader = ObjectAt(remote.Owner);
             if(leader == null) { leadFrom.Remove(uid); continue; }
             stillHeld = true;
@@ -1387,7 +1390,9 @@ public sealed partial class Plugin {
         if(!stillHeld) followingLeader = 0;
         PutTargetBack();
     }
+}
 
+public sealed partial class Plugin {
     /// <summary>Runs a game text command (as if typed in the chat box).</summary>
     internal static unsafe void GameCommand(string command) {
         var ui = UIModule.Instance();
