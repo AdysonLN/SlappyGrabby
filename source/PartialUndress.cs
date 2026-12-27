@@ -47,7 +47,7 @@ internal sealed record PartialOption(int Slot, int Model, string Mod, string Mod
 //   - a mod your Glamourer design or Penumbra's own window turned on (a temporary setting): the option's switched
 //     inside that setting, which stays theirs, and switched back on redress if nothing has changed that setting since;
 //     another plugin's temporary setting (its key can't be known): that mod's left alone.
-public sealed partial class Plugin {
+internal sealed class PartialUndressing(Settings config, Undressing undressing, Consents consents, StatCounts statCounts) {
     // the character's gear models (0 head ... 4 feet): Penumbra's slot name, Glamourer's slot, the IMC attribute letter
     private static readonly (string Equip, int Slot, char Letter)[] GearModels = { ("Head", 3, 'm'), ("Body", 4, 't'), ("Hands", 5, 'g'), ("Legs", 7, 'd'), ("Feet", 8, 's') };
 
@@ -56,9 +56,18 @@ public sealed partial class Plugin {
     private readonly List<PartialSwitch> partialSwitches = new();
     private (int Model, string Attribute, string File, string[] Attributes, DateTime Until)? partialWatch;   // (logs whether the piece went)
 
+    /// <summary>The piece under your own hand is still being looked up.</summary>
+    internal bool Looking => partialSelf is { Done: false };
+    internal bool AnyOff => partialSwitches.Count != 0;
+    /// <summary>Nothing looked up comes off later.</summary>
+    internal void Forget() {
+        partialSelf = null;
+        partialLookups.Clear();
+    }
+
     /// <summary>Every frame: your own undress key's lookup done - that part off, or the whole slot; and the log line
     /// saying whether the piece really went.</summary>
-    private void UpdatePartialUndress() {
+    internal void UpdatePartialUndress() {
         if(partialSelf is { } stale && (DateTime.UtcNow - stale.StartedAt).TotalSeconds > 15) partialSelf = null;   // (not handled in time: the plugin was off)
         if(partialSelf is { Hold: { } hand } early && !SpotWaits(hand, early.StartedAt)) {
             partialSelf = StartPartial(early.Slot, hand);
@@ -79,7 +88,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Your own undress key: the lookup begun, or waiting for your skin. False: none - the whole slot.</summary>
-    private bool StartOwnPartial(int slot, HandHold hold) {
+    internal bool Start(int slot, HandHold hold) {
         partialSelf = config.PartialUndress && UndressSlotKnown(slot) && SpotWaits(hold, DateTime.UtcNow) ? new() { Slot = slot, Hold = hold } : StartPartial(slot, hold);
         return partialSelf != null;
     }
@@ -102,7 +111,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(A pair's ask:) still looking up which piece their hand is on - started the first time it's seen.</summary>
-    private bool PartialWaiting(RemotePlayer remote, nint self) {
+    internal bool Waiting(RemotePlayer remote, nint self) {
         if(!config.PartialUndress || !UndressSlotKnown(remote.Undress.UndressWanted)) return false;
         if(!partialLookups.TryGetValue(remote.Uid, out var lookup) || lookup.AskedAt != remote.Undress.UndressAskedAt) {
             // their hand on you placed last - the one their ask is for; no spot clicked with it: the whole slot
@@ -122,15 +131,15 @@ public sealed partial class Plugin {
 
     /// <summary>(A pair's ask:) agreed to before it came and being looked up: their hand leaving meanwhile doesn't call it
     /// off (without partial undressing it would have gone ahead at once).</summary>
-    private bool PartialAgreed(RemotePlayer remote) =>
+    internal bool Agreed(RemotePlayer remote) =>
         config.PartialUndress && partialLookups.TryGetValue(remote.Uid, out var lookup) && lookup.AskedAt == remote.Undress.UndressAskedAt && lookup.Agreed;
 
     /// <summary>(A pair's ask:) the part found for it - null: none, the whole slot.</summary>
-    private PartialOption? PartialFor(RemotePlayer remote) =>
+    internal PartialOption? Found(RemotePlayer remote) =>
         config.PartialUndress && partialLookups.TryGetValue(remote.Uid, out var lookup) && lookup.AskedAt == remote.Undress.UndressAskedAt && lookup.Done && !lookup.GaveUp ? lookup.Found : null;
 
     /// <summary>(A pair's ask, agreed to:) the part found for it off. False: none found - the whole slot it is.</summary>
-    private bool TakePartOff(RemotePlayer remote, string by) =>
+    internal bool TakeOff(RemotePlayer remote, string by) =>
         config.PartialUndress && partialLookups.TryGetValue(remote.Uid, out var lookup) && lookup.AskedAt == remote.Undress.UndressAskedAt &&
         partialLookups.Remove(remote.Uid) && FinishPartial(lookup, by);
 
@@ -384,7 +393,7 @@ public sealed partial class Plugin {
     /// <summary>The options switched back (redress, unloading): ours go with our key; one in Glamourer's setting is
     /// switched back while that setting is still just as we left it (if Glamourer has set the mod since, its say
     /// stands). False: none were switched.</summary>
-    private bool PutPartsBack() {
+    internal bool PutPartsBack() {
         if(partialSwitches.Count == 0) return false;
         var takenOver = new List<string>();
         foreach(var collection in partialSwitches.Select(s => s.Collection).Distinct().ToArray()) {
@@ -445,7 +454,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Whether that attribute is off on that gear model now (null: the model there isn't that file any more).</summary>
-    internal static unsafe bool? PieceHidden(nint actor, int modelSlot, string file, string[] attributes, string attribute) {
+    private static unsafe bool? PieceHidden(nint actor, int modelSlot, string file, string[] attributes, string attribute) {
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return null;
         var characterBase = (CharacterBase*)draw;

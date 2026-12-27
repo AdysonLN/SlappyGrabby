@@ -131,6 +131,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly KissFrame kissFrame;
     private readonly Hugging hugging;
     private readonly Undressing undressing;
+    private readonly PartialUndressing partialUndressing;
     private readonly UndressControls undressControls;
     internal readonly Oral oral;
     private readonly PropPack propPack;
@@ -511,13 +512,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         kissControls = new KissControls(mainConfig, keys, scene, holds, companions, heldFaces, leaning, soundPlayer, consents, participants,
             pairs.All, pairs.ByIdent, () => InPvPMatch, skinPicker.PickForKiss, Save);
         hugging = new Hugging(mainConfig, holds, companions, names, pairs.IdentOf, Allowed, () => InPvPMatch, statCounts.Count);
-        undressing = new Undressing(mainConfig, skinNow, statCounts.Count, PutPartsBack);
-        undressControls = new UndressControls(mainConfig, keys, holds, undressing, consents, participants, pairs.ByCode, () => InPvPMatch, new() {
-            Looking = () => partialSelf is { Done: false },
-            Start = StartOwnPartial,
-            AnyOff = () => partialSwitches.Count != 0,
-            Agreed = PartialAgreed, Waiting = PartialWaiting, TakeOff = TakePartOff, Found = PartialFor,
-        });
+        undressing = new Undressing(mainConfig, skinNow, statCounts.Count, () => partialUndressing!.PutPartsBack());
+        partialUndressing = new PartialUndressing(mainConfig, undressing, consents, statCounts);
+        undressControls = new UndressControls(mainConfig, keys, holds, undressing, consents, participants, pairs.ByCode, () => InPvPMatch, partialUndressing);
 
         // ---- the phone, and what's done for its picture
         phoneCamera = new PhoneCamera(mainConfig, way => phone!.SelfieAimedWay(way), cameraZoom.LetGo);

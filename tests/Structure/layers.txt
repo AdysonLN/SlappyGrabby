@@ -573,6 +573,7 @@
   PartialOption
   PartialPiece
   PartialSwitch
+  PartialUndressing
   PassedOut
   PatHands
   PenisModes
@@ -837,7 +838,6 @@
   Wrecks
 4 Features, not yet:
   LeashSkins.cs
-  PartialUndress.cs
 5 Edges:
   ActorsPanel
   ArmSync

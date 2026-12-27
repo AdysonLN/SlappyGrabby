@@ -75,13 +75,13 @@ public sealed partial class Plugin {
         new("toy remote", () => toyRemote.Stop(null), TurnedOff, LoggedOut),
         new("toy remotes felt", toyRemote.Logout, LoggedOut),
         new("fight", fight.Stop, TurnedOff),   // (knocked out too: nothing gets you up while it's off)
-        new("undressing", () => { partialSelf = null; partialLookups.Clear(); }, TurnedOff),   // (nothing looked up comes off later)
+        new("undressing", partialUndressing.Forget, TurnedOff),   // (nothing looked up comes off later)
 
         // ---- the hooks and handlers
         new("ipc", ipc.StopIpc, Unloaded),
         new("animation listener", actorAnimations.Off, Unloaded),   // (Penumbra's file loads: not into code that's gone)
         new("penumbra listener", PluginStarts.Unlisten, Unloaded),
-        new("undressed parts", () => PutPartsBack(), Unloaded),   // (partial undressing: our temporary mod settings don't outlive us)
+        new("undressed parts", () => partialUndressing.PutPartsBack(), Unloaded),   // (partial undressing: our temporary mod settings don't outlive us)
         new("walk hook", walker.StopHook, Unloaded),
         new("draw count", propBench.RpCountGone, Unloaded),
         new("draw count rested", propBench.RpCountStop, TurnedOff),   // (what's drawn isn't looked at while it's off: not noted for nothing)

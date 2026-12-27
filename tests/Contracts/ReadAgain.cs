@@ -85,11 +85,11 @@ internal static unsafe class ReadAgain {
             var remote = ((IDictionary)h.Get("remotes")!)[Wire.PalUid]!;
             Headless.HandItems(remote).SetValue(hold, 0);
 
-            bool Waits() => (bool)h.Call("PartialWaiting", remote, who)!;
+            bool Waits() => (bool)h.Call("partialUndressing.Waiting", remote, who)!;
             void Ask(double ago = 0) { Headless.Set(remote, "UndressWanted", 4); Headless.Set(remote, "UndressAskedAt", DateTime.UtcNow.AddSeconds(-ago)); }
             string? Found() {
                 for(var clock = Stopwatch.StartNew(); Waits() && clock.ElapsedMilliseconds < 2500;) Thread.Sleep(5);
-                return h.Call("PartialFor", remote) is { } part ? (string)Hover.Of(part, "Option")! : null;
+                return h.Call("partialUndressing.Found", remote) is { } part ? (string)Hover.Of(part, "Option")! : null;
             }
             Ask();
             if(Found() != "cape off") wrong.Add("their first ask: the cape's option not found");
@@ -106,21 +106,20 @@ internal static unsafe class ReadAgain {
             if(Waits() || Found() != null) wrong.Add("still waiting after three seconds");
 
             // your own key, by the same hand
-            var start = (Delegate)Hover.Of(Hover.Of(h.Its("undressControls"), "parts") ?? Headless.Field(h.Its("undressControls").GetType(), "<parts>P")!.GetValue(h.Its("undressControls"))!, "Start")!;
-            void Press() { if(start.DynamicInvoke(4, hold) is not true) h.Call("undressing.TakeOff", 4, "you"); }
-            void Frames() { for(var i = 0; i < 100 && parts + whole == 0; i++) { h.Call("UpdatePartialUndress"); Thread.Sleep(5); } }
+            void Press() { if(h.Call("partialUndressing.Start", 4, hold) is not true) h.Call("undressing.TakeOff", 4, "you"); }
+            void Frames() { for(var i = 0; i < 100 && parts + whole == 0; i++) { h.Call("partialUndressing.UpdatePartialUndress"); Thread.Sleep(5); } }
             Press();
-            h.Call("UpdatePartialUndress");
+            h.Call("partialUndressing.UpdatePartialUndress");
             if(whole != 0) wrong.Add("your key while your skin is read again: the whole top");
             kept[who] = Read();
             Frames();
             if((parts, whole) != (1, 0)) wrong.Add($"...and read: {parts} parts, {whole} whole tops");
-            ((IList)h.Get("partialSwitches")!).Clear();
+            ((IList)h.Get("partialUndressing.partialSwitches")!).Clear();
             (parts, whole, choices) = (0, 0, new() { ["parts"] = [] });
             Press();
             Frames();
             if((parts, whole) != (1, 0)) wrong.Add($"your key once more, the hand still on the first reading: {parts} parts, {whole} whole tops");
-            ((IList)h.Get("partialSwitches")!).Clear();
+            ((IList)h.Get("partialUndressing.partialSwitches")!).Clear();
         } finally {
             Headless.Plugins(null);
             ((GameObject*)who)->DrawObject = null;
