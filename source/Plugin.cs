@@ -47,6 +47,9 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HandPreview handPreview;
     internal readonly SettingsWindow settingsWindow;
     private readonly OptionsWindow optionsWindow;
+    private readonly PluginLinks pluginLinks = new();
+    private readonly DpsPosePage dpsPosePage;
+    private readonly Wearables clothes = new();
     private readonly CageWindow cageWindow;
     private readonly DangleWindow dangleWindow;
     internal readonly Window tuningWindow;
@@ -81,7 +84,6 @@ public sealed partial class Plugin : IDalamudPlugin {
     private bool PairSentNone(nint actor) => actorSettings.SentNone(actor);
     private Settings EditingSettings => actorSettings.Editing;
     internal bool EditingAnActor => actorSettings.EditingAnActor;
-    private Settings? MineToo => actorSettings.MineToo;
     private readonly Names names;
     private readonly Consents consents;
     private readonly HoldPoses holdPoses;
@@ -691,8 +693,19 @@ public sealed partial class Plugin : IDalamudPlugin {
             (ref Settings.EmotePolicy policy, float width) => optionsWindow!.EmoteSwitch(ref policy, width, true),
             (ref Settings.EmotePolicy policy, float width) => optionsWindow!.AnimSwitch(ref policy, width));
         windows.AddWindow(pairPermissions = new PairPermissionsWindow(mainConfig, pairRoster, pairList, pairSounds, consents, pairMenu, () => serverLink!, Save));
-        optionsWindow = new OptionsWindow(this, cumGroup, jets, fluidPick, drips, keptFluid);
-        handDpsEdit = new HandDpsEdit(mainConfig, holds, handPoser, mouseOwner, handleScreen, Save, optionsWindow.DpsSection);
+        var spotPage = new DpsSpotPage(actorSettings, dpsProfiles, dps, dpsPick, measuredSpots, testToy);
+        var shaftPage = new DpsShaftPage(mainConfig, actorSettings, dpsProfiles, cages, clothes, penisModes, shafts, shaftTipPick, measuredTips, () => cageWindow!.IsOpen = true);
+        var statsPage = new OptionsWindow.StatsPage(adult => { requestedStatsTab = adult; statsWindow.IsOpen = true; }, ResetStats, () => honorificTitle!);
+        var dropdowns = new DpsDropdowns(actorSettings);
+        handDpsEdit = new HandDpsEdit(mainConfig, holds, handPoser, mouseOwner, handleScreen, Save, dropdowns.DpsSection);
+        var dpsPages = new DpsPages(mainConfig, actorSettings, dps, handDpsEdit, dpsHands, oral, climaxes, () => sequence!.SequenceOn,
+            soundRows, jets, fluidPick, drips, keptFluid, new FaceRows(drool, fluidPick), shaftPage, spotPage, dropdowns);
+        // The DPS controls and sync status need services set up after this window.
+        var setup = new Lazy<OptionsWindow.DpsSetup>(() => new(dpsPick, testToy, dpsCommands!, dpsPresets, dpsPosePage!, cumGroup, dpsConfigWindow!));
+        var connection = new Lazy<SettingsConnection>(() => new(pairRoster, autoPairs, remotes.Values, serverLink!, onlineCount!, NameOf, SupportHeader));
+        optionsWindow = new OptionsWindow(mainConfig, keys, keyConditions, Ghosts, ownToys, pluginLinks, connection, statsPage,
+            new UndressPage(undressing, undressControls, clothes), spotPage, dropdowns, dpsPages, setup, actorSettings,
+            dpsProfiles, testToy, Save, settingsWindow.UpdateKeyCapture, settingsWindow.BindingButton);
         windows.AddWindow(optionsWindow);
         devWindow = new DevWindow(this, puddles);
         devWindows.AddWindow(devWindow);
@@ -741,6 +754,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         hearts = new ClimaxHearts(mainConfig, actorSettings, scene, climaxes, sequence, sharedClimax, shafts, shaftTips, shaftOpening, shaftTipPick,
             standIns, floorDebug, bodyView, dpsSpeeds, dpsCommands, names, penisModes, holeSpots, toyPosing, keptFluid, shots, drips, jets, flood, cumAim, cumGroup, grabTits, grabbedBreasts,
             new(() => ownActors.Controlled?.Address ?? 0, () => ownActors.ControlOn, dpsFingers.FingeredInWords, Save, speed => DpsSpeedSet = speed, settingsWindow.HeartBindPopup, CountClimax));
+        dpsPosePage = new DpsPosePage(mainConfig, dpsActors, posedDps, hearts, testToy, carrying, holds, leashes, Save, settingsWindow.DpsSpeedSlider);
         gposeSession = new GposeSession(store, actorSettings, ownActors, ownObjects, standIns, companions, remotes, holds, holdPoses, carrying,
             kissControls.Mine, kissing, poseExport, dps, posedDps, animationSync, stances, standing, oral,
             grabbing, tailDrag, new(() => gposeWindow.GposeWindowsEnter(dpsWindow, hearts, actorsPanel), () => gposeWindow.GposeWindowsLeave(dpsWindow, hearts),
@@ -755,7 +769,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(timelineWindow);
         dpsDevWindow = new DpsDevWindow(actorSettings, faces, expressionCapture, drips, flood, strings, jets, fluidPick, copyForTests, () => climaxes.ClimaxOn, Save);
         windows.AddWindow(dpsDevWindow);
-        dpsConfigWindow = new DpsConfigWindow(optionsWindow, actorSettings, dpsProfiles, new HolePresets(actorSettings, dpsProfiles, dpsActors.GposeActorName, Save),
+        dpsConfigWindow = new DpsConfigWindow(spotPage, actorSettings, dpsProfiles, new HolePresets(actorSettings, dpsProfiles, dpsActors.GposeActorName, Save),
             holeSeeThrough, testToy, Save);
         toyboxWindow = new ToyboxWindow(this, toybox, toyPosing, handleScreen, mouseOwner,
             new(handleGhost.HandleReady, handleGhost.HandleSeen, handleGhost.LightHandle, handleGhost.MouseOffHand, grabbing.ElbowHandle), keys);
@@ -765,7 +779,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         devWindows.AddWindow(perfWindow);
         statsWindow = new StatsWindow(this);
         windows.AddWindow(statsWindow);
-        cageWindow = new CageWindow(this, cages, () => { LoadWearables(); return new(mainConfig.Cages, wearables, wearableNames); }, undressing.WornNow);
+        cageWindow = new CageWindow(this, cages, () => { var (items, names) = clothes.ForCages(); return new(mainConfig.Cages, items, names); }, undressing.WornNow);
         windows.AddWindow(cageWindow);
         dangleWindow = new DangleWindow(this, () => config);
         windows.AddWindow(dangleWindow);
@@ -793,7 +807,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 () => new(phoneCam, myArmKnown, myLiveOffset, phoneOffset, myPhoneUp, phoneFovNow)),
             new(handFrame.StartAfterHands, handFrame.RememberAfterHands, Lowered), signEdits,
             (who, side) => leashArms.Fist(who, side) || leashArms.Carrying(who), balloons.Dangles, LiveHands.HandsOffBeyond, selfieSignArms);
-        signsWindow = new SignsWindow(signs, signSelection, pairEmotes, mainConfig, optionsWindow, IsDev, Save,
+        signsWindow = new SignsWindow(signs, signSelection, pairEmotes, mainConfig, width => optionsWindow.EmoteSwitch(ref mainConfig.PairEmotes, width), IsDev, Save,
             new(() => quickDrag != null, QuickDragSource), signEdits);
         windows.AddWindow(signsWindow);
         signHandles = new SignHandles(signs, signEdits, signSelection, signsWindow, pairEmotes, phoneFaces, phoneCrowd, holds,
@@ -808,7 +822,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             new PairAudioUi(mainConfig, consents, pairList, pairSounds));
         syncToolbar = new SyncToolbar(mainConfig, serverLink, onlineCount, autoPairs, pairRoster, pairSounds, walker, pairListView, optionsWindow.Consent);
         windows.AddWindow(characterStatus.Window = new StatusWindow(mainConfig, characterStatus));
-        honorificTitle = new HonorificTitle(mainConfig, () => PluginHere(Honorific).State == PluginState.Running, () => SelfLalafell);
+        honorificTitle = new HonorificTitle(mainConfig, pluginLinks.HonorificRuns, () => SelfLalafell);
         windows.AddWindow(rpWindow = new RpPropsWindow(this));
         QuickBarStart();
         faceCaptureWindow = new FaceCaptureWindow(capturedFaces, heldFaces, () => phoneUp);

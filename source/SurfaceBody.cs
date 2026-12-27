@@ -595,6 +595,8 @@ internal sealed partial class StandingBody {
     private (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward) ArmAt(nint who, int side, (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward) now,
         Vector3 wrist, Vector3 spot, float keep, bool upright, bool wall, bool goesOn, out float lacks) {
         lacks = 0;
+        // (nobody's looked for anything yet, as just loaded: how they stand is read now, or the arm's told it's too short for what they'd bend to)
+        if(!leanBodies.ContainsKey(who)) LeanRead(who);
         if(!leanBodies.TryGetValue(who, out var body) || !Free(who) || !Root(who, out var rootAt, out var rootTurn, out var rootScale)) return now;
         var back = Quaternion.Inverse(rootTurn);
         Vector3 Its(Vector3 world) => Vector3.Transform(world - rootAt, back) / rootScale;
