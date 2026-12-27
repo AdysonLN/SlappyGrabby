@@ -585,6 +585,7 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 36. **"Once" is for less than before.** For a DPS it no longer allows toys, milking and stroking, and for a plain leash not the 18+ ones (`84486328`, `238bee24`, `f76d61d5`).
 37. **Stop All ends every "once" too,** also one not used yet: they have to ask again (`51f57b61`).
 38. **Squatting, kneeling and tiptoe are worked out anew.** Hips and knees end some centimetres from where they were. You stay on your knees through a kiss or a change of hands, and don't get up in the middle of a lick (`bf410647` to `06e1df3a`).
+39. **Two who hold back between somebody's breasts both come.** Before, the second one's press was lost while the first was building up (`8e844d13`).
 
 What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
 

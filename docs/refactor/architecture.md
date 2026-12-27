@@ -1925,6 +1925,23 @@ Leaning.Tests.exe legs-before <old GrabbySlappy.dll> <recording> <new file>
 Leaning.Tests.exe legs <recording> <the same file>
 ```
 
+### 5.88 Breasts: between them, held, milked
+
+Step 6.5m. Commits `8e844d13` to `55184ace`. Suites: `DpsBend`, `Contracts`, `FrameSteps`, `StopAll`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Tits` (`tits`) | `Tits.cs` | A shaft between somebody's breasts: the pace, the bob, their own hands, how low they get, the wait before a climax |
+| `GrabTits` (`grabTits`) | `GrabTits.cs` | Both your hands on somebody's: how they move, the heart, what is told to pairs |
+| `MilkKey` (`milkKey`) | `MilkKey.cs` | The key that squeezes while held |
+| `BreastShape` (`breastShape`) | `Tits.cs`, `GrabTits.cs` | Where they are and how big, on measured skin or by the bones; whose settings count on a shared shaft. The shaft's bender and the hands ask the same one, whichever is posed first |
+| `GrabbedBreasts` (`grabbedBreasts`) | `GrabTits.cs` | Who holds whose now. Written by the UI, read by the bone update |
+
+- **Each frame** `UpdateBreastHands` (`Frame.cs`) runs the three one after another: the key adds its squeeze to what the hands have done.
+- **A delayed climax is kept for each one it is for.** Two at once both come, and a second press adds nothing.
+- `BreastGrips` is what they still ask of `Plugin`'s hands. It goes once grabbing (4.6) is a class.
+- `Climaxes` asks `Tits`; `Tits` asks whether somebody is coming through a function, `GrabTits` is asked for its state by one. As classes they would need each other.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:
