@@ -1145,7 +1145,7 @@ public sealed partial class Plugin {
                 // the clicked spot: the nearest skin point of that part here (their skin and ours are the same models)
                 if(w.Clicked != hold.Spot.ClickedRest) { hold.Spot.ClickedRest = w.Clicked; hold.Spot.ClickedCloud = null; hold.Spot.ClickedVertex = -1; hold.Spot.ClickedHit = default; }
                 // (slid onto a breast or the butt, and one of them is a Lalafell now, or you: looked up again, on plain skin)
-                if(SlidOnto(hold) != ZoneKind.Skin && (LalaGuard(target) || DrawnLalafell(owner))) {
+                if(GrabMesh.SlidOnto(hold) != ZoneKind.Skin && (LalaGuard(target) || DrawnLalafell(owner))) {
                     hold.Spot.ClickedCloud = null;
                     hold.Spot.ClickedVertex = -1;
                     hold.Spot.ClickedHit = default;

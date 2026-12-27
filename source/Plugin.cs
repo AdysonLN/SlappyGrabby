@@ -140,6 +140,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HandleGhost handleGhost;
     private readonly Grabbing grabbing;
     private readonly GrabCircles grabCircles;
+    private readonly GrabMesh grabMesh;
     private readonly SlapImpacts slapImpacts;
     private readonly MouseOwner mouseOwner = new();
     private readonly DpsSpeeds dpsSpeeds;
@@ -317,6 +318,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(ownToys.ToyDepthNote, ownToys.ToyStrokeNote, ownToys.ToyHitNote), actor => toyPosing!.IsStandIn(actor), who => WornParts(who).BulgeBone, CarryLooseWithin);
         grabCircles = new GrabCircles(config, companions, NearYou, MayPickPlayer, HairAtVertex, HairForCircle, LineForCircles,
             SayLooseCircles, DropUnusedGrabBody);
+        grabMesh = new GrabMesh(config, perf, () => UiScale, MeshPick, SkinTarget);
         var slapsFelt = new System.Collections.Concurrent.ConcurrentQueue<Action>();   // (felt in the bone update, with the rest that jiggles)
         slapImpacts = new SlapImpacts(config, holds, jiggles, slapsFelt, ownToys, sounds.Clips, soundPlayer, SpringFor, TargetFor, Count);
         bellies = new Bellies(jiggles.JiggleFill);
@@ -529,9 +531,9 @@ public sealed partial class Plugin : IDalamudPlugin {
     private PerfDoing PerfDoingNow() {
         if(PressedPart is { Grabbing: true }) {
             if(hands[0] is { Releasing: false } && hands[1] is { Releasing: false }) return PerfDoing.BothHands;
-            return GrabSliding ? PerfDoing.Slide : PerfDoing.Grab;
+            return grabMesh.GrabSliding ? PerfDoing.Slide : PerfDoing.Grab;
         }
-        if(GrabSliding) return PerfDoing.Slide;
+        if(grabMesh.GrabSliding) return PerfDoing.Slide;
         return handPreview.Showing ? PerfDoing.Preview : PerfDoing.Idle;
     }
 

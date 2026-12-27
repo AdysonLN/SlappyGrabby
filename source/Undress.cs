@@ -86,7 +86,7 @@ public sealed partial class Plugin {
         if(kind == ZoneKind.Breasts) { slot = 4; return true; }
         if(kind is ZoneKind.Butt or ZoneKind.Thighs or ZoneKind.Penis or ZoneKind.Balls) { slot = 7; return true; }
         // (a resting hand slides: by where it is now, not by where it was first put)
-        if(kind == ZoneKind.Skin && SlidOnto(hold) is var part and not ZoneKind.Skin) { slot = part == ZoneKind.Breasts ? 4 : 7; return true; }
+        if(kind == ZoneKind.Skin && GrabMesh.SlidOnto(hold) is var part and not ZoneKind.Skin) { slot = part == ZoneKind.Breasts ? 4 : 7; return true; }
         if(!ObjectAlive(hold.Actor) || !Root(hold.Actor, out var at, out var turn, out var scale)) return false;
         var body = BodyFor(hold.Actor);
         var size = MathF.Max(scale.Y, 0.01f);

@@ -101,7 +101,7 @@ public sealed partial class Plugin {
         var focus = new List<(nint Actor, ZoneKind Kind, Vector3 World)>();
         foreach(var hold in hands)
             if(hold is { Releasing: false } && ZoneDef.All[hold.Zone].Kind != ZoneKind.Hand) focus.Add((hold.Actor, ZoneDef.All[hold.Zone].Kind, hold.Part.SurfaceWorld));
-        if(PickedWithin(300) is { } pick && Skin(pick.Actor) is { } pickCloud &&
+        if(grabMesh.PickedWithin(300) is { } pick && Skin(pick.Actor) is { } pickCloud &&
             pick.Vertex >= 0 && pick.Vertex < pickCloud.Vertices.Count) {
             var pickPose = Pose(pick.Actor, out _);
             if(pickPose != null && Root(pick.Actor, out var pickRoot, out var pickTurn, out var pickScale) &&
