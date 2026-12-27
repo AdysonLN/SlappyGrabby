@@ -6,11 +6,8 @@
 still to go to APE, an arm, a hand or its fingers:
   ArmAt.Eased
   ArmAt.To
-  LeanPlans.LeanFingersFor
-  LeanPlans.LeanRoundFor
   PhonePoser.FindPhoneSpot
   PhonePoser.KeepArmOutOfShot
-  PlacedHands.PlaceHand
   PropHands.RpBringing.Round
   PropHands.RpCarry.Costs
   PropHands.RpCarry.Step

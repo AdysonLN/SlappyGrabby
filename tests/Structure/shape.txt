@@ -441,7 +441,7 @@ classes in several files, and in how many:
   PropSharing 2
   PropWords 4
   PropsWindow 3
-  Rig 24
+  Rig 23
   SceneAligns 2
   ServerLink 2
   ShaftTips 3
@@ -469,7 +469,7 @@ classes with many fields, over 30, and how many they may have:
   BodyProjection 35
   CarryPoser.CarryPlacement 35
   ClimaxHearts 50
-  Climaxes 65
+  Climaxes 60
   Consents 55
   FaceMotion 50
   Fight 55
