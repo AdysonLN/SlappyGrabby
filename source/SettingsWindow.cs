@@ -7,73 +7,118 @@ using Dalamud.Interface.Windowing;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using static GrabbySlappy.Look;
-using static GrabbySlappy.Plugin.MainTiles;
 using static GrabbySlappy.PluginInfo;
 using Extra = GrabbySlappy.KeyList.Extra;
 using Verb = GrabbySlappy.CommandTable.Verb;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
-    internal static class MainTiles {
-        // (the rows' buttons: the Quick Bar reads them here too - one added to a row can go on it, nothing else to do)
-        internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] TogetherTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-            ("hold", FontAwesomeIcon.HandHoldingHeart, "Hands", plugin.holdHandsKey.AnyHandHeld(), plugin.holdHandsKey.Command, "Your target's hand taken (within 5 m) - their hand again: let go. Nobody targeted: let go of everyone.  (/slappy hold)"),
-            ("carry", FontAwesomeIcon.PeopleCarry, "Carry", plugin.carrying.CarryingNow, () => plugin.carrying.CarryCommand(), "Pick up your target (stand right by them) - a pair, who's asked first, or an NPC. Up to four at once.\nOn someone you carry: puts them down. Nobody targeted: the list of who you carry.  (/slappy carry)"),
-            // (Tail Drag: hidden from the main window for now - /slappy tail and its keybind still work)
-            // ("tail", FontAwesomeIcon.Paw, "Tail Drag", plugin.tailDrag.Dragged != null, plugin.tailDrag.Command, "A hand takes your target's tail (stand right by them) - walking off, you drag them along behind you by it.\nA pair is asked first (as for carrying), an NPC isn't. On them again: let go. Nobody targeted: who you drag.  (/slappy tail)"),
-            ("kiss", FontAwesomeIcon.Kiss, "Kiss", plugin.kissControls.TimedKissLanded, plugin.kissControls.Timed, "A short kiss on your target, right by you - a pair is asked first, unless they always allow you.  (/slappy kiss target)"),
-            ("hug", FontAwesomeIcon.Heart, "Hug", plugin.hugging.Target != 0, plugin.hugging.Start, "Your arms round your target, from wherever you stand by them - again: let go.  (/slappy hug)"),
-            ("leash", FontAwesomeIcon.Link, "Leash", plugin.leashes.Count > 0 || plugin.leashes.Carrying, () => plugin.leashCommands.LeashCommand(null), "Pick a leash and take it in your hands, then hold Ctrl or Alt and click someone close to clip it on.  (/slappy leash)"),
-        };
+internal sealed class MainTiles {
+    internal enum Group { Together, Fun, Character, Hidden }
 
-        internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] FunTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-            ("fight", FontAwesomeIcon.FistRaised, "Fight", plugin.fight.On, () => plugin.fight.FightCommand(string.Empty), "A fight with your target - or the fight's menu.  (/slappy fight)"),
-            ("phone", FontAwesomeIcon.MobileAlt, "Phone", plugin.phoneUp, plugin.PhoneCommand, "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)"),
-            ("dangle", FontAwesomeIcon.Feather, "Dangle", (plugin.config.DangleParts & LooseAll) != 0, plugin.dangleWindow.Toggle, "Which of your limbs hang loose.  (/slappy dangle)"),
-            ("balloon", BalloonIcon, "Balloon", plugin.leashes.HasBalloons, plugin.leashCommands.BalloonButton, "Your target on a string, floating above your hand like a balloon - an NPC or a pair. Nobody targeted: the Balloons window.  (/slappy balloon)"),
-        };
+    internal sealed record Tile(Group Row, string Id, FontAwesomeIcon Icon, string Label, Verb Verb, KeyList.Row? Key,
+        Func<bool> IsOn, Action Do, string Tip, string KeyTip = "", bool OnTarget = false,
+        Func<bool, (bool Waiting, bool NeedsTarget)>? State = null) {
+        internal string Command => CommandTable.Text(Verb);
+        internal int Combo(Settings config) => Key?.Field(config) ?? 0;
+        internal bool Lit { get; private set; }
+        internal void Refresh() => Lit = IsOn();
 
-        internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] CharacterTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-            ("face", FontAwesomeIcon.Smile, "Face", plugin.mainConfig.IdleFace != 0, plugin.idleFaceWindow.Toggle, "Pick an idle face - worn out of a DPS. Pairs near you see it too.  (/slappy faces - or /slappy face <name>)"),
-            ("signs", FontAwesomeIcon.HandPaper, "Signs", plugin.signSelection.Mine.Kind != Gesture.None, plugin.signsWindow.Toggle, "Raise either hand or both and make a sign.  (/slappy signs - or /slappy sign <name>)"),
-            ("props", FontAwesomeIcon.GlassMartiniAlt, "RP Props", plugin.props.AnyMine, plugin.rpWindow.Toggle, "Drinks, smokes, a news camera: hold them and use them.  (/slappy props)"),
-            ("status", FontAwesomeIcon.CommentDots, "Status", plugin.characterStatus.Mine != 0, plugin.characterStatus.Window.Toggle, "Show a status over your name: AFK, Chilling and more. Pairs near you see it too.  (/slappy status - or /slappy status <name>)"),
-        };
-
-        /// <summary>A button as it is now: waiting for an answer - or missing a target.</summary>
-        internal static (bool Waiting, bool Missing) TileNow(Plugin plugin, string id, bool lit) {
-            var waiting = id == "carry" && plugin.carrying.CarryWaiting ||
-                id == "kiss" && plugin.kissControls.TimedKissWaiting;
-            var needsTarget = id == "kiss" && plugin.kissControls.TimedKissTarget == 0 || id is "hug" or "tail" && !lit;
+        // (waiting and the target are live, even between the Quick Bar's looks)
+        internal (bool Waiting, bool Missing) Now() {
+            if(State == null) return default;
+            var (waiting, needsTarget) = State(Lit);
             return (waiting, needsTarget && Targets.Target == null);
         }
-
-        /// <summary>A DPS spot as its row has it: its letter and its name.</summary>
-        internal static (string Letter, string Name) Spot(int which) {
-            foreach(var spot in CompactSpots) if(spot.Which == which) return (spot.Letter, spot.Name);
-            return ("?", DpsNames[which]);
-        }
-
-        internal static bool TileOnTarget(string id) => id is not ("phone" or "dangle" or "leash" or "face" or "signs" or "props" or "status");
-
-        internal static KeyList.Row? TileKey(string id) => id switch {
-            "hold" => KeyList.HoldHands, "carry" => KeyList.Carry, "tail" => KeyList.TailDrag, "kiss" => KeyList.LipKiss,
-            "hug" => KeyList.Hug, "leash" => KeyList.Leash, _ => null
-        };
-
-        internal static int TileKeyCombo(Plugin plugin, string id) => TileKey(id)?.Field(plugin.config) ?? 0;
-
-        internal static readonly (int Which, string Letter, string Name)[] CompactSpots = { (0, "P", "Pussy"), (1, "A", "Anus"), (2, "O", "Oral"), (DpsTits, "T", "Titjob"), (DpsLeftHand, "L", "Left hand"), (DpsRightHand, "R", "Right hand") };
     }
 
+    private readonly Tile[] tiles;
+    internal IReadOnlyList<Tile> Together { get; }
+    internal IReadOnlyList<Tile> Fun { get; }
+    internal IReadOnlyList<Tile> Character { get; }
+
+    internal MainTiles(Settings config, HoldHandsKey holdHandsKey, Carrying carrying, TailDrag tailDrag,
+        KissControls kissControls, Hugging hugging, Leashes leashes, LeashCommands leashCommands, Fight fight,
+        Func<bool> phoneUp, Action phoneCommand, Window dangleWindow, Window idleFaceWindow, SignSelection signSelection,
+        Window signsWindow, Props props, Window rpWindow, CharacterStatus characterStatus) {
+        tiles = [
+            new(Group.Together, "hold", FontAwesomeIcon.HandHoldingHeart, "Hands", Verb.Hold, KeyList.HoldHands,
+                holdHandsKey.AnyHandHeld, holdHandsKey.Command,
+                "Your target's hand taken (within 5 m) - their hand again: let go. Nobody targeted: let go of everyone.  (/slappy hold)",
+                "Your target: their hand taken - again: let go.", OnTarget: true),
+            new(Group.Together, "carry", FontAwesomeIcon.PeopleCarry, "Carry", Verb.Carry, KeyList.Carry,
+                () => carrying.CarryingNow, () => carrying.CarryCommand(),
+                "Pick up your target (stand right by them) - a pair, who's asked first, or an NPC. Up to four at once.\nOn someone you carry: puts them down. Nobody targeted: the list of who you carry.  (/slappy carry)",
+                "Your target: picked up - or put down.",
+                OnTarget: true, State: _ => (carrying.CarryWaiting, false)),
+            // (Tail Drag stays hidden on both bars - /slappy tail and its key still work)
+            new(Group.Hidden, "tail", FontAwesomeIcon.Paw, "Tail Drag", Verb.Tail, KeyList.TailDrag,
+                () => tailDrag.Dragged != null, tailDrag.Command,
+                "A hand takes your target's tail (stand right by them) - walking off, you drag them along behind you by it.\nA pair is asked first (as for carrying), an NPC isn't. On them again: let go. Nobody targeted: who you drag.  (/slappy tail)",
+                "Your target: dragged along by the tail - or let go.",
+                OnTarget: true, State: lit => (false, !lit)),
+            new(Group.Together, "kiss", FontAwesomeIcon.Kiss, "Kiss", Verb.KissTarget, KeyList.LipKiss,
+                () => kissControls.TimedKissLanded, kissControls.Timed,
+                "A short kiss on your target, right by you - a pair is asked first, unless they always allow you.  (/slappy kiss target)",
+                "Hold it: you kiss your target on the lips. Let go: the kiss ends.\nToggle: press once to kiss, again to end it.",
+                OnTarget: true, State: _ => (kissControls.TimedKissWaiting, kissControls.TimedKissTarget == 0)),
+            new(Group.Together, "hug", FontAwesomeIcon.Heart, "Hug", Verb.Hug, KeyList.Hug,
+                () => hugging.Target != 0, hugging.Start,
+                "Your arms round your target, from wherever you stand by them - again: let go.  (/slappy hug)",
+                "Your arms round your target - again: let go.",
+                OnTarget: true, State: lit => (false, !lit)),
+            new(Group.Together, "leash", FontAwesomeIcon.Link, "Leash", Verb.Leash, KeyList.Leash,
+                () => leashes.Count > 0 || leashes.Carrying, () => leashCommands.LeashCommand(null),
+                "Pick a leash and take it in your hands, then hold Ctrl or Alt and click someone close to clip it on.  (/slappy leash)",
+                "The leash menu."),
+
+            new(Group.Fun, "fight", FontAwesomeIcon.FistRaised, "Fight", Verb.Fight, null,
+                () => fight.On, () => fight.FightCommand(string.Empty),
+                "A fight with your target - or the fight's menu.  (/slappy fight)", OnTarget: true),
+            new(Group.Fun, "phone", FontAwesomeIcon.MobileAlt, "Phone", Verb.Phone, null,
+                phoneUp, phoneCommand,
+                "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)"),
+            new(Group.Fun, "dangle", FontAwesomeIcon.Feather, "Dangle", Verb.Dangle, null,
+                () => (config.DangleParts & LooseAll) != 0, dangleWindow.Toggle,
+                "Which of your limbs hang loose.  (/slappy dangle)"),
+            new(Group.Fun, "balloon", BalloonIcon, "Balloon", Verb.Balloon, null,
+                () => leashes.HasBalloons, leashCommands.BalloonButton,
+                "Your target on a string, floating above your hand like a balloon - an NPC or a pair. Nobody targeted: the Balloons window.  (/slappy balloon)", OnTarget: true),
+
+            new(Group.Character, "face", FontAwesomeIcon.Smile, "Face", Verb.Faces, null,
+                () => config.IdleFace != 0, idleFaceWindow.Toggle,
+                "Pick an idle face - worn out of a DPS. Pairs near you see it too.  (/slappy faces - or /slappy face <name>)"),
+            new(Group.Character, "signs", FontAwesomeIcon.HandPaper, "Signs", Verb.Signs, null,
+                () => signSelection.Mine.Kind != Gesture.None, signsWindow.Toggle,
+                "Raise either hand or both and make a sign.  (/slappy signs - or /slappy sign <name>)"),
+            new(Group.Character, "props", FontAwesomeIcon.GlassMartiniAlt, "RP Props", Verb.Props, null,
+                () => props.AnyMine, rpWindow.Toggle,
+                "Drinks, smokes, a news camera: hold them and use them.  (/slappy props)"),
+            new(Group.Character, "status", FontAwesomeIcon.CommentDots, "Status", Verb.Status, null,
+                () => characterStatus.Mine != 0, characterStatus.Window.Toggle,
+                "Show a status over your name: AFK, Chilling and more. Pairs near you see it too.  (/slappy status - or /slappy status <name>)"),
+        ];
+        Together = Array.FindAll(tiles, t => t.Row == Group.Together);
+        Fun = Array.FindAll(tiles, t => t.Row == Group.Fun);
+        Character = Array.FindAll(tiles, t => t.Row == Group.Character);
+    }
+
+    // (once a draw in the main window, ten times a second on the Quick Bar)
+    internal void Refresh() {
+        foreach(var tile in tiles) if(tile.Row != Group.Hidden) tile.Refresh();
+    }
+}
+
+public sealed partial class Plugin {
     internal sealed class SettingsWindow : Window {
         private readonly Plugin plugin;
+        private readonly Lazy<MainTiles> mainTiles;
         private readonly KeyBindings bindings;
         private readonly Lazy<DpsButtons> dpsButtons;
 
-        public SettingsWindow(Plugin plugin, KeyBindings bindings, Lazy<DpsButtons> dpsButtons) : base($"Slappy & Grabby {BuildVersion}###GrabbySlappy") {
+        public SettingsWindow(Plugin plugin, Lazy<MainTiles> mainTiles, KeyBindings bindings, Lazy<DpsButtons> dpsButtons) : base($"Slappy & Grabby {BuildVersion}###GrabbySlappy") {
             this.plugin = plugin;
+            this.mainTiles = mainTiles;
             this.bindings = bindings;
             this.dpsButtons = dpsButtons;
             // (as wide as it's dragged - what fits shows more: icons, then their names, then Together and Fun side by
@@ -173,9 +218,11 @@ public sealed partial class Plugin {
             ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, style.CellPadding * kept);
             ImGui.PushStyleVar(ImGuiStyleVar.IndentSpacing, style.IndentSpacing * kept);
             ImGui.PushStyleVar(ImGuiStyleVar.GrabMinSize, style.GrabMinSize * kept);
-            var tiles = TogetherTiles(plugin);
-            var fun = FunTiles(plugin);
-            var character = CharacterTiles(plugin);
+            var rows = mainTiles.Value;
+            rows.Refresh();
+            var tiles = rows.Together;
+            var fun = rows.Fun;
+            var character = rows.Character;
             var togetherWide = TileRowWidth(tiles, true);
             var funWide = TileRowWidth(fun, true);
             var footer = 56 * Scale + (plugin.IsDev() ? 6 : 5) * 30 * Scale + 70 * Scale + 30 * Scale;
@@ -614,32 +661,32 @@ public sealed partial class Plugin {
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + height + BlockGap));
         }
 
-        private void TileRow(string id, string title, Vector4 accent, Vector4 lit, (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] tiles, float width, bool names) {
+        private void TileRow(string id, string title, Vector4 accent, Vector4 lit, IReadOnlyList<MainTiles.Tile> tiles, float width, bool names) {
             var rowAt = ImGui.GetCursorScreenPos();
             var (start, height) = RowBegin(title, id switch { "together" => FontAwesomeIcon.UserFriends, "character" => FontAwesomeIcon.UserCircle, _ => FontAwesomeIcon.Gamepad }, accent, width);
             var lead = ActionLead;
             start.X = rowAt.X + lead;
-            var w = (width - lead - CardInset - (tiles.Length - 1) * 6 * Scale) / tiles.Length;
+            var w = (width - lead - CardInset - (tiles.Count - 1) * 6 * Scale) / tiles.Count;
             if(id == "character") w = MathF.Min(w, 150 * Scale);   // (a row of one or two: not one button the whole way across)
             var round = 30 * Scale;
             var x = 0f;
-            foreach(var t in tiles) {
+            for(var i = 0; i < tiles.Count; i++) {
+                var t = tiles[i];
                 ImGui.SetCursorScreenPos(start + new Vector2(x, (height - round) / 2));
-                var (waiting, missing) = TileNow(plugin, t.Id, t.Lit);
+                var (waiting, missing) = t.Now();
                 if(ActionTile(id + t.Id, waiting ? FontAwesomeIcon.Clock : t.Icon, names ? t.Label : null,
                     new Vector2(w, round), t.Lit || waiting, accent, lit, missing, coloured: true) && plugin.quickDrag == null) t.Do();   // (dragged to the Quick Bar and back: not a click)
                 plugin.QuickDragSource("main:" + t.Id);
-                var binding = TileKey(t.Id);
                 if(ImGui.IsItemHovered()) {
-                    var key = binding?.Field(plugin.config) ?? 0;
-                    var target = TileOnTarget(t.Id) ? Targets.Target : null;
+                    var key = t.Combo(plugin.config);
+                    var target = t.OnTarget ? Targets.Target : null;
                     var heading = target == null ? t.Label : $"{t.Label} - Target: {target.Name.TextValue}";
                     var detail = waiting ? "Waiting for a response.\n" + t.Tip : missing ? "Select a target first.\n" + t.Tip : t.Tip;
-                    var menu = binding == null ? "Command" : "Keybind and command";
+                    var menu = t.Key == null ? "Command" : "Keybind and command";
                     if(key != 0) PluginTip.Show(heading, detail, (t.Label, "LMB"), ("Keybind", ComboLabel(key)), (menu, "RMB"));
                     else PluginTip.Show(heading, detail, (t.Label, "LMB"), (menu, "RMB"));
                 }
-                bindings.BindPopup(t.Id, t.Label, binding, TileCommand(t.Id));
+                bindings.BindPopup(t.Id, t.Label, t.Key, t.Command, t.KeyTip);
                 x += w + 6 * Scale;
             }
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + height + BlockGap));
@@ -648,10 +695,10 @@ public sealed partial class Plugin {
         private static readonly bool CharacterRowShown = true;
         private static float ActionLead => MathF.Max(MathF.Max(RowLead("TOGETHER", true), CharacterRowShown ? RowLead("CHARACTER", true) : 0f), RowLead("DPS (18+)", true)) + 14 * Scale;
 
-        private static float TileRowWidth((string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] tiles, bool names) {
+        private static float TileRowWidth(IReadOnlyList<MainTiles.Tile> tiles, bool names) {
             var widest = 30 * Scale;
-            if(names) foreach(var t in tiles) widest = MathF.Max(widest, ImGui.CalcTextSize(t.Label).X + 34 * Scale);
-            return ActionLead + CardInset + tiles.Length * widest + (tiles.Length - 1) * 6 * Scale;
+            if(names) for(var i = 0; i < tiles.Count; i++) widest = MathF.Max(widest, ImGui.CalcTextSize(tiles[i].Label).X + 34 * Scale);
+            return ActionLead + CardInset + tiles.Count * widest + (tiles.Count - 1) * 6 * Scale;
         }
 
         private static float DpsControls => ActionLead + 38 * Scale + 2 * RoleWidth + 10 * Scale;
@@ -659,8 +706,9 @@ public sealed partial class Plugin {
         private float DpsRight => (plugin.pluginLinks.PlappyOpens ? 76 : 42) * Scale;
         private float DpsRowWidth(bool names) {
             var cell = 24 * Scale;
-            if(names) foreach(var spot in DpsButtons.ShortSpots) cell = MathF.Max(cell, ImGui.CalcTextSize(spot).X + 6 * Scale);
-            return DpsControls + CompactSpots.Length * cell + (CompactSpots.Length - 1) * 4 * Scale + DpsRight;
+            var spots = DpsButtons.Spots;
+            if(names) foreach(var spot in spots) cell = MathF.Max(cell, ImGui.CalcTextSize(spot.Short).X + 6 * Scale);
+            return DpsControls + spots.Length * cell + (spots.Length - 1) * 4 * Scale + DpsRight;
         }
 
         private bool DpsRow(float width, bool names) {
@@ -679,24 +727,28 @@ public sealed partial class Plugin {
                 var bottom = config.CompactBottom;
                 var key = bottom ? "r" : "g";
                 var gap = 4 * Scale;
-                var cell = (width - DpsControls - DpsRight - (CompactSpots.Length - 1) * gap) / CompactSpots.Length;
-                for(var i = 0; i < CompactSpots.Length; i++) {
-                    var (which, letter, name) = CompactSpots[i];
-                    var lit = dpsButtons.Value.Lit(which, bottom);
+                var spots = DpsButtons.Spots;
+                var buttons = dpsButtons.Value;
+                var cell = (width - DpsControls - DpsRight - (spots.Length - 1) * gap) / spots.Length;
+                for(var i = 0; i < spots.Length; i++) {
+                    var spot = spots[i];
+                    var which = spot.Which;
+                    var lit = buttons.Lit(which, bottom);
                     ImGui.SetCursorScreenPos(new Vector2(rowAt.X + DpsControls + i * (cell + gap), top));
-                    if(ActionTile($"dps{key}{which}", null, names ? DpsButtons.ShortSpots[which] : letter, new Vector2(cell, height), lit, Amber, AmberLit) && plugin.quickDrag == null)
-                        dpsButtons.Value.DpsSpotClicked(which, bottom);
+                    if(ActionTile($"dps{key}{which}", null, names ? spot.Short : spot.Letter, new Vector2(cell, height), lit, Amber, AmberLit) && plugin.quickDrag == null)
+                        buttons.DpsSpotClicked(which, bottom);
                     plugin.QuickDragSource($"dps:{(bottom ? "bot" : "top")}:{which}");
-                    if(ImGui.IsItemHovered()) PluginTip.Show(name, DpsButtons.DpsCommandText(which, bottom), (bottom ? "Receive" : "Give", "LMB"), ("Command", "RMB"));
-                    bindings.BindPopup($"{key}{which}", DpsButtons.SpotName(which), null, DpsButtons.DpsCommandText(which, bottom));
+                    var command = DpsButtons.DpsCommandText(which, bottom);
+                    if(ImGui.IsItemHovered()) PluginTip.Show(spot.Name, command, (bottom ? "Receive" : "Give", "LMB"), ("Command", "RMB"));
+                    bindings.BindPopup($"{key}{which}", spot.Name, null, command);
                 }
-                dpsButtons.Value.DpsPartPicker();
+                buttons.DpsPartPicker();
             }
             if(plugin.pluginLinks.PlappyOpens) {
                 ImGui.SetCursorScreenPos(new Vector2(rowAt.X + width - 70 * Scale, top));
                 if(ActionTile("plappy", FontAwesomeIcon.Film, null, new Vector2(height), plugin.animationSync.AnimOn || plugin.animationSync.AnimAsks().Count > 0, Amber, AmberLit)) PluginLinks.OpenPlappy();
                 if(ImGui.IsItemHovered()) PluginTip.Show("Plappy", "Plappy's library: pick a partner animation and play it with your pairs - again: away.  (/plappy)", ("Plappy", "LMB"), ("Command", "RMB"));
-                bindings.BindPopup("plappy", "Plappy", null, TileCommand("plappy"));
+                bindings.BindPopup("plappy", "Plappy", null, "/plappy");
             }
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X + width - 36 * Scale, top));
             if(ActionTile("dpssettings", FontAwesomeIcon.SlidersH, null, new Vector2(height), false, Amber, AmberLit)) plugin.dpsCommands.OpenDps(true);
@@ -775,16 +827,6 @@ public sealed partial class Plugin {
             if(draftOrder == null) CompactRowEnd("sync", rowAt, width, height, ref syncOpen, ref changed);
             else ImGui.SetCursorScreenPos(rowAt + new Vector2(0, height + BlockGap));
         }
-
-        // ---------------------------------------------------------------- right-click: the button's key and command
-
-        private static string TileCommand(string id) => id switch {
-            "hold" => CommandTable.Text(Verb.Hold), "carry" => CommandTable.Text(Verb.Carry), "tail" => CommandTable.Text(Verb.Tail),
-            "kiss" => CommandTable.Text(Verb.KissTarget), "hug" => CommandTable.Text(Verb.Hug), "leash" => CommandTable.Text(Verb.Leash),
-            "fight" => CommandTable.Text(Verb.Fight), "phone" => CommandTable.Text(Verb.Phone), "dangle" => CommandTable.Text(Verb.Dangle),
-            "balloon" => CommandTable.Text(Verb.Balloon), "face" => CommandTable.Text(Verb.Faces), "signs" => CommandTable.Text(Verb.Signs),
-            "props" => CommandTable.Text(Verb.Props), "status" => CommandTable.Text(Verb.Status), "plappy" => "/plappy", _ => string.Empty,
-        };
 
         // ---------------------------------------------------------------- right now: its rows
 
@@ -966,7 +1008,7 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
     }
 
     /// <summary>The button just drawn, right-clicked: its keybind (set it there) and its command.</summary>
-    internal void BindPopup(string id, string name, KeyList.Row? key, string command) {
+    internal void BindPopup(string id, string name, KeyList.Row? key, string command, string keyTip = "") {
         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup("##bind" + id);
         if(!PluginTip.BeginPopup("##bind" + id)) return;
         ImGui.TextColored(Soft, name);
@@ -976,15 +1018,7 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
             ImGui.TableSetupColumn("key", ImGuiTableColumnFlags.WidthFixed, 170 * Scale);
             ImGui.TableSetupColumn("mode", ImGuiTableColumnFlags.WidthFixed, key == KeyList.LipKiss ? 70 * Scale : 1);   // (the kiss: Hold / Toggle, as wide as in the keybinds tab)
             ImGui.TableSetupColumn("clear", ImGuiTableColumnFlags.WidthFixed);
-            var changed = KeyRow(key, "Keybind", id switch {
-                "hold" => "Your target: their hand taken - again: let go.",
-                "carry" => "Your target: picked up - or put down.",
-                "tail" => "Your target: dragged along by the tail - or let go.",
-                "kiss" => "Hold it: you kiss your target on the lips. Let go: the kiss ends.\nToggle: press once to kiss, again to end it.",
-                "hug" => "Your arms round your target - again: let go.",
-                "leash" => "The leash menu.",
-                _ => string.Empty,
-            });
+            var changed = KeyRow(key, "Keybind", keyTip);
             // (the kiss: the key that puts your lips anywhere on someone, with the mouse - and how it works)
             if(key == KeyList.LipKiss) changed |= KeyRow(KeyList.Kiss, "Anywhere", "Hold it and hold the left mouse button on someone's skin: your lips go there (on their mouth: a kiss on the lips).\nThe middle button slides them; the hand lock keeps them there.\nToggle: the kiss stays after you let go of the mouse - press the key again to end it.");
             ImGui.EndTable();
@@ -999,7 +1033,7 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
             if(ImGui.SmallButton("Copy##bindcopy" + id)) ImGui.SetClipboardText(command);
         }
         // (the kiss: its sounds and your lips too)
-        if(id == "kiss") {
+        if(key == KeyList.LipKiss) {
             ImGui.Spacing();
             ImGui.Separator();
             ImGui.TextColored(Muted, "Kiss sound:");

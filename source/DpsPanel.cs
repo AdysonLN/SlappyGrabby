@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -63,15 +64,24 @@ internal sealed class DpsButtons(Settings config, DpsSession dps, DpsCommands dp
         return changed;
     }
 
-    private static readonly string[] DpsWindowSpots = { "Pussy", "Anus", "Oral", "Left hand", "Right hand", "Titjob" };
-    private static readonly string[] DpsShortSpots = { "Pussy", "Anus", "Oral", "L Hand", "R Hand", "Tits" };
+    internal readonly record struct Spot(int Which, string Letter, string Name, string Short, string Word);
 
-    internal static ReadOnlySpan<string> ShortSpots => DpsShortSpots;
-    internal static string SpotName(int which) => DpsWindowSpots[which];
-    internal static bool SpotCombo(string id, ref int current) => ImGui.Combo(id, ref current, DpsWindowSpots, DpsWindowSpots.Length);
+    // (the tiles put Titjob before the hands - a combo's index is the spot number)
+    private static readonly Spot[] spots = [
+        new(0, "P", "Pussy", "Pussy", "pussy"),
+        new(1, "A", "Anus", "Anus", "butthole"),
+        new(2, "O", "Oral", "Oral", "mouth"),
+        new(DpsTits, "T", "Titjob", "Tits", "tits"),
+        new(DpsLeftHand, "L", "Left hand", "L Hand", "lhand"),
+        new(DpsRightHand, "R", "Right hand", "R Hand", "rhand"),
+    ];
+    private static readonly Spot[] byNumber = spots.OrderBy(spot => spot.Which).ToArray();
+    private static readonly string[] names = Array.ConvertAll(byNumber, spot => spot.Name);
 
-    internal static string DpsCommandText(int which, bool bottom) =>
-        CommandTable.DpsText(bottom, which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsLeftHand => "lhand", DpsTits => "tits", _ => "rhand" });
+    internal static ReadOnlySpan<Spot> Spots => spots;
+    internal static Spot SpotAt(int which) => byNumber[which];
+    internal static bool SpotCombo(string id, ref int current) => ImGui.Combo(id, ref current, names, names.Length);
+    internal static string DpsCommandText(int which, bool bottom) => CommandTable.DpsText(bottom, byNumber[which].Word);
 
     internal bool Lit(int which, bool bottom) =>
         (bottom ? dps.ReceivingIn(which) : dps.GivingIn(which)) || (which == DpsTits && grabTits.GrabbingTits);
@@ -134,8 +144,6 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
     DpsPick dpsPick, TestToy testToy, DpsRates dpsRates, DpsCommands dpsCommands, ClimaxHearts hearts,
     Toybox toybox, Window toyboxWindow, DpsPosePage dpsPosePage, LineUps lineUps, DpsProfiles dpsProfiles,
     DpsPresets dpsPresets, Window dpsConfigWindow, OptionsWindow optionsWindow, Action save) {
-    private static readonly int[] DpsTileOrder = { 0, 1, 2, DpsTits, DpsLeftHand, DpsRightHand };
-
     /// <summary>The heart's button: its buttons out (Cum, Clean up) - or away again. Lit while it's out.</summary>
     private bool HeartRound(string id, float size) {
         var lit = hearts.HeartForced;
@@ -385,7 +393,7 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
                 var wordSize = ImGui.CalcTextSize(word);
                 draw.AddText(new Vector2(closeAtX(at, width) - 12 * Scale - wordSize.X, textY), ImGui.GetColorU32(Soft), word);
             } else {
-                var chipText = which < 0 ? word : DpsButtons.SpotName(Math.Clamp(which, 0, 5));   // (not a DPS: what it is)
+                var chipText = which < 0 ? word : DpsButtons.SpotAt(Math.Clamp(which, 0, 5)).Name;   // (not a DPS: what it is)
                 var chip = new Vector2(ImGui.CalcTextSize(chipText).X + 24 * Scale, ImGui.GetFrameHeight());
                 var chipAt = ImGui.GetCursorScreenPos();
                 draw.AddRectFilled(chipAt, chipAt + chip, ImGui.GetColorU32(TileBg), chip.Y / 2);
@@ -558,20 +566,22 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
             ImGui.SetCursorScreenPos(new Vector2(left, segAt.Y + segment.Y + gap));
             // (the spots: short words, as many across as fit - the rest wrap)
             var least = 58 * Scale;
-            var across = Math.Clamp((int)MathF.Floor((inner + gap) / (least + gap)), 1, 6);
+            var spots = DpsButtons.Spots;
+            var across = Math.Clamp((int)MathF.Floor((inner + gap) / (least + gap)), 1, spots.Length);
             var tile = (inner - gap * (across - 1)) / across;
             var spotsAt = ImGui.GetCursorScreenPos();
-            for(var k = 0; k < DpsTileOrder.Length; k++) {
-                var which = DpsTileOrder[k];
+            for(var k = 0; k < spots.Length; k++) {
+                var spot = spots[k];
+                var which = spot.Which;
                 var column = k % across;
                 var row = k / across;
                 ImGui.SetCursorScreenPos(spotsAt + new Vector2(column * (tile + gap), row * (tileHeight + gap)));
                 var lit = buttons.Lit(which, bottom);
-                if(TextTile($"dpsgo{(bottom ? "r" : "g")}{which}", DpsButtons.ShortSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) buttons.DpsSpotClicked(which, bottom);
-                bindings.BindPopup($"{(bottom ? "r" : "g")}{which}", DpsButtons.SpotName(which), null, DpsButtons.DpsCommandText(which, bottom));
+                if(TextTile($"dpsgo{(bottom ? "r" : "g")}{which}", spot.Short, tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) buttons.DpsSpotClicked(which, bottom);
+                bindings.BindPopup($"{(bottom ? "r" : "g")}{which}", spot.Name, null, DpsButtons.DpsCommandText(which, bottom));
             }
             buttons.DpsPartPicker();
-            var spotRows = (DpsTileOrder.Length + across - 1) / across;
+            var spotRows = (spots.Length + across - 1) / across;
             ImGui.SetCursorScreenPos(new Vector2(left, spotsAt.Y + spotRows * (tileHeight + gap) + 3 * Scale));
             // (how fast you and your partner go - right-click: back to 100%)
             changed |= buttons.DpsSpeedSlider(width, "How fast you and your partner go");

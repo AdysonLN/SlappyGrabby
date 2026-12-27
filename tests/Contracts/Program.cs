@@ -96,9 +96,10 @@ internal static class Program {
     private static void Commands() {
         var h = Headless.Start();
         var wrong = new List<string>();
+        var tiles = h.TileCommands();
         foreach(var id in "hold carry tail kiss hug leash fight phone dangle balloon face signs props status".Split(' ')) {
             var words = id switch { "kiss" => "kiss target", "face" => "faces", _ => id };
-            if(!Equals(h.Call("settingsWindow.TileCommand", id), "/slappy " + words)) wrong.Add(id);
+            if(tiles.GetValueOrDefault(id) != "/slappy " + words) wrong.Add(id);
         }
         foreach(var bottom in new[] { false, true })
             foreach(var spot in "pussy butthole mouth lhand rhand tits".Split(' ')) {

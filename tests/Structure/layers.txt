@@ -902,6 +902,7 @@
   LeashCommands
   LeashMouse
   Look
+  MainTiles
   PluginTip
   RemoteToyWindow
   ServerInfoBar

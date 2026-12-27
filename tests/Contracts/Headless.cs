@@ -211,6 +211,12 @@ internal sealed class Headless {
 
     public object? Get(string field) => Missing(field) ? null : Found(field) is var (on, its) && (on != null || its.IsStatic) ? its.GetValue(on) : null;
 
+    public Dictionary<string, string> TileCommands() {
+        var tiles = (Array)Get("quickTiles.tiles")!;
+        return tiles.Cast<object>().ToDictionary(t => (string)Known(t.GetType(), "Id").GetValue(t)!,
+            t => (string)t.GetType().GetProperty("Command", Any)!.GetValue(t)!);
+    }
+
     /// <summary>The class that has a feature's state by now, by Plugin's field for it. A build from before that: the plugin itself.</summary>
     public object Its(string part) => Field(PluginType, part)?.GetValue(Plugin) ?? Plugin;
 

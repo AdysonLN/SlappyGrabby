@@ -688,7 +688,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         consents.AutoPrefsFollow();
         var bindings = new KeyBindings(mainConfig, keys, keyConditions, kissControls, Save);
         var dpsButtons = new Lazy<DpsButtons>(() => new(mainConfig, dps, dpsCommands!, grabTits!, handDpsEdit!, speed => DpsSpeedSet = speed));
-        settingsWindow = new SettingsWindow(this, bindings, dpsButtons);
+        // (each window samples the same buttons at its own pace)
+        MainTiles MakeTiles() => new(mainConfig, holdHandsKey, carrying, tailDrag, kissControls, hugging, leashes, leashCommands,
+            fight, () => phoneUp, PhoneCommand, dangleWindow!, idleFaceWindow, signSelection, signsWindow!, props, rpWindow, characterStatus!);
+        settingsWindow = new SettingsWindow(this, new Lazy<MainTiles>(MakeTiles), bindings, dpsButtons);
         windows.AddWindow(settingsWindow);
         var pairMenu = new PairSettingsMenu(mainConfig, pairList, pairSounds, consents, animationSync,
             (ref Settings.EmotePolicy policy, float width) => optionsWindow!.EmoteSwitch(ref policy, width, true),
@@ -813,6 +816,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(characterStatus.Window = new StatusWindow(mainConfig, characterStatus));
         honorificTitle = new HonorificTitle(mainConfig, pluginLinks.HonorificRuns, () => SelfLalafell);
         windows.AddWindow(rpWindow = new RpPropsWindow(this));
+        quickTiles = MakeTiles();
         QuickBarStart();
         faceCaptureWindow = new FaceCaptureWindow(capturedFaces, heldFaces, () => phoneUp);
         windows.AddWindow(faceCaptureWindow);
