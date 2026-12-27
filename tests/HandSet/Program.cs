@@ -943,7 +943,9 @@ internal static unsafe class Program {
         var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
         set.SetValue(Shaft(0, "Penis", new(0.1f, 1, -0.2f), ("Stroking", true), ("StrokeSpeed", 60f), ("StrokeAmount", 0.5f)), 0);
         set.SetValue(Hold(1, "Butt"), 1);
-        var shared = Headless.PluginType.GetFields(Headless.Any).Where(f => !f.IsStatic && f.FieldType.IsClass).Select(f => f.GetValue(h.Plugin)).Append(h.Plugin).OfType<object>().ToHashSet(ReferenceEqualityComparer.Instance);
+        var shared = Headless.PluginType.GetFields(Headless.Any).Where(f => !f.IsStatic && f.FieldType.IsClass).Select(f => f.GetValue(h.Plugin)).Append(h.Plugin)
+            .Append(Headless.Field(Headless.Kind("HandPoser")!, "<spares>P")!.GetValue(h.Get("handPoser")))   // (lent for a moment and emptied: whose it was last says nothing)
+            .OfType<object>().ToHashSet(ReferenceEqualityComparer.Instance);
         string All(object of) { var said = new System.Text.StringBuilder(); Told(of, new(ReferenceEqualityComparer.Instance), shared, said, 0); return said.ToString(); }
         object?[] Statics(string of) => [.. Headless.Kind(of)!.GetFields(Headless.Any).Where(f => f.IsStatic && !f.IsLiteral).Select(f => f.GetValue(null))];
         string Bytes() => Convert.ToHexString(MemoryMarshal.AsBytes(Yours()));
