@@ -149,7 +149,7 @@ public sealed partial class Plugin {
         new("kneels", () => stances.KissStancesLetGo(why), TurnedOff, LoggedOut),
         new("DPS watch", lineUps.ForgetWatch, TurnedOff, LoggedOut),
         // (nothing looks after them while it's off: the game may take them, and what's then in their slots isn't ours)
-        new("actors", ActorsRemoveAll, Unloaded, TurnedOff, LoggedOut),   // (their collections, Customize+ profiles and Glamourer state with them)
+        new("actors", ownActors.ActorsRemoveAll, Unloaded, TurnedOff, LoggedOut),   // (their collections, Customize+ profiles and Glamourer state with them)
         new("leash objects", standIns.RemoveAll, Unloaded, TurnedOff, LoggedOut),
         new("test copy", copyForTests.Stop, TurnedOff, LoggedOut),   // (unloading: gone with the other copies)
         new("loose bodies", LooseModels.LooseBodiesGone, Unloaded),

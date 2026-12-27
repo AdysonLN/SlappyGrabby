@@ -232,7 +232,7 @@ public sealed partial class Plugin {
         var mesh = new GhostMesh();
         var self = SelfActor();
         if(self?.Address != request.Actor) {
-            if(actorHandsObject is not { } actor || actor.Address != request.Actor) return;
+            if(ownActors.HandsObject is not { } actor || actor.Address != request.Actor) return;
             self = actor;
         }
         if(previewTransforms.Length < count) previewTransforms = new hkQsTransformf[count];

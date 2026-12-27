@@ -1342,7 +1342,7 @@ public sealed partial class Plugin {
         foreach(var (who, set, local) in handsAfterKiss)
             if(ObjectAlive(who)) using(Time("hands: after the kiss")) {
                 // (the actor whose hands the mouse has: as its own, as yours are - Actors.cs)
-                if(local && who == actorHandsShown && actorHandsObject is { } asActor && asActor.Address == who) {
+                if(local && who == ownActors.HandsShown && ownActors.HandsObject is { } asActor && asActor.Address == who) {
                     handPoser.ApplyActorHands(who, new(set, asActor), followed, afterKiss: true);
                 } else handPoser.ApplyHandSet(who, set, local, followed, false, true);
             }

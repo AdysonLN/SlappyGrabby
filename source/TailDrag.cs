@@ -56,7 +56,7 @@ public sealed partial class Plugin {
         if(leashes.LeashedBy(who)) { Say($"[Slappy & Grabby] you're on {NameOf(who)}'s leash."); return; }
         unsafe { if(IsMinion(who) || Pose(who, out _) == null) { Say("[Slappy & Grabby] only someone with a body like yours can be dragged by the tail."); return; } }
         // (other players: only pairs - they're asked; an NPC, your own copy: nobody to ask)
-        var pair = !LocalOne(who) && IsPlayer(who);
+        var pair = !ownActors.IsLocal(who) && IsPlayer(who);
         if(pair && RemoteFor(who) is not { Owner: not 0 }) { Say("[Slappy & Grabby] other players: only your pairs can be dragged by the tail."); return; }
         if(consents.TouchRefused(who)) { Say($"[Slappy & Grabby] {NameOf(who)} has Touch off for you - no hand of yours lands on them."); return; }
         var shown = carryPoser.CarryShown(who);   // (the one drawn for them: a copy, if one stands in)

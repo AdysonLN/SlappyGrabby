@@ -24,7 +24,7 @@ public sealed partial class Plugin {
         var real = Objects.LocalPlayer?.Address ?? 0;
         // (yours, and your actors': not what other pairs near you have with each other)
         var going = new List<(nint, nint, int)>();
-        foreach(var d in dpsBeforeGpose) if(d.Has(real) || IsActor(d.From) || IsActor(d.On)) going.Add((d.From, d.On, d.Which));
+        foreach(var d in dpsBeforeGpose) if(d.Has(real) || ownActors.Is(d.From) || ownActors.Is(d.On)) going.Add((d.From, d.On, d.Which));
         gposeSceneIn = going.Distinct().ToArray();
         gposeSceneFor = gposeSceneIn.Length > 0 ? 4f : 0f;
         gposeSceneLast.Clear();
@@ -52,7 +52,7 @@ public sealed partial class Plugin {
         var missing = false;
         nint There(nint who) {
             if(who == real) return me.Address;
-            if(IsActor(who)) return ObjectAlive(who) ? who : 0;
+            if(ownActors.Is(who)) return ObjectAlive(who) ? who : 0;
             var pair = companions.PairOfCopy(who) is var r and not 0 ? r : who;
             var copy = GposeCopyOf(pair);
             if(copy != 0 && copy != pair && copy != me.Address) return copy;
@@ -89,7 +89,7 @@ public sealed partial class Plugin {
             var from = giver == gposeSelfLast ? real : giver;
             var on = receiver == gposeSelfLast ? real : receiver;
             // (between you and your actors only - and not what's yours with one already, started by hand: that goes on by itself)
-            if(from == 0 || on == 0 || !(from == real || IsActor(from)) || !(on == real || IsActor(on)) || !ObjectAlive(from) || !ObjectAlive(on)) continue;
+            if(from == 0 || on == 0 || !(from == real || ownActors.Is(from)) || !(on == real || ownActors.Is(on)) || !ObjectAlive(from) || !ObjectAlive(on)) continue;
             if(dps.CanSwitchDps(from, on, hole) || back.Contains((from, on, hole))) continue;
             back.Add((from, on, hole));
         }

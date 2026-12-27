@@ -150,10 +150,11 @@ internal static class Program {
         var all = (IDictionary)h.Get("gposeHands|holds.gposeHands")!;
         all[other.Address] = Headless.Fit(kept, slots.GetType());
         var grab = Hold(Left);
-        h.Call("ActorHandsTogether|holds.ActorHandsTogether", actor);
+        object[] together = Headless.Kind("Actors") == null ? [actor] : [other.Address, slots];
+        h.Call("ActorHandsTogether|holds.ActorHandsTogether", together);
         Check("an actor's stroking hand is among those the mouse has", its.GetValue(Right) == stroking && all[other.Address] == slots);
         its.SetValue(grab, Left);
-        h.Call("ActorHandsTogether|holds.ActorHandsTogether", actor);
+        h.Call("ActorHandsTogether|holds.ActorHandsTogether", together);
         Check("...and stays there with a grab of its other one", its.GetValue(Left) == grab && its.GetValue(Right) == stroking && all[other.Address] == slots);
         h.Call("ActorHandsDrop", actor);
         Check("its hands no longer the mouse's: the grab lets go, the stroking one stays", Going(grab) && !Going(stroking));

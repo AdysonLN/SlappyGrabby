@@ -112,7 +112,7 @@ public sealed partial class Plugin {
         var mine = pairs.Count > 0 ? GposeSelfCopy()?.Address ?? 0 : 0;
         if(pairs.Count > 0)
             foreach(var obj in Objects) {
-                if(obj.ObjectIndex < 200 || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || obj.Address == mine || IsActor(obj.Address)) continue;
+                if(obj.ObjectIndex < 200 || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || obj.Address == mine || ownActors.Is(obj.Address)) continue;
                 foreach(var (who, remote) in pairs) if(Presence.IsCopyOf(obj, who)) { found[obj.Address] = remote; break; }
             }
         actorSettings.PairsFound(found);
@@ -180,7 +180,7 @@ public sealed partial class Plugin {
                 gposeHeartWas = hearts.HeartForced;
                 if(config.GposeAutoOpen) dpsWindow.IsOpen = true;
                 gposeDrawerOpen = true;
-                actorDrawerOpen = true;   // (...and the actors' panel)
+                actorsPanel.Open();   // (...and the actors' panel)
                 gposeLockWas = handLock;
                 TailDragStop("GPose - you let go of their tail.");   // (not taken in: its hand lets go - TailDrag.cs)
                 handLock = true; GposeSaveHands(); GposeSceneEnter();
@@ -259,7 +259,7 @@ public sealed partial class Plugin {
         nint There(nint who) {
             if(who == 0) return 0;
             if(who == self.Address) return me.Address;
-            if(IsActor(who)) return ObjectAlive(who) ? who : 0;
+            if(ownActors.Is(who)) return ObjectAlive(who) ? who : 0;
             var copy = GposeCopyOf(companions.PairOfCopy(who) is var r and not 0 ? r : who);
             if(copy == 0) missing = true;
             return copy;
@@ -298,7 +298,7 @@ public sealed partial class Plugin {
             }
         }
         // your actors' hands on you: on your actor there
-        foreach(var a in actorsShown)
+        foreach(var a in ownActors.Shown)
             for(var s = 0; s < 2; s++)
                 if(a.Hands[s] is { Releasing: false } h && h.Actor == self.Address) { gposeRetargeted.Add((h, h.Actor)); h.Actor = me.Address; }
         // the kiss
@@ -329,13 +329,13 @@ public sealed partial class Plugin {
         var wide = 390f * scale;
         var view = ImGui.GetMainViewport();
         var right = windowAt.X - (tab + wide) < view.Pos.X;
-        var tabTop = windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale + (ActorTabDown + 44f) * scale;
+        var tabTop = windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale + (ActorsPanel.ActorTabDown + 44f) * scale;
         const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
             ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav;
         if(gposeDrawerOpen) {
             // (under whichever of the other two panels is out)
             var alignBottom = dpsWindow.AlignShowing ? windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale + 8f * scale * 2 + ImGui.GetFrameHeight() * 5 + style.ItemSpacing.Y * 4 : 0f;
-            var top = MathF.Max(tabTop, MathF.Max(alignBottom, actorPanelBottom) + 4f * scale);
+            var top = MathF.Max(tabTop, MathF.Max(alignBottom, actorsPanel.Bottom) + 4f * scale);
             ImGui.SetNextWindowPos(new Vector2(right ? windowAt.X + windowSize.X + tab : windowAt.X - tab - wide, top), ImGuiCond.Always);
             ImGui.SetNextWindowSize(new Vector2(wide, 0f), ImGuiCond.Always);
             if(ImGui.Begin("##dpsgposedrawer", flags)) {
@@ -395,7 +395,7 @@ public sealed partial class Plugin {
         foreach(var (who, set) in holds.Others) {
             if(!ObjectAlive(who) || (set[0] == null && set[1] == null)) { (done ??= new()).Add(who); continue; }
             // (the actor whose hands the mouse has - Actor Hands: posed as yours are, as its own)
-            if(who == actorHandsShown && actorHandsObject is { } asActor && asActor.Address == who) {
+            if(who == ownActors.HandsShown && ownActors.HandsObject is { } asActor && asActor.Address == who) {
                 if(HandsAfterKissFor(who, set)) { handsAfterKiss.Add((who, set, true)); continue; }
                 handPoser.ApplyActorHands(who, new(set, asActor), followed, afterKiss: false);
                 continue;

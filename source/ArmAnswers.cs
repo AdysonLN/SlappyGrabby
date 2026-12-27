@@ -19,7 +19,7 @@ public sealed partial class Plugin {
     /// <summary>Ready before the first reach, also in GPose where there's no measured body.</summary>
     private void PreparePlacedArms() {
         if(SelfActor() is { } self) Ready(self.Address, hands, true);
-        if(actorHandsShown != 0) PrepareArmContact(actorHandsShown);
+        if(ownActors.HandsShown != 0) PrepareArmContact(ownActors.HandsShown);
         if(handPreviewRequest is { } preview) {
             PrepareArmContact(preview.Actor);
             PrepareArmContact(preview.Target.Actor);

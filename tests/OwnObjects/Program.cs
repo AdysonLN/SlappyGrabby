@@ -288,7 +288,7 @@ internal static class BuiltPlugin {
             h["actorHandsShown"] = Ours;
             var grab = Headless.New("HandHold", ("Actor", OursToo));
             Headless.HandItems(actor).SetValue(grab, 0);
-            h.Call("holds.KeepActorHands", actor);
+            h.Call("holds.KeepActorHands", Ours, Headless.Field(actor.GetType(), "Hands")!.GetValue(actor));
             h.Call("holds.KeepFor", OursToo);
             var hands = (IDictionary)h.Get("holds.gposeHands")!;
             var swing = (IDictionary)h.Get("othersSwing")!;
@@ -298,7 +298,7 @@ internal static class BuiltPlugin {
             return Count(h, "actors") == 0 && h.Get("actorHandsLast") == null && (nint)h.Get("actorHandsShown")! == 0 &&
                 Headless.HandValue(grab, "Releasing") is true && !hands.Contains(Ours) && !swing.Contains(Ours) && hands.Contains(OursToo) && swing.Contains(OursToo);
         }
-        Case("an actor sent away takes its grabs and elbow swing with it", h => HandsGone(h, () => h.Call("ActorRemove", Ours)));
+        Case("an actor sent away takes its grabs and elbow swing with it", h => HandsGone(h, () => h.Call("ownActors.Remove|ActorRemove", Ours)));
         Case("...all sent away", h => HandsGone(h, () => h.Call("ActorsRemoveAll")));
         Case("...its look failed", h => HandsGone(h, () => h.Call("UpdateActors"), failed: true) && deleted.SequenceEqual([10]));
         Case("...somebody else in its slot, left alone", h => HandsGone(h, () => { inSlot[10] = Theirs; h.Call("UpdateActors"); }) && deleted.Count == 0);
@@ -350,7 +350,7 @@ internal static class BuiltPlugin {
             var deletes = new List<string>(); Penumbra(deletes);
             try {
                 Collections(h);
-                h.Call("ActorRemove", Ours);
+                h.Call("ownActors.Remove|ActorRemove", Ours);
                 h.Call("standIns.RemoveAll");
                 return deletes.Order().SequenceEqual(["1 with 10 deleted", "2 with 10,12 deleted", "3 with 10,12 deleted"]);
             } finally { Headless.Plugins(null); }
@@ -362,7 +362,7 @@ internal static class BuiltPlugin {
                 // (one let go of while there was a bone update)
                 inSlot[11] = OursToo;
                 own.GetType().GetMethod("LetGo", Headless.Any)!.Invoke(own, [Made(h, 11, OursToo), 0d, false]);
-                h.Call("ActorRemove", Ours);
+                h.Call("ownActors.Remove|ActorRemove", Ours);
                 h.Call("standIns.RemoveAll");
                 var before = deletes.Count;
                 own.GetType().GetMethod("Step", Headless.Any)!.Invoke(own, [1d, false]);

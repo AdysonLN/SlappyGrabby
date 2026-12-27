@@ -257,9 +257,11 @@
   ActorGlamourer
   ActorLook
   ActorLooks
+  ActorOne
   ActorPenumbra
   ActorPlugin
   ActorPose
+  Actors
   ActorSettings
   AnimationSync
   AnimBy
@@ -728,7 +730,6 @@
   WornFace
   WornIdle
 4 Features, not yet:
-  Actors.cs
   ArmAnswers.cs
   Doings.cs
   DpsRestHands.cs
@@ -807,6 +808,7 @@
   WalkWithPair.cs
   Watchers.cs
 5 Edges:
+  ActorsPanel
   ArmSync
   BodyView
   CageWindow
@@ -985,6 +987,7 @@ plain data, what is known of a skeleton, a body or a skin (docs/refactor/archite
   TailFit
 plain data, handed from one to another:
   ActorLook
+  ActorOne
   AnimSide
   BodyRoom
   CarryFit

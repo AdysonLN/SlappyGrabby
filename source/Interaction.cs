@@ -561,7 +561,7 @@ public sealed partial class Plugin {
             if(isSelf ? !config.Self : !config.Others) continue;
             // other players: only your pairs (GPose's own copies aside); NPCs: anyone
             if(!isSelf && obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter &&
-               !gpose && !IsPair(obj.Address) && !StrangersTest && !LocalOne(obj.Address)) continue;   // (test: anyone; your test copy)
+               !gpose && !IsPair(obj.Address) && !StrangersTest && !ownActors.IsLocal(obj.Address)) continue;   // (test: anyone; your test copy)
             pickActors.Add(obj.Address);
             AddTargets(obj.Address, camera, targets);
         }
