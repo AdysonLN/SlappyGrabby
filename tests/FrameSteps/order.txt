@@ -228,7 +228,7 @@ UiOn | hand debug | () => { leading.DrawLeadDebug(); leashMouse.DrawLeashSpots()
 UiOn | action watch | doings.WatchActions | () => ActionWatch.Now?.Forget()
 UiOn | draw skin dots | () => skinDots.DrawSkin(handOverlay)
 UiLast | windows | () => { if(! GameGui.GameUiHidden) windows.Draw(); }
-UiLast | quick bar | DrawQuickBar
+UiLast | quick bar | quickBarView.Draw
 UiLast | dev windows | devWindows.Draw
 UiLast | perf test | perfWindow.DrawPerfTest
 UiLast | consent notifications | () => consents.CloseConsentToasts()
