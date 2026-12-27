@@ -288,9 +288,12 @@ internal static unsafe class Program {
         var touched = new HashSet<int>();
         var upper = Array.FindIndex(rig, b => b.Name == "j_ude_a_l");
         void Arm(bool stick) => h.Call("EaseArmSwitch", Holder(me), h.Call("HandBody", me), Pointer.Box(ghost, typeof(hkaPose*)), upper, stick, touched);
+        (float Head, float Back) Turn(nint who) => ((float, float))h.Call("PhoneLookShare", who)!;
         Stick(me, .2f);
         var theirs = Stick(other, .4f);
         Arm(true);
+        Turn(me);
+        Turn(other);
 
         h.Call("BoneUpdate");
         h.Call("ApplyPhone", me, new List<nint>(), null);
@@ -301,6 +304,11 @@ internal static unsafe class Program {
         h["placedHands.tick60"] = false;
         Check("between body updates only the stick still out keeps its grip",
             Stick(me, .6f) == (Vector3.UnitX * .6f, Vector3.UnitZ * .6f, .6f) && Stick(other, .6f) == theirs);
+
+        h.Put("kissing.kissWeight", me, 1f, other, 1f);
+        var (fresh, kept) = (Turn(me), Turn(other));
+        Check("taking the phone out during a kiss leaves my head and back alone while theirs ease away",
+            fresh == (0f, 0f) && kept.Head is > 0 and < 1 && kept.Back == kept.Head, (fresh, kept));
     }
 
     /// <summary>The hand turns faster than 180 degrees a second while the wrist hardly moves.</summary>
