@@ -243,6 +243,7 @@ internal sealed partial class Holds {
     }
 }
 
+/// <summary>Handles the undress key, redress command, and synced undress requests and refusals between pairs.</summary>
 internal sealed class UndressControls(Settings config, Keys keys, Holds holds, Undressing undressing, Consents consents,
     Consents.Participants people, Dictionary<string, RemotePlayer> remotes, Func<bool> inPvPMatch, PartialUndressing parts) {
     private const int UndressRedress = 99;    // (sent in the slot's place: not a piece off - everything back on)

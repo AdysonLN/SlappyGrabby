@@ -209,6 +209,7 @@ internal sealed class FaceCapture(Faces faces, HeldFaces heldFaces, Func<IGameOb
     }
 }
 
+/// <summary>Dev window for cycling held face poses on your character and logging captured face deltas.</summary>
 internal sealed class FaceCaptureWindow(FaceCapture capture, HeldFaces heldFaces, Phone phone)
     : ZoomWindow("Face Capture###GrabbySlappyFaceCapture", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
     public override void OnOpen() => capture.FaceCaptureStart();

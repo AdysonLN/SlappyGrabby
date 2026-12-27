@@ -26,6 +26,7 @@ internal sealed partial class Keys {
     }
 }
 
+/// <summary>Draws job, HUD layout, sheathed-weapon, and game-override filters controlling when plugin keybinds fire.</summary>
 internal sealed class KeyConditions(Settings config) {
     private List<(uint Id, string Short, string Name)>? keyJobs;
 

@@ -5,7 +5,7 @@ using System.Numerics;
 namespace GrabbySlappy;
 
 // The skin round the grabbable parts, as read (SkinReading.cs): its points in the rest pose, each with the bones it goes with.
-
+/// <summary>Rest-pose position, normal, bone weights, and body-zone metadata for one sampled vertex on a character's skin.</summary>
 internal sealed partial class SkinVertex {
     public Vector3 Rest;          // rest pose position (model space)
     internal Vector3? OldRest;    // a pair or a saved spot still knows the point before the race steps were corrected
@@ -55,6 +55,7 @@ internal sealed class HandPoint {
     }
 }
 
+/// <summary>Holds a character's sampled skin vertices, bone rest transforms, spatial patches, hand meshes, and built collision surface.</summary>
 internal sealed partial class SkinCloud : KeptSkin {
     // In drawn vertex order, even where coverage or thinning left the point out. NoKind still hides what's behind it.
     internal readonly record struct Label(byte Kind, TouchArea Area) {

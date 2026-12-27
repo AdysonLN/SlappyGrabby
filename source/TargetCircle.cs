@@ -2,6 +2,7 @@ using System;
 
 namespace GrabbySlappy;
 
+/// <summary>Hides nameplates and target arrows on real characters while a local companion copy stands in for them.</summary>
 internal sealed class HiddenNamePlates(Func<bool> anyCopies, Func<nint, bool> hidden) {
     internal void Listen() {
         NamePlates.OnNamePlateUpdate += HideHiddenNamePlates;

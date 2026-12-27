@@ -15,6 +15,7 @@ internal sealed record AnimSays(bool Host, int People, long Start, AnimStep Step
 /// <summary>Someone your packet goes to: whether they've said yes, the last they said, whether their Plappy runs (null: not known).</summary>
 internal sealed record AnimPerson(string Name, bool Yes, AnimSays? Says, bool? HasPlugin);
 
+/// <summary>Status badge category for a Plappy partner animation row in the Right Now view.</summary>
 internal enum AnimMark { Idle, Asked, Working, Ready, Playing, Over }
 
 /// <summary>A row of Right Now.</summary>

@@ -88,6 +88,7 @@ internal sealed partial class Fight {
     }
 }
 
+/// <summary>Draws the draggable fight action bar, knockout countdown overlay, overhead bars, and fight invite prompts.</summary>
 internal sealed class FightWindow(Fight fight, Consents consents, Settings config, Action Save, Func<nint, string> NameOf) {
     private static readonly string[] FightKeyNames = { "1", "2", "3", "4", "5", "F" };
     private static readonly string[][] MoveLines = Array.ConvertAll(FightMoves, static move => move.Name.Split(' '));

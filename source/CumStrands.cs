@@ -4,6 +4,7 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
+/// <summary>State, position, velocity, and skin anchor for one point along a simulated cum strand.</summary>
 internal sealed class StrandPoint {
     public int State;              // (0 not out yet, 1 flying, 2 on skin, 3 on the floor)
     public double OutAt;
@@ -17,6 +18,7 @@ internal sealed class StrandPoint {
     public OwnPoint? Own;          // (measured: right where it landed - ShotPiece's OnOwn)
 }
 
+/// <summary>One five-point rope of flying and skin-pinning cum fluid emitted from a shaft tip.</summary>
 internal sealed class CumStrand {
     public bool On;
     public double Born;

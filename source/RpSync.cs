@@ -86,6 +86,7 @@ internal sealed partial class PropWords(Settings config, Props props, PropPack p
     }
 }
 
+/// <summary>Tracks per-prop sync history from paired players, deduplicating actions, drink mixes, and fill updates.</summary>
 internal sealed partial class PropMessages {
     // A prop on its way out can still be here when another comes with the same number of theirs.
     // PropOwners finds the live one by pair and number. Keep each one's history until it's gone.

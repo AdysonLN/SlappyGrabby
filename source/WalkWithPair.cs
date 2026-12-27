@@ -7,6 +7,7 @@ using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
+/// <summary>Target spot, velocity, facing, and movement state sent by a pair who is leading your character.</summary>
 internal sealed class LeadInfo {
     public Vector3 Spot;            // where they want you (world)
     public Vector2 Velocity;        // how they move (world XZ, per second)
@@ -32,6 +33,7 @@ internal sealed class LeadInfo {
 internal sealed partial class Following(Settings config, Walker walker, Holds holds, HoldHandsKey holdHandsKey,
     Leading leading, Leading.People people, Companions companions, Carrying carrying, Leashes leashes,
     Grabbing grabbing, Names names, Dictionary<string, RemotePlayer> remotes, Consents consents, LetGoOfAll letGo, Following.Input input) {
+    /// <summary>Callback that increments a saved walking statistic counter by reference.</summary>
     internal delegate void CountStat(ref int stat);
     internal sealed record Input(Func<bool> IsDev, Func<bool> NoFollowHere, CountStat Count, Action SaveStats);
 

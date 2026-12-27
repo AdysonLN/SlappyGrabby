@@ -5,6 +5,7 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
+/// <summary>Extracts lip and tongue triangles from character meshes and resolves saved drool anchor points.</summary>
 internal static class DroolMesh {
     internal const string TongueEnd = "j_f_bero_03";   // (the tongue's last bone)
 

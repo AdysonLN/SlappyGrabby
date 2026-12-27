@@ -14,6 +14,7 @@ using TempSetting = (bool Inherit, bool Enabled, int Priority, System.Collection
 
 namespace GrabbySlappy;
 
+/// <summary>In-flight background lookup state searching for a Penumbra option that hides the gear piece under a hand.</summary>
 internal sealed class PartialLookup {
     public DateTime AskedAt, StartedAt = DateTime.UtcNow;
     public int Slot;                               // (the slot asked for: what comes off when no part is found)

@@ -3,6 +3,7 @@ using System.Net.Http;
 
 namespace GrabbySlappy;
 
+/// <summary>Validates and parses the sync relay WebSocket URL, deriving its HTTPS health endpoint and HTTP handler.</summary>
 internal sealed class SyncEndpoint {
     internal const int MaxLength = 200;
     internal const string DefaultServer = "wss://sync.slappygrabby.com/ws";

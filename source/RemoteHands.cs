@@ -10,6 +10,7 @@ namespace GrabbySlappy;
 
 /// <summary>Each part of a pair's state is read on its own. A failure costs only that part, and is said once per pair and part.</summary>
 internal sealed class StateIn(StateIn.Part[] parts) {
+    /// <summary>Named state-packet deserializer callback for one feature of a paired player.</summary>
     internal readonly record struct Part(string Name, Action<RemotePlayer, JsonElement> Read);
     private readonly HashSet<string> failedSaid = new();
 
@@ -110,6 +111,7 @@ internal sealed class CarrySide {
     }
 }
 
+/// <summary>Synced state container for one paired player, holding their actor link and per-feature sync sides.</summary>
 internal sealed class RemotePlayer {
     public string Uid = string.Empty;                    // their sync code
     public string Ident = string.Empty;                  // (their character's hash)

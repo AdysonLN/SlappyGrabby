@@ -8,6 +8,7 @@ using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
 
+/// <summary>Adds right-click player context menu entries and opens a window to edit one pair's permissions and mute state.</summary>
 internal sealed class PairPermissionsWindow(Settings config, PairRoster pairRoster, PairList pairList, PairSounds pairSounds,
     Consents consents, PairSettingsMenu menu, Func<ServerLink> link, Action Save)
     : Window("Permissions###SlappyPairPermissions", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoSavedSettings) {

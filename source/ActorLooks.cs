@@ -14,6 +14,7 @@ using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 namespace GrabbySlappy;
 
 // (a look from a file: read in the background, then put on - Penumbra first, then, once it's drawn, the rest)
+/// <summary>Staged state of an appearance being loaded and applied to a spawned actor via Penumbra, Glamourer, and Customize+.</summary>
 internal sealed class ActorLook {
     public string File = string.Empty, Folder = string.Empty;
     public Task<McdfLook>? Reading;

@@ -6,6 +6,7 @@ using Dalamud.Interface.Components;
 
 namespace GrabbySlappy;
 
+/// <summary>Shared ImGui slider, label, and reset-button helpers for uniform plugin control panels.</summary>
 internal static class ToyPanel {
     /// <summary>A panel's slider: its name at the left, the reset at the right (right-clicking the slider too).
     /// <paramref name="done"/>: let go of, or reset - worth saving.</summary>

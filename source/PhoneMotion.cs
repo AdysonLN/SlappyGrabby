@@ -7,6 +7,7 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
+/// <summary>Per-actor arm rise, hand-swap, spine twist, gaze, and selfie-stick pose state while holding a phone.</summary>
 internal sealed class PhoneHolder {
     internal readonly ArmRise Whole = new();                               // (the body turned to it, the head...)
     internal ArmRise Arm = new(), Old = new();                             // (the arm that has it; the one that had it, on its way down)

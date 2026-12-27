@@ -5,8 +5,10 @@ using Ape.Posing;
 
 namespace GrabbySlappy;
 
+/// <summary>Target wrist pose, palm facing, and finger shapes for one hand in a duo emote.</summary>
 internal readonly record struct DuoGoal(Vector3 Wrist, Vector3 Fingers, Vector3 Palm, float[] Shape,
     float[]? Accent = null, float Mix = 0);
+/// <summary>Combined left and right hand goals and facial expression index for one participant in a duo emote.</summary>
 internal sealed record DuoPose(int Sides, DuoGoal Left, DuoGoal Right, int Expression)
 {
     public DuoGoal Goal(int side) => side == 0 ? Left : Right;

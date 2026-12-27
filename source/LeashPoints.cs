@@ -12,6 +12,7 @@ internal readonly record struct LeashTune(float NippleOut, float CrotchOut, floa
     internal static readonly LeashTune DefaultTune = new(0.006f, 0.03f, 0f, 0.12f, 1f, 0.003f, 1.5f);
 }
 
+/// <summary>Resolves world attachment points for collars, nipple clamps, cuffs, plugs, rings, and minions on character bodies.</summary>
 internal sealed class LeashPoints(ActorSettings whose, SkinNow skinNow, MeasuredSpots measuredSpots, CreatureSkins creatures) {
     private Settings config => whose.Yours();
 

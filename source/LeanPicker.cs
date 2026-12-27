@@ -10,6 +10,7 @@ using static GrabbySlappy.LeanSpots;
 
 namespace GrabbySlappy;
 
+/// <summary>Probes world geometry under the mouse to pick, drag, and rotate surface spots where hands can lean.</summary>
 internal sealed class LeanPicker(Settings config, Leans leans, LeanAgain leanAgain, LeanPlans plans, LeanView leanView, StandingBody standing,
     Props props, PropPack propPack, PropHands propHands, HandPreview handPreview, SurfaceLook surfaceLook, Overlay overlay, GhostPicture ghosts,
     MouseOwner mouseOwner, PhoneMouse phoneMouse, Grabbing grabbing, Func<int, bool> handBusy, SkinPicker skinPicker,

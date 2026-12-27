@@ -5,6 +5,7 @@ using Ape.Posing;
 
 namespace GrabbySlappy;
 
+/// <summary>Computes flat-palm finger poses and wrist placement for hands resting or leaning on surfaces.</summary>
 internal static class LeanFingers {
     internal const int LeanBends = 13;
     internal const float LeanAlong = .72f;                        // (where a palm's middle is: along the hand, in its own lengths)
@@ -44,6 +45,7 @@ internal static class LeanFingers {
         sole.At(spot, out_, fingers, knuckles, LeanAlong);
 }
 
+/// <summary>Maps RP prop types, poses, and secondary hand interactions to hand grip descriptors.</summary>
 internal static partial class GripWork {
     internal static RpHow LeanRoundHow(float thick) => new(RpHoldKind.Wrap, MathF.Round(thick * 500) / 500, Second: true);
 }

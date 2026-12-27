@@ -123,6 +123,7 @@ internal sealed partial class Grabbing {
     }
 }
 
+/// <summary>Extracts hand, elbow, leg, and handle meshes from character skins and prepares GPU ghost skinning data.</summary>
 internal static partial class GhostSkins {
     // ---- the band: the piece of whatever's worn there, or of the skin, round the elbow
 

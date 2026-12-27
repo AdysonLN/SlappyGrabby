@@ -10,6 +10,7 @@ using SlappyProps;
 
 namespace GrabbySlappy;
 
+/// <summary>Generates unique sync keys and a per-session host tie-breaker ID for shared RP props.</summary>
 internal sealed class PropKeys {
     internal const int RpNumbersUnder = 1_000_000;          // (a prop with a number from here on isn't taken in - by older plugins neither)
     internal int Host { get; } = Random.Shared.Next(1, 999_000);   // (who touched it last, for this: a number of the day, nobody's code)
@@ -104,6 +105,7 @@ internal sealed partial class PropDoings {
     }
 }
 
+/// <summary>Tracks prop placement, sliding, distance timeouts, and rest expiry for props set down in the world.</summary>
 internal sealed class PlacedProps(Props props, Func<long> lifted, Func<long, bool> moving) {
     private const float RpPlacedWithin = 60, RpPlacedGrace = 15;     // (metres from whose it is, seconds: further, longer, and it's gone)
     internal const float RpPlacedFar = 2 * RpPlacedWithin;            // (...at once)

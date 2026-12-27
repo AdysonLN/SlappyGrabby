@@ -7,6 +7,7 @@ using Dalamud.Interface.ImGuiFileDialog;
 
 namespace GrabbySlappy;
 
+/// <summary>Slide-out drawer on the DPS window for spawning, targeting, offsetting, and posing local actors.</summary>
 internal sealed class ActorsPanel(Actors ownActors, Crouching crouching, DpsActors dpsActors, PosedDps posedDps,
     Func<nint, string> gposeActorName, Func<bool> handLocked) {
     private readonly FileDialogManager actorFiles = new();

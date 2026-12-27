@@ -10,6 +10,7 @@ namespace GrabbySlappy;
 // The Quick Bar's two windows: its settings (a right click on it), laid out as a pair's permissions are, and the picker of what
 // goes in a slot. The bar itself: QuickBar.cs.
 
+/// <summary>Settings window for configuring the Quick Bar's rows, orientation, lock, size, opacity, and selected slot.</summary>
 internal sealed class QuickBarWindow(QuickBar quickBar, QuickCatalog catalog, QuickPickWindow quickPickWindow) : Window("Quick Bar###SlappyQuickBar",
     ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoSavedSettings) {
     private static readonly QuickBarSettings Usual = new();
@@ -189,6 +190,7 @@ internal sealed class QuickBarWindow(QuickBar quickBar, QuickCatalog catalog, Qu
 }
 
 // (a list window as Face and Signs are: two columns wide, as tall as it's dragged)
+/// <summary>Two-column searchable picker window for choosing which plugin action to assign to a Quick Bar slot.</summary>
 internal sealed class QuickPickWindow : CharacterListWindow {
     private readonly QuickBar quickBar;
     private readonly QuickCatalog catalog;

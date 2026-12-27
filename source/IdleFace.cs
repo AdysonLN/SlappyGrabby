@@ -9,6 +9,7 @@ using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
 
+/// <summary>Base two-column scrollable list window with fixed width and measured footer height for character pickers.</summary>
 internal abstract class CharacterListWindow : ZoomWindow {
     private float minHeight;
     protected float FooterHeight { get; private set; }

@@ -36,6 +36,7 @@ internal static class GposeActions {
     };
 }
 
+/// <summary>Display names, hand constants, and settings accessors for the six DPS interaction spots.</summary>
 internal static class DpsSpots {
     internal static readonly string[] DpsNames = { "pussy", "butthole", "mouth", "left hand", "right hand", "breasts" };
     internal const int DpsLeftHand = DpsLink.LeftHand, DpsRightHand = DpsLink.RightHand;
@@ -698,6 +699,7 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
     }
 }
 
+/// <summary>Lists, names, and targets local and GPose characters for the DPS scene and dropdowns.</summary>
 internal sealed class DpsActors(IReadOnlyList<ActorOne> actors, StandIns standIns, Func<nint, string?> actorLabelOf, Func<nint, string> nameOf) {
     // (the same names in every row. Only the names are kept - who can take part is checked when asked)
     private readonly Dictionary<nint, string> gposeNames = ByAddress.Map<string>();
@@ -754,6 +756,7 @@ internal sealed class DpsActors(IReadOnlyList<ActorOne> actors, StandIns standIn
     internal string ShownNameOf(nint who) => actorLabelOf(who) ?? (Client.IsGPosing ? GposeActorName(who) : nameOf(who));
 }
 
+/// <summary>Handles DPS slash commands, starts and switches interactions, and stops active DPS sessions.</summary>
 internal sealed partial class DpsCommands(ActorSettings settings, DpsSession dps, PosedDps posedDps, LineUps lineUps, DpsRecording dpsRecording,
     OpenMouths openMouths, OpenHoles openHoles, Shafts shafts, Toybox toybox, Consents consents, Window dpsWindow,
     Dictionary<string, RemotePlayer> remotes, ToyRemote toyRemote, GrabTits grabTits, Func<bool> noFollowHere, Action save) {
@@ -864,6 +867,7 @@ internal sealed partial class DpsCommands(ActorSettings settings, DpsSession dps
     }
 }
 
+/// <summary>Runs the per-frame UI update for live and posed DPS links, consent prompts, and hole markers.</summary>
 internal sealed partial class DpsFrame(Scene scene, ActorSettings settings, DpsSession dps, PosedDps posedDps, DpsCommands dpsCommands, Consents consents, DpsPick dpsPick,
     DpsBender dpsBender, OpenMouths openMouths, DpsRecording dpsRecording, Shafts shafts, BreastShape breastShape, Dictionary<string, RemotePlayer> remotes,
     DpsSession.People people, DpsSession.BodyOf body, DpsWindow window, DpsProfiles profiles, Func<bool> noFollowHere, DpsFrame.Others others) {

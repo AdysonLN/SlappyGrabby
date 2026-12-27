@@ -128,11 +128,14 @@ internal static partial class Look {
     }
 }
 
+/// <summary>Display status of a pair row in the sync list: online, offline, or paused.</summary>
 internal enum PairState { Online, Offline, Paused }
+/// <summary>Snapshot of one direct or auto pair displayed as a row in the pair list view.</summary>
 internal readonly record struct PairRow(string Ident, string Name, nint Address, PairState Status, SyncPair? Direct = null, bool CustomPermissions = false) {
     internal string AudioKey => Direct?.Uid ?? Ident;
 }
 
+/// <summary>Draws the searchable, resizable pair list with online, direct, and configured sections in the main window.</summary>
 internal sealed class PairListView(Settings config, PairRoster pairRoster, PairList pairList, AutoPairs autoPairs,
     PairSounds pairSounds, ServerLink serverLink, Dictionary<string, nint> byIdent, PairSettingsMenu menu, PairAudioUi audio) {
     private sealed class PairSections {

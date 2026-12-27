@@ -12,7 +12,9 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
+/// <summary>One posed vertex position and alpha opacity in a world-space ghost hand mesh.</summary>
 internal readonly record struct GhostVertex(Vector3 At, float Opacity);
+/// <summary>World-space triangles and pending skin snapshots for one hover hand preview frame.</summary>
 internal sealed class GhostMesh {
     private readonly List<GhostVertex> vertices = new();
     private readonly List<int> indices = new();
@@ -50,6 +52,7 @@ internal sealed class GhostMesh {
     }
 }
 
+/// <summary>Hover target, contact point, and preferred hand side requesting a ghost hand preview solve.</summary>
 internal sealed record HandPreviewRequest(nint Actor, Target Target, Target? Partner, int Vertex, int PreferredSide, Vector3 Contact, Vector2 Mouse, long At, bool OnlySide = false, SurfaceHit Hit = default) {
     public bool SameSubject(HandPreviewRequest other) => Actor == other.Actor && Target.Actor == other.Target.Actor &&
         (Partner != null) == (other.Partner != null);
@@ -60,6 +63,7 @@ internal sealed record HandPreviewRequest(nint Actor, Target Target, Target? Par
         Vector3.Dot(Target.Outward, other.Target.Outward) > 0.99f;
 }
 
+/// <summary>Completed ghost hand preview mesh, resolved hand sides, anchor point, and reach status for a request.</summary>
 internal sealed record HandPreviewResult(HandPreviewRequest Request, GhostMesh Mesh, int Sides, int SkinRead, Vector3 Anchor,
     bool OutOfReach);
 
@@ -135,6 +139,7 @@ internal sealed class HandPreviewPlan {
     internal bool Paired => attempt[0] != null && attempt[1] != null;
 }
 
+/// <summary>Schedules, solves, skins, and renders hover ghost hand previews showing where a grab would land.</summary>
 internal sealed partial class HandPreview(Settings config, Perf perf, GhostPicture ghostPicture, Overlay overlay, OverlayGate picture,
     Arms arms, SkinNow ghostSkin, HandPoser ghostPoser, HandPreviewPlan previewPlan, HandPreview.FindSkinTarget SkinTarget,
     HandPreview.PlanHands TryPlanHands, HandPreview.MakeHold NewPlannedHold, Func<nint, IGameObject?> previewActor, Action forgetLanding) {

@@ -31,6 +31,7 @@ internal readonly record struct PairHand(Vector3 Round, Vector3 Wrist, Vector3 M
     }
 }
 
+/// <summary>Draws interactive hand and elbow drag handles for adjusting raised signs, including paired Ctrl-drag motion.</summary>
 internal sealed partial class SignHandles {
     /// <summary>Ctrl on a two-handed sign's hand. <paramref name="move"/> (metres), <paramref name="turn"/>: the body's frame.
     /// False: not one, or its other hand isn't up.</summary>

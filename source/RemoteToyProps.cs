@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // stand-ins of their own (a G-spot vibrator, a plug, a shaft ring, nipple clamps - ToyModels/build_toys.py), shaking with how strong they are; an own item's own bones shaken instead; and the body
 // with it: the flesh quivering, the body trembling (the DPS reactions' springs - React.cs, Jiggle.cs), moans and the
 // face on the stronger moments.
-
+/// <summary>Poses remote toy stand-ins, shakes worn items, and drives flesh jiggle, moans, and facial reactions during bone updates.</summary>
 /// <param name="shaft">A penis' line, base to tip, and how thick it is.</param>
 internal sealed class ToysOnBodies(Settings config, ToyRemote toyRemote, HoleSpots holeSpots, OpenHoles openHoles, LeashPoints leashPoints, Leashes leashes, PenisModes penisModes,
     PropModels propModels, SkinNow skinNow, Jiggles jiggles, Voices voices, Sounds sounds, Faces faces, ToysOnBodies.ShaftLine shaft, Phone phone) {

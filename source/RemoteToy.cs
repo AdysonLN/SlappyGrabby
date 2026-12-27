@@ -600,6 +600,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
     }
 }
 
+/// <summary>Serializes your active remote toys, offsets, body shake strength, remote commands, and consent lists into sync JSON.</summary>
 internal static class ToyRemoteSync {
     internal static void Write(StringBuilder text, ToyRemote remote, Settings config, Consents consents) {
         if(!config.DpsOn || SelfLalafell) return;

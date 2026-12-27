@@ -1,5 +1,6 @@
 namespace GrabbySlappy;
 
+/// <summary>Reads keybind combos, tracks fresh key presses, captures new bindings, and enforces job and HUD conditions.</summary>
 internal sealed partial class Keys {
     // Two commands can have the same combo. Each gets the press.
     private readonly bool[] wasDown = new bool[KeyList.All.Length];

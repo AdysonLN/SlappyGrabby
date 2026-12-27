@@ -7,9 +7,11 @@ namespace GrabbySlappy;
 // While a click or grab takes over from following, leave the toggle as it was.
 internal enum WalkPace { Keep, Restore, Walk, Run }
 
+/// <summary>Movement command specifying target position, facing, pace, and leash or carry lock flags for Walker.</summary>
 internal readonly record struct WalkOrder(Vector3? Target, float Facing, WalkPace Pace, DateTime? FollowingSince,
     bool OnLeash, bool LeashLocked, bool CarryLocked);
 
+/// <summary>Hooks game movement input to steer, jump, click-to-move, or lock the player while following, leashed, or carried.</summary>
 internal sealed partial class Walker(Settings mainConfig, Action save, Walker.Input input, Func<ushort> selfSwim, Action<string> say) {
     internal readonly record struct Input(Func<Settings> Settings, Func<bool> Approaching, Action ClaimLead);
 

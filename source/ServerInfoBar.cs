@@ -8,6 +8,7 @@ using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
 
+/// <summary>Counts nearby paired characters and formats their names and sync codes for the server info bar tooltip.</summary>
 internal sealed class NearbyPairs(Dictionary<string, RemotePlayer>.ValueCollection remotes, Func<nint, string> NameOf) {
     internal (int Count, StringBuilder Players) ForInfoBar() {
         var near = 0;

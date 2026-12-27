@@ -12,12 +12,14 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
+/// <summary>Reasons a held hand transitions into releasing and optionally lets its pulled body part spring back.</summary>
 internal enum HandRelease {
     Mouse, ActorChanged, HandsParted, OtherUse, GPose, All, Guard, SharedPart,
     Unlocked, Refused, TailDragEnded, Lean, GrabEnded, DpsEnded, Replaced, LastHand, SlapLanded, Test,
 }
 
 // (one thread can be posing an actor while another sends your own hands to pairs)
+/// <summary>Thread-local context naming which actor and hand slots the current pose or input pass operates on.</summary>
 internal readonly record struct Acting(Holds.Slots Hands, IGameObject? Actor = null) {
     internal static Acting? Current => Scope.Current;
     internal IGameObject? Self => Actor ?? SelfActor();
@@ -427,6 +429,7 @@ internal struct HeldPart {
     internal float KeptBulge;
 }
 
+/// <summary>Live state of one hand's active hold, grip, slap, leash, or skin rest on a target actor and zone.</summary>
 internal sealed class HandHold {
     private HandHold() { }
 
@@ -742,6 +745,7 @@ internal sealed partial class Keys {
     [System.Runtime.InteropServices.DllImport("user32.dll")] internal static extern uint MapVirtualKeyW(uint code, uint mapType);
 }
 
+/// <summary>Manages toggleable hand grab modes: up/down group mirror and persistent hand lock.</summary>
 internal sealed class HandModes(Settings config, Keys keys, Holds holds, Leans leans, Action forgetHandPress) {
     // ---------------------------------------------------------------- up / down mirror (group grabs)
 
@@ -800,6 +804,7 @@ internal sealed class HandModes(Settings config, Keys keys, Holds holds, Leans l
     internal void ReleaseHands(bool tests = false, bool locked = false) => holds.ReleaseHands(holds.ActingNow, handLock, tests, locked);
 }
 
+/// <summary>Assigns left or right hands to grab targets and checks arm reach and loose-chain slack.</summary>
 internal sealed class HandPlans(Settings config, Holds holds, HandPreviewPlan previewPlan, LooseChains looseChains, Func<int, bool> RpHandFull) {
     internal string MissWhy { get; private set; } = string.Empty;   // (the last time a hand didn't reach: why - for the log)
 
@@ -953,6 +958,7 @@ internal sealed class HandPlans(Settings config, Holds holds, HandPreviewPlan pr
     internal float GrabStretch => 1 + MathF.Max(0, config.LetGoPast / 100f - 0.05f);
 }
 
+/// <summary>Initializes and updates per-frame hand grip points along shafts, loose chains, toys, and skin spots.</summary>
 internal sealed class HandGrips(Settings config, GrabCircles grabCircles, TestToy testToy, HoleSpots holeSpots, PatHands patHands,
     Springs springs, LooseChains looseChains, HandPoser handPoser) {
     internal HandHold NewPlannedHold(Target target, int side, float along, int clicked, bool mirrored, float weight, bool preview,
@@ -1195,6 +1201,7 @@ internal sealed class HandGrips(Settings config, GrabCircles grabCircles, TestTo
     }
 }
 
+/// <summary>Starts, parks, and ends live and test hand grabs in hand mode.</summary>
 internal sealed class HandGrabs(Settings config, Holds holds, HandPlans plans, HandGrips grips, HandPreview handPreview,
     Scene scene, TestToy testToy, Springs springs, Action<nint, nint, int> DpsEnd) {
     private Holds.Slots hands => holds.ActingNow.Hands;
@@ -1413,6 +1420,7 @@ internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips hand
     }
 }
 
+/// <summary>Temporarily releases held hands that move out of reach or angle and re-attaches them when back.</summary>
 internal sealed class HandReach(Settings config, Scene scene, Holds holds, Kissing kisses, Leading leading,
     Springs springs, LooseChains looseChains) {
     /// <summary>Out of reach: the part springs back, its pull kept to put back.</summary>
@@ -1536,6 +1544,7 @@ internal sealed class HandReach(Settings config, Scene scene, Holds holds, Kissi
     }
 }
 
+/// <summary>Captures per-frame arm, palm, tube, and skin debug data and draws the hand debug overlay.</summary>
 internal sealed class HandOverlay(Settings config, Func<bool> ShowSkin,
     Func<Body, PoseView, nint, int, HashSet<int>?, List<Vector3>, int> HandSkin) {
     /// <summary>What a hand did last frame, for the debug overlay (world space).</summary>

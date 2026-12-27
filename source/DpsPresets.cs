@@ -73,6 +73,7 @@ public sealed class DpsPreset {
     internal static JsonSerializerOptions DpsPresetJson { get; } = new() { IncludeFields = true };
 }
 
+/// <summary>Serializable giver, receiver, spot, and action kind saved as part of a GPose DPS preset.</summary>
 public sealed class DpsPresetPair {
     public string Giver = string.Empty, Receiver = string.Empty;
     public int Spot;

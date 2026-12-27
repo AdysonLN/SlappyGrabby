@@ -12,11 +12,13 @@ namespace GrabbySlappy;
 
 // A puff or a drink out of your own hand: held to a pair's lips, and once they've said yes they have as much of it as you give them. Theirs
 // alone to say: it's asked on their screen, they've had enough whenever they say so - and what's in it goes to their head, not yours.
+/// <summary>Manages sharing, handing over, lighting, pouring into, and feeding RP props between paired players.</summary>
 internal sealed partial class PropSharing {
     // ---- given
     private static bool RpFeedable(RpItem item) => item.From.Length == 0 && !item.P.Busy && !item.P.Placed && PropScene.Feeds(item.P);
 }
 
+/// <summary>Draws hover prompts, bubble actions, and consent choices for props offered to or from nearby pairs.</summary>
 internal sealed partial class PropOffers {
     internal static string RpFeedWords(Prop p, string name) => p.Rig.Kind == "drink" ? $"Let {name} drink" : $"Give {name} a puff";
     internal static FontAwesomeIcon RpFeedSign(Prop p) => p.Rig.Kind == "drink" ? FontAwesomeIcon.WineGlass : FontAwesomeIcon.Smoking;

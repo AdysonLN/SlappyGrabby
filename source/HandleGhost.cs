@@ -5,6 +5,7 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
+/// <summary>Limb joint type represented by an interactive pose handle: hand, elbow, foot, or knee.</summary>
 internal enum PosePart { Hand, Elbow, Foot, Knee }
 
 internal static partial class GhostSkins {

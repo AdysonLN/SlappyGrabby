@@ -8,9 +8,13 @@ using System.Numerics;
 
 namespace SlappyProps;
 
+/// <summary>Which hand of a character holds or uses an RP prop.</summary>
 public enum Hand { Left, Right }
+/// <summary>Actions a character can perform with an RP prop in the prop scene.</summary>
 public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick, TakeOne, Uncap, Recap, TakeFrom, Snip, Strike, ShakeOut, Tap, StubOut, RestOn, Taste, Kindle, HangUp, Stir, Dress, Bite, Eat, Play, Curl, Press, Fan, Wipe, Sling, Scarf, TakeOff, HandOver, LightFor, Catch, Toss, Read, Leaf, LeafBack, Blow, Throw, Dribble, Juggle, Feed }
+/// <summary>Cross-actor prop operations that require pair permission from the host.</summary>
 public enum Access { PourInto, Receive, PickUp, Interview, Light, Feed }
+/// <summary>Position and rotation of a prop or body socket in the prop scene.</summary>
 public readonly record struct Pose(Vector3 At, Quaternion Turn)
 {
     public Vector3 Axis(Vector3 axis)=>Vector3.Transform(axis,Turn);
@@ -24,12 +28,17 @@ public readonly record struct ActorPose(Pose Lips,Vector3 LeftGrip,Vector3 Right
     public Vector3 Grip(Hand side)=>side==Hand.Left?LeftGrip:RightGrip;
     public Vector3 Shoulder(Hand side)=>side==Hand.Left?LeftShoulder:RightShoulder;
 }
+/// <summary>Facial expression and gaze weights emitted by the prop scene for one actor.</summary>
 public readonly record struct FaceCue(long Actor,Use Action,float Mouth,float Pucker,float Swallow,float Inhale,float Exhale,float Lids=0,float Smile=0,float Show=1,float Back=0,
     Vector3 Look=default,float Looks=0,float Round=0);     // (Look: what they've their eyes on, off the middle of the shoulders, the chest's frame; how much. Round: the lips round something so thick, half of it, metres)
+/// <summary>Unique identifier for one active prop effect channel, serial, and cycle.</summary>
 public readonly record struct FxKey(long Item,long Serial,int Cycle,string Channel);
+/// <summary>One active prop visual or sound effect cue with its age in seconds.</summary>
 public readonly record struct Effect(FxKey Key,Cue Cue,float AgeSeconds);
+/// <summary>Command asking the prop scene to start an actor's action on a prop.</summary>
 public readonly record struct Request(long Actor,long Item,Use Action,long Target=0,float Ml=0,bool Amber=true,long Interviewee=0,Hand Into=Hand.Right,bool Fast=false,bool Hold=false,Top Top=Top.None,bool Sure=false,DragSaid Drag=default);     // (Sure: a pair's, who got there whatever it looks like from here. Fast: gulped down, poured quickly, a cap flicked off. Hold: a pour that goes on till it's let go of)
 
+/// <summary>Live runtime state of one RP prop instance, including its owner, fill, heat, and pose.</summary>
 public sealed partial class Prop
 {
     internal Prop(long id,string type,PropRig rig,long owner,Hand hand,float size,float fill)

@@ -68,6 +68,7 @@ internal sealed partial class HandDps(ActorSettings settings, Scene scene, Holds
     internal float StrokeRate(nint who) => moanStrokeRates.GetValueOrDefault(who);
 }
 
+/// <summary>Determines whether a hand DPS on a character should finger a pussy or anus rather than stroke a shaft.</summary>
 internal sealed class DpsFingers(Scene scene, TestToy testToy, PenisModes penisModes, Func<nint, RemotePlayer?> RemoteFor) {
     /// <summary>Whether a hand DPS on this one fingers them: no penis on them (read off their skin - PenisMode.cs: no
     /// penis is a pussy), not a Lalafell, not the test toy. Null: not known yet (their skin's being read still).</summary>
@@ -205,6 +206,7 @@ internal sealed unsafe partial class HandPoser {
         Vector3.Transform(Vector3.Transform(at - before, Quaternion.Inverse(beforeTurn)), atTurn);
 }
 
+/// <summary>Accesses per-hand stroke settings and defines edit bounds for hand DPS positioning and elbow roll.</summary>
 internal static partial class StrokeSettings {
     // (whose hand: yours - or a GPose actor's own settings)
     internal static HandStroke HandStrokeOf(int side, Settings c) {
@@ -566,6 +568,7 @@ internal sealed partial class HandDps {
     }
 }
 
+/// <summary>Evaluates a smooth Catmull-Rom position and tangent along a chain of shaft joints.</summary>
 internal static class ShaftCurve {
     /// <summary>A point that far along a chain of joints (0 the first, 1 the last; past 1: on out along the end) - on a
     /// smooth curve through them, not straight from joint to joint - and which way the curve runs there.</summary>

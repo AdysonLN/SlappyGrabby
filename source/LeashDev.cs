@@ -189,6 +189,7 @@ internal sealed class LeashDevPage(Settings config, LeashYanks leashYanks, Leash
     }
 }
 
+/// <summary>Dev UI table for tuning the six leashed-follower spot angles, distances, body scaling, and walking modes.</summary>
 internal sealed class LeashSpotRows(Settings config, Leashes leashes, LeashMouse leashMouse, Func<nint, string> NameOf) {
     /// <summary>The six spots the leashed walk at: drawn round you, each one's angle and distance.</summary>
     internal bool Draw() {
@@ -297,6 +298,7 @@ internal sealed class LeashSpotRows(Settings config, Leashes leashes, LeashMouse
     }
 }
 
+/// <summary>Dev UI controls for live-editing metallic and leather PBR material parameters of leash skins.</summary>
 internal sealed class LeashSkinTuner(Settings config, StandInLooks standInLooks, PropModels propModels) {
     private string tuneSkin = "steel";
 

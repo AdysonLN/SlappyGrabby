@@ -9,6 +9,7 @@ namespace GrabbySlappy;
 // as set, a little more or less from one stretch to the next). So you do what they did, where and how they did it,
 // that much later: the same path, the same turns - and a hand swap of theirs waits as long too. Yours alone: nothing
 // a pair has to have.
+/// <summary>Steers your character to follow a leading pair by hand, leash, or carry, with optional random delay and settle.</summary>
 internal sealed partial class Following {
     private readonly List<(double Due, LeadInfo Lead)> followLate = new();
     private readonly Random followRandom = new();

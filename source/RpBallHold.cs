@@ -99,6 +99,7 @@ internal sealed partial class PropHands {
     }
 }
 
+/// <summary>Provides display names, pose labels, tooltips, and dye palettes for RP props such as balls, vapes, and drinks.</summary>
 internal static partial class PropNames {
     // ---- what they're called, their colours
 

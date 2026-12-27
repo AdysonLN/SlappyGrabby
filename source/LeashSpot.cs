@@ -13,6 +13,7 @@ internal sealed class SkinSpotPicker(CreatureSkins creatures, SkinSpotPicker.Poi
     internal delegate bool Points(nint actor, SkinCloud cloud, List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> output,
         ZoneKind? only = null, ZoneKind? also = null, List<SkinVertex>? which = null, Func<SkinVertex, bool>? keep = null);
 
+    /// <summary>Surface category being picked for leash attachment: character body, nipple clamps, or minion.</summary>
     internal enum Part { Body, Clamps, Minion }
     internal readonly record struct Hit(nint Actor, LeashLine? Line, Vector2 Dot, Vector3 Rest, SkinCloud? Cloud, SkinVertex? Vertex);
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> points = new();

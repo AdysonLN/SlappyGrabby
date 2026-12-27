@@ -83,6 +83,7 @@ internal static unsafe class ZoomDrag {
 
 // (the small windows: no longer zoomed with their size - text and buttons keep Dalamud's size, the window as its flags
 // say: auto-sized ones just big enough for what's in them)
+/// <summary>Base ImGui window for compact plugin panels applying PanelStyle and fixed control width without scaling.</summary>
 internal abstract class ZoomWindow(string name, ImGuiWindowFlags flags = ImGuiWindowFlags.None) : Window(name, flags) {
     /// <summary>What's in the window.</summary>
     protected abstract void DrawBody();

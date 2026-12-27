@@ -16,6 +16,7 @@ internal sealed partial class Phone {
     internal void SwapHand() => swapHand();
 }
 
+/// <summary>Draws the floating bottom toolbar for switching phone cameras, zoom, lighting, captions, framing, and group gaze.</summary>
 internal sealed partial class PhoneToolbar(Settings config, Phone phone, PhoneControls controls, Keys keys,
     PhoneCamera phoneCamera, PhoneShape phoneShape, PhoneCaption phoneCaption, PhoneLight phoneLight, PhoneSnap phoneSnap, PhotoKey photoKey,
     PhoneCrowd phoneCrowd, PhonePoseBar phonePoses, CrowdList crowdList, Window devWindow, Action Save) {

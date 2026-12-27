@@ -5,6 +5,7 @@ using Ape.Posing;
 
 namespace GrabbySlappy;
 
+/// <summary>Adjusts held shafts and gripping arms during climax leans so hands stay locked onto the moving shaft.</summary>
 internal sealed class StrokeFollow(Scene scene, CumAim cumAim, Oral oral, Shafts shafts, SkinNow skinNow, StrokeFollow.ShaftNow StrokeShaftNow) {
     internal delegate bool ShaftNow(nint actor, int chain, float grip, out Vector3 at, out Vector3 dir, out int used);
 

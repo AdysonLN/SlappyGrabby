@@ -3,6 +3,7 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
+/// <summary>Advances per-frame facial motion curves for idle expressions, voice energy, gaze, jaw, and tongue sway.</summary>
 internal sealed partial class FaceMotion {
     public float[]? Clip;
     public double VoiceStart;

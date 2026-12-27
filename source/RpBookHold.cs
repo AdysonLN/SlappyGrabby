@@ -84,6 +84,7 @@ internal sealed partial class PropHands {
     }
 }
 
+/// <summary>Defines pose names, dye presets, and holding behavior for handheld props such as books, bubbles, bags, and gym gear.</summary>
 internal sealed partial class HeldThings {
     // ---- what they're called, their colours
 

@@ -4,6 +4,7 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
+/// <summary>Draws animated pill-shaped ImGui toggle switches styled with the active theme.</summary>
 internal static class Toggles {
     // Only the most recently toggled control needs an animation. IDs include window and row scope.
     private static uint slidingToggle;

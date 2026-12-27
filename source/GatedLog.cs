@@ -4,6 +4,7 @@ using Dalamud.Plugin.Services;
 
 namespace GrabbySlappy;
 
+/// <summary>Log gate that enables interpolated log formatting only when debug logging is turned on.</summary>
 internal readonly struct WhenLogging : ILogGate { public static bool On => Logging.LoggingOn; }
 
 // Two logs. Dalamud's stays quiet unless logging is on (the dev window, or "/slappy debug" for anyone chasing a bug) - errors

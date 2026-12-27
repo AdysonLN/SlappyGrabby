@@ -11,6 +11,7 @@ namespace GrabbySlappy;
 // A body as it stands: with a few drinks in it it sways, weaving as it walks; a hand on something, it's gone up to that and leans (SurfaceBody.cs). Both in
 // one go, over whatever the game's playing, before the hands and the props are put on it, so they go along. Only how it's drawn: where someone is stays
 // the game's.
+/// <summary>Poses a standing character's legs, hips, and torso for drunken swaying and leaning toward surfaces or placed hands.</summary>
 /// <param name="leans">Whose hands lie on what.</param>
 /// <param name="sways">Seconds, the same on every screen: everyone's sway goes by it.</param>
 internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remotes, Leans leans, Tipsiness tipsiness, Crouching crouching, PassedOut passedOut, Scene scene, Overlay overlay, StandingBody.Around around, Func<double> sways) {

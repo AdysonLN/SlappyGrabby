@@ -9,6 +9,7 @@ namespace GrabbySlappy;
 // The very end of your penis, clicked on your own model (the Penis dropdown's Tip opening): where the drips after cumming
 // come out of. Kept against the shaft's last bone - the erect one's and the flaccid one's apart - so it goes where that
 // bone goes: bent, soft, Customize+ and all. Not set: worked out from how far the skin goes past the last bone.
+/// <summary>Resolves clicked shaft tip positions, Customize+ tip offsets, and synced tip settings for erect and flaccid shafts.</summary>
 internal sealed partial class ShaftTips {
     /// <summary>Your clicked tip, now (world) - false: not set for the penis you wear, or its bone's not there.</summary>
     internal unsafe bool ClickedTipWorld(nint me, TipSettings tips, out Vector3 at) {
@@ -30,6 +31,7 @@ internal sealed partial class ShaftTips {
     }
 }
 
+/// <summary>Handles interactive mouse picking of a character's shaft tip vertex and draws its preview marker while settings are open.</summary>
 internal sealed class ShaftTipPick(ActorSettings actorSettings, PenisModes modes, ShaftTips shaftTips, MeasuredTips measuredTips,
     Strings.TipWorld penisTipWorld, Func<nint, SkinCloud, List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)>, bool> skinPoints,
     Action<nint> tipChanged) {

@@ -245,6 +245,7 @@ internal sealed class Strings(Settings mainConfig, ActorSettings whose, HoleSpot
     }
 }
 
+/// <summary>Provides Verlet integration and distance-constraint helpers for simulating hanging fluid strings.</summary>
 internal static class StringPhysics {
     internal sealed class StringBit { public Vector3 At, Was; }
 

@@ -61,11 +61,13 @@ internal static class FightRules {
     }
 }
 
+/// <summary>Runs the consensual melee mini-game: invitations, attacks, blocking, knockouts, damage numbers, and input capture.</summary>
 internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyForTests, Companions companions, Carrying carrying,
     DpsSession dps, LineUps lineUps, HandPoser handPoser, SoundEngine sounds, Sounds soundPlayer,
     Dictionary<string, RemotePlayer> remotes, Fight.FightPeople people, Fight.FightActions actions) {
     internal sealed record FightPeople(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, string> NameOf,
         CarryPairUid PairUidHere, Func<nint, string?> ActorLabelOf, Func<nint, bool> LocalOne);
+    /// <summary>Callback that increments a saved fight statistic counter by reference.</summary>
     internal delegate void CountStat(ref int stat);
     internal sealed record FightActions(Func<bool> Typing, Func<bool> NoFollowHere, Func<bool> IsDev, Action EndGrab, CountStat Count,
         Func<string, bool> FightToldNo, Action<RemotePlayer, double> AskFight, Func<JsonElement, string, int, int> Int);

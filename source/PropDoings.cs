@@ -8,6 +8,7 @@ namespace GrabbySlappy;
 // One of each at a time. A second click replaces just that wait. The frame decides which gets its turn first.
 internal enum PropWait { Lighter, Both, Cut, Lit, Pack }
 
+/// <summary>Tracks pending two-prop or sequential actions waiting on model load, lighter lighting, or cigar cutting.</summary>
 internal sealed class PropWaits {
     private readonly record struct Wait(long One, Use Use, long With, double Since) {
         internal bool Has(long id) => One == id || With == id;
@@ -69,6 +70,7 @@ internal sealed class PropWaits {
     }
 }
 
+/// <summary>Coordinates player RP prop actions, equipping, hold-to-act presses, auto-loops, bar sips, and bartending.</summary>
 internal sealed partial class PropDoings {
     // Props on a surface (6.4o), and the hands that rest there (6.4n).
     internal sealed record Placed(Func<RpItem, bool> Adopt, PlacedProps Props);
