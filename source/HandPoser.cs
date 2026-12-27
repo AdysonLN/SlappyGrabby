@@ -754,6 +754,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             // stretch off - and past 30 cm left as it was, so it flicked between the two)
             if(hold.Finger && hold.Grip.FollowFrame == renderFrame) old.FingerFollowNote(hold, body, pose.Live, side, rootAt, rootTurn, rootScale);
         }
+        if(set.Local && hold.Arm.Grasp == false && arms.FromGrasp(hold, side, actor, body, pose.Live, rootScale, touched, set.Dt) && hold.Releasing) return;
         if(solve.StrokeChain >= 0 && !hold.Releasing && !hold.Away && w > .01f && !testToy.Held(hold.Actor) &&
            Read(pose, hand, out var wristAt, out var wristTurn))
             old.strokeLinks.Add(new StrokeLink(hold, actor, side, hold.Actor, solve.StrokeChain, solve.StrokeT, solve.StrokePoint, solve.StrokeDir,

@@ -50,20 +50,22 @@ internal static class ArmAnew {
         var scene = Headless.New("ArmScene", ("mine", made), ("on", (nint)1));
         ((System.Collections.IDictionary)h.Get("arms.armScenes")!)[(nint)1] = scene;
         var hands = (Array)h.Get("arms.graspHands")!;
-        var hold = Headless.New("HandHold", ("Actor", (nint)1), ("Stroking", true));
-        h.Call("arms.PrepareGrasp", Side, hold);
-        var hand = hands.GetValue(Side)!;
-        var tube = (GraspTube)Of(hand, "Tube")!;
-        var show = hand.GetType().GetMethod("Show", Headless.Any)!.CreateDelegate<ShowGrasp>(hand);
+        (object, object, GraspTube, ShowGrasp) Take() {
+            var next = Headless.New("HandHold", ("Actor", (nint)1), ("Stroking", true));
+            h.Call("arms.PrepareGrasp", Side, next);
+            var prepared = hands.GetValue(Side)!;
+            return (next, prepared, (GraspTube)Of(prepared, "Tube")!, prepared.GetType().GetMethod("Show", Headless.Any)!.CreateDelegate<ShowGrasp>(prepared));
+        }
+        var (hold, hand, tube, show) = Take();
         var frame = rigs[Side].Read(rest, Matrix4x4.Identity);
         var wrist = Array.FindIndex(body.Bones.ToArray(), b => b.Name == "j_te_r");
-        ArmProgress Draw(float at = .45f, float away = 0, bool missing = false) {
+        ArmProgress Draw(float at = .45f, float away = 0, bool missing = false, float dt = 1 / 60f) {
             rest.CopyTo(model, 0);
             tube.Clear();
-            if(missing) return show(default, Matrix4x4.Identity, false, 0, default, 0, 0, 1 / 60f);
+            if(missing) return show(default, Matrix4x4.Identity, false, 0, default, 0, 0, dt);
             tube.Add(new(0, .86f, .1f + away), .018f);
             tube.Add(new(0, .9f, .28f + away), .018f);
-            return show(frame, Matrix4x4.Identity, false, at, default, 0, 0, 1 / 60f);
+            return show(frame, Matrix4x4.Identity, false, at, default, 0, 0, dt);
         }
 
         // Release while the arm is still on its way, even if the ordinary blend has run out.
@@ -104,11 +106,47 @@ internal static class ArmAnew {
         h.Call("arms.PrepareGrasp", Side, null);
         h.Call("arms.PrepareGrasp", 1 - Side, hold);
         if(hands.GetValue(Side) != null || hands.GetValue(1 - Side) is not { } other || Of(other, "Shown") is not false) wrong.Add("the other hand took the arm too");
+
+        (hold, hand, tube, show) = Take();
+        for(var i = 0; i < 10 && Headless.HandValue(hold, "Grasp") is not false; i++) Draw(away: 1);
+        if(Of(hand, "State") is not ArmState.Refused || Headless.HandValue(hold, "Grasp") is not false || Of(hand, "GoingPlain") is not false || !model.AsSpan().SequenceEqual(rest))
+            wrong.Add("a first refusal moved the arm");
+
+        // The plain arm differs from both the animation and the measured hold.
+        var plain = (Matrix4x4[])rest.Clone();
+        var lift = Matrix4x4.CreateRotationZ(-.3f, rest[Array.FindIndex(body.Bones.ToArray(), b => b.Name == "j_ude_a_r")].Translation);
+        for(var i = 0; i < plain.Length; i++) if(body.BoneRegions[i] == BodyData.RightArm) plain[i] *= lift;
+        var placed = rigs[Side].Read(plain, Matrix4x4.Identity);
+        foreach(var timeout in new[] { false, true }) {
+            (hold, hand, tube, show) = Take();
+            for(var i = 0; i < 240 && Draw() != ArmProgress.There; i++) { }
+            model.CopyTo(last, 0);
+            // At 12 frames a second the six lost frames take half a second. Only the search takes it past that.
+            var dt = timeout ? 1 / 12f : 1 / 60f;
+            for(var i = 0; i < 6; i++) Draw(away: 1, dt: dt);
+            if(Headless.HandValue(hold, "Grasp") is not true || !model.AsSpan().SequenceEqual(last)) wrong.Add("let go too soon");
+            for(var i = 0; i < (timeout ? 1 : 6) && Headless.HandValue(hold, "Grasp") is not false; i++) Draw(away: 1, dt: dt);
+            if((ArmState)Of(hand, "State")! != (timeout ? ArmState.Searching : ArmState.Refused) || Headless.HandValue(hold, "GraspTold") != null)
+                wrong.Add("wrong end of a lost grasp");
+            h.Call("arms.PrepareGrasp", Side, hold);
+            if(hands.GetValue(Side) != hand) { wrong.Add("dropped before going over"); continue; }
+            var between = false;
+            for(var i = 0; i < 120; i++) {
+                plain.CopyTo(model, 0);
+                var progress = show(placed, Matrix4x4.Identity, false, 0, default, 0, 0, 1 / 60f);
+                if(i == 0 && !model.AsSpan().SequenceEqual(last)) wrong.Add("jumped off the last arm drawn");
+                if(progress == ArmProgress.Home) break;
+                between |= Vector3.Distance(model[wrist].Translation, last[wrist].Translation) > .01f && Vector3.Distance(model[wrist].Translation, plain[wrist].Translation) > .01f;
+            }
+            h.Call("arms.PrepareGrasp", Side, hold);
+            if(!between || !model.AsSpan().SequenceEqual(plain) || hands.GetValue(Side) != null || Headless.HandValue(hold, "Grasp") is not false)
+                wrong.Add("didn't go over and stay plain");
+        }
         var stops = (Array)h.Call("Stops", Enum.Parse(Headless.Kind("LeftWhy")!, "Unloaded"))!;
         var leaving = stops.Cast<object>().Single(s => Of(s, "Name") is "who was there");
         ((Action)Of(leaving, "Do")!)();
         if(hands.GetValue(1 - Side) != null) wrong.Add("kept the grasp at unload");
-        check("a measured grasp reaches, follows a stroke and comes back", wrong, "both hands, one lost frame, release on the way, unload");
+        check("a measured grasp reaches, follows a stroke and comes back", wrong, "both hands, short and long losses, refusal, release on the way, unload");
     }
 
     /// <summary>The arm there in the end - after another hold of so many questions, let go of.</summary>
