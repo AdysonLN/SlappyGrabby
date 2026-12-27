@@ -62,7 +62,7 @@ internal static class FightRules {
 }
 
 internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyForTests, Companions companions, Carrying carrying,
-    DpsSession dps, LineUps lineUps, HandPoser handPoser, SoundEngine sounds, Sounds soundPlayer,
+    DpsSession dps, LineUps lineUps, HandPoser handPoser, Sounds soundPlayer,
     Pairs pairs, PairRoster roster, Actors ownActors, Keys keys, DevKey devKey, StatCounts statCounts, Fight.FightActions actions) {
     internal sealed record FightActions(Action EndGrab, Func<string, bool> FightToldNo, Action<RemotePlayer, double> AskFight);
 
@@ -491,7 +491,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
     private void FightHitShown(nint actor, int taken, bool crit, bool blocked, double now, nint source = 0) {
         FightNumber(actor, crit ? $"{taken}!" : taken.ToString(), blocked ? 0xFFB0B0B0 : crit ? 0xFF30D8FF : 0xFFFFFFFF, now, crit ? 1.5f : 1.1f);
         try {
-            if(sounds.Clips.SlapTakes() > 0 && Root(actor, out var at, out _, out _)) soundPlayer.PlayOf("slap", sounds.Clips.SlapTakes(), at + Vector3.UnitY, blocked ? 0.35f : crit ? 1f : 0.7f, source);
+            if(Root(actor, out var at, out _, out _)) soundPlayer.PlaySlap(at + Vector3.UnitY, blocked ? 0.35f : crit ? 1f : 0.7f, source);
         } catch(Exception) { }
     }
 

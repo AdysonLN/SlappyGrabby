@@ -48,8 +48,10 @@ internal static class HeartArt {
 internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorSettings, Scene scene, Climaxes climaxes, Sequence sequence, SharedClimax sharedClimax,
     Shafts shafts, ShaftTips shaftTips, ShaftOpening opening, ShaftTipPick shaftTipPick, StandIns standIns, FloorDebug floorDebug, BodyView bodyView,
     DpsSpeeds dpsSpeeds, DpsCommands dpsCommands, Names names, PenisModes penisModes, HoleSpots holeSpots, ToyPosing toyPosing,
-    KeptFluid keptFluid, Shots shots, Drips drips, Jets jets, Flood flood, CumAim cumAim, CumGroup cumGroup, GrabTits grabTits, GrabbedBreasts grabbedBreasts,
-    Actors ownActors, DpsFingers dpsFingers, StatCounts statCounts, Action save, Action<float> setSpeed, Action<int> heartBindPopup) {
+    KeptFluid keptFluid, Shots shots, Drips drips, Jets jets, Flood flood, CumAim cumAim, CumGroup cumGroup, GrabTits grabTits,
+    Actors ownActors, DpsFingers dpsFingers, StatCounts statCounts, ClimaxHearts.Controls controls) {
+    internal sealed record Controls(Action Save, Action<float> SetSpeed, Action<int> HeartBindPopup);
+
     private bool heartDragged;
 
     /// <summary>Every frame (UI): the heart while you stroke yourself (or it's going) - and, asked for, a marker at the tip.</summary>
@@ -186,14 +188,14 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
             var cooling = inDps && now < sharedClimax.ReadyAt;
             var playing = sequence.SequenceOn || climaxes.ClimaxOn;
             if(ImGui.IsItemDeactivated()) {
-                if(heartDragged) save();
+                if(heartDragged) controls.Save();
                 else if(idle) { }   // (nothing going: greyed - its buttons only)
                 else HeartClimax(inDps, now);
                 heartDragged = false;
             }
             // (the wheel over it: the DPS speed)
             if(hovered && inDps && ImGui.GetIO().MouseWheel != 0) {
-                setSpeed(MathF.Round((config.DpsSpeed + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f);
+                controls.SetSpeed(MathF.Round((config.DpsSpeed + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f);
             }
             var titsT = grabTits.GrabTitsHeartT;   // (your hands on someone else's breasts, the heart pressed: theirs - shown as your own would be)
             var beating = climaxes.ClimaxOn || sequence.SequenceYours || climaxes.SoloSeqOn || titsT >= 0;
@@ -379,7 +381,7 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
             ImGui.PopStyleVar(3);
             if(PluginTip.BeginPopup("##heartbind")) {
                 heartBindDrawnFrame = ImGui.GetFrameCount();
-                heartBindPopup(heartBindShown);
+                controls.HeartBindPopup(heartBindShown);
                 PluginTip.EndPopup();
             }
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
@@ -442,7 +444,7 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
     // (a sequence of a DPS near you that you're not in - played here, watched: not yours, no heart for it)
     // (fingering yourself: the heart too - its climax is your own, built up to)
     private bool HeartGoing(bool inDps) =>
-        climaxes.StrokingYourself() || climaxes.FingeringYourself() || toyPosing.ToyOnMe() || grabTits.GrabbingTits || grabbedBreasts.GrabbedTitsNow(SelfActor()?.Address ?? 0) || climaxes.SoloSeqOn || inDps || cumGroup.Around.Length > 0 || climaxes.ClimaxOn || sequence.SequenceYours;
+        climaxes.StrokingYourself() || climaxes.FingeringYourself() || toyPosing.ToyOnMe() || grabTits.GrabbingTits || grabTits.GrabbedNow(SelfActor()?.Address ?? 0) || climaxes.SoloSeqOn || inDps || cumGroup.Around.Length > 0 || climaxes.ClimaxOn || sequence.SequenceYours;
 
     /// <summary>Something for Clean up (GPose: any fluid at all - all of it cleaned up).</summary>
     private bool HeartDirty(nint me) => Client.IsGPosing ? GposeFluid : keptFluid.Count > 0 && CumOnMe(me);

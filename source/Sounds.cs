@@ -79,6 +79,11 @@ internal sealed class Sounds(Settings settings, SoundEngine engine, Scene scene,
         static bool Joins(HashSet<nint> together, nint a, nint b) => together.Contains(a) ? together.Add(b) : together.Contains(b) && together.Add(a);
     }
 
+    /// <summary>A slap, any of those there are.</summary>
+    internal void PlaySlap(Vector3 at, float volume, nint source) {
+        if(engine.Clips.SlapTakes() is var takes and > 0) PlayOf("slap", takes, at, volume, source);
+    }
+
     /// <summary>One of several takes, at random (e.g. "chain_soft" -> chain_soft_1 .. _5).</summary>
     internal void PlayOf(string family, int takes, Vector3? at = null, float volume = 1, nint source = 0, bool fx = false, bool voice = false, float? far = null) =>
         Play($"{family}_{Random.Shared.Next(1, takes + 1)}", at, volume, fx: fx, voice: voice, far: far, source: source);

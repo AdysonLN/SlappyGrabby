@@ -1294,7 +1294,7 @@ internal sealed partial class Following {
         // (walking with them by the game's movement input instead: no /follow)
         if(self == null || !config.FollowWhenLed || Client.IsGPosing || NoFollowHere || VanillaFollowOn || (config.WalkWithPair && walker.IsOn)) { leadFrom.Clear(); followingLeader = 0; if(self != null && (!config.WalkWithPair || !walker.IsOn)) PutTargetBack(); return; }
         var stillHeld = false;
-        foreach(var (uid, remote) in remotes) {
+        foreach(var (uid, remote) in people.Pairs.ByCode) {
             if(remote.Owner == 0) { leadFrom.Remove(uid); continue; }
             if(!HoldsMyHandOnly(remote, self.Address) || !people.WalkAgreed(remote)) { leadFrom.Remove(uid); continue; }   // (only one you accepted - like walking with them)
             var leader = ObjectAt(remote.Owner);

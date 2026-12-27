@@ -31,7 +31,7 @@ internal sealed class LeadInfo {
 // Any key or stick of yours takes over at once (and for a couple of seconds after).
 internal sealed partial class Following(Settings config, Walker walker, Holds holds, HoldHandsKey holdHandsKey,
     Leading leading, Leading.People people, Companions companions, Carrying carrying, Leashes leashes,
-    Grabbing grabbing, Names names, Dictionary<string, RemotePlayer> remotes, Consents consents, LetGoOfAll letGo, DevKey devKey, StatCounts statCounts, Action saveStats) {
+    Grabbing grabbing, Names names, Consents consents, LetGoOfAll letGo, StatCounts statCounts, Action saveStats) {
     private HandSlots hands => holds.ActingNow.Hands;
     internal bool Active => followingPair;
     internal nint Owner => followingPair ? followedOwner : 0;
@@ -45,7 +45,7 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
     internal StandardWhy StandardWhyNow(bool phoneUp, bool fighting) =>
         (Active ? StandardWhy.Following : 0) | (carrying.CarryingNow ? StandardWhy.Carrying : 0) | (phoneUp ? StandardWhy.Phone : 0) | (fighting ? StandardWhy.Fight : 0);
 
-    private bool VanillaFollowOn => config.VanillaFollow && devKey.IsDev();
+    private bool VanillaFollowOn => config.VanillaFollow && people.DevKey.IsDev();
     private bool statOnLeash, statHoldingHand;
     private DateTime notWalkedSince;       // (on a leash or carried, but you can't be walked: since when)
 
@@ -70,7 +70,7 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
             Go();
             return;
         }
-        if(walker.UpdateClickMove(config.ClickMoveTest && devKey.IsDev(), out var click, out var clickFace)) { Go(click, clickFace); walker.StuckJump(true); return; }
+        if(walker.UpdateClickMove(config.ClickMoveTest && people.DevKey.IsDev(), out var click, out var clickFace)) { Go(click, clickFace); walker.StuckJump(true); return; }
         if(UpdateGrabApproach(out var goal, out var grabFace)) { Go(goal, grabFace); return; }
         if(!config.WalkWithPair || !walker.IsOn || Client.IsGPosing || SelfRiding() || Objects.LocalPlayer is not { } self) {
             var whyNot = !config.WalkWithPair ? "off in settings" : !walker.IsOn ? "no movement hook" : "gpose / riding / not logged in";
@@ -143,7 +143,7 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
         // (a leash in free mode: you're on it, but it doesn't move you or take your keys - a balloon always does)
         bool onLeash = false, onAnyLeash = false;
         if(Objects.LocalPlayer is { } leashedMe)
-            foreach(var remote in remotes.Values)
+            foreach(var remote in people.Pairs.All)
                 if(remote.Owner != 0) foreach(var line in remote.Leashes.LeashLines) if(line.Actor == leashedMe.Address) { onAnyLeash = true; if(remote.Leashes.LeashMode != 2 || line.Balloon) onLeash = true; }
         if(carrying.CarriedBy != 0) onLeash = true;
         // (you can't be walked for a couple of seconds - they're too far off, you're mounted...: your keys are yours till
@@ -151,7 +151,7 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
         var stuck = false;
         if(onLeash && !followingPair && Objects.LocalPlayer is { } heldOne) {
             stuck = SelfRiding();
-            foreach(var remote in remotes.Values)
+            foreach(var remote in people.Pairs.All)
                 if(remote.Owner != 0 && leashes.LeashedBy(remote.Owner) &&
                    (remote.Walk.Lead != null || (leading.LeaderReallyAt(remote.Owner) is { } theirs && Vector3.Distance(theirs, heldOne.Position) > 20))) stuck = true;
         }
@@ -173,7 +173,7 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
             foreach(var h in hands)
                 if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != holder.Address) holdingHand = true;
         if(Objects.LocalPlayer is { } heldBy)
-            foreach(var remote in remotes.Values) if(HoldsMyHand(remote, heldBy.Address)) holdingHand = true;
+            foreach(var remote in people.Pairs.All) if(HoldsMyHand(remote, heldBy.Address)) holdingHand = true;
         if(holdingHand && !statHoldingHand) statCounts.Count(ref config.StatHandsHeld);
         statHoldingHand = holdingHand;
         saveStats();
@@ -196,7 +196,7 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
         // (just let go of everything: walking with nobody for a moment, till their hands have let go too)
         if(letGo.JustNow) { why = "let go of everything"; return null; }
         why = "no pair is leading you";
-        foreach(var remote in remotes.Values) {
+        foreach(var remote in people.Pairs.All) {
             if(remote.Walk.Lead is not { } lead) continue;
             if(CannotFollow(self, remote, lead) is { } blocked) { why = blocked; continue; }
             return (remote, lead);

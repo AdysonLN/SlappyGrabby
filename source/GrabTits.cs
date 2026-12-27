@@ -271,6 +271,9 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
         return to.Length == 0 ? string.Empty : $",\"gt\":[\"{to}\",{grabTitsClimaxCount}]";
     }
 
+    /// <summary>Anybody's hands on theirs now.</summary>
+    internal bool GrabbedNow(nint who) => grabbed.GrabbedTitsNow(who);
+
     internal static void ReceiveGrabTits(RemotePlayer remote, System.Text.Json.JsonElement d) {
         if(d.TryGetProperty("gt", out var g) && g.ValueKind == System.Text.Json.JsonValueKind.Array && g.GetArrayLength() == 2 &&
            g[0].ValueKind == System.Text.Json.JsonValueKind.String && g[0].GetString() is { Length: > 0 and < 80 } to && g[1].NumInt32(out var count)) {

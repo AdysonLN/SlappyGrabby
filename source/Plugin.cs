@@ -699,7 +699,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             () => gposeSession!.WasGposing, followed => gposeHandPoser!.ApplyGposeHands(followed),
             (who, set, local, cheap) => phonePoser!.HandsWaitForPhone(who, set, local, cheap));
         gposeHandPoser = new GposeHandPoser(holds, ownActors, handPoser, liveHands, handGrips);
-        fight = new Fight(mainConfig, scene, copyForTests, companions, carrying, dps, lineUps, handPoser, sounds, soundPlayer, pairs,
+        fight = new Fight(mainConfig, scene, copyForTests, companions, carrying, dps, lineUps, handPoser, soundPlayer, pairs,
             pairRoster, ownActors, keys, devKey, statCounts,
             new(() => grabbing!.EndGrab(), consents.FightToldNo, consents.AskFight));
         fightWindow = new FightWindow(fight, consents, mainConfig, Save, pairs);
@@ -853,8 +853,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         interaction = new Interaction(config, keys, handModes, grabbing, handPreview, kissControls, phone, () => frames.HandsRunning);
         tailDrag = new TailDrag(mainConfig, holds, carrying, carryPoser, carryPeople, leashes, leading, looseChains, grabbing, handPlans, handGrips,
             consents.TouchRefused, consents.TailDragAccepted);
-        following = new Following(mainConfig, walker, holds, holdHandsKey, leading, leadPeople, companions, carrying, leashes, grabbing, names, pairs.ByCode, consents, letGo,
-            devKey, statCounts, () => { knownCodes.SaveKnownCodes(false, false); statCounts.Save(); });
+        following = new Following(mainConfig, walker, holds, holdHandsKey, leading, leadPeople, companions, carrying, leashes, grabbing, names, consents, letGo,
+            statCounts, () => { knownCodes.SaveKnownCodes(false, false); statCounts.Save(); });
         walkSync = new WalkSync(following, leading, leadPeople, ledAnimation, holds, holdHandsKey, consents);
         handsSync = new HandsSync(mainConfig, holds, testToy, looseChains, pairs, following);
         leashSync = new LeashSync(mainConfig, leashes, leashYanks, leading, holdHandsKey, consents, pairs);
@@ -983,8 +983,8 @@ public sealed partial class Plugin : IDalamudPlugin {
 
         // ---- the heart, GPose, IPC and the smaller windows
         hearts = new ClimaxHearts(mainConfig, actorSettings, scene, climaxes, sequence, sharedClimax, shafts, shaftTips, shaftOpening, shaftTipPick,
-            standIns, floorDebug, bodyView, dpsSpeeds, dpsCommands, names, penisModes, holeSpots, toyPosing, keptFluid, shots, drips, jets, flood, cumAim, cumGroup, grabTits, grabbedBreasts,
-            ownActors, dpsFingers, statCounts, Save, setSpeed, bindings.HeartBindPopup);
+            standIns, floorDebug, bodyView, dpsSpeeds, dpsCommands, names, penisModes, holeSpots, toyPosing, keptFluid, shots, drips, jets, flood, cumAim, cumGroup, grabTits,
+            ownActors, dpsFingers, statCounts, new(Save, setSpeed, bindings.HeartBindPopup));
         dpsPosePage = new DpsPosePage(mainConfig, dpsActors, posedDps, hearts, testToy, carrying, holds, leashes, Save, dpsButtons.Value.DpsSpeedSlider);
         gposeSession = new GposeSession(store, actorSettings, ownActors, ownObjects, standIns, companions, pairs, holds, holdPoses, carrying,
             kissControls.Mine, kissing, poseExport, dps, posedDps, animationSync, stances, standing, oral,
