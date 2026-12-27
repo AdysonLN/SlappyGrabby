@@ -13,16 +13,12 @@ namespace GrabbySlappy;
 // (Their models aren't people's: read on their own - CreatureSkins.cs.)
 internal sealed partial class LeashMouse {
     private LeashLine? minionDragging;
-    private bool minionMouseWas;
 
     private readonly List<(Vector3 World, Vector3 Normal, int Index)> creatureScratch = new();
 
     /// <summary>Ctrl over a minion: carrying a chain / leather / retractable leash - one in reach, the dot where it'd
     /// go, a click clips it on there; one already on your leash - click / drag to move it. True: the mouse is this's.</summary>
     private unsafe bool UpdateMinionSpot(bool grabOverlayUp) {
-        var down = GameInFront() && (GetAsyncKeyState(0x01) & 0x8000) != 0;   // (a click in another window isn't one here)
-        var pressed = down && !minionMouseWas;
-        minionMouseWas = down;
         var lines = new List<LeashLine>();
         foreach(var line in leashes.Mine) if(IsCompanion(line.Actor) && ObjectAlive(line.Actor)) lines.Add(line);
         var carried = leashes.Carrying && Leashes.ThroatType(TypePart(leashes.CarrySkin)) && (leashes.Reaching == 0 || leashes.ReachClipped);

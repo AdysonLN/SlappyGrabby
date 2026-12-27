@@ -14,7 +14,6 @@ internal sealed partial class LeashMouse {
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> nippleScratch = new();
     private readonly List<SkinVertex> nippleWhich = new();
     private LeashLine? nippleDragging;
-    private bool nippleMouseWas;
 }
 
 internal sealed partial class LeashRopes {
@@ -35,9 +34,6 @@ internal sealed partial class LeashMouse {
     /// their chest). True: the mouse is this's (a press on the dot - not a grab).</summary>
     private unsafe bool UpdateNippleSpot(bool grabOverlayUp) {
         nippleWheelHover = false;
-        var down = GameInFront() && (GetAsyncKeyState(0x01) & 0x8000) != 0;   // (a click in another window isn't one here)
-        var pressed = down && !nippleMouseWas;
-        nippleMouseWas = down;
         var lines = new List<LeashLine>();
         foreach(var line in leashes.Mine) if(TypePart(line.Skin) == "nipple" && ObjectAlive(line.Actor)) lines.Add(line);
         var carried = leashes.Carrying && TypePart(leashes.CarrySkin) == "nipple" && (leashes.Reaching == 0 || leashes.ReachClipped);

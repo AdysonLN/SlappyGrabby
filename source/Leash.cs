@@ -349,19 +349,33 @@ internal sealed class LeashYanks(Settings config, Leashes leashes, Leading leadi
     internal string YankAnimName() => YankAnimId() is var id and not 0 ? ledAnimation.TimelineKey(id) : "(none found)";
 }
 
-internal sealed partial class LeashMouse(Settings config, Keys keys, Leashes leashes, LeashReach leashReach, LeashYanks leashYanks,
+internal sealed partial class LeashMouse(Settings config, Keys keys, MouseOwner mouseOwner, Leashes leashes, LeashReach leashReach, LeashYanks leashYanks,
     LeashPoints leashPoints, CreatureSkins creatures, Leading leading, Consents consents, CameraZoom cameraZoom,
     Sounds soundPlayer, Names names, Func<nint, string> NameOf, LeashMouse.Points SkinPointsNow) {
     internal delegate bool Points(nint actor, SkinCloud cloud, List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> output,
         ZoneKind? only = null, ZoneKind? also = null, List<SkinVertex>? which = null, Func<SkinVertex, bool>? keep = null);
 
     private DateTime yankAt;
-    private bool yankMouseWas, yankHolding;
+    private bool down, pressed, clicked, yankHolding;
     private (LeashLine Line, DateTime At)? leashLengthShown;
     private bool yankHoverNow;   // (this frame: Ctrl over one on your leash - set by the yank click)
 
-    internal bool Update(bool grabOverlayUp) => UpdateNippleSpot(grabOverlayUp) || UpdateMinionSpot(grabOverlayUp) ||
-        UpdateLeashSpot(grabOverlayUp) || UpdateLeashClick() || UpdateYankClick(grabOverlayUp);
+    // Even when another picker takes the frame, holding its button isn't a fresh click on a leash.
+    internal void LeftButton(bool held, bool imguiClick) {
+        // The spots have the release frame to play their click. One that missed it can't keep dragging.
+        if(!down) nippleDragging = minionDragging = spotDragging = null;
+        var free = !down && mouseOwner.Dragging == null;
+        pressed = free && held;
+        clicked = free && (held || imguiClick);   // (a quick click can be over by the time we ask the mouse)
+        down = held;
+        if(!down) yankHolding = false;
+    }
+
+    internal bool Update(bool grabOverlayUp) {
+        if(mouseOwner.Dragging != null) return false;
+        return UpdateNippleSpot(grabOverlayUp) || UpdateMinionSpot(grabOverlayUp) ||
+            UpdateLeashSpot(grabOverlayUp) || UpdateLeashClick() || UpdateYankClick(grabOverlayUp);
+    }
 
     /// <summary>Every frame (after the clicks): the zoom held while Ctrl's over one on your leash.</summary>
     internal void UpdateZoomLock() {
@@ -396,9 +410,6 @@ internal sealed partial class LeashMouse(Settings config, Keys keys, Leashes lea
             var d = DistanceToSegment(mouse, hipsOnScreen, topOnScreen);
             if(d < reach && d < best) { best = d; hit = line; }
         }
-        var down = GameInFront() && (GetAsyncKeyState(0x01) & 0x8000) != 0;   // (a click in another window isn't one here)
-        var clicked = Dalamud.Bindings.ImGui.ImGui.IsMouseClicked(Dalamud.Bindings.ImGui.ImGuiMouseButton.Left) || (down && !yankMouseWas);
-        yankMouseWas = down;
         // Ctrl + the mouse wheel over one of them: their leash shorter / longer (they walk to the new distance)
         var wheel = io.MouseWheel;
         var ctrl = io.KeyCtrl || (GetAsyncKeyState(0x11) & 0x8000) != 0;
@@ -425,9 +436,9 @@ internal sealed partial class LeashMouse(Settings config, Keys keys, Leashes lea
             Dalamud.Bindings.ImGui.ImGui.GetForegroundDrawList().AddText(mouse + new Vector2(16, -18) * UiScale,
                 0xFFFFFFFF, $"{NameOf(shown.Line.Actor)}'s leash: {shown.Line.Length * 100:0}%  (Ctrl + wheel)");
         // (the grab keys held - Alt / Ctrl: a click's a grab or slap as ever, not a yank; only Ctrl + the wheel is the leash's)
-        if(io.WantCaptureMouse) { yankMouseWas = (GetAsyncKeyState(0x01) & 0x8000) != 0; return false; }
+        if(io.WantCaptureMouse) return false;
         // (the button still down from a yank: still the yank's - a grab didn't start under it a moment later)
-        if(yankHolding) { if(down) return true; yankHolding = false; }
+        if(yankHolding) return true;
         if(hit == null) return false;
         if(!clicked) return false;   // (just over them: grabbing / slapping as ever - only the click is the yank's)
         if(!config.LeashYankOnClick) return false;   // (turned off in the leashes window: a click's a grab or slap as ever)
@@ -1167,7 +1178,6 @@ internal sealed class LeashReach(Settings config, Leashes leashes, Leading leadi
 }
 
 internal sealed partial class LeashMouse {
-    private bool leashMouseWas;
     private const float LeashClickRange = 12f;       // (how far off a throat can be clicked to clip the leash on)
 
     /// <summary>Dev: the six spots drawn on the ground round you (the taken ones bright, with who's there).</summary>
@@ -1238,13 +1248,8 @@ internal sealed partial class LeashMouse {
             if(distance < bestDistance) { bestDistance = distance; best = obj.Address; }
         }
         if(best == 0) return false;
-        // (the click: ImGui's, or the mouse button itself going down - the game window had it, not ImGui)
-        var down = GameInFront() && (GetAsyncKeyState(0x01) & 0x8000) != 0;   // (a click in another window isn't one here)
-        var clicked = Dalamud.Bindings.ImGui.ImGui.IsMouseClicked(Dalamud.Bindings.ImGui.ImGuiMouseButton.Left) || (down && !leashMouseWas);
-        leashMouseWas = down;
         if(!clicked) return false;
-        // (clicked on them, not on a spot: a nipple chain's clamps on the tips - but not while already reaching: the
-        // button still down from picking the spot read as a new click here, and lost the spot)
+        // (a reach already on its way keeps the spot picked for it)
         if(leashes.Reaching != 0 && !leashes.ReachClipped) return true;
         // (a throat leash clicked on their crotch: clipped on there - the chastity cage)
         var crotch = Leashes.ThroatType(TypePart(leashes.CarrySkin)) && CrotchPoint(best, out var crotchAt, out _, leashes.MyTune) && GameGui.WorldToScreen(crotchAt, out var crotchOn) &&

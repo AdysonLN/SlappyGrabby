@@ -14,16 +14,12 @@ internal sealed partial class LeashMouse {
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> spotScratch = new();
     private readonly List<SkinVertex> spotWhich = new();
     private LeashLine? spotDragging;
-    private bool spotMouseWas;
     private bool spotWheelHover;   // (this frame: Ctrl over one whose clip has a spot of its own - the wheel's the clip's)
 
     /// <summary>Ctrl over a player on your leash: the dot on their skin under the mouse - a click / drag puts the clip
     /// there; the wheel (once it has a spot of its own) moves it out of the skin / in closer. True: the mouse is this's.</summary>
     private unsafe bool UpdateLeashSpot(bool grabOverlayUp) {
         spotWheelHover = false;
-        var down = GameInFront() && (GetAsyncKeyState(0x01) & 0x8000) != 0;   // (a click in another window isn't one here)
-        var pressed = down && !spotMouseWas;
-        spotMouseWas = down;
         var lines = new List<LeashLine>();
         // (GPose: the ones put between two there - not your own from outside it)
         if(Client.IsGPosing) { foreach(var (_, line) in leashes.Posed) if(Leashes.ThroatType(TypePart(line.Skin)) && ObjectAlive(line.Actor)) lines.Add(line); }

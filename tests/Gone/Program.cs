@@ -126,6 +126,28 @@ internal static class Program {
             h.Call("AttachLeash|leashCommands.AttachLeash", Gone, -1, null, false);
             return Count(h, "npcClones|companions.npcClones") == 0 && Count(h, "leashLines|leashes.leashLines") == 0 && (nint)h.Call("leashes.get_Reaching")! == 0;
         });
+        Case("a handle gone while held doesn't pass its click to a leash", h => {
+            var handle = Headless.New("MouseOwner+Handle", ("Who", Gone));
+            if(!(bool)h.Call("mouseOwner.TryTake", handle, false)!) return false;
+            bool Click() => (bool)h.Get("leashMouse.pressed")! || (bool)h.Get("leashMouse.clicked")!;
+            h.Call("leashMouse.LeftButton", true, true);
+            if(Click()) return false;
+            h.Call("mouseOwner.Gone", Gone);
+            h.Call("leashMouse.LeftButton", true, false);
+            if(Click()) return false;
+            h.Call("leashMouse.LeftButton", false, false);
+            h.Call("leashMouse.LeftButton", true, false);
+            return (bool)h.Get("leashMouse.pressed")! && (bool)h.Get("leashMouse.clicked")!;
+        });
+        Case("a clip whose picker missed the release isn't dragged by the next press", h => {
+            h.Call("leashMouse.LeftButton", true, false);
+            var line = Line(Gone);
+            h["leashMouse.spotDragging"] = line;
+            h.Call("leashMouse.LeftButton", false, false);
+            if(h.Get("leashMouse.spotDragging") != line) return false;
+            h.Call("leashMouse.LeftButton", true, false);
+            return h.Get("leashMouse.spotDragging") == null;
+        });
         Case("a spot picked before they went away isn't used when they're back", h => {
             h.Call("leashes.Carry", "classic");
             h.Call("leashes.BeginReach", Pal.Address, Headless.New("Leashes+ClipSpot", ("Crotch", true)));
