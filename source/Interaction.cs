@@ -80,17 +80,25 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
     internal sealed record Swings(Func<Target, int, Target> SlapSpotNow, Func<SlapQueue.Click, (HandHold? Left, HandHold? Right)?> TrySwingHands,
         Action<int, HandHold, HandHold?, Action?> BeginSlapSwing);
 
-    private Press? press;
+    private Press? press;                                  // (of whoever the mouse works for now)
+    private Press? otherPress;                             // (put by meanwhile: yours while an actor's is worked out, the actor's the rest of the time)
 
     internal bool GrabPressed => press != null;
     internal (nint Actor, int Zone, bool Grabbing)? PressedPart => press is { } p ? (p.Target.Actor, p.Target.Zone, p.Grabbing) : null;
-    /// <summary>The mouse is pulling this part: the one pressed, or the group grab's other one.</summary>
-    internal bool MousePulls(nint actor, int zone) => press is { Grabbing: true } p &&
-        (p.Target.Actor == actor && p.Target.Zone == zone || p.Pair is { } other && other.Actor == actor && other.Zone == zone);
+    /// <summary>The mouse has been pressed on this part, for you or for an actor.</summary>
+    internal bool MouseOn(nint actor, int zone) => PressedOn(press, actor, zone) || PressedOn(otherPress, actor, zone);
+    /// <summary>...and is pulling it: the one pressed, or the group grab's other one.</summary>
+    internal bool MousePulls(nint actor, int zone) => PulledBy(press, actor, zone) || PulledBy(otherPress, actor, zone);
+
+    private static bool PressedOn(Press? press, nint actor, int zone) => press is { } p && p.Target.Actor == actor && p.Target.Zone == zone;
+    private static bool PulledBy(Press? press, nint actor, int zone) => press is { Grabbing: true } p &&
+        (PressedOn(p, actor, zone) || p.Pair is { } other && other.Actor == actor && other.Zone == zone);
     internal bool GrabOnSkin => press is { Grabbing: true, Touch.Releasing: false };
     internal bool GrabApproaching() => press is { Approaching: true };
 
-    internal void SwapPress(ref Press? other) => (press, other) = (other, press);
+    /// <summary>The mouse works for the actor now - or for you again.</summary>
+    internal void SwapPress() => (press, otherPress) = (otherPress, press);
+    internal void ForgetActorPress() => otherPress = null;
 
     // Changing hands drops the press without turning a click into a slap.
     internal void ForgetGrabPress() => press = null;
@@ -1030,12 +1038,18 @@ internal sealed partial class Grabbing {
 
     internal void EndGrab() {
         mouseOwner.End(MouseOwner.Kind.HoldElbow);
-        if(press == null) return;
-        if(press.Hands) holds.ReleaseHands(holds.ActingNow, controls.HandLocked());
+        if(press is { Hands: true }) holds.ReleaseHands(holds.ActingNow, controls.HandLocked());
+        LetPartsGo(ref press);
+        // (one with a hand waits for its button: that lets the hand go)
+        if(otherPress is { Hands: false }) LetPartsGo(ref otherPress);
+    }
+
+    private static void LetPartsGo(ref Press? of) {
+        if(of is not { } press) return;
         // (ending a grab on someone who's gone: don't make a body for them)
         bodies.GetValueOrDefault(press.Target.Actor)?.Springs[press.Target.Zone]?.LetGo();
         if(press.Pair is { } both) bodies.GetValueOrDefault(both.Actor)?.Springs[both.Zone]?.LetGo();
-        press = null;
+        of = null;
     }
 }
 

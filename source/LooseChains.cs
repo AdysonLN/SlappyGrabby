@@ -72,7 +72,7 @@ internal static unsafe partial class Skeletons {
 // skeleton holds the ears, the tail its own, the hair its own) - so they're looked up in all of them. Pulled, the chain
 // bends toward the pull, shared along its links (the tip turns the most), and everything hanging off it goes along.
 internal sealed class LooseChains(Settings config, Holds holds, Dictionary<string, RemotePlayer>.ValueCollection pairs,
-    Crouching crouching, SkinNow skinNow, SkinMoves moves, Func<(nint Actor, int Zone, bool Grabbing)?> pressedPart) {
+    Crouching crouching, SkinNow skinNow, SkinMoves moves, Func<nint, int, bool> mouseOn) {
     private Holds.Slots hands => holds.ActingNow.Hands;
     private readonly HashSet<string> looseSaid = new();
     private readonly List<Vector3> circlePoints = new();   // (scratch: an ear / tail as a line)
@@ -363,7 +363,7 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         // more, or yours has it: yours wins)
         var pairHold = zone >= 0 ? PairHandOn(actor, zone) : null;
         if(looseDrag.TryGetValue(key, out var was) && (was.Pair ? pairHold == null || hold != null
-               : hold == null && !(pressedPart() is { } p && p.Actor == actor && p.Zone == zone))) EndDrag(key);
+               : hold == null && !mouseOn(actor, zone))) EndDrag(key);
         var dragged = looseDrag.TryGetValue(key, out var drag);
         if((hold == null && !dragged) || !Root(actor, out var tAt, out var tTurn, out var tScale)) {
             sim.Reach *= MathF.Exp(-dt * 6);

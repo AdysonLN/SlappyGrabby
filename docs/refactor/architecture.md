@@ -1960,6 +1960,7 @@ Step 4.6. Commits `8bb65382` to `07d4aad2`. Suites: `SlapQueue`, `HandleScreen`,
 
 - **One handle has the mouse.** A new handle takes it from `mouseOwner` and lets go there; it keeps no "am I dragging" of its own. The button let go ends the drag even if the handle isn't drawn any more. A handle under the mouse stops a grab behind it with `BlockGrab`.
 - **Nobody outside changes the press.** `grabbing.PressedPart` says what is held; `ForgetGrabPress` ends it without the pull springing back.
+- **`Grabbing` has the actor's press as well as yours**, one of the two put by (`SwapPress`). What a pull hangs on asks `MouseOn` or `MousePulls`: those look at both.
 - **The preview plans with the same code as a click** (`HandPreviewPlan`, `HandPoser`), on skin of its own.
 - Its meshes go round: three of each, a new one only when a reader still has all of them (`HandPreviewMeshes`).
 - **Functions still handed in** ask for skin under the mouse (until 4.7), leaning hands (6.4n), a hand's start and end (6.9a). They go when those are classes.
