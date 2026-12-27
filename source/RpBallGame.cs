@@ -283,8 +283,8 @@ internal sealed partial class Tumbling {
 }
 
 internal sealed partial class Throwing {
-    /// <summary>What the mouse is on that this is thrown at: a hoop, a board, a pair who can catch it (Shift: at them all the same). Else, just there.</summary>
-    private RpGoal RpGoalUnder(Prop p, Vector2 mouse, nint them, bool hard) {
+    /// <summary>What the mouse is on that this is thrown at: a hoop, a board, a pair who can catch it. Else, just there.</summary>
+    private RpGoal RpGoalUnder(Prop p, Vector2 mouse, nint them, nint passTo) {
         // (on the screen, not by what's hit behind it: there may be nothing but sky there)
         bool On(Vector3 at, float wide) => GameGui.WorldToScreen(at, out var mid) && GameGui.WorldToScreen(at + Vector3.UnitY * wide, out var top, out _) && Vector2.Distance(mid, mouse) < MathF.Max(Vector2.Distance(mid, top), 14 * UiScale);
         foreach(var item in props.All) {
@@ -292,7 +292,7 @@ internal sealed partial class Throwing {
             if(p.Rig.Kind == "ball" && item.P.Rig.Kind == "hoop" && On(RpRimOf(item.P) + Vector3.UnitY * .22f, .52f)) return new(RpAt.Hoop, RpRimOf(item.P), item.P.Id);
             if(p.Rig.Kind == "dart" && them == 0 && item.P.Rig.Kind == "dartboard" && RpOnBoard(item.P, mouse) is { } there) return new(RpAt.Board, there, item.P.Id);
         }
-        return p.Rig.Kind == "ball" && RpCanCatch(them) && (!hard || consents.TouchRefused(them)) ? new(RpAt.Someone, RpChestOf(them), Who: them) : default;
+        return passTo != 0 ? new(RpAt.Someone, RpChestOf(passTo), Who: passTo) : default;
     }
 
     /// <summary>The mark over a rim, and what it slides along: green while it's a clean one.</summary>
@@ -305,11 +305,14 @@ internal sealed partial class Throwing {
 
     /// <summary>One of your pairs, with a hand for it.</summary>
     private bool RpCanCatch(nint who) => who != 0 && participants.RemoteFor(who) != null && propSharing.RpCanWith(who) && (props.Has(who, 0) == null || props.Has(who, 1) == null);
-    private void RpPlayTip(Prop p, in RpGoal goal, nint them, string? why) {
+    private void RpPlayTip(Prop p, in RpGoal goal, nint hit, string? why) {
         var name = RpName(p.Type);
-        if(goal.What == RpAt.Someone) { if(consents.TouchRefused(goal.Who)) PluginTip.Show(name, why, ($"Pass to {propSharing.RpFirstName(goal.Who)}", "LMB"), ("Never mind", "RMB")); else PluginTip.Show(name, why, ($"Pass to {propSharing.RpFirstName(goal.Who)}", "LMB"), ("At them", "Shift + LMB"), ("Never mind", "RMB")); }
-        else if(goal.What != RpAt.Spot) PluginTip.Show(name, why, (goal.What == RpAt.Hoop ? "Shoot" : "Throw", "LMB"), ("Never mind", "RMB"));
-        else PluginTip.Show(them != 0 ? $"{name} at {propSharing.RpFirstName(them)}" : name, why, ("Throw", "LMB"), ("Never mind", "RMB"));
+        if(goal.What == RpAt.Someone) {
+            var pass = $"Pass to {propSharing.RpFirstName(goal.Who)}";
+            if(hit == 0) PluginTip.Show(name, why, (pass, "LMB"), ("Never mind", "RMB"));
+            else PluginTip.Show(name, why, (pass, "LMB"), ("At them", "Shift + LMB"), ("Never mind", "RMB"));
+        } else if(goal.What != RpAt.Spot) PluginTip.Show(name, why, (goal.What == RpAt.Hoop ? "Shoot" : "Throw", "LMB"), ("Never mind", "RMB"));
+        else PluginTip.Show(hit != 0 ? $"{name} at {propSharing.RpFirstName(hit)}" : name, why, ("Throw", "LMB"), ("Never mind", "RMB"));
     }
     /// <summary>Where on a board the mouse is. Null: off it, or behind it.</summary>
     private static Vector3? RpOnBoard(Prop board, Vector2 mouse) {

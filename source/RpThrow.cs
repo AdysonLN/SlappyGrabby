@@ -84,18 +84,18 @@ internal sealed partial class Throwing(Settings config, Props props, PropHands p
         RpItem? on = null; var near = 26f * UiScale;
         foreach(var other in props.All) if(other.P is { Placed: true, Busy: false } && other != item && RpShape(other.P) is { } s && GameGui.WorldToScreen(RpMiddle(other.P, s, other.P.Grip), out var dot) && Vector2.Distance(dot, mouse) is var gap && gap < near) (near, on) = (gap, other);
         // (somebody under the mouse, nearer than what's behind them: at them, just there)
-        var them = on == null && CameraPosition(out var eye) ? RpPersonUnder(me.Address, eye, SafeNormal(under.At - eye, Vector3.UnitZ), Vector3.Distance(eye, under.At), p.Rig.Kind == "ball") : default;
-        var plays = PropScene.Plays(p); var goal = plays ? RpGoalUnder(p, mouse, them.Who, io.KeyShift) : default;
-        if(goal.What != RpAt.Spot) (on, them) = (null, default); else if(them.Who != 0 && plays && consents.TouchRefused(them.Who)) them = default;
-        var to = goal.What != RpAt.Spot ? goal.At : on != null ? RpMiddle(on.P, RpShape(on.P)!, on.P.Grip) : them.Who != 0 ? them.At : under.At + under.Normal * MathF.Min(shape.Far * .5f, .07f);
+        var them = on == null && CameraPosition(out var eye) ? RpPersonUnder(me.Address, eye, SafeNormal(under.At - eye, Vector3.UnitZ), Vector3.Distance(eye, under.At), p.Rig.Kind == "ball", io.KeyShift) : default;
+        var plays = PropScene.Plays(p); var goal = plays ? RpGoalUnder(p, mouse, them.Hit, them.PassTo) : default;
+        var to = goal.What != RpAt.Spot ? goal.At : on != null ? RpMiddle(on.P, RpShape(on.P)!, on.P.Grip) : them.Hit != 0 ? them.At : under.At + under.Normal * MathF.Min(shape.Far * .5f, .07f);
         var mark = ballGame.RpMarkOf(goal, at); if(goal.What is RpAt.Hoop or RpAt.Board) to = mark.At;
         // (further than an arm throws: as far as that, that way)
         var flat = new Vector3(to.X - at.X, 0, to.Z - at.Z); var far = flat.Length();
-        if(far > ThrowFar || !under.There && on == null && them.Who == 0 && goal.What == RpAt.Spot) {
+        if(far > ThrowFar || !under.There && on == null && them.Hit == 0 && goal.What == RpAt.Spot) {
             (them, goal) = (default, default);
             var end = at + SafeNormal(flat, Vector3.Transform(Vector3.UnitZ, turn)) * MathF.Min(far, ThrowFar);
             to = RpHits(new Vector3(end.X, MathF.Max(at.Y + 2.5f, to.Y + .3f), end.Z), -Vector3.UnitY, 30) is { } ground ? ground.At + Vector3.UnitY * .05f : end with { Y = MathF.Min(to.Y, at.Y + 4) };
         }
+        var whom = goal.What == RpAt.Spot ? them.Hit : 0;
         var outward = RpSide(hand) == 0 ? 1f : -1f; var from = RpLetsGoAt(me.Address, item);
         var speed = plays ? RpPlaySpeed(p, goal, from, to, 0) : RpThrowSpeed(from, to, 0);
         // (to a hoop, a board, a friend: no further than there)
@@ -106,7 +106,7 @@ internal sealed partial class Throwing(Settings config, Props props, PropHands p
         Vector3 was = from, lands = to, normal = Vector3.UnitY; var hit = false;
         for(var i = 1; i < 60 && !hit; i++) {
             var time = MathF.Min(i * .04f, takes); var spot = plays ? RpFreeAt(from, speed, time) : RpThrownAt(from, speed, time); var go = spot - was; var length = go.Length();
-            if(length > 1e-4f && them.Who != 0 && RpOnParts(them.Parts!, was, go / length, length) is { } skin && !(RpHits(was, go / length, length + .02f) is { } first && Vector3.Distance(was, first.At) < Vector3.Distance(was, skin.At))) { (spot, lands, normal, hit) = (skin.At, skin.At, skin.Normal, true); }
+            if(length > 1e-4f && whom != 0 && RpOnParts(them.Parts!, was, go / length, length) is { } skin && !(RpHits(was, go / length, length + .02f) is { } first && Vector3.Distance(was, first.At) < Vector3.Distance(was, skin.At))) { (spot, lands, normal, hit) = (skin.At, skin.At, skin.Normal, true); }
             else if(length > 1e-4f && RpHits(was, go / length, length + .02f) is { } stop) { (spot, lands, normal, hit) = (stop.At, stop.At, stop.Normal, true); }
             if(!hit && time >= takes) (lands, normal, hit) = (to, goal.What == RpAt.Hoop ? Vector3.UnitY : SafeNormal(from - to, Vector3.UnitY), true);
             was = spot;
@@ -116,9 +116,9 @@ internal sealed partial class Throwing(Settings config, Props props, PropHands p
         if(goal.What == RpAt.Hoop) RpShotMark(draw, goal.At, to, mark.Side, mark.Most, fits);
         else if(goal.What == RpAt.Board && fits) { if(GameGui.WorldToScreen(to, out var dot)) { draw.AddCircle(dot, 7 * UiScale, 0x90000000u, 20, 4.4f * UiScale); draw.AddCircle(dot, 7 * UiScale, 0xFF66CCFFu, 20, 2.2f * UiScale); draw.AddCircleFilled(dot, 2 * UiScale, 0xFF66CCFFu); } } else RpLandMark(draw, lands, normal, fits, tumbling.RpBreaksAt(item) > 0, shape.Far);
         var why = fits ? null : far <= .6f ? "Too close." : !hit ? "Nothing there to hit." : "That's behind you.";
-        if(plays) RpPlayTip(p, goal, them.Who, why); else PluginTip.Show(them.Who != 0 ? $"{RpName(p.Type)} at {propSharing.RpFirstName(them.Who)}" : RpName(p.Type), why, ("Throw", "LMB"), ("Throw, take another", "Shift + LMB"), ("Never mind", "RMB"));
+        if(plays) RpPlayTip(p, goal, them.Hit, why); else PluginTip.Show(whom != 0 ? $"{RpName(p.Type)} at {propSharing.RpFirstName(whom)}" : RpName(p.Type), why, ("Throw", "LMB"), ("Throw, take another", "Shift + LMB"), ("Never mind", "RMB"));
         propFaces.Heads.LookAt(me.Address, lands, .2f);
-        if(fits && RpClock - rpAimsSince > .15 && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) RpThrowTo(item, to, 0, plays ? p.Rig.Kind == "dart" : io.KeyShift, them.Who, goal);
+        if(fits && RpClock - rpAimsSince > .15 && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) RpThrowTo(item, to, 0, plays ? p.Rig.Kind == "dart" : io.KeyShift, whom, goal);
         return true;
     }
 

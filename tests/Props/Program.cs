@@ -68,6 +68,7 @@ internal static unsafe class Program {
         Waiting();
         ArmRates();
         SharedRoom();
+        PassingInCombat();
         OffersGone();
         BurntGone();
         LeftBehind();
@@ -677,6 +678,22 @@ internal static unsafe class Program {
         Check(Next() == (me, false, false), "room, neither a ball put down nor somebody else's towel counts");
         Tell<object>("Wear", Id(Taken(me, 1, "rp_towel")), 1);
         Check(Next() == (me, true, true), "room, a towel on the shoulder needs the limbs and torso");
+        Clear();
+    }
+
+    private static void PassingInCombat() {
+        (nint Hit, nint PassTo) Aim(bool shift) {
+            var aim = (ITuple)Do("throwing.RpPersonUnder", me, Stood + Vector3.UnitY * 1.1f, Vector3.UnitX, 4f, true, shift).Gave!;
+            return ((nint)aim[0]!, (nint)aim[1]!);
+        }
+        Ready();
+        Taken(me, 0, "rp_basketball");
+        on.Add(ConditionFlag.InCombat);
+        Check(Aim(true) == (0, pal), "in combat, Shift still only passes the ball");
+        Theirs(0, "rp_wine", 1);
+        Theirs(1, "rp_cup", 2);
+        Check(Aim(false) == (0, 0), "...both hands full, no pass and no hit");
+        on.Remove(ConditionFlag.InCombat);
         Clear();
     }
 
