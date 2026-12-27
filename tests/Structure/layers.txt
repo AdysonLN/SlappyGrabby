@@ -562,6 +562,7 @@
   PlainModels
   Plaps
   Playing
+  PluginLinks
   Posable
   Pose
   PosedDps
@@ -841,7 +842,9 @@
   DpsConfigWindow
   DpsDevFluids
   DpsDevWindow
+  DpsDropdowns
   DpsFrame
+  DpsPages
   DpsPick
   DpsPosePage
   DpsPresets
@@ -870,6 +873,7 @@
   NearbyPairs
   NoteStyle
   OnlineCount
+  OptionsWindow
   PairAudioUi
   PairList
   PairListView
@@ -892,6 +896,7 @@
   RemoteToyWindow
   ServerInfoBar
   ServerLink
+  SettingsConnection
   ShaftTipPick
   SharpFonts
   SignHandles
@@ -927,16 +932,13 @@
 5 Edges, not yet:
   Commands.cs
   DevWindow.cs
-  DpsSearch.cs
   IntroWindow.cs
   Ipc.cs
   IpcAlign.cs
   IpcFields.cs
   IpcGpose.cs
   IpcLive.cs
-  OptionsWindow.cs
   PhoneBarParts.cs
-  PluginLinks.cs
   QuickBar.cs
   QuickBarCatalog.cs
   QuickBarTypes.cs
@@ -944,10 +946,6 @@
   RemoteHands.cs
   RpMake.cs
   RpWindow.cs
-  SettingsBrowser.cs
-  SettingsCatalog.cs
-  SettingsControls.cs
-  SettingsOverview.cs
   SettingsWindow.cs
   StatsWindow.cs
   TuningWindow.cs

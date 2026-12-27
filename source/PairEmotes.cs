@@ -290,10 +290,10 @@ internal sealed partial class PairEmotes(Leaning leaning, Dictionary<string, Rem
             if (ImGui.IsItemHovered()) PluginTip.Action(waiting ? "Cancel invitation" : "Stop pair emote");
         }
     }
-    internal void DrawDuoMenu(Vector2 size, string query, OptionsWindow options, Settings mine, bool dev)
+    internal void DrawDuoMenu(Vector2 size, string query, Func<float, bool> emoteSwitch, bool dev)
     {
         Look.PanelHeading("Invitations", Dalamud.Interface.FontAwesomeIcon.UserFriends, ImGui.GetContentRegionAvail().X);
-        if (options.EmoteSwitch(ref mine.PairEmotes, ImGui.GetContentRegionAvail().X)) consent.Save();
+        if (emoteSwitch(ImGui.GetContentRegionAvail().X)) consent.Save();
         var shown = people.Shown();
         if (duoActor != null && Array.IndexOf(shown, duoActor) < 0) duoActor = null;
         var actor = duoActor;
