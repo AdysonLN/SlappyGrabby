@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Ape.Posing;
 
 namespace GrabbySlappy;
 
@@ -76,74 +77,47 @@ internal static class PlainMath {
     /// <summary>The shortest turn taking direction <paramref name="from"/> to <paramref name="to"/>.</summary>
     internal static Quaternion FromTo(Vector3 from, Vector3 to) {
         if(from.LengthSquared() < 1e-10f || to.LengthSquared() < 1e-10f) return Quaternion.Identity;
-        from = Vector3.Normalize(from); to = Vector3.Normalize(to);
-        var dot = Vector3.Dot(from, to);
+        var dot = Vector3.Dot(Vector3.Normalize(from), Vector3.Normalize(to));
         if(dot > 0.99999f) return Quaternion.Identity;
-        if(dot < -0.99999f) {
-            var axis = Vector3.Cross(from, Vector3.UnitX);
-            if(axis.LengthSquared() < 1e-6f) axis = Vector3.Cross(from, Vector3.UnitY);
-            return Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), MathF.PI);
-        }
-        var cross = Vector3.Cross(from, to);
-        return Quaternion.Normalize(new Quaternion(cross, 1 + dot));
+        // TwoBone takes the same side at a half turn. Right on the cutoff we still want the short arc.
+        return dot < -0.99999f ? TwoBone.Between(from, to) : PinSolver.Between(from, to);
     }
 
     /// <summary>The turn taking one frame (fingers, palm facing) onto another - both at once.</summary>
     internal static Quaternion TurnFrame(Vector3 fromFingers, Vector3 fromFacing, Vector3 toFingers, Vector3 toFacing) {
-        static Matrix4x4 Basis(Vector3 f, Vector3 n) {
-            n = Vector3.Normalize(n);
-            f = SafeNormal(f - n * Vector3.Dot(f, n), SafeNormal(Vector3.Cross(n, Vector3.UnitX), Vector3.UnitY));
-            var s = Vector3.Cross(f, n);
-            return new Matrix4x4(f.X, f.Y, f.Z, 0, n.X, n.Y, n.Z, 0, s.X, s.Y, s.Z, 0, 0, 0, 0, 1);
-        }
-        var from = Basis(fromFingers, fromFacing);
-        var to = Basis(toFingers, toFacing);
-        var turn = Matrix4x4.Transpose(from) * to;
-        return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(turn));
+        // Even a very short normal still gives the facing. APE takes a missing one to be up.
+        static Vector3 Facing(Vector3 n) => n.LengthSquared() is > 0 and <= 1e-10f ? Vector3.Normalize(n) : n;
+        return MotionMath.FrameTurn(fromFingers, Facing(fromFacing), toFingers, Facing(toFacing));
     }
 
     /// <summary>A direction turned part of the way (0..1) round to another - along the arc between them, so its length and
     /// its sweep stay even for one nearly opposite (round the given axis then).</summary>
     internal static Vector3 TurnToward(Vector3 from, Vector3 to, float share, Vector3 axisIfOpposite) {
-        if(from.LengthSquared() < 1e-8f || to.LengthSquared() < 1e-8f) return to;
-        from = Vector3.Normalize(from);
-        to = Vector3.Normalize(to);
-        var angle = MathF.Acos(Math.Clamp(Vector3.Dot(from, to), -1f, 1f));
-        if(angle < 1e-3f || share >= 1) return to;
-        var axis = Vector3.Cross(from, to);
-        if(axis.LengthSquared() < 1e-5f) axis = axisIfOpposite - from * Vector3.Dot(axisIfOpposite, from);
-        if(axis.LengthSquared() < 1e-8f) return to;
-        return Vector3.Normalize(Vector3.Transform(from, Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), angle * Math.Clamp(share, 0f, 1f))));
+        // With neither a bend nor a usable axis the hand takes the target at once.
+        if(Vector3.Cross(from, axisIfOpposite).LengthSquared() < 1e-8f * from.LengthSquared() &&
+           Vector3.Cross(from, to).LengthSquared() < 1e-5f * from.LengthSquared() * to.LengthSquared()) share = 1;
+        return MotionMath.TurnToward(from, to, share, axisIfOpposite);
     }
 
     /// <summary>Unit a turned toward unit b by this much of the way (0..1) - straight opposite: over toward <paramref name="over"/>.</summary>
     internal static Vector3 Slerp(Vector3 a, Vector3 b, float t, Vector3 over) {
         t = Math.Clamp(t, 0f, 1f);
-        var dot = Math.Clamp(Vector3.Dot(a, b), -1f, 1f);
-        var angle = MathF.Acos(dot);
+        var angle = MathF.Acos(Math.Clamp(Vector3.Dot(a, b), -1f, 1f));
         if(angle < 1e-4f) return a;
-        if(angle > MathF.PI - 1e-3f) {
-            // (straight opposite: turned over toward the upper body)
-            var perp = Vector3.Cross(a, over);
-            if(perp.LengthSquared() < 1e-6f) perp = MathF.Abs(a.X) < 0.9f ? Vector3.Cross(a, Vector3.UnitX) : Vector3.Cross(a, Vector3.UnitZ);
-            var turned = Vector3.Transform(a, Quaternion.CreateFromAxisAngle(Vector3.Normalize(perp), angle * t));
-            if(Vector3.Dot(turned, over) < 0f) turned = Vector3.Transform(a, Quaternion.CreateFromAxisAngle(Vector3.Normalize(perp), -angle * t));
-            return Vector3.Normalize(turned);
-        }
-        var sin = MathF.Sin(angle);
-        return Vector3.Normalize(a * (MathF.Sin((1 - t) * angle) / sin) + b * (MathF.Sin(t * angle) / sin));
+        // TurnToward settles at a milliradian. A hanging chain eases through the last part too.
+        if(angle < 1e-3f) return Vector3.Transform(a, MotionMath.Slerp(Quaternion.Identity, PinSolver.Between(a, b), t));
+        if(angle <= MathF.PI - 1e-3f) return MotionMath.TurnToward(a, b, t, Vector3.Cross(a, b));
+        // Even at the end of a near half turn, stay in the plane chosen by over.
+        var axis = Vector3.Cross(a, over);
+        if(axis.LengthSquared() < 1e-6f) axis = Vector3.Cross(a, MathF.Abs(a.X) < .9f ? Vector3.UnitX : Vector3.UnitZ);
+        var share = t * (angle / MathF.PI);
+        var turned = MotionMath.TurnToward(a, -a, share, axis);
+        return Vector3.Dot(turned, over) < 0 ? MotionMath.TurnToward(a, -a, share, -axis) : turned;
     }
 
     /// <summary>A turn, taken this many times over (0: none).</summary>
-    internal static Quaternion ScaleTurn(Quaternion q, float by) {
-        q = Quaternion.Normalize(q);
-        if(q.W < 0) q = new Quaternion(-q.X, -q.Y, -q.Z, -q.W);
-        var axis = new Vector3(q.X, q.Y, q.Z);
-        var s = axis.Length();
-        if(s < 1e-6f || by <= 0f) return Quaternion.Identity;
-        var angle = 2f * MathF.Atan2(s, q.W) * by;
-        return Quaternion.CreateFromAxisAngle(axis / s, angle);
-    }
+    internal static Quaternion ScaleTurn(Quaternion q, float by) =>
+        by <= 0 || new Vector3(q.X, q.Y, q.Z).LengthSquared() < 1e-12f * q.LengthSquared() ? Quaternion.Identity : MotionMath.Pow(q, by);
 
     // ---------------------------------------------------------------- as text, for a recording
 

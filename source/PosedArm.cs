@@ -271,12 +271,9 @@ internal sealed partial class Arms {
             !Read(pose, BoneIndex(body, pose, side == 0 ? "j_naka_a_l" : "j_naka_a_r"), out var middle, out _) ||
             !Read(pose, BoneIndex(body, pose, side == 0 ? "j_hito_a_l" : "j_hito_a_r"), out var index, out _) ||
             !Read(pose, BoneIndex(body, pose, side == 0 ? "j_ko_a_l" : "j_ko_a_r"), out var little, out _)) return false;
-        fingers = middle - wrist;
-        var n = Vector3.Cross(fingers, index - little);
-        if(n.LengthSquared() < 1e-10f) return false;
-        normal = Vector3.Normalize(n) * (side == 0 ? 1 : -1);
-        palmCentre = Vector3.Lerp(wrist, middle, 0.6f);
-        return true;
+        var palm = PalmRest.From(side == 0 ? MotionSide.Left : MotionSide.Right, wrist, middle, index, little);
+        (normal, fingers, palmCentre) = (palm.Normal, palm.Along, palm.Centre);
+        return normal != Vector3.Zero;
     }
 
     /// <summary>...the hand turned so (model space).</summary>
@@ -291,11 +288,16 @@ internal sealed partial class Arms {
         return (placed.Swing * rad, new Vector2(placed.Room.In, placed.Room.Out) * rad);
     }
 
+    // At full fold the wrist no longer says which way the elbow can swing. Each use has its own resting axis.
+    private static Vector3 ElbowOffset(Vector3 shoulder, Vector3 elbow, Vector3 wrist, Vector3 folded) {
+        var line = wrist - shoulder;
+        return new ArmTurns { Elbow = elbow - shoulder, Wrist = line.LengthSquared() > 1e-10f ? line : folded }.Off;
+    }
+
     internal static unsafe ArmJoints ArmJointsOf(PoseView pose, int upper, int fore, int hand, Quaternion heading, (float Swing, Vector2 Room)? swung = null) {
         if(!Read(pose, upper, out var a, out _) || !Read(pose, fore, out var b, out _) || !Read(pose, hand, out var c, out _)) return default;
-        var dir = SafeNormal(c - a, Vector3.UnitZ);
-        var off = b - a;
-        return new ArmJoints(a, b, c, Vector3.Transform(SafeNormal(off - dir * Vector3.Dot(off, dir), -Vector3.UnitY), Quaternion.Inverse(heading)), renderFrame, swung?.Swing ?? 0, swung?.Room);
+        var off = ElbowOffset(a, b, c, Vector3.UnitZ);
+        return new ArmJoints(a, b, c, Vector3.Transform(SafeNormal(off, -Vector3.UnitY), Quaternion.Inverse(heading)), renderFrame, swung?.Swing ?? 0, swung?.Room);
     }
 
     /// <summary>The arm bent from where it is to a spot, its elbow toward <paramref name="elbowWay"/>: the hand stays on the forearm as it is,
@@ -304,9 +306,7 @@ internal sealed partial class Arms {
         if(ArmBonesOf(body, pose, side) is not { } arm || !ReadArm(pose, arm, out var now, out var collar)) return;
         var hang = HangOf(now, collar);
         var hand = Quaternion.Normalize(Quaternion.Inverse(now.Fore) * now.Hand);
-        var line = SafeNormal(now.Wrist - now.Shoulder, -Vector3.UnitY);
-        var off = now.Elbow - now.Shoulder;
-        off -= line * Vector3.Dot(off, line);
+        var off = ElbowOffset(now.Shoulder, now.Elbow, now.Wrist, -Vector3.UnitY);
         var was = ArmPlacer.Bend(arm, hang, now.Wrist, off.LengthSquared() > 1e-6f ? off : elbowWay, hand);
         var to = ArmPlacer.Bend(arm, hang, wrist, elbowWay, hand);
         if(!was.Found || !to.Found || !ArmSound(was) || !ArmSound(to)) return;

@@ -133,6 +133,49 @@ internal static class CommonArm {
     }
 
     [Fixture]
+    private static void DirectionEdges() {
+        var math = Headless.Kind("PlainMath")!;
+        var fromTo = math.GetMethod("FromTo", Headless.Any)!.CreateDelegate<Func<Vector3, Vector3, Quaternion>>();
+        var frame = math.GetMethod("TurnFrame", Headless.Any)!.CreateDelegate<Func<Vector3, Vector3, Vector3, Vector3, Quaternion>>();
+        var toward = math.GetMethod("TurnToward", Headless.Any, [typeof(Vector3), typeof(Vector3), typeof(float), typeof(Vector3)])!
+            .CreateDelegate<Func<Vector3, Vector3, float, Vector3, Vector3>>();
+        var arc = math.GetMethod("Slerp", Headless.Any)!.CreateDelegate<Func<Vector3, Vector3, float, Vector3, Vector3>>();
+        var scale = math.GetMethod("ScaleTurn", Headless.Any)!.CreateDelegate<Func<Quaternion, float, Quaternion>>();
+        Require(fromTo(Y, Y + .003f * Z) == Quaternion.Identity && fromTo(Y, Y + .006f * Z) != Quaternion.Identity,
+            "small turns stop at the old cutoff");
+        Require(fromTo(Y, -Y + .003f * Z).Z < -.999f && fromTo(Y, -Y + .006f * Z).X > .999f,
+            "only a half turn takes the fixed axis");
+        Require(Degrees(frame(X, 1e-6f * Z, Y, X), frame(X, Z, Y, X)) < .001f, "a short palm normal keeps its direction");
+        Require(scale(Quaternion.CreateFromAxisAngle(X, 1e-6f), 3) == Quaternion.Identity, "a tiny turn stays still");
+        Require(toward(2 * X, -3 * X, .25f, X) == -X, "a hand with no turn axis goes straight to the target");
+        Require(Vector3.Distance(arc(X, -X, .75f, X), Vector3.Normalize(-X - Z)) < 1e-6f, "a half turn keeps the chosen side");
+        var end = Vector3.Normalize(X + .0008f * Y);
+        Require(Vector3.Distance(arc(X, end, .5f, Z), Vector3.Normalize(X + end)) < 1e-6f, "a small arc still has a midpoint");
+        var old = Vector3.Transform(X, Quaternion.CreateFromAxisAngle(-Y, MathF.Acos(-end.X)));
+        Require(Vector3.Distance(arc(X, -end, 1, Z), old) < 1e-6f, "a near half turn finishes in the chosen plane");
+    }
+
+    [Fixture]
+    private static void PalmAndElbow() {
+        var offset = Headless.Kind("Arms")!.GetMethod("ElbowOffset", Headless.Any)!.CreateDelegate<Func<Vector3, Vector3, Vector3, Vector3, Vector3>>();
+        var shoulder = new Vector3(.3f, 1.2f, -.1f);
+        var upper = new Vector3(.15f, -.18f, .05f);
+        foreach(var folded in new[] { Z, -Y }) {
+            foreach(var reach in new[] { .25f * X + .2f * Z, Vector3.Zero }) {
+                var axis = reach.LengthSquared() > 1e-10f ? Vector3.Normalize(reach) : folded;
+                var old = upper - axis * Vector3.Dot(upper, axis);
+                Require(Vector3.Distance(old, offset(shoulder, shoulder + upper, shoulder + reach, folded)) < 1e-6f, "elbow off the reach line");
+            }
+        }
+        foreach(var side in new[] { MotionSide.Left, MotionSide.Right }) {
+            var wrist = shoulder + .4f * Z;
+            var palm = PalmRest.From(side, wrist, wrist + .1f * Z, wrist + .03f * X, wrist - .03f * X);
+            Require(Vector3.Distance(palm.Normal, side == MotionSide.Left ? Y : -Y) < 1e-6f && Vector3.Distance(palm.Along, .1f * Z) < 1e-6f &&
+                Vector3.Distance(palm.Centre, wrist + .06f * Z) < 1e-6f, "palm side, length and contact point");
+        }
+    }
+
+    [Fixture]
     private static void CollarAndElbow() {
         static float Smooth(float x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
         var shoulder = Headless.Kind("SignTables")!.GetMethod("SignShoulder", Headless.Any)!.CreateDelegate<Func<float, float, float, bool, Quaternion>>();
