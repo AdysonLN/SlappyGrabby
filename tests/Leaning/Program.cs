@@ -58,6 +58,7 @@ internal static partial class Program {
         TrialLegs();
         RecordingHeaders();
         KeepKneeling();
+        RunFromKneel();
         KissWhileHolding();
         LickSway();
         Wheel();
@@ -357,6 +358,53 @@ internal static partial class Program {
         Check("the knees come up at their own pace", up.Releasing && MathF.Abs(up.Progress - (1 - 12 * Dt / .9f)) < .001f, N(up.Progress));
         two.Go(48, _ => h.Call("stances.KissStancesHold"));
         Check("the glide leaves with the stance", h.Call("scene.Stances.Of", Me.Address) == null, N(GlideOf(two.Mine).Progress));
+    }
+
+    private static unsafe void RunFromKneel() {
+        foreach(var wheel in new[] { false, true }) {
+            var two = new Two();
+            if(wheel) {
+                Crouch(1.4f);
+                two.Go(100, t => h.Call("stances.LegsByHand", t.Mine.Address, 1.4f, false));
+                Crouch(0f);
+            } else {
+                var kiss = new Ask(At(0, .55f, .45f), -Vector3.UnitZ);
+                two.Go(100, t => t.Lean(kiss));
+            }
+
+            var actor = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)Me.Address;
+            Vector3 start = actor->Position;
+            var pose = two.Mine.Pose;
+            int Bone(string name) => Enumerable.Range(0, pose->ModelPose.Length).First(i => pose->Skeleton->Bones[i].Name.String == name);
+            int[] leg = [Bone("j_asi_b_l"), Bone("j_asi_d_l"), Bone("j_asi_e_l")];
+            var lift = Quaternion.CreateFromAxisAngle(Vector3.UnitX, 2f);
+            var last = two.Mine.At("n_hara");
+            var foot = two.Mine.At("j_asi_d_l");
+            float worst = 0f, lowest = 0f, left = 0f;
+            var first = two.Frame;
+            actor->Position = start + .05f * Vector3.UnitZ;
+            two.Go(56, t => {
+                // Lift the heel too far for this shin to reach the floor, then put it down again.
+                if(t.Frame - first < 10) {
+                    var pivot = Position(pose->ModelPose.Data[leg[0]]);
+                    foreach(var i in leg) {
+                        ref var bone = ref pose->ModelPose.Data[i];
+                        bone = Figure.Bone(pivot + Vector3.Transform(Position(bone) - pivot, lift), lift * Turn(bone));
+                    }
+                }
+                h.Call("stances.KissStancesHold");
+                var now = t.Mine.At("n_hara");
+                if(t.Frame == first) worst = Vector3.Distance(foot, t.Mine.At("j_asi_d_l"));
+                if(t.Frame == first + 9 && h.Call("scene.Stances.Of", Me.Address) != null) left = StanceValue(Me.Address, "W");
+                lowest = MathF.Min(lowest, t.Mine.At("j_asi_e_r").Y - Here.Y);
+                worst = MathF.Max(worst, Vector3.Distance(last, now));
+                last = now;
+            });
+            actor->Position = start;
+            Check($"running out of a {(wheel ? "wheel" : "kiss")} kneel", worst <= .04f && lowest >= -.001f && MathF.Abs(left - (1 - 10 * Dt / .9f)) < .001f &&
+                Vector3.Distance(last, two.Standing[(two.Mine, "n_hara")]) < .001f && h.Call("scene.Stances.Of", Me.Address) == null,
+                $"worst step {worst * 1000:F1} mm, toe {N(lowest)}, left {N(left)}, ended at {N(last)}");
+        }
     }
 
     private static unsafe void KissWhileHolding() {

@@ -16,6 +16,8 @@ internal sealed class KissStance {
     internal ReachState Choice;
     internal ReachGlide Glide;
     internal ReachState Pins;
+    internal (float Weight, float Hinge, Vector3 Hips, FootTarget Left, FootTarget Right) Knelt;
+    internal bool Running;
     internal float DropShown, SeatShown, Transfer, Takeover;
     internal bool RisingFromKneel;
     internal bool KneelPath => To.Kneel || Transfer > 0f || RisingFromKneel;
@@ -143,15 +145,22 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         stance.DoneFrame = renderFrame;
 
         var feet = StandingHeight(p, stance);
-        var keep = kissing || stance.Held || crouching.Level(actor) > 0.001f;
+        var keep = !stance.Running && (kissing || stance.Held || crouching.Level(actor) > 0.001f);
         if(feet.WasUp && !feet.StandKnown && stance.Waited < 8 && keep) { stance.Waited++; return true; }
         p.Glide = 1f - MathF.Exp(-dt * 3f);
         if(stance.Choice.Posture is { } destination) {
             if(!keep && stance.Glide.Progress == 0f) { kissStances.Remove(actor); return false; }
-            if(!GlideToSpot(ref p, stance, destination, keep, dt, Math.Clamp(aim.W, 0f, 1f))) return kissing;
+            if(!GlideToSpot(ref p, stance, destination, keep, dt, Math.Clamp(aim.W, 0f, 1f))) {
+                // A running foot can be too high to put the knee down. The failed glide
+                // tipped only the trial pose. Start again from the animation, on the same clock.
+                if(keep || !stance.Glide.Posture.Sit.HasValue || !ReadReach(ref p)) return kissing;
+                stance.Choice = default;
+                stance.Glide = default;
+                stance.Running = stance.RisingFromKneel = true;
+            }
             if(stance.W <= 0f && !keep) { kissStances.Remove(actor); return false; }
-            if(SelfActor() is { } me && me.Address == actor) TellWheel(p.Side, stance, stance.To.Sit);
-        } else {
+        }
+        if(stance.Choice.Posture == null) {
             stance.W = Math.Clamp(stance.W + (keep ? dt : -dt) / PrescribedTime(stance, keep), 0f, 1f);
             if(stance.W <= 0f) { kissStances.Remove(actor); return false; }
             p.All = SmoothStep(stance.W);
@@ -160,6 +169,10 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             if(LoggingOn && Read(pose, legs[0].Knee, out var knee, out _) && Read(pose, legs[0].Ankle, out var ankle, out _))
                 wantedLeft = (knee, ankle);
         }
+        if((stance.Choice.Posture != null || stance.Running && stance.Spot != null) && SelfActor() is { } me && me.Address == actor)
+            TellWheel(p.Side, stance, stance.To.Sit);
+        if(!stance.Running && (stance.To.Kneel || stance.Transfer > 0f))
+            stance.Knelt = (p.All, stance.HingeDone, stance.HaraShown, Foot(p, legs[0]), Foot(p, legs[1]));
         MatchDrawnHeight(p, stance, feet, dt);
         return true;
     }
@@ -246,6 +259,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             stance.W = manual.Kneel ? .5f * stance.W : MathF.Min(1f, 2 * stance.W);
         }
         stance.RisingFromKneel = false;
+        stance.Running = false;
         stance.Spot = null;
         stance.To = manual;
         stance.KissedFrame = renderFrame;
@@ -434,6 +448,32 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         return stance.KneelPath ? .9f : .5f;
     }
 
+    private static unsafe FootTarget Foot(in LegBody p, in LegBones leg) =>
+        Read(p.Pose, leg.Ankle, out var ankle, out var turn) && turn.LengthSquared() is > 0 and < float.PositiveInfinity &&
+        Read(p.Pose, leg.Knee, out var knee, out _) && float.IsFinite((knee - ankle).LengthSquared())
+            ? new(ankle, turn, knee - ankle) : default;
+
+    // Once a stride breaks the kneel, let the animation take over from the last feet
+    // shown. Going back to the knee pins when the foot comes down would snap it back.
+    private static unsafe ReachResult RunOff(in ReachFrame frame, in LegBody p, KissStance stance, float share, Span<ReachMove> moves) {
+        static FootTarget? Step(in LegBody p, in LegBones leg, FootTarget? foot, FootTarget was, float share) {
+            if(foot is not { } live || was.Turn == default || !Read(p.Pose, leg.Knee, out var knee, out _)) return foot;
+            var at = Vector3.Lerp(live.At, was.At, share);
+            var turn = Quaternion.Slerp(live.Turn, was.Turn, share);
+            // Make room for the toes as they roll under the heel.
+            if(Read(p.Pose, leg.Toe, out var toe, out _)) {
+                var under = Vector3.Transform(toe - live.At, turn * Quaternion.Inverse(live.Turn));
+                at.Y = MathF.Max(at.Y, MathF.Min(p.Ground, toe.Y) - under.Y);
+            }
+            return new(at, turn, Vector3.Lerp(knee - live.At, was.Pole, share));
+        }
+        var feet = frame with {
+            Left = Step(p, p.Legs[0], frame.Left, stance.Knelt.Left, share),
+            Right = Step(p, p.Legs[1], frame.Right, stance.Knelt.Right, share)
+        };
+        return ApeReach.PlaceHips(feet, Vector3.Lerp(p.HaraAt, stance.Knelt.Hips, share), moves, stance.Pins);
+    }
+
     // The wheel asks for a height. Ease that request, never the positions of two feet already planted.
     private static unsafe bool Prescribed(ref LegBody p, KissStance stance, bool keep, float dt, bool paced, out float hang) {
         hang = 1f;
@@ -450,9 +490,10 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         var transfer = Math.Clamp(stance.Transfer + (keep && legs.Kneel ? dt : -dt) / (wheel ? .45f : .9f), 0f, until);
         var bow = float.Lerp(stance.BowShown, legs.Bow, p.Glide);
         var folded = bow * p.All;
-        var yaw = float.Lerp(stance.YawShown, 0f, p.Glide);
+        var share = MathF.Min(1f, p.All / MathF.Max(1e-6f, stance.Knelt.Weight));
+        var yaw = stance.Running ? stance.YawShown : float.Lerp(stance.YawShown, 0f, p.Glide);
         var facing = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw * p.All);
-        var hinge = float.Lerp(stance.HingeDone, 0f, p.Glide);
+        var hinge = stance.Running ? stance.Knelt.Hinge * share : float.Lerp(stance.HingeDone, 0f, p.Glide);
         var tip = Quaternion.CreateFromAxisAngle(Vector3.UnitX, folded + hinge);
         p.Reach.Tip(p.Hara, tip);
         var frame = p.Frame(facing);
@@ -460,9 +501,18 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
 
         // A lick reaches from the final height even while the legs are still lowering.
         var goal = paced ? Place(frame, p, stance, down, legs.KneelT, legs.Kneel ? 1f : 0f, moves) : default;
-        var result = stance.Glide.Progress > 0f
-            ? TakeOver(frame, p, stance, keep, dt, ref drop, seat, ref transfer, moves)
-            : Place(frame, p, stance, drop * squat, seat, transfer, moves);
+        ReachResult result = default;
+        if(!stance.Running) {
+            result = stance.Glide.Progress > 0f
+                ? TakeOver(frame, p, stance, keep, dt, ref drop, seat, ref transfer, moves)
+                : Place(frame, p, stance, drop * squat, seat, transfer, moves);
+            if(!result.Found && !keep && stance.Transfer > 0f) {
+                stance.Running = stance.RisingFromKneel = true;
+                stance.Glide = default;
+                transfer = 0f;
+            }
+        }
+        if(stance.Running) result = RunOff(frame, p, stance, share, moves);
         if(!result.Found) return false;
         RotateSubtree(p.Body, p.Pose, p.Hara, p.HaraAt, tip, p.Touched, nameof(KissLegsApply));
         p.Reach.Put(moves[..result.MoveCount], p.Touched);
