@@ -33,6 +33,8 @@ internal sealed record QuickAction(string Id, string Label, FontAwesomeIcon Icon
     public string? Letter { get; init; }
     /// <summary>It's done to your target: the tooltip names them.</summary>
     public bool OnTarget { get; init; }
+    /// <summary>What it's called in a log line, where its id says something you've written yourself: that isn't sent.</summary>
+    public string? LogName { get; init; }
 }
 
 /// <summary>One group in the picker. Actions: asked for again whenever the picker opens (favourites come and go).
@@ -40,6 +42,8 @@ internal sealed record QuickAction(string Id, string Label, FontAwesomeIcon Icon
 internal sealed record QuickSource(string Name, FontAwesomeIcon Icon, Vector4 Accent, Func<IEnumerable<QuickAction>> Actions, Func<string, QuickAction?> Find) {
     /// <summary>What its actions' Now goes by that costs something to ask.</summary>
     public QuickGlance? Glance { get; init; }
+    /// <summary>What to call one of its ids that isn't there (now). Null: not one of its own.</summary>
+    public Func<string, string?>? NameOf { get; init; }
 }
 
 /// <summary>How things are, looked at ten times a second at most.</summary>

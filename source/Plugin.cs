@@ -753,7 +753,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var dpsButtons = new Lazy<DpsButtons>(() => new(mainConfig, dps, dpsCommands!, grabTits!, handDpsEdit!, speed => DpsSpeedSet = speed));
         // (each window samples the same buttons at its own pace)
         MainTiles MakeTiles() => new(mainConfig, holdHandsKey, carrying, tailDrag, kissControls, hugging, leashes, leashCommands,
-            fight, phone, dangleWindow!, idleFaceWindow, signSelection, signsWindow!, props, rpWindow, characterStatus!);
+            fight, phone, phoneSnap, dangleWindow!, idleFaceWindow, signSelection, signsWindow!, props, rpWindow, characterStatus!);
         // (registered first, before the windows its buttons open)
         var mainPanel = new Lazy<MainPanel>(() => new(mainConfig, bindings, MakeTiles(),
             new RightNow(mainConfig, holds, handGrabs, kissControls, hugging, carrying, leashes, fight,
@@ -914,7 +914,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(rpWindow = new RpPropsWindow(this));
         quickTiles = MakeTiles();
         // (what can go on the Quick Bar, in the picker's order)
-        quickCatalog.Add(new QuickTiles(mainConfig, quickTiles, phone, phoneSnap).Sources);
+        quickCatalog.Add(new QuickTiles(mainConfig, quickTiles).Sources);
         quickCatalog.Add(new QuickProps(mainConfig, propPack, props, propDoings, propWaits, holds, IsDev, RpSetUp, RpTogglePlacing).Source);
         quickCatalog.Add(new QuickSigns(mainConfig, phone, phoneFaces, signSelection, pairEmotes, signs).Source);
         quickCatalog.Add(new QuickFaces(mainConfig, phone, phoneFaces, wornFace, heldFaces, Save).Source);

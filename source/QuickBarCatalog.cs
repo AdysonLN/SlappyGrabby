@@ -43,8 +43,8 @@ internal sealed class QuickCatalog {
     /// <summary>What to call it - one that isn't there (any more, or on this character) too: by its id.</summary>
     internal string Label(string id) {
         if(Find(id) is { } action) return action.Label;
-        var name = id[(id.IndexOf(':') + 1)..];
-        return name.StartsWith("rp_", StringComparison.Ordinal) ? RpName(name) : name;
+        foreach(var source in Sources) if(source.NameOf?.Invoke(id) is { } name) return name;
+        return id[(id.IndexOf(':') + 1)..];
     }
 
     internal static string? QuickRest(string id, string prefix) => id.StartsWith(prefix, StringComparison.Ordinal) ? id[prefix.Length..] : null;
@@ -53,7 +53,7 @@ internal sealed class QuickCatalog {
 }
 
 /// <summary>The main window's buttons: a group for each of its rows.</summary>
-internal sealed class QuickTiles(Settings config, MainTiles tiles, Phone phone, PhoneSnap phoneSnap) {
+internal sealed class QuickTiles(Settings config, MainTiles tiles) {
     private readonly QuickGlance glance = new(tiles.Refresh);
 
     internal QuickSource[] Sources => [
@@ -84,8 +84,7 @@ internal sealed class QuickTiles(Settings config, MainTiles tiles, Phone phone, 
             }, () => {
                 if(Seen(id) is not { } t) return;
                 t.Do();
-            }) { Tip = tile.Tip, Key = () => tile.Combo(config), OnTarget = tile.OnTarget,
-                Other = id == "phone" ? phoneSnap.Take : null, OtherName = id == "phone" ? () => phone.IsOut && !phoneSnap.Taking ? "Take photo" : null : null };
+            }) { Tip = tile.Tip, Key = () => tile.Combo(config), OnTarget = tile.OnTarget, Other = tile.Other, OtherName = tile.OtherName };
         }
     }
 }
@@ -97,6 +96,7 @@ internal sealed class QuickProps(Settings config, PropPack propPack, Props props
 
     internal QuickSource Source => new("Props", FontAwesomeIcon.GlassMartiniAlt, Look.Violet, QuickPropsAll, QuickPropFind) {
         Glance = new(() => quickHandFree = SelfActor() is { } me && QuickFreeHand(me.Address) >= 0),
+        NameOf = id => QuickRest(id, "prop:") is { } type ? RpName(type) : null,
     };
 
     private IEnumerable<QuickAction> QuickPropsAll() {
@@ -324,7 +324,7 @@ internal sealed class QuickFaces(Settings config, Phone phone, PhoneFaces phoneF
                 // (on since before the plugin loaded: nothing kept to go back to, so what came with it goes with it)
                 if(!wornFace.GoesBack) { config.IdleFaceMouth = 0; config.IdleFaceTongue = config.IdleFaceDrool = false; }
                 QuickWear(new(0));
-            }) { PressName = () => Worn() ? "Take off" : "Wear" };
+            }) { PressName = () => Worn() ? "Take off" : "Wear", LogName = "facefav" };
     }
 
     private void QuickWear(FacePick pick) {

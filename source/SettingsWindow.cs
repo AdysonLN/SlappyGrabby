@@ -21,6 +21,9 @@ internal sealed class MainTiles {
         Func<bool, (bool Waiting, bool NeedsTarget)>? State = null) {
         internal string Command => CommandTable.Text(Verb);
         internal int Combo(Settings config) => Key?.Field(config) ?? 0;
+        /// <summary>Something else it does while it's on, for the Quick Bar (Shift and a right click). OtherName: what that is now - null: nothing.</summary>
+        internal Action? Other { get; init; }
+        internal Func<string?>? OtherName { get; init; }
         internal bool Lit { get; private set; }
         internal void Refresh() => Lit = IsOn();
 
@@ -39,7 +42,7 @@ internal sealed class MainTiles {
 
     internal MainTiles(Settings config, HoldHandsKey holdHandsKey, Carrying carrying, TailDrag tailDrag,
         KissControls kissControls, Hugging hugging, Leashes leashes, LeashCommands leashCommands, Fight fight,
-        Phone phone, Window dangleWindow, Window idleFaceWindow, SignSelection signSelection,
+        Phone phone, PhoneSnap phoneSnap, Window dangleWindow, Window idleFaceWindow, SignSelection signSelection,
         Window signsWindow, Props props, Window rpWindow, CharacterStatus characterStatus) {
         tiles = [
             new(Group.Together, "hold", FontAwesomeIcon.HandHoldingHeart, "Hands", Verb.Hold, KeyList.HoldHands,
@@ -77,7 +80,8 @@ internal sealed class MainTiles {
                 "A fight with your target - or the fight's menu.  (/slappy fight)", OnTarget: true),
             new(Group.Fun, "phone", FontAwesomeIcon.MobileAlt, "Phone", Verb.Phone, null,
                 () => phone.IsOut, phone.Toggle,
-                "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)"),
+                "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)") {
+                Other = phoneSnap.Take, OtherName = () => phone.IsOut && !phoneSnap.Taking ? "Take photo" : null },
             new(Group.Fun, "dangle", FontAwesomeIcon.Feather, "Dangle", Verb.Dangle, null,
                 () => (config.DangleParts & LooseAll) != 0, dangleWindow.Toggle,
                 "Which of your limbs hang loose.  (/slappy dangle)"),

@@ -223,8 +223,7 @@ internal sealed class QuickBarView(QuickBar quickBar, QuickCatalog catalog, Quic
         }
     }
 
-    /// <summary>What it's called in a log line. A favourite face has the name you gave it: that isn't sent.</summary>
-    private static Instead QuickSaid(string id) => new(id, id.StartsWith("facefav:", StringComparison.Ordinal) ? "facefav" : id);
+    private static Instead QuickSaid(QuickAction action) => new(action.Id, action.LogName ?? action.Id);
 
     private void QuickPress(int slot, string? id) {
         if(id == null) { quickPickWindow.OpenFor(slot); return; }
@@ -233,13 +232,13 @@ internal sealed class QuickBarView(QuickBar quickBar, QuickCatalog catalog, Quic
         try {
             if(ImGui.GetIO().KeyShift && action.Stop != null) { if(now.State is QuickState.On or QuickState.Waiting) catalog.Do(action.Stop); }
             else if(now.State != QuickState.Unavailable) catalog.Do(action.Press);
-        } catch(Exception ex) { Log.Error(ex, $"Slappy & Grabby: the quick bar's {QuickSaid(id)} failed."); }
+        } catch(Exception ex) { Log.Error(ex, $"Slappy & Grabby: the quick bar's {QuickSaid(action)} failed."); }
     }
 
     private void QuickRightPress(int slot, string? id) {
         // (on, but nothing else to do with it this moment - in the middle of a puff: nothing, not its settings in your face)
         if(!ImGui.GetIO().KeyShift || id == null || catalog.Find(id) is not { Other: { } other } action || action.Now().State != QuickState.On) { quickBarWindow.OpenFor(slot); return; }
-        try { catalog.Do(other); } catch(Exception ex) { Log.Error(ex, $"Slappy & Grabby: the quick bar's {QuickSaid(id)} failed."); }
+        try { catalog.Do(other); } catch(Exception ex) { Log.Error(ex, $"Slappy & Grabby: the quick bar's {QuickSaid(action)} failed."); }
     }
 
     private void SlotTip(int slot, string? id) {
