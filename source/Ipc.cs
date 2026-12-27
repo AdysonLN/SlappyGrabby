@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GrabbySlappy;
 
@@ -56,9 +55,7 @@ public sealed partial class Plugin {
         var giver = IpcActorAt(giverIndex);
         var receiver = IpcActorAt(receiverIndex);
         if(giver == 0 || receiver == 0 || (giver == receiver && !DpsLink.Hand(spot))) return false;
-        // (only those the DPS tab would offer)
-        var actors = dpsActors.DpsPoseActors();
-        if(!actors.Any(a => a.Address == giver) || !actors.Any(a => a.Address == receiver)) return false;
+        if(!SceneActorsOffered(giver, receiver)) return false;
         var wasMarked = externalTiming.IpcPoseMarked(giver, receiver);
         var added = gposeLinks.AddSceneDps(giver, receiver, spot);
         externalTiming.MarkIpcPose(giver, receiver, added, wasMarked);

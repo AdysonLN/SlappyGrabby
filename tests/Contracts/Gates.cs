@@ -178,6 +178,11 @@ internal static class Gates {
             Expect("Gpose.Actor.CleanUp", true, 201);
             Expect("Gpose.Actor.CleanUp", false, 200);
             Check("IPC changes only the actor asked for");
+
+            Expect("Gpose.Actor.SetSettings", true, 201, """{"pussyInsideLeft":0.1,"anusInsideLeft":0.1,"measuredSpots":{"anusInside":[0.1,0,0]}}""");
+            Number("Gpose.Actor.Settings", 201, "pussyInsideLeft", .1f);
+            Number("Gpose.Actor.Settings", 201, "anusInsideLeft", 0f);
+            Check("IPC keeps a point set by hand and leaves the measured one to the body");
         }
 
         void Live() {
