@@ -238,7 +238,15 @@ internal static class Program {
         (h["kissControls.myLips.Spot|myLips.Spot|kissMine"], h["mySign"], h["phoneUp"]) = (new object[] { Pal.Address, 1234 }, 3, true);
         h.Put("carries|carrying.carries", Headless.New("CarryOne", ("To", "x"), ("Target", Pal.Address)));
         h.Put("led|leading.led", Pal.Address, Headless.New("LedOne"));
+        var calling = h.Get("holdHandsKey.holdHandsMode")!;
+        Headless.Set(calling, "On", true);
+        h["holdHandsKey.holdHandsWith"] = Pal.Address;
+        bool KeyOn() => (bool)Headless.Field(calling.GetType(), "On")!.GetValue(calling)!;
+        Frame();
+        var called = KeyOn() && (nint)h.Get("holdHandsKey.holdHandsWith")! == Pal.Address;
         Check("too drunk: down", Down(), Stage);
+        Check("the hold hands key's off, nobody called over with it", called && !KeyOn() && (nint)h.Get("holdHandsKey.holdHandsWith")! == 0,
+            $"on before {called}, after {KeyOn()} with {h.Get("holdHandsKey.holdHandsWith")}");
         Check("nothing's started by you any more, nor with anybody", Out(Me) && Guarded(Me) && Guarded(Pal) && !Out(Pal));
         Check("your hands are let go of", ((Array)h.Get(Headless.OwnHands)!).Cast<object?>().All(o => o == null || (bool)Headless.Field(o.GetType(), "Releasing")!.GetValue(o)!));
         Check("no kiss, no sign, no phone, nobody carried or led", h.Get("kissControls.myLips.Spot|myLips.Spot|kissMine") == null && (int)h.Get("mySign")! == 0 && !(bool)h.Get("phoneUp")! && ((ICollection)h.Get("carries|carrying.carries")!).Count == 0

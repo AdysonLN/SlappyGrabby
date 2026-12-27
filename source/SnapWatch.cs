@@ -46,7 +46,7 @@ internal sealed class SnapWatch(Scene scene, WatchPeople people, WatchPoses pose
                     var whom = kissTarget();
                     var theirs = whom != 0 ? poses.KissWeight(whom) ?? 0f : 0f;
                     var stance = scene.Stances.Of(me.Address) is { } st
-                        ? FormattableString.Invariant($"W {st.W:0.00} held {st.Held} kissed {renderFrame - st.KissedFrame}f ago, legs worked out again {renderFrame - st.SolvedFrame}f ago (drop {st.Before.Drop:0.00}->{st.To.Drop:0.00}, lean {st.Before.Lean:0.00}->{st.To.Lean:0.00}, step {st.Before.Step:0.00}->{st.To.Step:0.00}, kneel {st.Before.Kneel}->{st.To.Kneel}, yaw {st.Before.Yaw * 57.3f:0}->{st.To.Yaw * 57.3f:0}), hips shown {st.HaraShown.Y * 100:0.0} cm up, bow to hands {bowToHands(me.Address):0.00}")
+                        ? FormattableString.Invariant($"W {st.W:0.00} held {st.Held} kissed {renderFrame - st.KissedFrame}f ago, legs worked out again {renderFrame - st.SolvedFrame}f ago (drop {st.Before.Drop:0.00}->{st.To.Drop:0.00}, kneel {st.Before.Kneel}->{st.To.Kneel}, yaw {st.Before.Yaw * 57.3f:0}->{st.To.Yaw * 57.3f:0}), hips shown {st.HaraShown.Y * 100:0.0} cm up, bow to hands {bowToHands(me.Address):0.00}")
                         : "none";
                     var theirStance = whom != 0 && scene.Stances.Of(whom) is { } ts ? $"W {ts.W:0.00} held {ts.Held}" : "none";
                     var holdsNow = 0;
