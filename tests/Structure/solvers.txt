@@ -4,11 +4,8 @@
 # A new line says why it isn't about a body's joints: "  Class.Method  # why". Under "still to go to APE" there are no new ones.
 
 still to go to APE, an arm, a hand or its fingers:
-  LeanPlans.LeanFingersFor
-  LeanPlans.LeanRoundFor
   PhonePoser.FindPhoneSpot
   PhonePoser.KeepArmOutOfShot
-  PlacedHands.PlaceHand
   PropScene.PickFeed
   Signs.PoseSign
   ToyPosing.PoseToyArm

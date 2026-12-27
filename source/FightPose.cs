@@ -87,8 +87,7 @@ internal sealed partial class Fight {
 
     // One fighter at a time. Every bone is filled before its children read it.
     private hkQsTransformf[] starts = [];
-    private Quaternion[] rest = [], startTurn = [], startDelta = [], newDelta = [], newTurn = [];
-    private Vector3[] newAt = [];
+    private MotionTransform[] start = [], posed = [];
 
     private unsafe void PoseFighter(nint actor, FightSide f, double now) {
         var pose = Pose(actor, out _);
@@ -206,7 +205,6 @@ internal sealed partial class Fight {
     /// <summary>The whole body on its way to the floor pose (or back up off it): every bone worked out from its parent.</summary>
     private unsafe void FightFall(hkaPose* pose, int count, FightSide f, double now, HashSet<int> touched) {
         var info = FightSkeletonOf(pose, count);
-        var parents = pose->Skeleton->ParentIndices;
         var reference = pose->Skeleton->ReferencePose;
         var which = Math.Clamp(f.DownPose, 0, FightData.Deaths.Length - 1);
         var death = FightData.Deaths[which];
@@ -217,30 +215,13 @@ internal sealed partial class Fight {
         // (the poses were made on a body whose hips stand about this high: a smaller / bigger skeleton lies lower / higher)
         var size = info.Hara >= 0 ? Math.Clamp(reference[info.Hara].Translation.Y / 0.95f, 0.35f, 1.7f) : 1f;
         if(!float.IsFinite(size)) size = 1;
-        if(newAt.Length < count) {
-            rest = new Quaternion[count];
-            startTurn = new Quaternion[count];
-            startDelta = new Quaternion[count];   // (each bone's turn from its rest, model space - as animated)
-            newDelta = new Quaternion[count];
-            newTurn = new Quaternion[count];
-            newAt = new Vector3[count];
-        }
+        if(posed.Length < count) (start, posed) = (new MotionTransform[count], new MotionTransform[count]);
+        for(var i = 0; i < count; i++) start[i] = StanceReach.Transform(starts[i]);
+        var body = PoseFromRest(pose, count, start, posed);
         for(var i = 0; i < count; i++) {
-            int parent = parents[i];
-            var local = reference[i].Rotation;
-            var localTurn = Quaternion.Normalize(new Quaternion(local.X, local.Y, local.Z, local.W));
-            var linked = parent >= 0 && parent < i;
-            rest[i] = linked ? Quaternion.Normalize(rest[parent] * localTurn) : localTurn;
-            var start = starts[i];
-            startTurn[i] = Quaternion.Normalize(new Quaternion(start.Rotation.X, start.Rotation.Y, start.Rotation.Z, start.Rotation.W));
-            var startAt = ToVector(start.Translation);
-            startDelta[i] = Quaternion.Normalize(startTurn[i] * Quaternion.Inverse(rest[i]));
-            if(!linked || !float.IsFinite(startTurn[i].W)) {
-                newDelta[i] = startDelta[i]; newTurn[i] = startTurn[i]; newAt[i] = startAt;
-                continue;
-            }
+            if(!body.Hangs(i)) { body.Leave(i); continue; }
             // its turn against its parent: as animated, and as the floor pose has it
-            var from = Quaternion.Normalize(Quaternion.Inverse(startDelta[parent]) * startDelta[i]);
+            var from = body.Change(i);
             var at = f.DownMirror ? info.Mirror[i] : info.Data[i];
             var to = at >= 0 && death[at].LengthSquared() > 0.5f ? FightTurn(death[at], f.DownMirror) : info.RestIfMissing[i] ? Quaternion.Identity : from;
             int group = info.Group[i];
@@ -250,27 +231,20 @@ internal sealed partial class Fight {
                 var mid = FightTurn(via[at], f.DownMirror);
                 turn = Quaternion.Slerp(Quaternion.Slerp(from, mid, u), Quaternion.Slerp(mid, to, u), u);
             } else turn = Quaternion.Slerp(from, to, u);
-            newDelta[i] = Quaternion.Normalize(newDelta[parent] * turn);
-            newTurn[i] = Quaternion.Normalize(newDelta[i] * rest[i]);
-            // (its place: as far from its parent as it was - the body's own lengths - turned with the parent)
-            var off = Vector3.Transform(startAt - ToVector(starts[parent].Translation), Quaternion.Inverse(startTurn[parent]));
-            newAt[i] = newAt[parent] + Vector3.Transform(off, newTurn[parent]);
+            bool put;
             if(i == info.Hara) {
                 var hips = FightData.DeathHips[which] * size;
                 if(f.DownMirror) hips.X = -hips.X;
+                var startAt = start[i].Position;
                 if(via != null) {
                     var midHips = FightData.ViaHips[FightData.DeathVia[which]] * size;
-                    newAt[i] = Vector3.Lerp(Vector3.Lerp(startAt, midHips, u), Vector3.Lerp(midHips, hips, u), u);
-                } else newAt[i] = Vector3.Lerp(startAt, hips, u);
-            }
-            if(!float.IsFinite(newTurn[i].W) || !float.IsFinite(newAt[i].X) || !float.IsFinite(newAt[i].Y) || !float.IsFinite(newAt[i].Z)) {
-                newDelta[i] = startDelta[i]; newTurn[i] = startTurn[i]; newAt[i] = startAt;
-                continue;
-            }
-            var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
+                    hips = Vector3.Lerp(Vector3.Lerp(startAt, midHips, u), Vector3.Lerp(midHips, hips, u), u);
+                } else hips = Vector3.Lerp(startAt, hips, u);
+                put = body.Put(i, body.Turned(pose->Skeleton->ParentIndices[i]) * turn, hips);
+            } else put = body.Put(i, turn);
+            var bone = put ? BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate) : null;
             if(bone == null) continue;
-            bone->Translation.X = newAt[i].X; bone->Translation.Y = newAt[i].Y; bone->Translation.Z = newAt[i].Z;
-            bone->Rotation.X = newTurn[i].X; bone->Rotation.Y = newTurn[i].Y; bone->Rotation.Z = newTurn[i].Z; bone->Rotation.W = newTurn[i].W;
+            StanceReach.Place(bone, posed[i]);
             touched.Add(i);
         }
     }

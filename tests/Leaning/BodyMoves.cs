@@ -236,6 +236,8 @@ internal static unsafe partial class Program {
         foreach(var (mine, theirs) in new[] { (1f, 1f), (1.3f, .75f), (.75f, 1.2f) })
             for(var kind = 0; kind < kinds.Length; kind++) {
                 var two = new Two(mine, theirs);
+                // (what hangs starts again after half a second unseen: a busy machine paused that long, and the numbers were others)
+                ((System.Diagnostics.Stopwatch)h.Get("clock")!).Stop();
                 bits = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
                 var drag = kind == 6;
                 object? fit = null;

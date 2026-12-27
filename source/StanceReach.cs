@@ -25,6 +25,12 @@ internal readonly unsafe struct StanceReach {
 
     internal static MotionTransform Transform(in hkQsTransformf bone) => new(ToVector(bone.Translation), TurnOf(bone), ToVector(bone.Scale));
 
+    /// <summary>A bone put there and turned so. Its size stays its own.</summary>
+    internal static unsafe void Place(hkQsTransformf* bone, in MotionTransform to) {
+        (bone->Translation.X, bone->Translation.Y, bone->Translation.Z) = (to.Position.X, to.Position.Y, to.Position.Z);
+        (bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W) = (to.Rotation.X, to.Rotation.Y, to.Rotation.Z, to.Rotation.W);
+    }
+
     // Both the solve and the moves start here. Take last frame's stance off a paused pose,
     // keeping what the hands and other poses have already done this frame.
     internal static hkQsTransformf StartBone(Body body, int index, hkQsTransformf* bone, bool fromStart = false) {

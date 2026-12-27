@@ -44,7 +44,6 @@ internal sealed partial class PropHands {
         private float standing;                            // (held where it stands, not where it's only held: so much)
         private float round, roundTo;                      // (turned further than a wrist goes: the hand's gone round what it holds, by so much)
         private bool toLips, taking;                       // (taking: out of a pack - there instead of to the lips)
-        private bool waits;                                // (a hold isn't worked out yet: asked for again)
         private bool straw, lid;                           // (it's drunk through one; up through a lid)
         // (the arm at the pack, and which side of the cigarette its hand's on: worked out with the pack's own - PropScene.PackSpot)
         private static readonly float[] TakeArm = { 0, 0, 0, .0052f, .0873f, -.4522f, .4001f, .4699f, 1.9055f, -.2199f, .1834f, -.0019f };
@@ -80,7 +79,7 @@ internal sealed partial class PropHands {
             // (one that\'s burning down: a millimetre further on in the fingers)
             var further = (int)(p.Pushed * 1000) != pushed;
             pushed = (int)(p.Pushed * 1000);
-            var again = waits || other || further || straw != p.ByStraw || lid != ((p.Tops & Top.Lid) != 0) || takes != taking || worked.Size != p.Size || worked.Form != form || MathF.Abs(palm - worked.Palm) > .01f * palm;
+            var again = other || further || straw != p.ByStraw || lid != ((p.Tops & Top.Lid) != 0) || takes != taking || worked.Size != p.Size || worked.Form != form || MathF.Abs(palm - worked.Palm) > .01f * palm;
             taking = takes;
             straw = p.ByStraw;
             lid = (p.Tops & Top.Lid) != 0;
@@ -92,9 +91,9 @@ internal sealed partial class PropHands {
                 if(glass && !taking && RpNearNeck(p, atMouth, HandPlace.Arm / toTable) is { Up: > 0 } neck) (atLipsHow, up_) = (neck.How, neck.Up);
                 RpGripped? Next(RpHow way) => grips.Next(HeldBy, way, form, palm, p.Size, p.Rig.Anchor.Z);
                 var (carried, lipped) = (Next(inHand_), Next(atLipsHow));
-                // (not worked out yet: on as it's held till it is)
-                waits = carried == null || lipped == null;
-                again = !waits;
+                // (not worked out yet: on as it's held till it is, and asked for again)
+                again = carried != null && lipped != null;
+                if(!again) worked = default;
                 if(again) (HeldBy, LipsBy) = (carried!, up_ > 0 ? lipped! with { At = lipped!.At - lipped.Axis * (up_ / palm) } : lipped!);
             }
             if(again) {

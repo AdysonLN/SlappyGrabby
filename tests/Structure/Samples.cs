@@ -56,6 +56,7 @@ internal static class Samples {
         LookedUp();
         Move();
         Cut();
+        Mapping();
         Solved();
         Lists();
     }
@@ -303,6 +304,27 @@ internal static class Samples {
         Shows("a class that got a base", Compare(two, ("source/A.cs", two[0].Item2.Replace("(Plugin old)", "(Plugin old) : Base")), two[1]), 1, "changed  A  ");
     }
 
+    private static void Mapping() {
+        void Is(string what, string? says, string above) { var saw = Map.Said(above.ReplaceLineEndings("\n") + "\n"); Program.Check(what, saw == says, saw ?? "nothing"); }
+        Is("what a class is for: the first sentence, its marks taken off", "Who holds Hand.Left (e.g. a pair. Or you) and a, b < c.", "/// <summary>Who holds <see cref=\"Hand.Left\"/> (e.g. a pair. Or you)\n/// and <c>a, b &lt; c</c>. Not the feet.</summary>\n/// <param name=\"x\">One.</param>");
+        Is("...from a comment right above", "A lamp, hung up.", "// Something else.\n\n// A lamp,\n// hung up. It swings.");
+        Is("...none: one further up, a remark in brackets", null, "// A lamp.\n");
+        Is("...none: a remark in brackets", null, "// (one at a time)");
+        Is("...a long one, cut where it takes a breath", new string('a', 100) + " ...", $"/// <summary>{new string('a', 100)}, {new string('b', 70)} {new string('c', 70)}.</summary>");
+
+        var files = Parsed(("RpLamp.cs", "/// <summary>A lamp | a light.</summary>\nclass Lamp { class Wire { } }\nclass Bulb { }"), ("PropCup.cs", "// A cup.\nclass Cup { }"), ("PropCan.cs", "// A can.\nclass Can { }"), ("Zoom.cs", "partial class Zoom { }"), ("Aim.cs", "// How it aims.\npartial class Zoom { }"));
+        var layers = Layers.Read(["1 Base:", "  Zoom", "4 Features:", "  Lamp Bulb Cup Can", "4 Features, not yet:", "  Old.cs"]);
+        var classes = Map.Classes(files);
+        var written = Map.Written(layers, classes);
+        var rows = string.Join(" / ", written.Where(l => l is ['#', '#', ..] or ['|', ' ', '`', ..]));
+        Program.Check("the map: by layer, by file, by the alphabet, what's within another left out", rows == @"## 1 Base / | `Zoom` | `Zoom.cs` and others |  | / ## 4 Features / ### Props / | `Bulb` | `RpLamp.cs` |  | / | `Can` | `PropCan.cs` | A can. | / | `Cup` | `PropCup.cs` | A cup. | / | `Lamp` | `RpLamp.cs` | A lamp \| a light. |", rows);
+        Program.Check("...the same with the files the other way round", Map.Written(layers, Map.Classes([.. Enumerable.Reverse(files)])).SequenceEqual(written));
+        Program.Check("...up to date, not any more, not there", Map.Against(written, written).Ok && !Map.Against([.. written.SkipLast(1)], written).Ok && !Map.Against([], written).Ok);
+        var unsaid = Map.Unsaid(files).ToList();
+        Program.Check("those that don't say what they're for", string.Join(" ", unsaid.Select(u => u.Name)) == "Bulb Zoom", string.Join(" ", unsaid.Select(u => u.Name)));
+        Program.Check("...an old one passes, a new one doesn't", Shape.Against([$"{Shape.Unsaid}, for a test:", "  Zoom"], unsaid).Where(c => !c.Ok && $"{c.Saw}".StartsWith("Bulb")).Count() == 1 && !Shape.Against([$"{Shape.Unsaid}, for a test:", "  Zoom"], unsaid).Any(c => $"{c.Saw}".StartsWith("Zoom")));
+    }
+
     private static List<(string Path, SyntaxTree Tree)> Parsed(params (string Path, string Text)[] files) => files.Select(f => (f.Path, CSharpSyntaxTree.ParseText(f.Text, path: f.Path))).ToList();
 
     private static void Cut() {
@@ -380,6 +402,7 @@ internal static class Samples {
         Is("...it says it of another, says no why, only talks of it", "Plugin fields", Limits("Plugin fields: 5", "ThreadStatic Out.one: 1", "Task.Run: 1"), "Raises: Task.Run, because it has to be so\nRaises: Plugin fields\nRaises: Plugin fields, because so\nIt raises Plugin fields, because it has to");
         Is("a list that's new, a list that's gone", "tests/Structure/shape.txt", new(structure + "shape.txt", ["files that are too long:", "  A.cs 600"], null));
         Is("...new", "", new(structure + "shape.txt", null, ["files that are too long:", "  A.cs 600"]));
+        Is("...a rule that's new, with the old ones it found; one of no rule", "D.cs", new(structure + "shape.txt", ["files that are too long:", "  A.cs 600"], ["files that are too long:", "  A.cs 600", $"{Shape.Unsaid}, from before the rule:", "  Lamp", "  Cup", "files that are fine:", "  D.cs"]));
         Is("a file that may be longer, one that's new in the list, one that may be shorter", "A.cs / C.cs", new(structure + "shape.txt", ["files that are too long, some:", "  A.cs 600", "  B.cs 600"], ["files that are too long, said otherwise:", "  A.cs 700", "  B.cs 500", "  C.cs 600  # tables"]));
         string[] solvers = ["still to go to APE, arms:", "  Out.Knee", "not a body's:", "  Out.Pump"];
         Is("a new solver still to go, one without why, one with it, one that's gone", "Out.Hip / Out.Hose", new(structure + "solvers.txt", solvers, ["still to go to APE, arms:", "  Out.Hip  # later perhaps", "not a body's:", "  Out.Pump", "  Out.Hose", "  Out.Rope  # a rope has no joints"]));
