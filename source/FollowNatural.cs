@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // as set, a little more or less from one stretch to the next). So you do what they did, where and how they did it,
 // that much later: the same path, the same turns - and a hand swap of theirs waits as long too. Yours alone: nothing
 // a pair has to have.
-public sealed partial class Plugin {
+internal sealed partial class Following {
     private readonly List<(double Due, LeadInfo Lead)> followLate = new();
     private readonly Random followRandom = new();
     private float followLag = 0.2f, followLagTo = 0.2f;
@@ -56,9 +56,9 @@ public sealed partial class Plugin {
 
     /// <summary>A pair's hands as just sent: how long they wait before they're shown, if it's the hand holding yours
     /// changing over (they turned round) while you follow late - you get there first, as they did. 0: at once.</summary>
-    private float HandSwapLate(RemotePlayer remote, WantedHold?[] now) {
+    internal float HandSwapLate(RemotePlayer remote, WantedHold?[] now) {
         if(!FollowLateOn(walker.OnLeash) || !followingPair || remote.Owner == 0 || remote.Owner != followedOwner) return 0;
-        var mine = MyIdent();
+        var mine = Presence.MyIdent();
         if(mine.Length == 0) return 0;
         static (int Count, int Side, int Zone) Mine(WantedHold?[] set, string mine) {
             (int Count, int Side, int Zone) found = (0, -1, -1);
@@ -71,7 +71,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Every frame.) Hands kept back whose moment has come: shown.</summary>
-    private void LateHandsTick() {
+    internal void LateHandsTick() {
         var now = Environment.TickCount64 / 1000.0;
         foreach(var remote in remotes.Values)
             if(remote.Grabs.WantedLate != null && now >= remote.Grabs.WantedLateDue) { remote.Grabs.Wanted = remote.Grabs.WantedLate; remote.Grabs.WantedLate = null; }
@@ -108,7 +108,7 @@ public sealed partial class Plugin {
         if(walker.Pressing || (DateTime.UtcNow - walker.MovedAt).TotalSeconds < 0.5 || now - settleFrom > 2.5) { settling = false; return false; }
         // the first moment: still by where they are - they take a step or two more before they stand, and what the game
         // shows of them is a little behind
-        if(now - settleFrom < 0.8 && !float.IsNaN(settleBeside.X) && LeaderReallyAt(settleOwner) is { } at) {
+        if(now - settleFrom < 0.8 && !float.IsNaN(settleBeside.X) && leading.LeaderReallyAt(settleOwner) is { } at) {
             settleSpot = at + settleBeside;
             var real = companions.PairOfCopy(settleOwner) is var r and not 0 ? r : settleOwner;
             if(!float.IsNaN(settleTurn) && ObjectAlive(real))

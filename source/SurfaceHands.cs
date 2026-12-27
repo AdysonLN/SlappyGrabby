@@ -685,6 +685,7 @@ public sealed partial class Plugin {
             lean.Bends = LeanFingers(form, Array.ConvertAll(spot.Points, p => In(Own(p - b.Shoulder) - wrist) / knuckles), Array.ConvertAll(spot.Facing, w => In(Own(w))));
         }
         (lean.Wrist, lean.HandWay, lean.PalmWay) = (b.Shoulder + World(wrist), World(f), World(n));
+        b = standing.ArmPlanned(who, side, b, lean, goesOn);
         // (its far side, from here: not through it)
         if(spot.Thick <= 0 && spot.Out.Y <= .5f && Vector3.Dot(b.Shoulder - spot.At, spot.Out) < (spot.Post == default ? .04f : -.04f) * b.Scale) lean.Short += .3f;
         return lean;

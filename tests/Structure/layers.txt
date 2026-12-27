@@ -254,9 +254,7 @@
   Written
   WrittenOn
 3 Body, not yet:
-  Bodies.cs
   JointLimits.cs
-  LooseChains.cs
   SkinPoints.cs
   SkinSurfaceGame.cs
   SkinTrack.cs
@@ -394,6 +392,7 @@
   FluidLooks
   FluidPick
   FluidTypes
+  Following
   FxKey
   GhostRun
   GlassIce
@@ -414,6 +413,7 @@
   HairStrands
   Hand
   HandHold
+  HandInHand
   HandleGhost
   HandLife
   HandPlace
@@ -434,6 +434,7 @@
   HeldPlayers
   HeldStandIns
   HeldThings
+  HoldHandsKey
   HoldPoseData
   HoldPoses
   Holds
@@ -470,6 +471,7 @@
   KissBones
   Kissing
   Knots
+  LeadInfo
   Leading
   Lean
   Leaning
@@ -488,6 +490,7 @@
   Lips
   LiveLook
   LookMaterials
+  LooseChains
   LooseGrip
   LooseLooks
   McdfLook
@@ -680,6 +683,7 @@
   SoundFx
   Sounds
   SpotShifts
+  Springs
   Stances
   StandardMovement
   StandardWhy
@@ -695,6 +699,7 @@
   SurfaceSpots
   Sweeps
   SweptSpots
+  TailDrag
   Tally
   TestCopy
   TestToy
@@ -758,7 +763,6 @@
   Doings.cs
   DpsRestHands.cs
   FaceFacts.cs
-  FollowNatural.cs
   Forward/Names.cs
   Forward/Perf.cs
   Forward/PropModels.cs
@@ -769,9 +773,7 @@
   HandDemo.cs
   HandDps.cs
   HandDpsEdit.cs
-  HandHolding.cs
   Hands.cs
-  HoldHandsKey.cs
   IdleFace.cs
   Interaction.cs
   LeadSwap.cs
@@ -818,7 +820,6 @@
   SlapSwing.cs
   StrokeFollow.cs
   SurfaceHands.cs
-  TailDrag.cs
   TouchPresets.cs
   Undress.cs
   WalkWithPair.cs
@@ -850,6 +851,7 @@
   FaceCaptureWindow
   FightWindow
   HiddenNamePlates
+  HoldHandsWindow
   HolePresets
   HoleSeeThrough
   HonorificPage
@@ -906,6 +908,7 @@
   ToySettings
   Toggles
   UiTidy
+  WalkSync
   WindowScale
   Zoom
   ZoomDrag
@@ -914,7 +917,6 @@
   Commands.cs
   DevWindow.cs
   DpsSearch.cs
-  HoldHandsWindow.cs
   IntroWindow.cs
   Ipc.cs
   IpcAlign.cs
@@ -1024,6 +1026,7 @@ plain data, handed from one to another:
   KeptPoint
   KeptStrand
   KissStance
+  LeadInfo
   LeashLine
   LedOne
   MeasuredNeeds
@@ -1049,4 +1052,5 @@ plain data, kept by the one class it stands in, which nobody else sees:
   Leading.Retake
   Shafts.SoftState
   StandIns.StandIn
+  TailDrag.TailDragOne
   ToyRemote.RemoteSession

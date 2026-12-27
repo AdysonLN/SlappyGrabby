@@ -150,7 +150,7 @@ public sealed partial class Plugin {
                 new("balloon", balloons.ApplyBalloons),      // (first: everything after poses the body where it's drawn)
                 new("lineup: bodies", () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }),
                 new("dangle: penis", () => dangles.ApplyDangle(true, config, balloons)),
-                new("physics", StepAndApply),
+                new("physics", springs.Step),
                 new("trace: physics", () => { jitterWatch.LegTrace("physics"); headWatch.Trace("physics"); }),
                 new("crouch before hands", CrouchBeforeHands),
                 new("tipsy", standing.PoseBeforeHands),
@@ -161,7 +161,7 @@ public sealed partial class Plugin {
                 new("dps prop in hand", () => { if(testToy.InHands) testToy.Apply(); }),
                 // (before the hands: a hand on a soft shaft holds it where it hangs)
                 new("soft", () => { shafts.ApplyPenisSoft(toyPosing.Taken(), toysOnBodies); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }),
-                new("holds gone", DropGoneHolds),
+                new("holds gone", holds.DropGoneHolds),
                 new("waiting arms", PrepareHands),
                 new("hand preview", handPreview.DrawHandPreviewRender),
                 new("lean ghost", LeanGhost),
@@ -299,7 +299,7 @@ public sealed partial class Plugin {
                 }),
                 new("tidy held", heldPlayers.TidyHeld),
                 new("floor to copies", companions.CopyFloorToCopies),
-                new("being led", UpdateBeingLed),
+                new("being led", following.UpdateBeingLed),
                 new("let go key", UpdateLetGoKey),
                 new("undress", () => { UpdateUndressKey(); UpdateUndressConsent(); }),
                 new("fight", fightWindow.UpdateFight),
@@ -322,7 +322,7 @@ public sealed partial class Plugin {
                 new("dps speed", () => { if(dpsSpeeds.Update(config, sequence.Now?.Actors(), sequence.Controlled, dps.LostOne)) Save(); }, dpsSpeeds.NothingPaced),   // (it failed: nobody told that their speed's ours - Anim.Paced)
                 new("receiver shoot", climaxes.UpdateReceiverShoot),
                 new("carry", UpdateCarry),
-                new("tail drag", UpdateTailDrag),
+                new("tail drag", tailDrag.Tick),
                 new("kiss", () => kissControls.UpdateKiss(actorsShown)),
                 new("hug", hugging.Update),
                 new("dps rest hands", UpdateDpsRest),
@@ -330,20 +330,20 @@ public sealed partial class Plugin {
                 new("tits crouch", tits.UpdateTitsCrouch),
                 new("command keys", UpdateCommandKeys),
                 new("touch", UpdateTouchRefused),
-                new("hold hands key", UpdateHoldHandsKey),
+                new("hold hands key", holdHandsKey.Tick),
                 new("hold pose", holdPoses.Tick),
-                new("hold hands window", HoldHandsWindowTick),
+                new("hold hands window", holdHandsWindow.Tick),
                 new("parked hands", ParkedHandsTick),
                 new("slap back", SlapBackTick),
                 new("gpose", GposeTick),
-                new("late hands", LateHandsTick),
+                new("late hands", following.LateHandsTick),
                 // (it failed: nothing of a moment ago goes on steering you / holding your keys)
-                new("walk with pair", UpdateWalkWithPair, walker.Stop),
+                new("walk with pair", following.Tick, () => following.End(Following.EndWhy.FrameFailed)),
                 new("first person camera", walker.TurnFirstPersonCamera),
                 new("watching pairs", leading.UpdateWatchers),
                 new("target circle", targetCircle.Update),
                 new("C+ undo (draw)", UndoDeltas),
-                new("refresh hands", () => { DropGoneHolds(); RefreshHands(); }),
+                new("refresh hands", () => { holds.DropGoneHolds(); RefreshHands(); }),
                 new("arm body", UpdateArmBody),
                 new("leash reach", leashReach.UpdateLeashReach),
                 new("leash window", leashCommands.UpdateLeashWindow),
@@ -513,7 +513,7 @@ public sealed partial class Plugin {
         if(pressed.Cum) hearts.CumCommand();
         if(pressed.CumAim) hearts.CumAimCommand();
         if(pressed.Carry) carrying.CarryCommand();
-        if(pressed.TailDrag) TailDragCommand();
+        if(pressed.TailDrag) tailDrag.Command();
         if(pressed.Leash) leashCommands.LeashCommand(null);
         if(pressed.Hug) hugging.Start();
     }

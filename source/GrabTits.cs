@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // test copy, an NPC), or your own with nobody targeted - playing with them: squeezing, rolling them round, pulling them
 // out, lifting and letting them bounce - one of those, or each in turn (picked on its row in the DPS window). Grabs like any other: the pulls go to
 // your pairs with your hands, and theirs need Touch on for you, as any grab does.
-internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Scene scene, Holds holds, BreastShape shape, BreastGrips grips,
+internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Scene scene, Holds holds, BreastShape shape, BreastGrips grips, Springs springs,
     PropDoings propDoings, Jets jets, Climaxes climaxes, Sequence sequence, GrabbedBreasts grabbed, Names names, DpsActors dpsActors,
     Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent,
     GrabTits.People people, GrabTits.Permissions consents, Action Save, Func<bool> notHere, Func<bool> IsDev) {
@@ -195,13 +195,10 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
             if(hold.Away) continue;
             // what the hand does to it now (model space: X the body's left, Y up; out: the way the breast faces)
             var (pull, squeeze) = GrabTitsNow(now, breast, SafeNormal(t.Outward, Vector3.UnitZ));
-            var spring = grips.SpringFor(BodyFor(who), zone);
-            spring.Held = true;
+            var spring = springs.Of(BodyFor(who), zone);
             // (a grab gives a breast only about 0.43 of the pull asked: asked for more, so it really moves)
             var (offset, turn) = GrabRules.GrabTargets(spring.Zone, pull * 2.3f, t.Outward, t.SpinAxis, t.Size, GrabMath.Strength(config) * MathF.Max(config.PullLimit, 3f), t.Lever);
-            spring.OffsetTarget = offset;
-            spring.TurnTarget = turn;
-            spring.BulgeTarget = -spring.Zone.Squeeze * GrabMath.Strength(config) * config.GrabSqueeze * squeeze;
+            spring.Hold(offset, turn, -spring.Zone.Squeeze * GrabMath.Strength(config) * config.GrabSqueeze * squeeze);
         }
         if(placed > 0) grabTitsPlaced = true;
     }
