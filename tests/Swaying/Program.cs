@@ -59,6 +59,8 @@ internal static partial class Program {
         AtSurface(false, swayAfter: false, both: true);
         AtSurface(true);
         KneesBack();
+        LegHandles(10, .13f);
+        LegHandles(-20, .05f);
         Who();
         SatDown();
         Leaves();

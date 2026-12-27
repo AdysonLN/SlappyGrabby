@@ -219,4 +219,51 @@ internal static partial class Program {
         var width = Vector3.Distance(one.At("j_asi_d_l"), one.At("j_asi_d_r"));
         Check("feet placed by hand lower the hips at most .22", MathF.Abs(drop - .22f) < .001f && width > 1.2f, $"drop {drop}, width {width}");
     }
+
+    private static void LegHandles(float pitch, float lever) {
+        Start();
+        const float size = 1.04f, degree = MathF.PI / 180;
+        var one = new Figure(Me, Here, size, whole: true);
+        OnWall();
+        Level(.4f);
+        for(var i = 0; i < 180; i++) Step(one);
+        LetGo();
+        for(var i = 0; i < 90; i++) Step(one);
+        var bones = new[] { "j_asi_b_l", "j_asi_b_r", "j_asi_d_l", "j_asi_d_r", "j_asi_e_l", "j_asi_e_r" };
+        var last = bones.Select(one.At).ToArray();
+        var jump = 0f;
+        void Mirror(float swing) {
+            var left = New("LegPose", ("Foot", new Vector3(.1f, .04f, 0)), ("Yaw", 80f), ("Pitch", pitch), ("Knee", swing));
+            h["legPoses"] = new[] { left, left.GetType().GetProperty("Mirrored", Headless.Any)!.GetValue(left)! };
+            for(var i = 0; i < 90; i++) {
+                Step(one);
+                for(var j = 0; j < last.Length; j++) {
+                    var at = one.At(bones[j]);
+                    jump = MathF.Max(jump, Vector3.Distance(last[j], at));
+                    last[j] = at;
+                }
+            }
+        }
+        Mirror(0);
+        var before = last.ToArray();
+        Mirror(.3f);
+        Check($"no jump when a mirrored drag arrives at once, pitch {pitch}", jump <= .04f, $"{jump * 1000:F2} mm");
+        for(var side = 0; side < 2; side++) {
+            var handle = h.Call("standing.LegForHandle", Me.Address, side)!;
+            var joints = Headless.Field(handle.GetType(), "Joints")!.GetValue(handle)!;
+            Vector3 Point(string name) => (Vector3)Headless.Field(handle.GetType(), name)!.GetValue(handle)!;
+            var sign = side == 0 ? 1 : -1;
+            var hip = Point("Hip");
+            var ankle = Point("Ankle");
+            var facing = (Quaternion)Headless.Field(handle.GetType(), "Facing")!.GetValue(handle)!;
+            var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, sign * 80 * degree) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, pitch * degree);
+            var toe = ankle + Vector3.Transform(new Vector3(sign * .005f, -.055f, .115f) * size, facing * turn);
+            var pin = Point("Stood") + Vector3.Transform(new Vector3(sign * .1f, .04f + lever * MathF.Sin(MathF.Abs(pitch) * degree), 0) * size, facing);
+            var knee = hip + Vector3.Transform(before[side] - hip, Quaternion.CreateFromAxisAngle(Vector3.Normalize(ankle - hip), sign * .3f));
+            Check($"foot {side} turns and rises with its handle, pitch {pitch}", Vector3.Distance(ankle, pin) < .001f && Vector3.Distance(ankle, last[side + 2]) < .001f &&
+                Vector3.Distance(toe, last[side + 4]) < .001f && Vector3.Distance(toe, Point("Toe")) < .001f);
+            Check($"knee {side} swings about the planted leg, pitch {pitch}", F(joints, "Swing") == .3f && Vector3.Distance(ankle, before[side + 2]) < .001f &&
+                Vector3.Distance(knee, last[side]) < .001f && Vector3.Distance(knee, Point("Knee")) < .001f);
+        }
+    }
 }

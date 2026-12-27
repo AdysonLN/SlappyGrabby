@@ -166,6 +166,8 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
     private struct OneLeg {
         public int Thigh, Knee, Ankle;
         public Vector3 HipAt, KneeAt, FootAt;
+        public Vector3 Stood;
+        public Quaternion Step;
         public Quaternion FootTurn;
         public FootTarget Pin;
         public Quaternion Heel;                            // (up over its ball)
@@ -190,7 +192,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         public Quaternion Faces;
 
         /// <summary>A leg as it's been put by hand (LegHandle.cs).</summary>
-        public readonly LegPose Put(int side) => Leant?.Legs[side] ?? LegPose.None;
+        public readonly PlacedLeg Put(int side) => Leant?.Legs[side] ?? default;
         // LeanStep already eases each step. Fading the whole approach in with a drink would slide the planted foot.
         public readonly float StepWeight => Leant is { Stays: true } && W > 0 ? 1 : W;
     }
@@ -327,7 +329,9 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         TurnBone(b, b.Hara, turn);
         MoveSubtree(b.Body, b.Pose, b.Hara, result.Hips - b.Hips, touched);
         for(var side = 0; side < 2; side++) {
-            var heel = b.Legs[side].Heel;
+            ref readonly var leg = ref b.Legs[side];
+            if(b.Leant is { } body) body.Feet[side].Handle = (leg.Stood, leg.Step, leg.Pin.Swing);
+            var heel = leg.Heel;
             if(heel != Quaternion.Identity && BoneIndex(b.Body, b.Pose, Jittery.BallOfFoot[side]) is >= 0 and var ball)
                 TurnBone(b, ball, Quaternion.Inverse(heel));
         }
@@ -338,24 +342,25 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         ref var leg = ref b.Legs[side];
         var at = leg.FootAt;
         var turn = leg.FootTurn;
-        var put = b.Put(side);
+        var walk = t.Walk.Feet[side];
+        var off = (Vector3.Transform(walk.Off, toModel) + Vector3.UnitY * walk.Lift) * (b.W / b.Scale);
         leg.Heel = Quaternion.Identity;
         if(b.Leant is { } body) {
             var foot = body.Feet[side];
             var step = LeanStance.Between(default, foot.At, b.StepWeight);
             at = step.Out(at, body.Base.Pivot, b.Unit) + Vector3.UnitY * (foot.Lift * b.Unit * b.StepWeight);
-            at += Vector3.Transform(put.Foot + Vector3.UnitY * put.Rises, step.Turn) * (b.Unit * b.W);
-            turn = step.Turn * Quaternion.Slerp(Quaternion.Identity, put.Turns, b.W) * turn;
-        } else if(t.Has.Wired > 0) {
+            (leg.Stood, leg.Step) = (at + off, step.Turn);
+            leg.Pin = b.Put(side).Target(leg.Stood, turn, leg.Step, b.Unit, b.W);
+            return;
+        }
+        if(t.Has.Wired > 0) {
             // Caffeine raises just one heel. The ball stays where the animation has it, seated too.
             var much = (side == 0 ? wired.Heels.X : wired.Heels.Y) * MathF.Max(b.W, SmoothStep(t.Sat)) * t.Stands;
             leg.Heel = Jittery.HeelUp(b.Body, b.Pose, side, leg.KneeAt, at, b.Unit, much, out var up);
             at += up;
             turn = leg.Heel * turn;
         }
-        var walk = t.Walk.Feet[side];
-        at += (Vector3.Transform(walk.Off, toModel) + Vector3.UnitY * walk.Lift) * (b.W / b.Scale);
-        leg.Pin = new(at, Quaternion.Normalize(turn), Swing: put.Knee * b.W);
+        leg.Pin = new(at + off, Quaternion.Normalize(turn));
     }
 
     /// <summary>Ease the extra give in the legs. APE keeps both feet down while the hips catch up.</summary>

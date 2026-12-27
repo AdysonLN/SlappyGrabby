@@ -25,7 +25,7 @@ internal sealed partial class StandingBody {
         public LeanStance Stands, Goal;                          // (the hips now; where it's going)
         public float Turns;                                      // (how fast they're turning, degrees a second)
         public readonly LeanFoot[] Feet = { new(), new() };
-        public readonly LegPose[] Legs = { LegPose.None, LegPose.None };   // (put by hand, as shown: LegHandle.cs)
+        public readonly PlacedLeg[] Legs = new PlacedLeg[2];    // (put by hand, as shown)
         public readonly float[] Short = new float[2];
         public int Frame = -100, Last = -1;                      // (Last: the foot that went last)
         public readonly (Vector3 At, Vector3 Way, float Keep, bool On, bool Pole)?[] Stops = new (Vector3, Vector3, float, bool, bool)?[2];   // (what they're not to walk into: up to so far off there, that way - the world's)
@@ -40,7 +40,7 @@ internal sealed partial class StandingBody {
             Past[0] = Past[1] = 0;
             foreach(var foot in Feet) (foot.At, foot.From, foot.To, foot.Done, foot.Lift) = (default, default, default, 1, 0);
             (Stops[0], Stops[1]) = (null, null);
-            Legs[0] = Legs[1] = LegPose.None;
+            Legs[0] = Legs[1] = default;
         }
         public bool On => Bend != default || Stands != default || Feet[0].At != default || Feet[1].At != default || Legs[0].Any || Legs[1].Any;
     }
@@ -48,6 +48,7 @@ internal sealed partial class StandingBody {
     private sealed class LeanFoot {
         public LeanStance At, From, To;
         public float Done = 1, Lift;
+        public (Vector3 Stood, Quaternion Turn, float Swing)? Handle;
         private float seconds;
         public void Go(in LeanStance to, float size) {
             (From, To, Done) = (At, to, 0);
@@ -64,9 +65,43 @@ internal sealed partial class StandingBody {
     }
     private readonly Dictionary<nint, LeanBody> leanBodies = new();   // (handed on by hand to a copy in GPose: MovedTo)
 
+    /// <summary>The ankle above its usual height, on the toes or on the heel. Pitch is in degrees.</summary>
+    internal static float FootRise(float pitch) => (pitch > 0 ? .13f : .05f) * MathF.Sin(MathF.Abs(pitch) * MathF.PI / 180);
+
+    // The handle and the pair keep what was asked. Only the body eases towards it.
+    private readonly record struct PlacedLeg(Vector3 Foot, float Yaw, float Pitch, float Knee) {
+        private const float Degree = MathF.PI / 180;
+        public bool Any => this != default;
+        public float Rises => FootRise(Pitch);
+
+        public PlacedLeg Toward(PlacedLeg to, float dt, float size, bool dragged) {
+            var k = 1 - MathF.Exp(-dt * (dragged ? 34 : 16));
+            // A pair can send a whole drag in one go. In a squat the knee follows the toes round.
+            var pace = 2 * dt / size;
+            var bend = MathF.Abs(SwingWrap(to.Knee - Knee)) + Degree * MathF.Abs(to.Yaw - Yaw);
+            var pitch = .13f * Degree * MathF.Abs(to.Pitch - Pitch);
+            var distance = Vector3.Distance(Foot, to.Foot) + .45f * bend + pitch;
+            if(distance * k > pace) k = pace / distance;
+            // Coming off a straight leg, knee travel grows with the square root of the lift.
+            var lift = Foot.Y + Rises;
+            var by = MathF.Abs(to.Foot.Y - Foot.Y) + pitch;
+            var change = pace * (2 * MathF.Sqrt(lift) + pace);
+            if(by * k > change) k = change / by;
+            var now = new PlacedLeg(Vector3.Lerp(Foot, to.Foot, k), float.Lerp(Yaw, to.Yaw, k), float.Lerp(Pitch, to.Pitch, k), SwingBetween(Knee, to.Knee, k));
+            return Vector3.DistanceSquared(now.Foot, to.Foot) < 1e-7f && MathF.Abs(now.Yaw - to.Yaw) + MathF.Abs(now.Pitch - to.Pitch) < .05f && MathF.Abs(SwingWrap(now.Knee - to.Knee)) < .001f ? to : now;
+        }
+
+        // The foot turns with its own step. APE takes the knee swing in radians, outward on either leg.
+        public FootTarget Target(Vector3 at, Quaternion ankle, Quaternion step, float unit, float weight = 1) {
+            var turn = Quaternion.CreateFromYawPitchRoll(Yaw * Degree, Pitch * Degree, 0);
+            at += Vector3.Transform(Foot + Vector3.UnitY * Rises, step) * (unit * weight);
+            return new(at, Quaternion.Normalize(step * Quaternion.Slerp(Quaternion.Identity, turn, weight) * ankle), Swing: Knee * weight);
+        }
+    }
+
     /// <summary>The hips over the feet as they've been put: a foot in the air has nothing on it.</summary>
-    internal static Vector2 LeanOverFeet(LegPose left, LegPose right) {
-        static float On(LegPose leg) => 1 - SmoothStep(Math.Clamp(leg.Foot.Y / .12f, 0, 1));
+    private static Vector2 LeanOverFeet(PlacedLeg left, PlacedLeg right) {
+        static float On(PlacedLeg leg) => 1 - SmoothStep(Math.Clamp(leg.Foot.Y / .12f, 0, 1));
         float a = On(left), b = On(right);
         return a + b < .05f ? default : (new Vector2(left.Foot.X, left.Foot.Z) * a + new Vector2(right.Foot.X, right.Foot.Z) * b) / (a + b);
     }
@@ -116,6 +151,7 @@ internal sealed partial class StandingBody {
             if(side == 0) (b.Left, b.ArmLeft) = (shoulder, arm); else (b.Right, b.ArmRight) = (shoulder, arm);
         }
         if(had == null) leanBodies[who] = had = new LeanBody();
+        had.Feet[0].Handle = had.Feet[1].Handle = null;
         LeanCalm(had, ref b);
         void Calm(string bone, Vector3 at) {
             ref var joint = ref model[BoneIndex(body, pose, bone)];
@@ -193,7 +229,7 @@ internal sealed partial class StandingBody {
         FootTarget At(int side) {
             var leg = body.Legs[side];
             var ankle = b.Model[side == 0 ? b.LeftFoot : b.RightFoot];
-            return new(ankle.Position + (leg.Foot + Vector3.UnitY * leg.Rises) * b.Unit, Quaternion.Normalize(leg.Turns * ankle.Rotation), Swing: leg.Knee);
+            return leg.Target(ankle.Position, ankle.Rotation, Quaternion.Identity, b.Unit);
         }
         return new(At(0), At(1), LeanOverFeet(body.Legs[0], body.Legs[1]), body.Legs[0].Any || body.Legs[1].Any);
     }
@@ -244,9 +280,10 @@ internal sealed partial class StandingBody {
         // (the legs as they've been put, there; off to another spot, not any more)
         if(s.Pair == null && wasGoal != default && Vector2.Distance(body.Goal.Step, wasGoal.Step) > .25f) around.LegsBack();
         for(var side = 0; side < 2; side++) {
-            var to = body.Stays && s.Free ? around.Leg(who, side) : LegPose.None;
+            var to = body.Stays && s.Free && around.Leg(who, side) is { Any: true } leg
+                ? new PlacedLeg(leg.Foot, leg.Yaw, leg.Pitch, leg.Knee) : default;
             if(body.Legs[side] == to) continue;
-            body.Legs[side] = body.Legs[side].Toward(to, 1 - MathF.Exp(-s.Dt * (s.Mine && around.LegDragged() ? 34 : 16)));
+            body.Legs[side] = body.Legs[side].Toward(to, s.Dt, s.Scale * body.Base.Unit, s.Mine && around.LegDragged());
             s.Trial = null;
         }
         if(s.Trial == null) s.Pins = Pins(body);
@@ -621,7 +658,34 @@ internal sealed partial class StandingBody {
     /// <summary>How they're turned, off the way the game has them, and their size.</summary>
     internal (Quaternion Turn, float Unit)? Faces(nint who) => leanBodies.TryGetValue(who, out var body) ? (body.Stands.Turn, body.Base.Unit) : null;
     /// <summary>A leg put by hand, as it's shown.</summary>
-    internal LegPose? LegOf(nint who, int side) => leanBodies.TryGetValue(who, out var body) ? body.Legs[side] : null;
+    internal (Vector3 Foot, float Rises, float Knee) LegOf(nint who, int side) {
+        if(!leanBodies.TryGetValue(who, out var body)) return default;
+        var leg = body.Legs[side];
+        return (leg.Foot, leg.Rises, leg.Knee);
+    }
+
+    // The knee drag works in model space. The foot drag and what's lit work in the world.
+    internal readonly record struct LegHandlePose(ArmJoints Joints, Vector3 Hip, Vector3 Knee, Vector3 Ankle, Vector3 Toe, Vector3 Stood, Quaternion Facing, float Size);
+
+    /// <summary>Read the joints APE placed, including the calf link. A drag starts at the step
+    /// before the hand moved the foot, even if the leg couldn't reach the mouse.</summary>
+    internal unsafe LegHandlePose? LegForHandle(nint who, int side) {
+        if(!leanBodies.TryGetValue(who, out var body) || !Presence.Has(who)) return null;
+        var pose = Pose(who, out _);
+        if(pose == null || pose->ModelInSync == 0 || !Root(who, out var at, out var turn, out var scale)) return null;
+        var bones = HandBody(who);
+        if(!Read(pose, BoneIndex(bones, pose, ThighBone[side]), out var hip, out _) ||
+           !Read(pose, BoneIndex(bones, pose, KneeBone[side]), out var knee, out _) ||
+           !Read(pose, BoneIndex(bones, pose, AnkleBone[side]), out var ankle, out _)) return null;
+        var (stood, step, swing) = body.Feet[side].Handle ?? (ankle, Quaternion.Identity, 0f);
+        var joints = new ArmJoints(hip, knee, ankle, default, body.Frame, swing, null);
+        var facing = Quaternion.Normalize(turn * step);
+        var size = MathF.Max(scale.Y, .05f) * body.Base.Unit;
+        Vector3 World(Vector3 point) => at + Vector3.Transform(point * scale, turn);
+        var toe = Read(pose, BoneIndex(bones, pose, Jittery.BallOfFoot[side]), out var end, out _)
+            ? World(end) : World(ankle) + Vector3.Transform(new Vector3(0, -.07f, .13f) * size, facing);
+        return new(joints, World(hip), World(knee), World(ankle), toe, World(stood), facing, size);
+    }
 
     /// <summary>Up to something, to stand there till they walk off: that wrist (the body's own) to get to at, which it's for.</summary>
     internal void GoTo(nint who, int side, Vector3 wrist, Vector3 at, float scale) {
