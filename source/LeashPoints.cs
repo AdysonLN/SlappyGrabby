@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
@@ -274,10 +275,8 @@ internal sealed class LeashPoints(ActorSettings whose, SkinNow skinNow, Measured
         var body = HandBody(actor);
         if(!PalmOf(body, pose, side, out var normal, out var fingers, out var palm)) return false;
         if(config.FlipPalm) normal = -normal;
-        var across = Vector3.Normalize(Vector3.Cross(normal, fingers));
-        var local = palm + Vector3.Normalize(normal) * config.LeashGripOut + Vector3.Normalize(fingers) * config.LeashGripAlong +
-                    across * (config.LeashGripSide * (side == 0 ? -1 : 1));
-        point = rootAt + Vector3.Transform(local * rootScale, rootTurn);
+        var hand = PalmFrame.Facing(side == 0 ? MotionSide.Left : MotionSide.Right, fingers, normal, 1) with { Wrist = palm };
+        point = rootAt + Vector3.Transform(hand.ModelPoint(new(config.LeashGripAlong, config.LeashGripOut, -config.LeashGripSide)) * rootScale, rootTurn);
         strapWay = SafeNormal(Vector3.Transform(Vector3.Cross(normal, fingers), rootTurn), Vector3.UnitX);
         return float.IsFinite(point.X);
     }

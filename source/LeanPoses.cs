@@ -53,18 +53,14 @@ internal sealed class LeanPoses(Settings config, Grips grips, MouseOwner mouseOw
         if(Skin(who) is not { } cloud) return null;
         var s = SideName[side];
         if(!cloud.Rest.TryGetValue($"j_te_{s}", out var wrist) || !cloud.Rest.TryGetValue($"j_naka_a_{s}", out var middle) || !cloud.Rest.TryGetValue($"j_hito_a_{s}", out var index) || !cloud.Rest.TryGetValue($"j_ko_a_{s}", out var little)) return null;
-        var palm = Vector3.Distance(middle.At, wrist.At);
-        if(palm < .01f) return null;
-        var x = (middle.At - wrist.At) / palm;
-        var y = SafeNormal(Vector3.Cross(middle.At - wrist.At, index.At - little.At) * (side == 0 ? 1 : -1), Vector3.UnitZ);
-        if(config.FlipPalm) y = -y;
-        var z = SafeNormal(index.At - little.At - x * Vector3.Dot(index.At - little.At, x), Vector3.UnitZ);
+        var palm = PalmFrame.From(side == 0 ? MotionSide.Left : MotionSide.Right, wrist.At, middle.At, index.At, little.At);
+        if(palm.Length < .01f) return null;
+        if(config.FlipPalm) palm = palm with { Y = -palm.Y };
         // (the lowest of each little square of it)
         var lowest = new Dictionary<(int, int), Vector3>();
         foreach(var point in cloud.Hand[side]) {
             if(point.Top != $"j_te_{s}" && point.Top != $"j_oya_a_{s}") continue;
-            var off = (point.Rest - wrist.At) / palm;
-            var p = new Vector3(Vector3.Dot(off, x), Vector3.Dot(off, y), Vector3.Dot(off, z));
+            var p = palm.Point(point.Rest);
             // (a long nail, a bracelet: not what it lies on)
             if(p.Y is < .02f or > .55f || p.X is < -.05f or > 1.25f || MathF.Abs(p.Z) > .75f) continue;
             var cell = ((int)MathF.Floor(p.X * 8), (int)MathF.Floor(p.Z * 8));
