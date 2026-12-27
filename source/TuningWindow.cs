@@ -152,7 +152,7 @@ internal sealed class HandTuning(Settings config, HandGrabs handGrabs, SkinDots 
             if(ImGui.Button("Let go")) handGrabs.TestRelease();
         } else if(ImGui.Button("Hold")) {
             handGrabs.TestHold(testZone, testHand);
-            config.HandDebug = true;
+            config.HandDebug = changed = true;
         }
         if(ImGui.IsItemHovered()) PluginTip.Text("Puts a hand on that part of your own character until you let go.");
 
