@@ -1,5 +1,8 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Numerics;
+using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy.Tests;
 
@@ -18,9 +21,9 @@ internal static unsafe partial class Program {
             new("j_te_l", 2, wrist, turn), new("j_hito_a_l", 3, wrist + Vector3.Transform(.05f * z, turn), turn));
         Scene(mine, other);
         h.Put("climaxes.climaxMoved", Me);
-        void Grip(nint who, int side, float t, Vector3 at, Quaternion hand, float weight) {
+        void Grip(nint who, int side, float t, Vector3 at, Quaternion hand, float weight, bool byGrasp) {
             var hold = Headless.New("HandHold", ("Actor", Me), ("Side", side), ("Stroking", true));
-            var link = Activator.CreateInstance(Of("StrokeFollow+StrokeLink"), hold, who, side, Me, 0, t, pivot + t * length * z, z, at, hand, weight);
+            var link = Activator.CreateInstance(Of("StrokeFollow+StrokeLink"), hold, who, side, Me, 0, t, pivot + t * length * z, z, at, hand, weight, byGrasp);
             h.Call("strokeFollow.Add", link);
         }
 
@@ -29,7 +32,7 @@ internal static unsafe partial class Program {
         foreach(var (side, t, up, pitch, weight) in new[] { (0, .2f, .024f, .22f, .35f), (1, .8f, .01f, -.06f, .85f) }) {
             var radius = t * length;
             var at = pivot + radius * z + (side == 0 ? .02f : -.02f) * x;
-            Grip(Me, side, t, at, Quaternion.Identity, weight);
+            Grip(Me, side, t, at, Quaternion.Identity, weight, byGrasp: side == 0);
             mine[mine.Index(side == 0 ? "j_te_l" : "j_te_r")] = At(at + up * y, Quaternion.CreateFromAxisAngle(-x, pitch), 1);
             torque += (radius * up + lever * lever * MathF.Sin(pitch)) * weight;
             leverage += radius * radius + lever * lever;
@@ -42,7 +45,7 @@ internal static unsafe partial class Program {
         Check("a shaft already bent into a spot keeps its aim", Vector3.Distance(T(mine[last]), pivot + length * z) < Near);
 
         h.Going("Dps", "dpsNow");
-        Grip(Pal, 0, .6f, wrist, turn, .6f);
+        Grip(Pal, 0, .6f, wrist, turn, .6f, byGrasp: false);
         h.Call("strokeFollow.LiftHeldShafts", Its("climaxes"));
         Check("two grips lift together, the other person's hand adds no leverage",
             Vector3.Distance(T(mine[last]), pivot + Vector3.Transform(length * z, lift)) < Near);
@@ -52,6 +55,21 @@ internal static unsafe partial class Program {
         var facing = Quaternion.Slerp(turn, lift * turn, .6f);
         Check("the placed hand follows the lift at its weight, fingers still turned with the wrist",
             Vector3.Distance(T(other[3]), wanted) < Near && Vector3.Distance(T(other[4]), wanted + Vector3.Transform(.05f * z, facing)) < Near);
+
+        NextFrame();
+        other.Animate();
+        h.Call("strokeFollow.Clear");
+        h.Put("climaxes.climaxMoved", Pal);
+        Grip(Pal, 0, .6f, wrist, turn, .6f, byGrasp: true);
+        var body = h.Call("HandBody", Pal)!;
+        ((HashSet<int>)h.Call("handFrame.Claim", Pal)!).Add(3);
+        var under = At(wrist + .1f * x, turn, 1);
+        ((IDictionary)In(body, "Last")!)[3] = Headless.New("Written", ("Valid", true), ("Base", under), ("Result", other[3]));
+        other.Lean(1, Round(z, 8));
+        var (elbow, hand, finger) = (T(other[2]), T(other[3]), T(other[4]));
+        h.Call("strokeFollow.FollowStrokeGrips", Its("climaxes"));
+        Check("the measured arm goes with the recoil without a second bend", T(other[2]) == elbow && T(other[3]) == hand && T(other[4]) == finger);
+        Check("a paused wrist still goes back to the animation under the grasp", T((hkQsTransformf)h.Call("StartOf", body, 3, other[3])!) == T(under));
     }
 
     private static void RoundedRoute() {

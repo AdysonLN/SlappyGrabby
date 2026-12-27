@@ -10,7 +10,7 @@ internal sealed class StrokeFollow(Scene scene, CumAim cumAim, Oral oral, Shafts
     // Capture the actual wrist after the hand solver has fitted the fingers.
     // The local contact includes the user's grip angle, radius and nudges.
     internal readonly record struct StrokeLink(HandHold Hold, nint Holder, int Side, nint Shaft, int Chain, float T,
-        Vector3 Point, Vector3 Direction, Vector3 Wrist, Quaternion Turn, float Weight) {
+        Vector3 Point, Vector3 Direction, Vector3 Wrist, Quaternion Turn, float Weight, bool ByGrasp) {
         public Vector3 CarriedPoint(Vector3 wrist, Quaternion turn) =>
             wrist + Vector3.Transform(Point - Wrist, turn * Quaternion.Inverse(Turn));
 
@@ -112,31 +112,35 @@ internal sealed class StrokeFollow(Scene scene, CumAim cumAim, Oral oral, Shafts
         climaxes.AddTouchedTo(strokeAdjusted);
         foreach(var link in strokeLinks) {
             var actor = link.Holder;
-            if(!climaxMoved.Contains(actor) && !climaxMoved.Contains(link.Shaft)) continue;
+            if(!climaxMoved.Contains(actor) && (link.ByGrasp || !climaxMoved.Contains(link.Shaft))) continue;
             if(!ObjectAlive(actor) || !ObjectAlive(link.Shaft) || LalaGuard(actor) || LalaGuard(link.Shaft)) continue;
             var pose = Pose(actor, out _);
-            if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var root, out var turn, out var scale) ||
-               !StrokeShaftNow(link.Shaft, link.Chain, link.T, out var point, out var dir, out _)) continue;
+            if(pose == null || pose->ModelInSync == 0) continue;
             var body = HandBody(actor);
             var limb = Climaxes.Limb(link.Side);
-            if(!Read(pose, BoneIndex(body, pose, limb.End), out var wrist, out var current)) continue;
-            var (wanted, rotation) = link.WristTarget(point, dir);
-            var back = Quaternion.Inverse(turn);
-            var target = Vector3.Transform(wanted - root, back) / scale;
-            var targetTurn = Quaternion.Normalize(back * rotation);
-            var off = Vector3.DistanceSquared(wrist, target);
-            if(!float.IsFinite(off) || off > .45f * .45f || !float.IsFinite(targetTurn.W)) continue;
-            if(off < 1e-8f && MathF.Abs(Quaternion.Dot(current, targetTurn)) > .999999f) continue;
-            climaxes.ReachLimb(body, pose, limb.Upper, limb.Lower, limb.End,
-                Vector3.Lerp(wrist, target, link.Weight), Quaternion.Slerp(current, targetTurn, link.Weight),
-                new Vector3(link.Side == 0 ? 1f : -1f, -.4f, -.35f));
-            // Customize+ compares the drawn wrist with the solver's requested
-            // transform on the next frame. Carry that reference along too.
-            if(link.Hold.Arm.HasWantedHand && Read(pose, BoneIndex(body, pose, limb.End), out var final, out var finalTurn)) {
-                var start = Vector3.Transform(link.Wrist - root, back) / scale;
-                var delta = Quaternion.Normalize(finalTurn * Quaternion.Inverse(back * link.Turn));
-                link.Hold.Arm.WantedHand *= Matrix4x4.CreateTranslation(-start) * Matrix4x4.CreateFromQuaternion(delta) *
-                    Matrix4x4.CreateTranslation(final);
+            // The grasp driver owns the whole arm, even on the way back to a placed grip.
+            if(!link.ByGrasp) {
+                if(!Root(actor, out var root, out var turn, out var scale) ||
+                   !StrokeShaftNow(link.Shaft, link.Chain, link.T, out var point, out var dir, out _) ||
+                   !Read(pose, BoneIndex(body, pose, limb.End), out var wrist, out var current)) continue;
+                var (wanted, rotation) = link.WristTarget(point, dir);
+                var back = Quaternion.Inverse(turn);
+                var target = Vector3.Transform(wanted - root, back) / scale;
+                var targetTurn = Quaternion.Normalize(back * rotation);
+                var off = Vector3.DistanceSquared(wrist, target);
+                if(!float.IsFinite(off) || off > .45f * .45f || !float.IsFinite(targetTurn.W)) continue;
+                if(off < 1e-8f && MathF.Abs(Quaternion.Dot(current, targetTurn)) > .999999f) continue;
+                climaxes.ReachLimb(body, pose, limb.Upper, limb.Lower, limb.End,
+                    Vector3.Lerp(wrist, target, link.Weight), Quaternion.Slerp(current, targetTurn, link.Weight),
+                    new Vector3(link.Side == 0 ? 1f : -1f, -.4f, -.35f));
+                // Customize+ compares the drawn wrist with the solver's requested
+                // transform on the next frame. Carry that reference along too.
+                if(link.Hold.Arm.HasWantedHand && Read(pose, BoneIndex(body, pose, limb.End), out var final, out var finalTurn)) {
+                    var start = Vector3.Transform(link.Wrist - root, back) / scale;
+                    var delta = Quaternion.Normalize(finalTurn * Quaternion.Inverse(back * link.Turn));
+                    link.Hold.Arm.WantedHand *= Matrix4x4.CreateTranslation(-start) * Matrix4x4.CreateFromQuaternion(delta) *
+                        Matrix4x4.CreateTranslation(final);
+                }
             }
             // A paused animation can hand back this same arm next frame.
             // Preserve its original base and recognise the corrected result.
