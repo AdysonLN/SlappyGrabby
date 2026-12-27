@@ -156,7 +156,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What a prop's mostly for: what a click on its bubble does. Null: nothing - an empty glass, the camera (only to be held).</summary>
-    internal static Use? QuickMainUse(Prop prop) => prop.Rig.Kind == "drink" && prop.Fill <= .001f ? null : BubbleMain(prop) is var use && use is Use.Film or Use.Photo or Use.Interview ? null : use;
+    internal static Use? QuickMainUse(Prop prop) => prop.Rig.Kind == "drink" && prop.Fill <= .001f ? null : PropDoings.BubbleMain(prop) is var use && use is Use.Film or Use.Photo or Use.Interview ? null : use;
 
     // (those that go on until they're stopped; the rest are soon over by themselves)
     internal static bool QuickGoesOn(Use use) => use is Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.Play;

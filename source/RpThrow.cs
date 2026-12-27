@@ -48,7 +48,7 @@ public sealed partial class Plugin {
         RpAimThrow(one);
     }
     /// <summary>Never mind: the right button - not on the bubble, that has it for itself - or Esc.</summary>
-    private bool RpAimOff() => ImGui.IsMouseClicked(ImGuiMouseButton.Right) && !bubbleInput || ImGui.IsKeyPressed(ImGuiKey.Escape);
+    private static bool RpAimOff(bool bubbleInput) => ImGui.IsMouseClicked(ImGuiMouseButton.Right) && !bubbleInput || ImGui.IsKeyPressed(ImGuiKey.Escape);
 
     private bool RpAiming => rpAimsAt_ != 0;
     /// <summary>The same with nothing holding it back in the air: a ball, a dart.</summary>
@@ -75,12 +75,12 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Drawing) aiming: where it comes down. A click: off it goes. False: not aiming.</summary>
-    private bool RpThrowAims() {
-        if(rpSix.One != 0) { if(RpAimOff()) rpSix = default; return true; }
+    private bool RpThrowAims(bool bubbleInput) {
+        if(rpSix.One != 0) { if(RpAimOff(bubbleInput)) rpSix = default; return true; }
         if(rpAimsAt_ == 0) return false;
-        if(props.Find(rpAimsAt_, out var plays_) && PropScene.Plays(plays_.P) && plays_.P is { Busy: true, Side: not null }) { if(RpAimOff()) rpAimsAt_ = 0; return true; }
+        if(props.Find(rpAimsAt_, out var plays_) && PropScene.Plays(plays_.P) && plays_.P is { Busy: true, Side: not null }) { if(RpAimOff(bubbleInput)) rpAimsAt_ = 0; return true; }
         if(props.Scene is not { } scene || SelfActor() is not { } me || !props.Find(rpAimsAt_, out var item) || item.Going || item.P is not { Side: { } hand, Busy: false, Mouth: false } p || !RpTumbles(p) || RpShape(p) is not { } shape
-           || PassedOut.Me || RpAimOff() || !Root(me.Address, out var at, out var turn, out _) || rpSwings.Any(s => s.Mine && !s.Let)) { if(!rpSwings.Any(s => s.Mine)) rpAimsAt_ = 0; return rpAimsAt_ != 0; }
+           || PassedOut.Me || RpAimOff(bubbleInput) || !Root(me.Address, out var at, out var turn, out _) || rpSwings.Any(s => s.Mine && !s.Let)) { if(!rpSwings.Any(s => s.Mine)) rpAimsAt_ = 0; return rpAimsAt_ != 0; }
         rpBreakSoon = p.Id;                                      // (its pieces fetched, in case)
         if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup)) return true;
         ImGui.SetNextFrameWantCaptureMouse(true);

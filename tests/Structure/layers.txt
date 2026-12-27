@@ -525,7 +525,6 @@
   PartialPiece
   PartialSwitch
   PassedOut
-  PassedOutBubble
   PatHands
   PenisModes
   PhoneArmSolver
@@ -582,6 +581,7 @@
   PropMotion
   PropMouth
   PropMouths
+  PropNames
   PropOver
   PropOwners
   PropPack
@@ -794,7 +794,6 @@
   PhoneStick.cs
   PhoneToolbar.cs
   PhoneTurn.cs
-  PropBubble.cs
   PropDoings.cs
   PropsMade.cs
   RemoteToy.cs
@@ -802,7 +801,6 @@
   RpBallGame.cs
   RpBallHold.cs
   RpBreaking.cs
-  RpGlass.cs
   RpHitThem.cs
   RpMore.cs
   RpPhone.cs
@@ -823,6 +821,9 @@
 5 Edges:
   ArmSync
   BodyView
+  BubbleArt
+  BubbleButton
+  BubbleOut
   CageWindow
   CharacterListWindow
   CharacterStatus
@@ -864,13 +865,18 @@
   PairRow
   PairSettingsMenu
   PairState
+  PassedOutBubble
   PerfWindowView
   PhoneButtons
   PhonePoseBar
   PickList
   KeyConditions
+  PropBubble
+  PropBubbles
   PropHandles
+  PropMenus
   PropOffers
+  PropsWindow
   PropWords
   KnotRows
   LeashCommands
@@ -926,7 +932,6 @@
   QuickBarTypes.cs
   QuickBarWindow.cs
   RemoteHands.cs
-  RpMake.cs
   RpWindow.cs
   SettingsBrowser.cs
   SettingsCatalog.cs
@@ -1031,6 +1036,7 @@ plain data, handed from one to another:
   PerfGraphics
   RemoteToySide
   Press
+  PropBubble
   ShotPiece
   StrandPoint
   StrapWay

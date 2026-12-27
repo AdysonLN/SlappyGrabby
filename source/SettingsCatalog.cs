@@ -121,7 +121,7 @@ public sealed partial class Plugin {
             Toggle(Page.Interface, "RP Props", "RpBubble", "Prop bubble", "A small bubble for whatever you're holding. Click to use it, hover for more, drag to move it, scroll to size it.", "rp drink smoke cigarette button heart", c=>ref c.RpBubble),
             Toggle(Page.Interface, "RP Props", "RpLoose", "Light models", "Props, phone, toys, leashes and liquids. Room for more at once. Turn off if they don't show.", "rp prop model weapon character slot invisible toy leash phone liquid", c=>ref c.RpLoose),
             new(Page.Interface, "RP Props", "RpBubbleScale", "Bubble size", "Or scroll with the mouse on it.", "rp prop", c=>c.RpBubbleScale,(c,v)=>c.RpBubbleScale=v,
-                Control.Slider,Plugin.BubbleLeast,Plugin.BubbleMost,"%.2fx", Requires:c=>c.RpBubble ? null : "Enable Prop bubble."),
+                Control.Slider,BubbleArt.BubbleLeast,BubbleArt.BubbleMost,"%.2fx", Requires:c=>c.RpBubble ? null : "Enable Prop bubble."),
             new(Page.Interface, "RP Props", "RpBubbleOpacity", "Bubble opacity", "", "rp prop transparent", c=>c.RpBubbleOpacity,(c,v)=>c.RpBubbleOpacity=v,
                 Control.Slider,.1f,1,"%.2f", Requires:c=>c.RpBubble ? null : "Enable Prop bubble."),
             Toggle(Page.Notifications, "Chat", "ChatMuted", "Mute chat messages", "Hide plugin messages except command help.", "quiet silence", c=>ref c.ChatMuted),

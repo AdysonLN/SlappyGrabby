@@ -162,12 +162,13 @@ internal sealed class PlacedProps(Props props, Func<long> lifted, Func<long, boo
 
 internal sealed partial class PropHandles(Settings config, Props props, PlacedProps placedProps, PropGhost propGhost, PropModels propModels,
     PropDoings propDoings, PropOwners propOwners, PropFaces propFaces, MouseOwner mouseOwner, SurfaceLook surfaceLook, TipsyScreen tipsyScreen,
+    PropHands propHands, HandleGhost handleGhost, HandleScreen handleScreen, Grabbing grabbing, PropOffers propOffers, Overlay overlay, Action Save, Func<long> leanLooks,
     Func<RpItem, nint, int, (string Name, Action Does)?> RpPlacedFirst, Action<RpItem, nint> RpPlacedMore,
     Action<PropScene, RpItem, Vector2, Vector3> RpSlideStand, Func<Prop, bool> RpTumbles, Action<RpItem, Vector3, Vector3> RpLift,
     Action<Vector3, Vector3, Vector2> RpLiftStep, Func<nint, Prop, bool, bool> RpThrowAim) {
     private long rpPlacedOn, rpPressed;
     private Vector2 rpPressedAt;
-    internal bool OverPlaced => rpPlacedOn != 0;
+    private bool OverPlaced => rpPlacedOn != 0;
 
     private List<RpPlacedPick.Box> boxes = new(), lastBoxes = new();
     private (Vector3 From, Vector3 Way, float Pixel) lastRay;
@@ -215,7 +216,7 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
     }
 
     /// <summary>(Drawing) the one the mouse is on.</summary>
-    internal void RpPlacedHover(bool grabPressed) {
+    private void RpPlacedHover(bool grabPressed) {
         if(props.Scene is not { } scene || placedProps.IsPlacing || !config.Enabled || GameGui.GameUiHidden || SelfActor() is not { } me || Conditions[ConditionFlag.InCombat] || !placedProps.AnyPlaced ||
            !Root(me.Address, out var rootAt, out _, out _) || !CameraPosition(out var camera)) { RpPlacedNone(); return; }
         // (a window of its own for its menu: nothing to see of it, nothing to click)
@@ -270,7 +271,7 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         if(first is { } now) now.Does(); else if(PropScene.Fixture(here.P.Rig.Kind)) { } else if(hand < 0) propDoings.Say("Your hands are full."); else propDoings.RpTakeUp(here, hand);
     }
 
-    internal void RpPlacedNone() {
+    private void RpPlacedNone() {
         rpPressed = 0;
         if(rpPlacedOn == 0) return;
         rpPlacedOn = 0;

@@ -126,7 +126,7 @@ internal sealed partial class PropHandles {
         return (true, ImGui.IsMouseClicked(ImGuiMouseButton.Left), ImGui.IsMouseClicked(ImGuiMouseButton.Right), ImGui.GetIO().MouseWheel);
     }
 
-    internal void RpPlaceClick(nint me) {
+    private void RpPlaceClick(nint me) {
         if(props.Scene is not { } scene || placedProps.PuttingDown(scene) is not { } p || p.Placed || p.Owner != me) { placedProps.StopPlacing(); propGhost.Drop(); return; }
         var io = ImGui.GetIO();
         var mouse = RpPlaceMouse();

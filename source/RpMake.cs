@@ -8,20 +8,20 @@ using SlappyProps;
 namespace GrabbySlappy;
 
 // A drink made: picked by its name, into the hand in the right glass.
-public sealed partial class Plugin {
+internal sealed class PropMenus(Props props, PropDoings propDoings, PropOwners propOwners) {
     private RpRecipes.Shelf rpShelf = RpRecipes.Shelf.Cocktails;
     private string rpLooksFor = string.Empty;
     private bool rpSlowly;
     private RpRecipes.Recipe? rpPicked;
 
     /// <summary>Opened at the bar or in the cafe: at a shelf of theirs, if it's at one of the other's.</summary>
-    private void RpShelfFor(bool cafe) {
+    internal void RpShelfFor(bool cafe) {
         var its = rpShelf is RpRecipes.Shelf.Coffee or RpRecipes.Shelf.Tea or RpRecipes.Shelf.Chocolate or RpRecipes.Shelf.Milkshakes or RpRecipes.Shelf.Sodas;
         if(its != cafe && rpShelf is not (RpRecipes.Shelf.Fresh or RpRecipes.Shelf.House)) rpShelf = cafe ? RpRecipes.Shelf.Coffee : RpRecipes.Shelf.Cocktails;
     }
 
     /// <summary>The menu: its shelves, and what's on the one that's picked. The one clicked, and how it's to be made.</summary>
-    private (RpRecipes.Recipe R, Bartending.RpMakeHow How)? RpDrawMenu(float em) {
+    internal (RpRecipes.Recipe R, Bartending.RpMakeHow How)? RpDrawMenu(float em) {
         (RpRecipes.Recipe R, Bartending.RpMakeHow How)? picked = null;
         var wide = 9.4f * em;
         ImGui.SetNextItemWidth(4 * wide);
@@ -58,7 +58,7 @@ public sealed partial class Plugin {
         if(picked != null) ImGui.CloseCurrentPopup();
         return picked;
     }
-    internal static string RpWhatIn(RpRecipes.Recipe r) {
+    private static string RpWhatIn(RpRecipes.Recipe r) {
         float ml = 0, strong = 0;
         var names = new List<string>();
         foreach(var (id, much) in r.In()) { var t = RpRecipes.Things[id]; names.Add(t.Name); strong = RpStrength.Mixed(ml, strong, much, t.Strength); ml += much; }
@@ -66,7 +66,7 @@ public sealed partial class Plugin {
     }
 
     // (what there is to add, a shelf at a time)
-    internal static readonly (string Name, string[] Things)[] RpShelves = {
+    private static readonly (string Name, string[] Things)[] RpShelves = {
         ("Spirits", new[] { "vodka", "gin", "rum", "darkrum", "tequila", "whiskey", "brandy", "absinthe" }),
         ("Liqueurs", new[] { "orangeliqueur", "blueliqueur", "coffeeliqueur", "irishcream", "melonliqueur", "peachliqueur", "elderflower", "bitterorange", "herbal", "amaretto", "mintliqueur", "redvermouth", "dryvermouth" }),
         ("Wine and beer", new[] { "redwine", "whitewine", "rose", "champagne", "sake", "beer", "stout", "cider" }),
@@ -80,7 +80,7 @@ public sealed partial class Plugin {
     private int rpAddShelf;
 
     /// <summary>One more thing for a glass there is, by its shelf. The one just pressed. slowly: so it stays in a layer. menus: in a menu - each shelf one of its own.</summary>
-    private string? RpDrawAdd(float em, out bool slowly, bool menus = false) {
+    internal string? RpDrawAdd(float em, out bool slowly, bool menus = false) {
         string? picked = null;
         UiToggle("Pour slowly, in layers", ref rpSlowly);
         slowly = rpSlowly;
@@ -137,7 +137,7 @@ public sealed partial class Plugin {
     /// <summary>What's on it, what floats in it with it.</summary>
     internal static Top RpTopsOn(Prop p) => p.Tops & ~(Top.Ice | Top.Fluff) | (p.IceOn ? GlassTops.Can(p.Rig) & (Top.Ice | Top.Fluff) : 0);
     /// <summary>All it can have on it, each on or off.</summary>
-    private void RpDrawTops(RpItem item) {
+    internal void RpDrawTops(RpItem item) {
         var (can, on) = (GlassTops.Can(item.P.Rig), RpTopsOn(item.P));
         foreach(var (top, word, _) in Bartending.RpTopNames) {
             if((can & top) == 0) continue;
@@ -147,7 +147,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What's to be done with a drink that's put down (its menu).</summary>
-    private void RpDrinkMore(RpItem item, nint me) {
+    internal void RpDrinkMore(RpItem item, nint me) {
         var p = item.P;
         var free = propDoings.RpHandFor(me, p.Grip.At) >= 0 || propDoings.Sips.RpBarAt(p.Id) != null;
         void Line(string name, bool can, Action does) { ImGui.BeginDisabled(!can); if(ImGui.Selectable(name)) does(); ImGui.EndDisabled(); }

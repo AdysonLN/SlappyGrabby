@@ -215,7 +215,7 @@ internal sealed partial class PropDoings {
 
 public sealed partial class Plugin {
     /// <summary>What else there is on its menu.</summary>
-    private void RpPlacedMore(RpItem item, nint me) {
+    private void RpPlacedMore(RpItem item, nint me, Action<RpItem, nint> RpDrinkMore) {
         var p = item.P;
         var free = propDoings.RpHandFor(me, p.Grip.At);
         void Line(string name, bool can, Action does) { ImGui.BeginDisabled(!can); if(ImGui.Selectable(name)) does(); ImGui.EndDisabled(); }

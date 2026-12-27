@@ -106,6 +106,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PlacedProps placedProps;
     private readonly PropGhost propGhost;
     private readonly PropHandles propHandles;
+    private readonly PropsWindow rpWindow;
+    private readonly PropBubbles propBubbles;
     private readonly PropDoings propDoings;
     private readonly PropOwners propOwners;
     private readonly PropSharing propSharing;
@@ -579,8 +581,11 @@ public sealed partial class Plugin : IDalamudPlugin {
         standing = MakeStandingBody();
         tipsyScreen = new TipsyScreen(mainConfig, tipsiness, passedOut, dpsSounds, overlay, picture, new(() => SelfActor()?.Address ?? 0, () => phoneUp && phoneCam != 2, () => GameGui.GameUiHidden && InCutscene), Ghosts.GhostHostReady, () => RpClock);
         propOffers = new PropOffers(mainConfig, props, propDoings, propSharing, propHands, standing, tipsyScreen, flameDrag, mouseOwner.BlockGrab, Image);
+        var propMenus = new PropMenus(props, propDoings, propOwners);
+        var drinkMore = propMenus.RpDrinkMore;
         propHandles = new PropHandles(config, props, placedProps, propGhost, propModels, propDoings, propOwners, propFaces, mouseOwner, surfaceLook, tipsyScreen,
-            RpPlacedFirst, RpPlacedMore, RpSlideStand, RpTumbles, RpLift, RpLiftStep, RpThrowAim);
+            propHands, handleGhost, handleScreen, grabbing, propOffers, overlay, Save, () => leanLooks,
+            RpPlacedFirst, (item, me) => RpPlacedMore(item, me, drinkMore), RpSlideStand, RpTumbles, RpLift, RpLiftStep, RpThrowAim);
         passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
         StartSupportLog();
         knownCodes.LoadKnownCodes();
@@ -694,7 +699,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         syncToolbar = new SyncToolbar(mainConfig, serverLink, onlineCount, autoPairs, pairRoster, pairSounds, walker, pairListView, optionsWindow.Consent);
         windows.AddWindow(characterStatus.Window = new StatusWindow(mainConfig, characterStatus));
         honorificTitle = new HonorificTitle(mainConfig, () => PluginHere(Honorific).State == PluginState.Running, () => SelfLalafell);
-        windows.AddWindow(rpWindow = new RpPropsWindow(this));
+        windows.AddWindow(rpWindow = new PropsWindow(mainConfig, propPack, props, propDoings, heldThings, placedProps, propOffers, propMenus, toybox, tipsiness,
+            IsDev, Save, () => phoneUp ? PhoneHandSide : -1, PutPhoneAway, new(() => quickDrag != null, QuickDragSource), RpSetUp,
+            new(() => rpAims, RpAimToss, RpBurnSettings, RpTumbles, RpBreakSettings)));
+        propBubbles = new PropBubbles(mainConfig, props, propDoings, placedProps, propOffers, propSharing, rpWindow, propMenus, Save, RpAimThrow);
         QuickBarStart();
         faceCaptureWindow = new FaceCaptureWindow(capturedFaces, heldFaces, () => phoneUp);
         windows.AddWindow(faceCaptureWindow);

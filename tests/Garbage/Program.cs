@@ -52,7 +52,7 @@ internal static class Program {
     }
 
     private static void BubbleWithPopup() {
-        var free = Headless.PluginType.GetMethod("BubbleWindowFree", Headless.Any)!.CreateDelegate<Func<bool, Func<ImGuiHoveredFlags, bool>, bool>>();
+        var free = Headless.Kind("PropBubbles")!.GetMethod("BubbleWindowFree", Headless.Any)!.CreateDelegate<Func<bool, Func<ImGuiHoveredFlags, bool>, bool>>();
         // (the mouse stays over the bubble. Until it takes input its window has NoInputs)
         var input = false;
         var covered = false;
