@@ -295,7 +295,7 @@ internal static unsafe partial class Program {
             var body = new Place(2).Make(Chain(1, 0, "n_root", "j_kao"));
             var who = Drawn(body, new Place(1).Make(Chain(1, 0, "j_f_ago")), 1);
             Phase();
-            Call("PoseRecordCommand", "one");
+            Of("PoseRecorder").GetMethod("Command", Headless.Any)!.Invoke(null, ["one", h.Get("scene"), h.Get("filesAhead"), h.Get("holds"), h.Get("dpsActors")]);
             var type = Of("PoseRecorder");
             var now = type.GetProperty("Now", Headless.Any)!;
             var recording = now.GetValue(null)!;

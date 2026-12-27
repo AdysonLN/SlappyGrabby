@@ -567,6 +567,13 @@ internal sealed partial class BreastShape(Scene scene, ActorSettings actorSettin
     internal bool SideFromSkin(nint actor, int side, out Vector3 local) => titsSides.TryGetValue((actor, side), out local);
     internal bool TitsFromSkin(nint actor, out Vector3 local) => titsCleavage.TryGetValue(actor, out local);
 
+    /// <summary>The bottom of their cleavage (model): off their skin, where it's been found on it - by the bones, else.</summary>
+    internal unsafe bool TitsCleavageAt(nint actor, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Vector3 chestAt, Quaternion chestTurn, out Vector3 at) {
+        if(!TitsFromSkin(actor, out var fromSkin)) return TitsCleavage(actor, body, pose, chestTurn, out at, out _);
+        at = chestAt + Vector3.Transform(fromSkin, chestTurn);
+        return true;
+    }
+
     /// <summary>Keep the skin offsets in chest axes (model units) for as long as the hold lasts.</summary>
     internal unsafe void UpdateTitsCleavage() {
         var now = clock.Elapsed.TotalSeconds;

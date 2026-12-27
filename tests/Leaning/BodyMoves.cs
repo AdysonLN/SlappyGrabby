@@ -81,7 +81,7 @@ internal static unsafe partial class Program {
         var angle = MathF.Min(most, MathF.Max(degrees, 0) * MathF.PI / 180);
         Quaternion[] was = [p.TurnOf("j_ude_a_l"), p.TurnOf("j_ude_a_r")];
         foreach(var (name, share) in new[] { ("j_sebo_a", 0.35f), ("j_sebo_b", 0.3f), ("j_sebo_c", 0.2f), ("j_kubi", 0.15f) })
-            p.Rotate(name, p.At(name), Quaternion.CreateFromAxisAngle(axis, angle * share));
+            if(p.Of(name) >= 0) p.Rotate(name, p.At(name), Quaternion.CreateFromAxisAngle(axis, angle * share));
         if(headBack > 0) p.Rotate("j_kao", p.At("j_kao"), Quaternion.CreateFromAxisAngle(axis, -angle * Math.Clamp(headBack, 0, 1)));
         if(hang <= 0) return;
         for(var side = 0; side < 2; side++) {
@@ -129,6 +129,38 @@ internal static unsafe partial class Program {
         Check("...and straight again when it's let go", straight < 1e-3f, $"{straight} mm");
 
         static Quaternion OldNeck(Two two) { two.Theirs.Stand(); return two.Theirs.TurnOf("j_kubi"); }
+    }
+
+    // (minions and monsters: fewer bones in the back, some without the hips' own)
+    private static void LeashBendsCreatures() {
+        foreach(var (what, without) in new (string, string[])[] {
+            ("with three bones in the back", []), ("with two", ["j_sebo_b"]), ("with the other two", ["j_sebo_c"]), ("with one", ["j_sebo_b", "j_sebo_c"]),
+            ("without n_hara", ["n_hara"]), ("with one, without n_hara", ["n_hara", "j_sebo_b", "j_sebo_c"]) }) {
+            float far = 0, turned = 0, least = float.PositiveInfinity;
+            foreach(var size in new[] { .3f, 1f, 2.5f }) {
+                var two = new Two(size, without: without);
+                var bend = Handed<Action<nint, Vector3, float, bool>>("leashArms", "BendBody");
+                foreach(var (head, hang) in new[] { (0f, .5f), (.5f, 1f) }) {
+                    h["LeashBendHead"] = head;
+                    h["LeashBendArmsHang"] = hang;
+                    foreach(var toward in new Vector3[] { new(0, 1, .5f), new(.6f, .8f, .2f), new(.1f, .5f, -.7f) })
+                        foreach(var degrees in new[] { 8f, 80f }) {
+                            OldPose old = null!;
+                            Quaternion neck = default;
+                            two.Go(1, t => {
+                                neck = t.Mine.TurnOf("j_kubi");
+                                old = new(t.Mine);
+                                OldBend(old, toward * size, degrees, head, hang);
+                                bend(Me.Address, Here + toward * size, degrees, false);
+                            });
+                            var off = old.Off(two.Mine);
+                            (far, turned) = (MathF.Max(far, off.Mm), MathF.Max(turned, off.Degrees));
+                            least = MathF.Min(least, Between(two.Mine.TurnOf("j_kubi"), neck));
+                        }
+                }
+            }
+            Check($"a creature {what} bends toward a pull as before", far < .02f && turned < .01f && least > 3, $"{far} mm, {turned} degrees, the neck turned {least} at least");
+        }
     }
 
     private static void LeashAllocates() {

@@ -208,7 +208,8 @@ internal static unsafe class Program {
         });
 
         Case("from Selfie or Back to Me, the arm comes back with the camera", wrong => {
-            plugin["phoneUp"] = plugin["PhoneHideHand"] = true;
+            plugin["phoneUse"] = "Mine";
+            plugin["PhoneHideHand"] = true;
             (int Mode, bool OnPhone, bool HideHand) Shot() =>
                 ((int)plugin.Get("phoneCam")!, (bool)plugin.Call("phoneCamera.get_OnPhone")!, (bool)plugin.Call("phone.get_HideHand")!);
             foreach(var mode in new[] { 0, 1 }) {

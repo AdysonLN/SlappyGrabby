@@ -373,7 +373,7 @@ internal sealed partial class PropDoings {
 public sealed partial class Plugin {
     /// <summary>That hand's on someone: what's in it is out of the way till it's back.</summary>
     private bool RpStowed(nint who, int side) {
-        var held = SelfActor()?.Address == who ? hands : RemoteFor(who)?.Hands;
+        var held = SelfActor()?.Address == who ? hands : pairs.For(who)?.Hands;
         return held != null && held[side] is { Releasing: false };
     }
 }

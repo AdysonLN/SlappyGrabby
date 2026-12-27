@@ -530,10 +530,12 @@
   McdfReader
   MeasuredSpots
   MeasuredTips
+  MeasuredTurns
   MetaEdit
   MetaGroup
   MetaOption
   MilkKey
+  Moaning
   MoanVoice
   ModMeta
   ModOptions
@@ -554,6 +556,7 @@
   PairHand
   PairHolds
   PairRoster
+  Pairs
   PairSounds
   Part
   PartGrip
@@ -565,6 +568,7 @@
   PassedOut
   PatHands
   PenisModes
+  PerfScene
   Phone
   PhoneArmSolver
   PhoneBodies
@@ -823,7 +827,6 @@
   ArmAnswers.cs
   Forward/Names.cs
   Forward/Perf.cs
-  LeadSwap.cs
   LeashSkins.cs
   PartialUndress.cs
   PropDoings.cs
@@ -877,8 +880,10 @@
   GposeActors
   GposeStyles
   GposeWindow
+  HandAsking
   HandDemoWindow
   HandDpsEdit
+  HandsSync
   HandTuning
   HiddenNamePlates
   HoldHandsWindow
@@ -895,6 +900,7 @@
   JiggleSync
   KissControls
   KnownCodes
+  LeashSync
   NamedCommands
   NearbyPairs
   NoteStyle
@@ -948,6 +954,8 @@
   QuickSource
   QuickState
   QuickTiles
+  RemoteHands
+  RemoteStates
   RemoteToyWindow
   RightNow
   ServerInfoBar
@@ -970,6 +978,7 @@
   StatusNotes
   StatusWindow
   SupportSettings
+  SwitchCommands
   SyncClient
   SyncMessages
   SyncToolbar
@@ -994,13 +1003,13 @@
   ZoomWindow
 5 Edges, not yet:
   Commands.cs
-  RemoteHands.cs
   RpWindow.cs
 6 Plugin:
   Plugin
 6 Plugin, not yet:
   Frame.cs
   Plugin.cs
+  StateTable.cs
   Unload.cs
   Warm.cs
 

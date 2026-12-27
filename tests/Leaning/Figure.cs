@@ -90,10 +90,15 @@ internal sealed unsafe class Figure {
     /// <param name="size">Against somebody as the table has them.</param>
     /// <param name="yaw">Which way they stand, degrees round from the world's +Z.</param>
     /// <param name="whole">Shins and eyes too, and seen: the ones who turn to a camera need them.</param>
-    internal Figure(IPlayerCharacter who, Vector3 at, float size = 1, float yaw = 0, bool whole = false) {
+    /// <param name="without">Bones a creature hasn't got: what hung on them hangs on the one below.</param>
+    internal Figure(IPlayerCharacter who, Vector3 at, float size = 1, float yaw = 0, bool whole = false, string[]? without = null) {
         Address = who.Address;
         var all = new List<(string Name, int On, Vector3 At, Quaternion Turn)>();
-        void Add(string name, string on, Vector3 spot) => all.Add((name, all.FindIndex(b => b.Name == on), spot * size, Turned(name)));
+        void Add(string name, string on, Vector3 spot) {
+            if(without?.Contains(name) == true) return;
+            while(without?.Contains(on) == true) on = Table.First(b => b.Name == on).On;
+            all.Add((name, all.FindIndex(b => b.Name == on), spot * size, Turned(name)));
+        }
         foreach(var (name, hangs, spot) in whole ? [.. Table.TakeWhile(b => b.Name != "j_asi_d_l"), Shin, .. Table.SkipWhile(b => b.Name != "j_asi_d_l")] : Table) {
             var on = whole && name == "j_asi_d_l" ? Shin.Name : hangs;
             Add(name, on, spot);
