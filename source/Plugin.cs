@@ -168,6 +168,13 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly TipsyScreen tipsyScreen;
     private readonly Leans leans;
     private readonly LeanAgain leanAgain;
+    private readonly LeanPoses leanPoses;
+    private readonly LeanPlans leanPlans;
+    private readonly LeanView leanView;
+    private readonly LeanPicker leanPicker;
+    private readonly LeanPreview leanPreview;
+    private readonly LeanHandles leanHandles;
+    private readonly LeanFrame leanFrame;
     private readonly LegHandles legHandles;
     private readonly StandingBody standing;
     private readonly PassedOut passedOut;
@@ -563,6 +570,8 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(RemoteFor, HandFingers, Count, CountClimax, climaxCapture.ClearCaptureTargets, climaxCapture.CaptureThis, () => grabTits!.GrabTitsState()));
         toybox = new Toybox(() => config, Save, remotes, props, toyPosing, new(RemoteFor, IdentOf, LocalOne, Fingered, penisModes.PenisModeOf, NameOf), consents, keys);
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
+        leanView = new LeanView(overlay, leans, standIns);
+        leanPoses = new LeanPoses(config, grips, mouseOwner, propFaces);
         propHands = MakePropHands();
         heldThings = new HeldThings(props, propHands, RpUnder);
         propDoings = MakePropDoings();
@@ -580,16 +589,22 @@ public sealed partial class Plugin : IDalamudPlugin {
                 new(who => (Seated(who), standing!.Leant(who)), fight.FightSkeletonOf, kissBones.KissDone), EndsPassedOut(), () => RpClock);
         }
         standing = MakeStandingBody();
-        leanAgain = new LeanAgain(leans, props, toybox, holds, propHands, propDoings, standing, side => phoneUp && PhoneHandSide == side, HandBusy);
+        leanPlans = new LeanPlans(leans, leanPoses, standing, propHands, grips, LeanFingers);
+        leanAgain = new LeanAgain(leans, props, toybox, holds, propHands, propDoings, standing, side => phoneUp && PhoneHandSide == side, HandBusy, side => slapBack[side] = null);
         tipsyScreen = new TipsyScreen(mainConfig, tipsiness, passedOut, dpsSounds, overlay, picture, new(() => SelfActor()?.Address ?? 0, () => phoneUp && phoneCam != 2, () => GameGui.GameUiHidden && InCutscene), Ghosts.GhostHostReady, () => RpClock);
         grabbing = new Grabbing(config, holds, mouseOwner, handleScreen, handleGhost, freeArms, actorSettings, remotes.Values,
             () => UiScale, ComboLabel, PluginTip.Show, perf, names, tipsyScreen, propDoings, grabCircles, grabMesh, handPreview, slapImpacts, springs, looseChains,
             new(() => handLock, () => GrabPhoneHand, SayGrabKeyUp, Save),
             new(GrabAllowed, consents.TouchRefused, consents.HairRefused),
-            new(SkinTarget, SkinHidesCircle, SkinReady), new(LeanInstead, AimAtSurface),
+            new(SkinTarget, SkinHidesCircle, SkinReady), new((Vector2 mouse, in Target target, int vertex) => leanPicker!.LeanInstead(mouse, in target, vertex), AimAtSurface),
             new(ReachForGrab, DragGrip, TailDragClicked),
             new(SlapSpotNow, TrySwingHands, BeginSlapSwing));
         legHandles = new LegHandles(mouseOwner, handleScreen, handleGhost, grabbing, RemoteFor, () => UiScale, PluginTip.Show);
+        leanPicker = new LeanPicker(config, leans, leanAgain, leanPlans, leanView, standing, props, propPack, propHands, handPreview, surfaceLook, overlay, Ghosts,
+            mouseOwner, phoneMouse, grabbing, HandBusy, SkinTarget, PickUnderCursor, () => UiScale);
+        leanPreview = new LeanPreview(config, leans, leanPicker, grips, propHands, handPoser, overlay, Ghosts);
+        leanHandles = new LeanHandles(config, leans, leanPicker, standing, propHands, mouseOwner, grabbing, handleGhost, legHandles, keys, () => UiScale, PluginTip.Show);
+        leanFrame = new LeanFrame(config, leans, leanAgain, leanPicker, leanPoses, standing, propPack, props, propHands, mouseOwner, remotes.Values);
         propOffers = new PropOffers(mainConfig, props, propDoings, propSharing, propHands, standing, tipsyScreen, flameDrag, mouseOwner.BlockGrab, Image);
         passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
         StartSupportLog();

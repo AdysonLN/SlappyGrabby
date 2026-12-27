@@ -594,7 +594,7 @@ public sealed partial class Plugin {
 
     private void AimAtSurface(Vector2 mouse, bool grabOn) {
         // The group key alone can still put a prop down.
-        if(!RpPlaceByGrab(mouse) && grabOn) LeanHover(mouse);
+        if(!RpPlaceByGrab(mouse) && grabOn) leanPicker.LeanHover(mouse);
     }
 
     /// <summary>Try the hand of the button you clicked with, or both for a group grab. On the way over, keep trying

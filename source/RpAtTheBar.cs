@@ -332,7 +332,7 @@ public sealed partial class Plugin {
         var clicked = grabbing.HandClicked(1) ? 1 : grabbing.HandClicked(0) ? 0 : -1;
         var item = clicked >= 0 ? In(clicked) : In(1) ?? In(0);
         if(item == null) return false;
-        leanLooks = Environment.TickCount64;
+        leanView.Look(Environment.TickCount64);
         var p = item.P;
         var flat = surfaceLook.SpotFor(mouse, rootAt, p, false, out var spot, out var why);
         var near = Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f;
@@ -342,7 +342,7 @@ public sealed partial class Plugin {
         ShowRpGhost(p, PropScene.Resting(p.Rig, p.Size, spot, PropScene.PutWay(p, yaw)), near);
         rpGrabPlaceAt = Environment.TickCount64;
         if(near) propFaces.Heads.LookAt(me.Address, spot, .25f);
-        leanWish = null;
+        leanPicker.HideWish();
         if(clicked < 0) return true;
         if(!near) { propDoings.Say("Too far away. Step closer."); return true; }
         propDoings.Say(string.Empty);

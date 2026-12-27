@@ -949,7 +949,7 @@ public sealed partial class Plugin {
         if(rpEditDirty && mouseOwner.Dragging is not (MouseOwner.Kind.PropHand or MouseOwner.Kind.Elbow)) { rpEditDirty = false; Save(); }
         // (being put down: from the bubble too, the window shut)
         if(rpPlacing != 0 && !GameGui.GameUiHidden && SelfActor() is { } placer) { mouseOwner.End(MouseOwner.Kind.PropHand); RpPlaceClick(placer.Address); return; }
-        if(rpPlacing == 0 && rpSliding == 0 && Environment.TickCount64 - leanLooks > 200) surfaceLook.Drop();
+        if(rpPlacing == 0 && rpSliding == 0 && Environment.TickCount64 - leanView.LastLook > 200) surfaceLook.Drop();
         if(rpWindow is not { IsOpen: true } || GameGui.GameUiHidden || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) {
             mouseOwner.End(MouseOwner.Kind.PropHand);
             rpPlacing = 0;
