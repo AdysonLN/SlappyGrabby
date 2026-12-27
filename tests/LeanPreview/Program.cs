@@ -39,6 +39,7 @@ internal static unsafe class Program {
         Elbows();
         Bounds();
         Looks();
+        Unread();
         Choosing();
         ShortOfBar();
         Ghost();
@@ -193,6 +194,25 @@ internal static unsafe class Program {
         object spot = Spot(at, Vector3.UnitY);
         bool Same(object other) => (bool)Static("LeanSame", spot, other, Eye);
         Check(Same(Spot(at + new Vector3(.002f, 0, 0), Vector3.UnitY)) && !Same(Spot(at + new Vector3(.02f, 0, 0), Vector3.UnitY)) && !Same(Spot(at, Vector3.Normalize(new(.1f, 1, 0)))), "a spot next to it is the same one, further on or tilted isn't");
+    }
+
+    // ---- a hand planned before anything has read how you stand
+
+    private static void Unread() {
+        var known = (IDictionary)h.Get("standing.leanBodies")!;
+        h.Call("propHands.RpTrack", me, false);
+        foreach(var (what, y) in new[] { ("a table", 5.85f), ("a low table", 5.5f) }) {
+            var spot = Spot(new(99.8f, y, 80.4f), Vector3.UnitY);
+            (float Short, Vector3 Wrist) Plan() {
+                var plan = h.Call("LeanPlan", me, 1, h.Call("propHands.RpArmOf", me, 1), spot, 0f)!;
+                return ((float)Of(plan, "Short"), (Vector3)Of(plan, "Wrist"));
+            }
+            known.Clear();
+            var first = Plan();
+            h.Call("standing.LeanRead", me);
+            var then = Plan();
+            Check(then.Short < .001f && first == then, $"{what}: the very first plan is the one there is from then on ({first.Short * 1000:0} mm short, then {then.Short * 1000:0})");
+        }
     }
 
     // ---- which hand, a hand a frame

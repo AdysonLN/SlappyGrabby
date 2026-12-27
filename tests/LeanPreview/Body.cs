@@ -13,7 +13,7 @@ using PartialSkeleton = FFXIVClientStructs.FFXIV.Client.Graphics.Render.PartialS
 
 namespace GrabbySlappy.Tests;
 
-/// <summary>Somebody drawn, as the plugin finds them in the game's memory: a rig read from the game (tests/ArmReach/rig.txt), fingers added.</summary>
+/// <summary>Somebody drawn, as the plugin finds them in the game's memory: a rig read from the game (tests/ArmReach/rig.txt), fingers and the legs from the knee down added.</summary>
 internal static unsafe class Body {
     internal static hkaPose* Pose;
     internal static RenderSkeleton* Skeleton;
@@ -51,6 +51,9 @@ internal static unsafe class Body {
             foreach(var f in new[] { "hito", "naka", "kusu", "ko" }) bones.Add(($"j_{f}_b_{s}", Of($"j_{f}_a_{s}"), Vector3.Transform(Vector3.Normalize(middle.At), Quaternion.Inverse(bones[Of($"j_{f}_a_{s}")].Turn)) * .034f, Quaternion.Identity));
             bones.Add(($"j_oya_a_{s}", Of($"j_te_{s}"), index.At * .3f + (index.At - little.At) * .35f, Quaternion.Identity));
             bones.Add(($"j_oya_b_{s}", Of($"j_oya_a_{s}"), index.At * .35f + (index.At - little.At) * .25f, Quaternion.Identity));
+            // (the rest of the leg, as that rig has it in the game: without one nobody bends to anything)
+            foreach(var (bone, above, along, bend) in new[] { ("b", "a", .356139f, .02166f), ("c", "b", .061938f, .042748f), ("d", "c", .393851f, -.497227f), ("e", "d", .117556f, -.309016f) })
+                bones.Add(($"j_asi_{bone}_{s}", Of($"j_asi_{above}_{s}"), new(along, 0, 0), new Quaternion(0, 0, bend, MathF.Sqrt(1 - bend * bend))));
         }
         var n = bones.Count;
         var rig = Room<hkaSkeleton>(1);
