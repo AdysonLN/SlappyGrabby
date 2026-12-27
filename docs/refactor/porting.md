@@ -229,7 +229,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Breasts | `Tits`, `BreastShape` (`Tits.cs`), `GrabTits`, `GrabbedBreasts` (`GrabTits.cs`), `MilkKey`. The spot's numbers: `SpotDefaults.cs` |
 | Grabbing, picking, slaps | `Grabbing`, `GrabCircles`, `GrabMesh`, `SlapImpacts`, `GrabMath`, `MouseOwner`, `HandPreview`, `HandleGhost`, `FreeArms` (`FreeElbow.cs`). `Strength` is `GrabMath.Strength(config)`, `ToModel` is `GrabMath.ToModel` |
 | Springs, hair, ears, tails | `Springs` (`Bodies.cs`), `LooseChains`. `SpringFor` is `springs.Of`; a spring's fields are methods now: `Hold`, `Pull`, `Grab`, `LetGo` |
-| Leaning, swaying | `StandingBody`, `LeanStep`, `SurfaceBody.cs`. The bend search and the legs of `LeanMath` are APE's |
+| Leaning, swaying | `StandingBody`, `LeanStep`, `SurfaceBody.cs`. The bend search, the legs, where to stand and the steps there are APE's (`BodyReach.StandFor`, `NextStep`, `Step`) |
 | Hands on tables and walls | `Leans`, `LeanHand`, `LeanPicker`, `LeanPlans`, `LeanPoses`, `LeanPreview`, `LeanHandles`, `LeanFrame` (a file each), `LeanAgain`; feet and knees: `LegHandles` |
 | Picking on the skin, landing on it | `SkinPicker`, `SkinLanding`, `SkinPoints`. `SkinSurface.cs` and `HandWay.cs` are APE's now |
 | Holding hands, following, tail | `HandInHand`, `HoldHandsKey`, `Following`, `WalkSync`, `TailDrag`. `UpdateWalkWithPair` is `Following.Tick` |

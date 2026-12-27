@@ -39,6 +39,21 @@ internal readonly unsafe struct StanceReach {
     // A search can take several frames. Keep only the numbers, never the game's pose.
     internal static StanceReach Trial(Body body, PoseView pose, ref MotionTransform[] scratch) => ReadPose(body, pose, ref scratch, true);
 
+    /// <summary>The body as it is now, for APE to turn its back: nothing's asked of the legs. <paramref name="root"/>: where it stands, for what's asked in the world.</summary>
+    internal static ReachFrame Back(Body body, PoseView pose, ref MotionTransform[] scratch, MotionTransform? root = null) {
+        if(pose.None || pose.Skeleton == null) return default;
+        BoneNames(body, pose);
+        var count = pose.Skeleton->Bones.Length;
+        if(body.Rig is not { } rig || count is <= 0 or > 4096 || count > pose.ModelPose.Length) return default;
+        if(scratch.Length < count) scratch = new MotionTransform[count];
+        for(var i = 0; i < count; i++) {
+            var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone == null) return default;
+            scratch[i] = Transform(*bone);
+        }
+        return new(rig.StanceRig, scratch.AsSpan(0, count), root ?? MotionTransform.Identity);
+    }
+
     private static StanceReach ReadPose(Body body, PoseView pose, ref MotionTransform[] scratch, bool trial) {
         if(pose.None || pose.Skeleton == null) return default;
         var skeleton = pose.Skeleton;

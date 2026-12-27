@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
@@ -20,18 +21,7 @@ internal static class Jittery {
         if(much <= 0) return Quaternion.Identity;
         var toe = BoneIndex(body, pose, BallOfFoot[side]);
         if(toe < 0 || !Read(pose, toe, out var ball, out _)) return Quaternion.Identity;
-        var foot = ball - ankle; var level = new Vector3(foot.X, 0, foot.Z);
-        // (flat: the ball ahead of the ankle and hardly lower. Under the knee: that well above it)
-        var flat = Math.Clamp((level.Length() - .8f * MathF.Abs(foot.Y + .05f * unit)) / (.03f * unit), 0, 1) * Math.Clamp(((knee.Y - ankle.Y) / unit - .18f) / .08f, 0, 1);
-        if(flat <= 0) return Quaternion.Identity;
-        // Near full extension the knee travels with the square root of the lift. Ease the
-        // heel at the floor. Square the weight so a bent leg keeps its usual tap.
-        var cosine = Vector3.Dot(SafeNormal(knee - hip, default), SafeNormal(ankle - knee, default));
-        var straight = Math.Clamp((cosine - .99f) * 100, 0, 1);
-        much *= 1 - .3f * straight * straight * (1 - much * much);
-        var axis = SafeNormal(Vector3.Cross(Vector3.UnitY, level), Vector3.UnitX);
-        var up = Quaternion.CreateFromAxisAngle(axis, much * flat * 25 * MathF.PI / 180);
-        by = ball + Vector3.Transform(-foot, up) - ankle;
+        (by, var up) = BodyReach.LiftHeel(hip, knee, ankle, ball, much, unit);
         return up;
     }
 

@@ -40,7 +40,7 @@ internal sealed unsafe partial class HandPoser {
     internal unsafe Quaternion TurnUpperBody(nint actor, Body body, PoseView pose, Quaternion heading, Vector3 by, float outward, Dictionary<int, hkQsTransformf> starts, HashSet<int> touched) {
         if(!float.IsFinite(by.LengthSquared()) || by.LengthSquared() < 1e-6f || !Read(pose, BoneIndex(body, pose, "j_kao"), out _, out var headWas)) return Quaternion.Identity;
         Span<ReachMove> moves = stackalloc ReachMove[3];
-        moves = moves[..BodyReach.TurnBack(BackNow(body, pose), heading, new(-outward * by.X, by.Y, -outward * by.Z), TwistShare, moves)];
+        moves = moves[..BodyReach.TurnBack(StanceReach.Back(body, pose, ref backModel), heading, new(-outward * by.X, by.Y, -outward * by.Z), TwistShare, moves)];
         var all = Quaternion.Identity;
         foreach(ref readonly var move in moves) {
             PutMove(body, pose, move, touched);
@@ -52,20 +52,6 @@ internal sealed unsafe partial class HandPoser {
     }
 
     private MotionTransform[] backModel = [];
-
-    /// <summary>The body as it is now, for APE to turn its back. <paramref name="root"/>: where it stands, for what's asked in the world.</summary>
-    private unsafe ReachFrame BackNow(Body body, PoseView pose, MotionTransform? root = null) {
-        BoneNames(body, pose);
-        var count = pose.Skeleton->Bones.Length;
-        if(body.Rig is not { } rig || count > pose.ModelPose.Length) return default;
-        if(backModel.Length < count) backModel = new MotionTransform[count];
-        for(var i = 0; i < count; i++) {
-            var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null) return default;
-            backModel[i] = StanceReach.Transform(*bone);
-        }
-        return new(rig.StanceRig, backModel.AsSpan(0, count), root ?? MotionTransform.Identity);
-    }
 
     // ---------------------------------------------------------------- posing (render hook)
 
@@ -150,7 +136,7 @@ internal sealed unsafe partial class HandPoser {
         Span<Quaternion> leaning = stackalloc Quaternion[lean == default ? 0 : 3];
         for(var j = 0; j < leaning.Length; j++) leaning[j] = lean.Turn(j);
         Span<ReachMove> moves = stackalloc ReachMove[3];
-        moves = moves[..BodyReach.TurnFor(BackNow(body, pose, new(rootAt, rootTurn, rootScale)), spots[..held], weights[..held], leaning, dt, ref yaw, moves)];
+        moves = moves[..BodyReach.TurnFor(StanceReach.Back(body, pose, ref backModel, new(rootAt, rootTurn, rootScale)), spots[..held], weights[..held], leaning, dt, ref yaw, moves)];
         if(moves.IsEmpty && yaw == 0) { handsTwist.Remove(actor); twistWritten.Remove(actor); return false; }
         ByAddress.MakeRoom(handsTwist, 64, actor);
         handsTwist[actor] = yaw;
@@ -291,7 +277,7 @@ internal sealed unsafe partial class HandPoser {
         var neck = BoneIndex(body, pose, "j_kubi");
         Span<ReachMove> moves = stackalloc ReachMove[4];
         // (forward: round their hips' left)
-        moves = moves[..BodyReach.TurnBack(BackNow(body, pose), FromTo(Vector3.UnitX, left), new(0, now, 0), BendShare.AsSpan(0, neck < 0 ? 3 : 4), moves)];
+        moves = moves[..BodyReach.TurnBack(StanceReach.Back(body, pose, ref backModel), FromTo(Vector3.UnitX, left), new(0, now, 0), BendShare.AsSpan(0, neck < 0 ? 3 : 4), moves)];
         foreach(ref readonly var move in moves) PutMove(body, pose, move, bendTouched);
         // (the face's, hair's, ears' skeletons hung on the head moved with it)
         MoveHungSkeletons(actor, pose.Live, bases);
