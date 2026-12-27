@@ -138,45 +138,6 @@ internal sealed partial class Leading {
 }
 
 public sealed partial class Plugin {
-    // ------------------------------------------------------------------ let go of everything
-
-    private int letGoCount;
-    private bool letGoWas;
-
-    /// <summary>The let go key: every hand lets go, nobody led, no walking with anyone - and pairs holding yours let go too.</summary>
-    private void UpdateLetGoKey() {
-        var down = config.LetGoKey != 0 && keys.Capturing == 0 && keys.Down(config.LetGoKey);
-        var pressed = down && !letGoWas;
-        letGoWas = down;
-        if(pressed) LetGoOfEverything("let go key");
-    }
-
-    /// <summary>Every hand lets go, nobody led, no walking with anyone - and pairs are told (their hands on you let go,
-    /// and their hold hands key, if it's on, goes off).</summary>
-    private void LetGoOfEverything(string why) {
-        grabbing.SlapsForget();
-        LeansLetGo();
-        if(handLock) Unlock();
-        animationSync.AnimStop();   // (a partner animation - and the DPS it brought - AnimSync.cs)
-        kissControls.End();   // (a kiss kept on - the hand lock, a kiss key set to toggle - ends too)
-        dpsCommands.DpsStopAll();
-        lineUps.Cancel(false);
-        carrying.CarryStopAll();
-        tailDrag.Stop(string.Empty);   // (dragging someone by the tail: over - TailDrag.cs)
-        grabbing.EndGrab();
-        holds.ReleaseAllHands(hands);
-        Springs.LetGo();
-        handLock = false;
-        grabbing.FreeElbowsLetGo();   // (elbows swung by hand: back to the animation's)
-        leading.LetGoLed();
-        holdHandsKey.Stop();
-        leashes.LetGo();
-        consents.SlipLeashes();                                  // (off pairs' leashes on your side at once - whatever theirs does)
-        letGoCount++;                                   // (sent: pairs' hands on you let go)
-        following.LetGo();                              // (not walking with anyone meanwhile)
-        Log.Event("let go", $"let go of everything ({new OurText(why)})");
-    }
-
     /// <summary>You've passed out: nothing goes on with you, and pairs are told so. No hand's left on anything, locked or not: it stayed up there,
     /// the arm drawn out to it. (Not what everything let go of does besides: a leash stays where it is, pairs' hands stay on you.)</summary>
     private PassedOut.End[] EndsPassedOut() => [
@@ -184,7 +145,7 @@ public sealed partial class Plugin {
         new("a kiss", _ => kissControls.End()),
         new("a grab", _ => grabbing.EndGrab()),
         new("dragging by the tail", _ => tailDrag.Stop(string.Empty)),
-        new("locked hands", _ => Unlock()),
+        new("locked hands", _ => handModes.Unlock()),
         new("hands on something", _ => holds.ReleaseAllHands(hands)),
         new("leading somebody", _ => leading.LetGoLed()),
         new("holding hands", _ => holdHandsKey.Stop()),

@@ -7,6 +7,7 @@ using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy.Tests;
 
@@ -35,9 +36,13 @@ internal static unsafe class Program {
         Start();
         if(plans) { Plans(); return 0; }
         ArmsDown();
+        Elbows();
         Bounds();
         Looks();
+        Unread();
         Choosing();
+        ShortOfBar();
+        Ghost();
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }
@@ -58,7 +63,7 @@ internal static unsafe class Program {
         Body.Give(me, Stood);
         var rigs = Headless.Field(h.Its("propPack").GetType(), "rigs")!;
         rigs.SetValue(h.Its("propPack"), Activator.CreateInstance(rigs.FieldType.IsInterface ? typeof(Dictionary<,>).MakeGenericType(rigs.FieldType.GetGenericArguments()) : rigs.FieldType));
-        h["grips"] = Activator.CreateInstance(Headless.Dll.GetType("GrabbySlappy.Grips", true)!, Headless.Any, null, [true], null);   // (each worked out where it's asked for)
+        h["grips.<atOnce>P"] = true;   // (the same grips the arms and the preview already have)
         h.Call("props.SceneNow");
         h.Call("propHands.RpTrack", me, false);
         h.Call("standing.LeanRead|LeanRead", me);
@@ -69,7 +74,7 @@ internal static unsafe class Program {
     private static object Key(int side) => Activator.CreateInstance(typeof(ValueTuple<nint, int>), me, side)!;
     private static IDictionary Arms => (IDictionary)h.Get("propHands.rpArms")!;
     private static object Static(string name, params object?[] args) =>
-        Headless.PluginType.GetMethods(Headless.Any).Single(m => m.Name == name && m.GetParameters().Length == args.Length).Invoke(null, args)!;
+        (Headless.Dll.GetType("GrabbySlappy.LeanSpots") ?? Headless.PluginType).GetMethods(Headless.Any).Single(m => m.Name == name && m.GetParameters().Length == args.Length).Invoke(null, args)!;
 
     /// <summary>What a look sees of a plane through there.</summary>
     private static Vector3?[] Seen(Vector3 at, Vector3 out_) {
@@ -115,13 +120,36 @@ internal static unsafe class Program {
         // (put on something, not risen yet)
         Arms.Clear();
         h.Call("propHands.RpTrack", me, false);
-        var leans = (IDictionary)h.Get("leans")!;
+        var leans = (IDictionary)h.Get("leans.resting|leans")!;
         leans[Key(1)] = h.Call("LeanPlan", me, 1, h.Call("propHands.RpArmOf", me, 1), Spot(new(99.7f, 5.85f, 80.45f), Vector3.UnitY), 0f);
         Pose();
         Check(Arms.Contains(Key(1)) && !Arms.Contains(Key(0)), "a hand just put on something keeps its arm");
         leans.Clear();
         Arms.Clear();
         Body.Stand();
+    }
+
+    // A table 12 cm below the shoulder. In close the arm can only fold 156 degrees.
+    private static void Elbows() {
+        h.Call("propHands.RpTrack", me, false);
+        var body = h.Call("HandBody", me);
+        var pose = Headless.View(Pointer.Box(Body.Pose, typeof(hkaPose*)));
+        var leans = (IDictionary)h.Get("leans.resting|leans")!;
+        var dt = h.Get("lastDt");
+        h["lastDt"] = .05f;
+        for(var side = 0; side < 2; side++) {
+            var shoulder = (Vector3)Of(Arms[Key(side)]!, "Shoulder");
+            foreach(var (reach, degrees) in new[] { (.35f, 63), (.05f, 72) }) {
+                var wrist = shoulder + Vector3.UnitZ * reach;
+                leans[Key(side)] = Headless.New("LeanHand", ("At", Stood + wrist - Vector3.UnitY * .12f), ("Out", Vector3.UnitY), ("Way", Vector3.UnitZ), ("Keep", .5f));
+                var pole = (Vector3)h.Call("LeanElbow", me, side, body, pose, wrist, -Vector3.UnitY)!;
+                var swung = MathF.Atan2(side == 0 ? pole.X : -pole.X, -pole.Y);
+                Check(MathF.Abs(swung - degrees * MathF.PI / 180 * (1 - MathF.Exp(-.45f))) < .001f, $"arm {side} at {reach} m swings out toward {degrees} degrees");
+            }
+        }
+        h["lastDt"] = dt;
+        leans.Clear();
+        Arms.Clear();
     }
 
     // ---- an arm tried only as far as it's of use
@@ -166,6 +194,25 @@ internal static unsafe class Program {
         object spot = Spot(at, Vector3.UnitY);
         bool Same(object other) => (bool)Static("LeanSame", spot, other, Eye);
         Check(Same(Spot(at + new Vector3(.002f, 0, 0), Vector3.UnitY)) && !Same(Spot(at + new Vector3(.02f, 0, 0), Vector3.UnitY)) && !Same(Spot(at, Vector3.Normalize(new(.1f, 1, 0)))), "a spot next to it is the same one, further on or tilted isn't");
+    }
+
+    // ---- a hand planned before anything has read how you stand
+
+    private static void Unread() {
+        var known = (IDictionary)h.Get("standing.leanBodies")!;
+        h.Call("propHands.RpTrack", me, false);
+        foreach(var (what, y) in new[] { ("a table", 5.85f), ("a low table", 5.5f) }) {
+            var spot = Spot(new(99.8f, y, 80.4f), Vector3.UnitY);
+            (float Short, Vector3 Wrist) Plan() {
+                var plan = h.Call("LeanPlan", me, 1, h.Call("propHands.RpArmOf", me, 1), spot, 0f)!;
+                return ((float)Of(plan, "Short"), (Vector3)Of(plan, "Wrist"));
+            }
+            known.Clear();
+            var first = Plan();
+            h.Call("standing.LeanRead", me);
+            var then = Plan();
+            Check(then.Short < .001f && first == then, $"{what}: the very first plan is the one there is from then on ({first.Short * 1000:0} mm short, then {then.Short * 1000:0})");
+        }
     }
 
     // ---- which hand, a hand a frame
@@ -240,6 +287,43 @@ internal static unsafe class Program {
     }
     private static object? Of2(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on);
 
+    private static void ShortOfBar() {
+        var spot = Headless.New("LeanSpot", ("At", Stood + new Vector3(.3f, .95f, 4)), ("Out", Vector3.UnitY),
+            ("Points", Array.Empty<Vector3>()), ("Facing", Array.Empty<Vector3>()), ("Thick", .018f), ("Along", Vector3.UnitX));
+        var hand = Headless.New("LeanHand");
+        object?[] attempt = [me, 0, h.Call("propHands.RpArmOf", me, 0), hand, spot, null];
+        Check(h.Call("leanPlans.LeanPut", attempt) is false && attempt[5] is { } plan && (float)Of(plan, "Short") > .03f &&
+            (Vector3)Of(hand, "At") == Vector3.Zero, "a rail out of reach gives the preview its plan and leaves the hand alone");
+    }
+
+    private static void Ghost() {
+        var hand = ((Array)h.Get("leanPreview.leanGhosts")!).GetValue(0)!;
+        var capture = hand.GetType().GetMethod("Capture", Headless.Any)!;
+        var body = h.Call("HandBody", me);
+        var pose = Headless.View(Pointer.Box(Body.Pose, typeof(hkaPose*)));
+        var cloud = Headless.New("SkinCloud");
+        ((IDictionary)Of(cloud, "Rest"))["j_te_l"] = (Vector3.Zero, Quaternion.Identity, Vector3.One);
+        var meshes = Array.CreateInstance(Headless.Kind("GhostHandMesh")!, 1);
+        meshes.SetValue(Headless.New("GhostHandMesh", ("Bones", new[] { "j_te_l" })), 0);
+        var hands = (Array)Of(Of(cloud, "Ghosts"), "Hand");
+        hands.SetValue(meshes, 0);
+        object Taken(Vector3 at) {
+            capture.Invoke(hand, [cloud, body, pose, at, Quaternion.Identity, Vector3.One]);
+            return ((IList)Of(Of(Of(hand, "ghost"), "capture"), "skins"))[0]!;
+        }
+        var first = Taken(Stood);
+        Body.Pose->ModelPose.Data[0].Translation.X += .1f;
+        Check(ReferenceEquals(first, Taken(Stood)), "a bone outside the hand leaves the capture alone");
+        var wrist = (int)h.Call("BoneIndex", body, pose, "j_te_l")!;
+        Body.Pose->ModelPose.Data[wrist].Translation.X += .01f;
+        var moved = Taken(Stood);
+        Check(!ReferenceEquals(first, moved) && ReferenceEquals(moved, Taken(Stood)), "a moved wrist is captured once");
+        var shifted = Taken(Stood + Vector3.UnitZ);
+        hands.SetValue(meshes.Clone(), 0);
+        Check(!ReferenceEquals(moved, shifted) && !ReferenceEquals(shifted, Taken(Stood + Vector3.UnitZ)), "moving the body or changing the skin renews the capture");
+        Body.Stand();
+    }
+
     // ---- two builds next to each other
 
     private static void Plans() {
@@ -266,7 +350,7 @@ internal static unsafe class Program {
             if(z > 0) Say($"wall {x} {z}", Spot(new(100 + x, 6.2f, 80 + z), -Vector3.UnitZ));
         }
         Took("a hand planned on a face");
-        var bar = Headless.PluginType.GetNestedType("LeanSpot", Headless.Any)!.GetConstructors().First(c => c.GetParameters().Length == 6);
+        var bar = Headless.Kind("LeanSpot")!.GetConstructors().First(c => c.GetParameters().Length == 6);
         foreach(var (x, z) in places) foreach(var along in new[] { Vector3.UnitX, Vector3.UnitY })
             Say($"bar {x} {z} {along}", bar.Invoke([new Vector3(100 + x, 5.95f, 80 + z), Vector3.UnitY, Array.Empty<Vector3>(), Array.Empty<Vector3>(), .018f, along]));
         Took("a hand planned round a bar");

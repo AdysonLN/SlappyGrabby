@@ -17,8 +17,8 @@ internal sealed class GhostScratch {
 }
 
 internal static partial class GhostSkins {
-    internal static GhostHandMesh? CollectGhostHand(SkinCloud cloud, MdlReader.MeshData mesh,
-        Dictionary<string, int> handBones, int side, Func<string, RaceDeformer.Affine>? reshape) {
+    internal static GhostHandMesh? CollectGhostHand(SkinCloud cloud, SkinMesh mesh,
+        Dictionary<string, int> handBones, int side, bool reshape) {
         if(!cloud.Rest.TryGetValue($"j_te_{SideName[side]}", out var wrist) || !cloud.Rest.TryGetValue($"j_naka_a_{SideName[side]}", out var knuckle)) return null;
 
         var palm = knuckle.At - wrist.At;
@@ -31,8 +31,9 @@ internal static partial class GhostSkins {
     /// <summary>The piece of a mesh that follows some bones, cut where <paramref name="inside"/> (of a rest point, metres) runs
     /// out and faded in over the first <paramref name="fade"/> of it. A band: inside is how far along it a point is, -1 to 1 (not a
     /// number: none of it), whole triangles kept - faded as it's drawn, this steeply.</summary>
-    internal static GhostHandMesh? CollectGhostPart(SkinCloud cloud, MdlReader.MeshData mesh, Predicate<string> ours, Func<string, RaceDeformer.Affine>? reshape, float fade, Func<Vector3, float> inside, bool band = false) {
-        if(mesh.Triangles is not { } indices || !Array.Exists(mesh.Bones, ours)) return null;
+    internal static GhostHandMesh? CollectGhostPart(SkinCloud cloud, SkinMesh mesh, Predicate<string> ours, bool reshape, float fade, Func<Vector3, float> inside, bool band = false) {
+        var indices = mesh.Triangles.Span;
+        if(indices.IsEmpty || !Array.Exists(mesh.Bones, ours)) return null;
         var isOurs = Array.ConvertAll(mesh.Bones, bone => ours(bone));
         var weights = new float[mesh.Vertices.Count];
         var points = new HandPoint?[mesh.Vertices.Count];
@@ -52,7 +53,7 @@ internal static partial class GhostSkins {
             if(total > 0) weights[i] /= total;
         }
 
-        for(var j = 0; j + 2 < indices.Count; j += 3) {
+        for(var j = 0; j + 2 < indices.Length; j += 3) {
             var a = indices[j]; var b = indices[j + 1]; var c = indices[j + 2];
             if((uint)a >= (uint)weights.Length || (uint)b >= (uint)weights.Length || (uint)c >= (uint)weights.Length ||
                a == b || b == c || a == c || weights[a] + weights[b] + weights[c] < 1f) continue;
@@ -90,7 +91,7 @@ internal static partial class GhostSkins {
                 strongest = v.Weights[k];
                 top = mesh.Bones[v.Indices[k]];
             }
-            return points[index] = HandPointOf(cloud, mesh.Bones, v.Indices, v.Weights, n, top, v.Position, reshape);
+            return points[index] = HandPointOf(cloud, mesh, index, top, reshape);
         }
 
         int Add(int index, HandPoint point, float distance) {

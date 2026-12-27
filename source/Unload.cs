@@ -64,7 +64,7 @@ public sealed partial class Plugin {
         new("note bars", statusNotes.RemoveNoteBars, Unloaded),
 
         // ---- everyone and everything let go of (the pairs told)
-        new("let go", () => LetGoOfEverything(why == LoggedOut ? "logged out" : "plugin turned off"), TurnedOff, LoggedOut),
+        new("let go", () => letGo.Now(why == LoggedOut ? "logged out" : "plugin turned off"), TurnedOff, LoggedOut),
         new("consents", consents.ConsentsForget, Unloaded, TurnedOff, LoggedOut),   // (every "once", and what's kept of it: ConsentRules.cs)
         new("toys", ownToys.StopToys, TurnedOff, LoggedOut),
         new("toys in hand", toybox.TurnOff, TurnedOff),

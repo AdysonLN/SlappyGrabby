@@ -170,7 +170,7 @@ internal sealed partial class Arms {
                 if(!seen && hold is { Arm.NewArm: true, Weight: >= 1 }) (now.Turn, now.Drawn, now.There) = (want, want, true);
             }
             // (it sets out once an arm holds the hand there: for many a spot none does, and it'd come and go for nothing)
-            var holds = hold.Arm.Told is { IsNone: false } told && Vector3.Distance(told.Spot, spot) < MeetHeld;
+            var holds = hold.Arm.Told is { IsNone: false } told && Vector3.Distance(local ? told.DrawnSpot : told.Spot, spot) < MeetHeld;
             if(!now.On && !holds) (now.Turn, now.There) = (want, false);
             now.Out |= now.There || holds;
             if(!now.There && !near && !lies) now.Turn = want;

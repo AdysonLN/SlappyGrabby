@@ -151,9 +151,9 @@ internal static class Program {
         Fresh();
         Hands(Hold(Left, slap: false), Hold(Right, slap: true));
         h["grabbing.press"] = Press(Left, On(other), grabbing: true, hands: true, at: 1);
-        h.Call("ReleaseHands", false, false);
+        h.Call("handModes.ReleaseHands", false, false);
         Check("the left let go of: the right's slap still lands", Going(Left) && !Going(Right));
-        h.Call("ReleaseHands", false, true);
+        h.Call("handModes.ReleaseHands", false, true);
         Check("everything let go of: that too", Going(Right));
         // (a slap lands on what the other hand has hold of, and that hand goes on to something else)
         Fresh();
@@ -181,7 +181,7 @@ internal static class Program {
         Pull();
         h.Call("springs.Step");
         Check("a titjob keeps its pull", Held());
-        h.Call("LetGoOfEverything", "test");
+        h.Call("LetGoOfEverything|letGo.Now", "test");
         Check("let go of everything: the breast is free at once", Free());
         Hands(Hand("Titjob"), null);
         Pull();
@@ -223,7 +223,7 @@ internal static class Program {
         Pull();
         h.Call("springs.Step");
         Check("the other half of a mouse grab stays pulled without a hand", Held());
-        h.Call("LetGoOfEverything", "test");
+        h.Call("LetGoOfEverything|letGo.Now", "test");
         Check("let go of everything ends the mouse grab too", Free() && h.Get("grabbing.press") == null);
     }
 
@@ -285,8 +285,8 @@ internal static class Program {
     private static void Slid() {
         Fresh();
         var lean = Enum.Parse(Headless.Kind("MouseOwner+Kind")!, "Lean");
-        var leans = (IDictionary)h.Get("leans")!;
-        h["leanMe"] = me.Address;
+        var leans = (IDictionary)h.Get("leans.resting")!;
+        h["leans.leanMe"] = me.Address;
         bool? ComesOff(Action ends, bool byHand = true, IGameObject? whose = null) {
             var who = (whose ?? me).Address;
             var hand = Headless.New("LeanHand");
@@ -305,7 +305,14 @@ internal static class Program {
         Check("...as whose it is goes", ComesOff(() => h.Call("mouseOwner.Gone", me.Address)) == true);
         Check("slid by its handle it stays", ComesOff(() => h.Call("mouseOwner.Buttons", false, false), byHand: false) == false);
         Check("an actor's stays where it was put", ComesOff(() => h.Call("mouseOwner.Clear"), whose: other) == false);
-        h["handLock"] = true;
+        var goesOn = false;
+        ComesOff(() => {
+            h.Call("leanFrame.UpdateLeans");
+            goesOn = (int)h.Call("mouseOwner.Side", lean)! == Left;
+            h.Call("mouseOwner.Clear");
+        }, whose: other);
+        Check("...and is slid on in the next frame", goesOn);
+        h["handModes.handLock"] = true;
         Check("with the hand lock it stays", ComesOff(Up) == false);
     }
 
@@ -381,7 +388,7 @@ internal static class Program {
         Case("GPose, not wanted there", () => { h.Setting("InGpose", false); Headless.Answer("IClientState.IsGPosing", _ => true); });
         Headless.Answer("IClientState.IsGPosing", _ => false);
         Case("the plugin's off", () => h.Setting("Enabled", false));
-        Case("everything's let go of", () => h.Call("LetGoOfEverything", "test"));
+        Case("everything's let go of", () => h.Call("LetGoOfEverything|letGo.Now", "test"));
         Case("that hand's grabbing", () => h["grabbing.press"] = Press(Left, On(other), grabbing: true));
         Case("the other hand's grabbing", () => h["grabbing.press"] = Press(Right, On(other), grabbing: true), goes: true);
         Case("that hand has taken hold of something", () => Hands(Hold(Left, slap: false), null));
@@ -413,18 +420,22 @@ internal static class Program {
     /// <summary>One hand's slap, the other hand there from <paramref name="from"/> to <paramref name="to"/> (s): the body's turn each frame (degrees), the
     /// last one the hit's. <paramref name="dropped"/>: as it was, the turn there only while the other hand isn't.</summary>
     private static float[] Turns(double from, double to, bool dropped = false) {
-        var of = Headless.Dll.GetType("GrabbySlappy.Plugin+SlapSwing", true)!;
-        var kind = Headless.Field(Headless.PluginType, "SlapNormal")!.GetValue(null)!;
+        var of = Headless.Dll.GetType("GrabbySlappy.SlapSwing", true)!;
+        var kind = Headless.Field(of, "SlapNormal")!.GetValue(null)!;
         var takes = (float)kind.GetType().GetProperty("Takes")!.GetValue(kind)!;
-        var swing = Activator.CreateInstance(of)!;
-        of.GetField("Kind")!.SetValue(swing, kind);
+        var swing = Activator.CreateInstance(of, Headless.Any, null, [kind, null], null)!;
+        var step = of.GetMethod("Step", Headless.Any)!;
+        var before = of.GetMethod("Before", Headless.Any)!;
+        var turn = of.GetMethod("Turn", Headless.Any)!;
         var all = new System.Collections.Generic.List<float> { 0 };
-        for(var t = 1 / 60f; ; t += 1 / 60f) {
-            var hit = t >= takes;
-            var before = of.GetMethod("Before")!.Invoke(swing, [takes - t])!;
-            var by = hit ? 0 : (float)before.GetType().GetField("Item5")!.GetValue(before)! * (float)of.GetMethod("WeightBefore")!.Invoke(swing, [t])!;
+        const float dt = 1 / 60f;
+        for(var t = dt; ; t += dt) {
+            var (weight, hit) = ((float, bool))step.Invoke(swing, [dt, false])!;
+            if(hit != (t >= takes)) throw new InvalidOperationException($"Unexpected slap timing at {t} s");
+            var (_, _, _, _, body) = ((float, float, float, float, float))before.Invoke(swing, null)!;
+            var by = hit ? 0 : body * weight;
             var alone = t < from || t >= to;
-            all.Add((dropped ? alone ? by : 0 : (float)of.GetMethod("Turn")!.Invoke(swing, [by, alone])!) * 180 / MathF.PI);
+            all.Add((dropped ? alone ? by : 0 : (float)turn.Invoke(swing, [by, alone])!) * 180 / MathF.PI);
             if(hit) return all.ToArray();
         }
     }

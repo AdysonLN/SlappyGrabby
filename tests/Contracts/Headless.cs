@@ -110,8 +110,9 @@ internal sealed class Headless {
         if(older) Fill(PluginType);
         StopNote();
         // (static since the classes in Homes have them: the bodies and skins of the plugin before this one, as a load in the game never finds them)
-        foreach(var name in (string[])["bodies", "handBodies", "tailKnown", "creatureSkins", "measured", "measuredRadius", "measuring", "measuredFrom", "penisShown", "penisAskedAt", "povWritten"])
+        foreach(var name in (string[])["bodies", "handBodies", "tailKnown", "creatureSkins", "measured", "povWritten"])
             if(Has(name) is { } on && Field(on, name) is { IsStatic: true } bodies) ((IDictionary)bodies.GetValue(null)!).Clear();
+        Dll.GetType("GrabbySlappy.PenisMeasure")?.GetMethod("ForgetMeasurements", Any)?.Invoke(null, null);
         Dll.GetType("GrabbySlappy.SkinLibrary")?.GetMethod("ForgetSkins", Any)?.Invoke(null, null);
         it.Plugin = older ? Activator.CreateInstance(PluginType)! : Activator.CreateInstance(PluginType, pluginInterface)!;
         it.Set("warmStop", true);   // (nothing here is in a hurry)
@@ -154,7 +155,7 @@ internal sealed class Headless {
     /// <summary>Whose it is by now: Plugin's or a class taken out of it (source/Globals.cs).
     /// Null: nobody's.</summary>
     private static Type? Has(string name) => Homes.FirstOrDefault(t => name.Split('|').Any(n => Field(t, n) != null));
-    private static IEnumerable<Type> Homes => new[] { "Plugin", "Ipc", "Services", "Logging", "ChatLines", "PresenceGame", "Skeletons", "SkinLibrary", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "GrabMath", "Unseen", "FrameTime", "DpsReset", "DpsSpots", "StandInBones", "KeptSyncBytes", "HiddenHead", "SpotDefaults", "LegSolver", "KissShape", "BoneShape", "FingerShape", "LeanMath", "DuoRules", "Consents", "PairRoster", "PairList", "ServerLink", "AutoPairs", "KnownCodes", "SyncCodes", "OnlineCount", "PairPermissionsWindow", "PairListView", "SyncToolbar", "Fight", "ToyRemote", "Shafts", "Climaxes", "ClimaxHearts", "ShaftOpening", "HeartArt", "ClimaxTimes", "Sequence", "TimelineRecorder", "ClimaxCapture", "FaceCapture", "SignTables", "SignSelection", "Signs", "Undressing", "UndressControls", "Actors", "GposeSession" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
+    private static IEnumerable<Type> Homes => new[] { "Plugin", "Ipc", "Services", "Logging", "ChatLines", "PresenceGame", "Skeletons", "SkinLibrary", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "GrabMath", "Unseen", "FrameTime", "DpsReset", "DpsSpots", "StandInBones", "KeptSyncBytes", "HiddenHead", "SpotDefaults", "LegSolver", "KissShape", "BoneShape", "FingerShape", "LeanMath", "DuoRules", "Consents", "PairRoster", "PairList", "ServerLink", "AutoPairs", "KnownCodes", "SyncCodes", "OnlineCount", "PairPermissionsWindow", "PairListView", "SyncToolbar", "Fight", "ToyRemote", "Shafts", "Climaxes", "ClimaxHearts", "ShaftOpening", "HeartArt", "ClimaxTimes", "Sequence", "TimelineRecorder", "ClimaxCapture", "FaceCapture", "SignTables", "SignSelection", "Signs", "HandFrame", "Undressing", "UndressControls", "Actors", "GposeSession", "LegHandles", "LeanPlans", "LeanPicker" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
     private object Owner(Type? type) => type?.Name switch {
         "Ipc" => Its("ipc"),
         "Consents" => Its("consents"),
@@ -179,10 +180,14 @@ internal sealed class Headless {
         "FaceCapture" => Its("capturedFaces"),
         "SignSelection" => Its("signSelection"),
         "Signs" => Its("signs"),
+        "HandFrame" => Its("handFrame"),
         "Undressing" => Its("undressing"),
         "UndressControls" => Its("undressControls"),
         "Actors" => Its("ownActors"),
         "GposeSession" => Its("gposeSession"),
+        "LegHandles" => Its("legHandles"),
+        "LeanPlans" => Its("leanPlans"),
+        "LeanPicker" => Its("leanPicker"),
         _ => Plugin,
     };
     /// <summary>(More names with a | between: whichever there is.)</summary>
