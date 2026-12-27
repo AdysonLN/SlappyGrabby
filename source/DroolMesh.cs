@@ -31,7 +31,7 @@ internal static class DroolMesh {
     internal static bool IsDroolBone(string name) => IsTongueBone(name) ||
         (name.StartsWith("j_", StringComparison.Ordinal) && name.Contains("lip_", StringComparison.Ordinal));
 
-    internal static void CollectDroolMesh(SkinCloud cloud, SkinMesh mesh, bool reshaped, Func<string, RaceDeformer.Affine>? oldShape) {
+    internal static void CollectDroolMesh(SkinCloud cloud, SkinMesh mesh, bool reshaped, Func<string, SkinRaces.Affine>? oldShape) {
         var kinds = Array.ConvertAll(mesh.Bones, b => IsTongueBone(b) ? 2 : IsDroolBone(b) ? 1 : 0);
         var map = new int[mesh.Vertices.Count]; // positive lip, negative tongue, zero outside
         for(var i = 0; i < map.Length; i++) {

@@ -136,7 +136,6 @@ internal static unsafe partial class SkinLibrary {
         });
         skins.Tidy();
         DropIdleSurfaces(Environment.TickCount64);
-        models.Tidy();
     }
 
     // Nothing begun in the last area can answer for the next one.
@@ -163,7 +162,6 @@ internal static unsafe partial class SkinLibrary {
         checkingPicture = null;
         skins.Clear();
         skinCapture?.Reader.Forget();
-        models.Clear();
         tailKnown.Clear();
     }
 
@@ -185,7 +183,7 @@ internal static unsafe partial class SkinLibrary {
         from = "settings";
         if(!Presence.Has(actor)) return 0;
         var customize = (byte*)&((GameCharacter*)actor)->DrawData.CustomizeData;
-        var fromSettings = RaceDeformer.RaceCode(customize[0], customize[1], customize[4]);
+        var fromSettings = SkinRaces.RaceCode(customize[0], customize[1], customize[4]);
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return fromSettings;
         var characterBase = (CharacterBase*)draw;
@@ -196,12 +194,8 @@ internal static unsafe partial class SkinLibrary {
         return drawn;
     }
 
-    /// <summary>Every model file the character is drawn with (disk paths for mods, game paths otherwise).</summary>
-    internal static unsafe List<string> ModelFiles(nint actor) => ModelFiles(actor, null);
-
-    /// <summary>The same - and each one's shape keys and attributes switched on as drawn now (a modded body's flat chest
-    /// is often a shape of its big one; a part hidden, an attribute off).</summary>
-    internal static unsafe List<string> ModelFiles(nint actor, Dictionary<string, (uint Attributes, uint Shapes)>? masks) {
+    /// <summary>A minion uses the whole model, once per file.</summary>
+    internal static unsafe List<string> ModelFiles(nint actor) {
         var files = new List<string>();
         if(!Presence.Has(actor)) return files;
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
@@ -213,10 +207,7 @@ internal static unsafe partial class SkinLibrary {
             var name = ResourcePath(ref model->ModelResourceHandle->ResourceHandle.FileName);
             var bar = name.LastIndexOf('|');
             if(bar >= 0) name = name[(bar + 1)..];
-            if(name.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase) && !files.Contains(name)) {
-                files.Add(name);
-                if(masks != null) masks[name] = (model->EnabledAttributeIndexMask, model->EnabledShapeKeyIndexMask);
-            }
+            if(name.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase) && !files.Contains(name)) files.Add(name);
         }
         return files;
     }
@@ -285,8 +276,8 @@ internal static unsafe partial class SkinLibrary {
         for(var i = 0; i < slots.Length; i++) {
             var (slot, file, attributes, shapes, hidden) = draw.Slots[i];
             var game = paths.GamePath(file, slot, draw.Race);
-            var race = RaceDeformer.RaceOf(game ?? file);
-            if(race == 0 && game != null) race = RaceDeformer.RaceOf(file);
+            var race = SkinRaces.RaceOf(game ?? file);
+            if(race == 0 && game != null) race = SkinRaces.RaceOf(file);
             slots[i] = new(slot, new(file, game, attributes, shapes, hidden), race);
             if(!hidden && race != 0 && race != draw.Race) votes[race] = votes.GetValueOrDefault(race) + 1;
         }

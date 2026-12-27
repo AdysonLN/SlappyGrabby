@@ -220,7 +220,7 @@ internal static class Program {
         });
         Case("whoever asks for a bone, the race or the models of somebody gone: none, and nothing noted for the next one there", h => {
             return !Finds("FindAnyBone") && !Finds("CachedAnyBone") && !(bool)h.Call("StillPartial", Gone, GoneToo)! && !((IDictionary)h.Get("anyBoneMissing")!).Contains((Gone, "j_kao"))
-                && (ushort)h.Call("DrawnRace", Gone, null)! == 0 && ((ICollection)h.Call("ModelFiles", Gone, null)!).Count == 0 && (long)h.Call("SkeletonsPrint", Gone)! == 0;
+                && (ushort)h.Call("DrawnRace", Gone, null)! == 0 && ((ICollection)h.Call("ModelFiles", Gone)!).Count == 0 && (long)h.Call("SkeletonsPrint", Gone)! == 0;
         });
         Case("...nor is anything of theirs moved or measured", h => {
             h.Call("MoveHungSkeletons", Gone, null, new Dictionary<int, FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf>(), "a test");

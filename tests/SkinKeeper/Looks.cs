@@ -157,13 +157,13 @@ internal static class Looks {
             looks.Forget(2);
             check("gone and back at the same address: the old surface can't finish for this draw",
                 looks.Look(2, 789) != again && !looks.Current(2, again) && again.Changed, null);
-            var firstModel = new WornModel(path, (1, 2));
+            var written = File.GetLastWriteTimeUtc(path);
             File.AppendAllText(path, "added");
-            File.SetLastWriteTimeUtc(path, new DateTime(firstModel.Revision.Written, DateTimeKind.Utc));
+            File.SetLastWriteTimeUtc(path, written);
             var changed = new WornLooks.Files();
             changed.Add(path);
-            check("same name and date, new length: another revision and shelf entry", !files.Still() && changed.Still() &&
-                files.Revision != changed.Revision && firstModel != new WornModel(path, (1, 2)), null);
+            check("same name and date, new length: another revision", !files.Still() && changed.Still() &&
+                files.Revision != changed.Revision, null);
             check("an upgrade read from a replacement file needs a fresh draw check", !draw.Accept(changed, Version(456, changed)) &&
                 !looks.Current(1, draw) && draw != looks.Look(1, 456), null);
             File.SetLastWriteTimeUtc(path, File.GetLastWriteTimeUtc(path).AddMinutes(-1));

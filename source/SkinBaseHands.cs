@@ -22,24 +22,24 @@ internal static unsafe partial class SkinLibrary {
         return sides;
     }
 
-    internal static RaceDeformer? EnsureRaceDeformer() {
-        if(Volatile.Read(ref raceDeformer) is { } cached) return cached;
+    private static SkinRaces? GameRaces() {
+        if(Volatile.Read(ref gameRaces) is { } cached) return cached;
         try {
             var bytes = Data.GetFile(ModPaths.Human)?.Data;
-            if(bytes != null) Interlocked.CompareExchange(ref raceDeformer, new RaceDeformer(bytes), null);
+            if(bytes != null) Interlocked.CompareExchange(ref gameRaces, new SkinRaces(bytes), null);
         } catch(Exception ex) {
-            Log.Warning(ex, "[skin] couldn't read the race deformer");
+            Log.Warning(ex, "[skin] couldn't read the game's race file");
         }
-        return raceDeformer;
+        return gameRaces;
     }
 
-    internal static Func<string, RaceDeformer.Affine>? ModelReshape(SkinCloud cloud, ushort modelRace) {
-        if(raceDeformer?.For(cloud.Race, modelRace) is not { } reshape) return null;
-        var cache = new Dictionary<string, RaceDeformer.Affine>();
+    private static Func<string, SkinRaces.Affine>? WireReshape(SkinCloud cloud, ushort modelRace) {
+        if(GameRaces()?.WireShape(cloud.Race, modelRace) is not { } reshape) return null;
+        var cache = new Dictionary<string, SkinRaces.Affine>();
         return bone => {
             if(cache.TryGetValue(bone, out var cached)) return cached;
             string? parent = bone;
-            var transform = RaceDeformer.Affine.Identity;
+            var transform = SkinRaces.Affine.Identity;
             for(var steps = 0; parent != null && steps < 64; steps++) {
                 if(reshape.TryGetValue(parent, out var found)) { transform = found; break; }
                 parent = cloud.Parents.GetValueOrDefault(parent);
@@ -53,10 +53,10 @@ internal static unsafe partial class SkinLibrary {
         if(race == 0) return [];
         if(raceFile != null && !raceFile.Equals(ModPaths.Human, StringComparison.OrdinalIgnoreCase)) {
             try {
-                if(ReadModelBytes(raceFile) is { } bytes) return ModPaths.Lineage(race, bytes);
+                if(ReadFileBytes(raceFile) is { } bytes) return ModPaths.Lineage(race, bytes);
             } catch(Exception ex) { Log.Warning(ex, "[skin] couldn't read the races for the bare hands"); }
         }
-        return EnsureRaceDeformer()?.Lineage(race).ToArray() ?? [race];
+        return GameRaces()?.Lineage(race) ?? [race];
     }
 
     /// <summary>The game's models with a bare hand in them, for each race: its gloves, its body's, its top, its body's.</summary>

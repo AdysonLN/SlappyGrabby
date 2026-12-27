@@ -27,7 +27,7 @@ internal static unsafe partial class SkinLibrary {
         return TouchArea.None;
     }
 
-    internal static RaceDeformer? raceDeformer;
+    private static SkinRaces? gameRaces;
     private const int MaxPointsPerPart = 1500;
     private static readonly HashSet<string> TorsoBones = new() {
         "j_kosi", "j_sebo_a", "j_sebo_b", "j_sebo_c", "j_asi_a_l", "j_asi_a_r", "iv_fukubu_phys",
@@ -72,13 +72,7 @@ internal static unsafe partial class SkinLibrary {
         return bones;
     }
 
-    internal static byte[]? ReadModelBytes(string file) => Path.IsPathRooted(file) ? File.ReadAllBytes(file) : Data.GetFile(file)?.Data;
-
-    private static readonly ModelShelf models = new(worn => ReadModelBytes(worn.File) is { } bytes ? MdlReader.Read(bytes, worn.RigidToo, worn.Shown, _ => true) : null, () => Environment.TickCount64);
-
-    /// <summary>A model as it's drawn (null: no such file), kept a moment for whoever reads it next. (Not on the game's thread.)</summary>
-    internal static MdlReader? ReadModel(string file, Dictionary<string, (uint Attributes, uint Shapes)>? masks = null, bool rigidToo = false) =>
-        models.Take(new(file, masks != null && masks.TryGetValue(file, out var shown) ? shown : null, rigidToo));
+    internal static byte[]? ReadFileBytes(string file) => Path.IsPathRooted(file) ? File.ReadAllBytes(file) : Data.GetFile(file)?.Data;
 
     private static Ape.Game.CharacterCapture? skinCapture;
     private static Ape.Game.CharacterCapture SkinCapture => skinCapture ??= new(Interface, Data, RawLog);
@@ -458,11 +452,10 @@ internal static unsafe partial class SkinLibrary {
             if(worn.Model is not { } model) { report.Add($"{shortName}: not found ({file})"); return; }
             var slot = SlotOf(Path.GetFileName(known));
             var hiddenBody = Regex.IsMatch(Path.GetFileName(known), @"c\d{4}b0003", RegexOptions.IgnoreCase);
-            var named = RaceDeformer.RaceOf(known);
+            var named = SkinRaces.RaceOf(known);
             var reshape = worn.MadeFor != 0 && worn.MadeFor != cloud.Race;
             // Pairs and saved spots used the game's race file, even when the collection replaces it.
-            if(reshape) EnsureRaceDeformer();
-            var oldShape = ModelReshape(cloud, worn.MadeFor);
+            var oldShape = reshape ? WireReshape(cloud, worn.MadeFor) : null;
             var counts = new Dictionary<ZoneKind, int>();
             int meshNo = 0, vertices = 0, handCount = 0, drawn = 0, total = 0;
             foreach(var mesh in worn.Meshes.Span) {
@@ -574,7 +567,7 @@ internal static unsafe partial class SkinLibrary {
         }
 
         private SkinVertex Point(Ape.BoundVertex vertex, ReadOnlySpan<Ape.BoundInfluence> influences, ReadOnlySpan<byte> raw,
-            Vector3 original, Func<string, RaceDeformer.Affine>? oldShape) {
+            Vector3 original, Func<string, SkinRaces.Affine>? oldShape) {
             var bones = new int[influences.Length];
             var weights = new float[influences.Length];
             var total = 0f;
@@ -937,7 +930,7 @@ internal static unsafe partial class SkinLibrary {
     }
 
     // A lip or tongue spot was saved after combining repeated weights on the same bone.
-    internal static Vector3 SavedRest(HandPoint point, Vector3 original, Func<string, RaceDeformer.Affine>? oldShape) {
+    internal static Vector3 SavedRest(HandPoint point, Vector3 original, Func<string, SkinRaces.Affine>? oldShape) {
         var pos = Vector3.Zero;
         for(var k = 0; k < point.Bones.Length; k++)
             pos += (oldShape == null ? original : oldShape(point.Bones[k]).Apply(original)) * point.Weights[k];

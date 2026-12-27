@@ -295,9 +295,11 @@ internal static class Hover {
             ("j_kosi", Matrix4x4.CreateTranslation(.08f, 0, 0))]), (801, 1, [("j_sebo_a", Matrix4x4.CreateScale(2))]));
         var body = MadeFiles.Model([], Mesh("coat", [0, .1f, .2f], "j_sebo_a", "j_kosi", "j_asi_b_l"));
         var reader = new Ape.BodyReader(path => path == "coat" ? body : pbd);
-        var old = h.Get("raceDeformer");
+        var old = h.Get("gameRaces");
         try {
-            h["raceDeformer"] = Activator.CreateInstance(Headless.Kind("RaceDeformer")!, pbd);
+            h["gameRaces"] = Activator.CreateInstance(Headless.Kind("SkinRaces")!, pbd);
+            if(h.Call("BaseHandRaces", (ushort)801, null) is not ushort[] line || line is not [801, 201, 101])
+                wrong.Add("the game's bare hand order");
             cloud = Load(h, reader.Open(new(801, input.Partials, [new(1, new("coat", "c0101e0001_top.mdl"), 101)])));
             var spots = Items(cloud, "Vertices").Select(p => (((Vector3)Of(p, "Rest")!).X, ((Vector3)Of(p, "WireRest")!).X)).ToArray();
             if(!spots.SequenceEqual(new[] { (.02f, .01f), (.1f, .1f + .08f), (.2f, .2f) })) wrong.Add(string.Join(" ", spots));
@@ -322,7 +324,7 @@ internal static class Hover {
             var received = h.Call("KeptSyncAnchor", spot, -Vector3.UnitZ, false, false);
             if(BitConverter.ToInt16(bytes, 3) != 1800 || anchors.GetMethod("KeptPlace", Headless.Any)!.Invoke(null, [cloud, received, null]) is not 1)
                 wrong.Add("a kept spot moved on the wire");
-        } finally { h["raceDeformer"] = old; }
+        } finally { h["gameRaces"] = old; }
         check("a race change keeps the old spot beside the drawn point", wrong, "two steps, an unlisted bone and an unchanged point");
     }
 
@@ -334,10 +336,21 @@ internal static class Hover {
             [new([0, 1, 3, 1, 2, 3, 2, 4, 3, 2, 5, 4])]));
         var reader = new Ape.BodyReader(_ => file);
         var rest = new Ape.BoneTransform(default, Quaternion.Identity, Vector3.One);
-        var cloud = Load(h, reader.Open(new(201, [new(0, new(["j_sebo_a", "j_te_l"], [-1, 0], [rest, rest]))], [new(1, new("cloth", game))])));
+        var input = new Ape.OutfitInput(201, [new(0, new(["j_sebo_a", "j_te_l"], [-1, 0], [rest, rest]))], [new(1, new("cloth", game))]);
+        var outfit = reader.Open(input);
+        var reads = (int)h.Get("skinReads")!;
+        var cloud = Load(h, outfit);
         var wrong = new List<string>();
         var labels = Of(cloud, "Meshes");
-        var reads = h.Get("skinReads");
+        var body = outfit.Body;
+        var picture = h.Call("InspectOutfit", outfit, input, Ape.OutfitAnswer.Ready(new(123, 0), outfit).Version, default(Ape.Game.LiveTimes));
+        if(picture == null || Of(picture, "Body") != body || outfit.Measures.Shape != body.Shape() || Ape.HitSurface.From(body) == null)
+            wrong.Add("body view, measures or hits");
+        h.Call("WornGhost", cloud);
+        if(h.Call("FindPiece", outfit, Vector3.Zero, Vector3.UnitZ) is not ValueTuple<Ape.BoundSlot, uint> { Item1.Slot: 1 })
+            wrong.Add("no cloth on the skin");
+        var shaft = h.Call("Measure", reader, input, outfit, new List<(string[], Vector3[])>())!;
+        if(Of(shaft, "Shown") is not false) wrong.Add("a shaft on an empty chain");
         object? previous = null;
         for(var pass = 0; pass < 2; pass++) {
             var result = h.Call("BuildSurface", cloud)!;
@@ -370,9 +383,9 @@ internal static class Hover {
             h.Call("DropSurface", cloud, "idle");
             previous = mesh;
         }
-        if(reader.FilesRead != 1 || !Equals(h.Get("skinReads"), reads) || Of(cloud, "Meshes") != labels || Of(cloud, "Built") != null)
+        if(reader.FilesRead != 1 || !Equals(h.Get("skinReads"), reads + 1) || Of(cloud, "Meshes") != labels || Of(cloud, "Built") != null)
             wrong.Add("the surface kept its scratch or read the skin again");
-        check("one skin through surface eviction", wrong, "same picks and landing corners twice");
+        check("one reading through the window, measures, hits, ghosts, clothing and surface eviction", wrong, "same picks and landing corners twice");
     }
 
     private static void Ghost(Headless h, string top, string glove, Action<string, IReadOnlyList<string>, string> check) {
@@ -422,10 +435,10 @@ internal static class Hover {
             [.. Enumerable.Repeat(Vector3.UnitZ, 6)], [[(lip, 255)], [(lip, 255)], [(lip, 255)], [(tongue, 255)], [(tongue, 255)], [(tongue, 255)]],
             [new([0, 1, 2]), new([0, 2, 1], 1), new([3, 4, 5])]));
         var reader = new Ape.BodyReader(path => path == "face" ? file : pbd);
-        var old = h.Get("raceDeformer");
+        var old = h.Get("gameRaces");
         var wrong = new List<string>();
         try {
-            h["raceDeformer"] = Activator.CreateInstance(Headless.Kind("RaceDeformer")!, pbd);
+            h["gameRaces"] = Activator.CreateInstance(Headless.Kind("SkinRaces")!, pbd);
             var cloud = Load(h, reader.Open(new(801, [new(0, skeleton)], [new(10, new("face", "c0101f0001_fac.mdl", 0), 101)])));
             var lips = Of(cloud, "Lip")!;
             var first = Items(lips, "Points")[0];
@@ -436,7 +449,7 @@ internal static class Hover {
             var back = (Vector3)hit.GetType().GetMethod("Rest")!.Invoke(hit, [lips])!;
             if(Vector3.Distance((Vector3)Of(hit, "Blend")!, new(.5f, .25f, .25f)) > .0001f || Vector3.Distance(back, saved) > 1e-6f)
                 wrong.Add("the saved spot moved");
-        } finally { h["raceDeformer"] = old; }
+        } finally { h["gameRaces"] = old; }
         check("one mouth mesh keeps both surfaces and the old spot inside a triangle", wrong, "two race steps");
     }
 
@@ -449,9 +462,9 @@ internal static class Hover {
         byte[] Read(string path) => File.ReadAllBytes(Path.Combine(folder, "files", path));
         var reader = new Ape.BodyReader(Read);
         var settings = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-        var old = h.Get("raceDeformer");
+        var old = h.Get("gameRaces");
         try {
-            h["raceDeformer"] = Activator.CreateInstance(Headless.Kind("RaceDeformer")!, Read("chara/xls/boneDeformer/human.pbd"));
+            h["gameRaces"] = Activator.CreateInstance(Headless.Kind("SkinRaces")!, Read("chara/xls/boneDeformer/human.pbd"));
             var moved = 0;
             foreach(var suit in new[] { "vanilla", "mens" })
                 for(var race = 101; race <= 1801; race += 100) {
@@ -472,7 +485,7 @@ internal static class Hover {
                     check(name, wrong, $"{over}/{mm.Length} over 1 mm, furthest {mm.DefaultIfEmpty().Max():F3} mm");
                 }
             if(moved == 0) check("race steps", ["no spot moved by more than 1 mm across all outfits"], "");
-        } finally { h["raceDeformer"] = old; }
+        } finally { h["gameRaces"] = old; }
     }
 
     private static object? Of(object it, string name) => it.GetType().GetProperty(name, Headless.Any)?.GetValue(it) ?? Headless.Field(it.GetType(), name)?.GetValue(it);
