@@ -622,6 +622,13 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 73. **A shaft keeps its measured thickness over a redraw** in the same clothes (`6484cb88`), where the thickness setting was used till it was measured again.
 74. **Skins of a crowd take 256 MB at most** beyond those in use (`40e5f0a0`).
 75. **The palm sits right again after Flip palm is changed** (`21de02d0`). It kept the depth measured for the other side until the next skin.
+76. **Every DPS setting is found by Modified and by a section's reset** (`tests/Contracts`, the DPS settings' names). Some were missing from both.
+77. **A measured arm no longer bends twice during a climax.** The grasp driver and the stroke both moved it.
+78. **A breast let go of before its middle was measured** doesn't hand its sides on to the next hold (`9f2f406d`).
+79. **The phone:** the arm is out of the first frame of Back and Me; a selfie opened outside its pitch limits gives the old angle back; tapping to recentre can't throw; the toy remote leaves a phone alone that you took out yourself; elbow, stick, head and back start anew with each time it's taken out.
+80. **The support log** gets a file of its own for a session begun in the same second as the last, and a full log no longer swallows the next one's first actions.
+81. **Dev window:** "Copy values" on the Phone tab has the toy remote's phone, the zoom and the seated camera too (`80734330`).
+82. **Tuning window:** Hold saves the hand debug setting it turns on (`19468895`).
 
 What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
 

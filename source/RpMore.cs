@@ -112,7 +112,7 @@ internal sealed partial class PropDoings {
     /// <summary>A drink stirred: with its straw, with a spoon there is or one lent for it - by itself, if there's no hand for that.</summary>
     internal void RpStir(RpItem held) {
         if(SelfActor() is not { } me || props.Scene is not { } scene || held.P.Busy) return;
-        var side = held.P.Side is { } hand ? 1 - RpSide(hand) : placed.HandFor(me.Address, held.P.Grip.At);
+        var side = held.P.Side is { } hand ? 1 - RpSide(hand) : RpHandFor(me.Address, held.P.Grip.At);
         if(RpHeldAs(me.Address, p => p.Rig.Kind == "spoon", out var spoon)) { RpDo(spoon, Use.Stir, held.P.Id); return; }
         if(side < 0 || !FreeHand(me.Address, side)) { scene.StirIt(me.Address, held.P.Id); Say("Stirred."); return; }
         if(held.P.ByStraw && held.P.Side != null) { RpDo(held, Use.Stir); return; }
@@ -129,7 +129,7 @@ internal sealed partial class PropDoings {
         if(held.P.Placed && !placed.Adopt(held)) return;
         // (ice as you had it last: so the next one comes)
         if(top == Top.Ice && !Drinks.RpMakingDrink && config.RpIce != on) { config.RpIce = on; Save(); }
-        var side = held.P.Side is { } hand ? 1 - RpSide(hand) : placed.HandFor(me.Address, held.P.Grip.At);
+        var side = held.P.Side is { } hand ? 1 - RpSide(hand) : RpHandFor(me.Address, held.P.Grip.At);
         if(!on || side < 0 || held.P.Busy || !FreeHand(me.Address, side)) { scene.SetTop(me.Address, held.P.Id, top, on); return; }
         void Now() {
             if(!scene.Props.ContainsKey(held.P.Id)) return;
@@ -179,13 +179,13 @@ internal sealed partial class PropDoings {
     }
 }
 
-public sealed partial class Plugin {
+internal sealed partial class PropHandles {
     // ---- what's put down, used where it is
     /// <summary>What a click on it does, before it's just taken up. Null: only that.</summary>
     private (string Name, Action Does)? RpPlacedFirst(RpItem item, nint me, int free) {
         var p = item.P;
         if(p.Lies != null) return null;                      // (knocked over: picked up first)
-        if(p.Rig.Kind == "dartboard") return RpDartsOf(me) > 0 ? ("Take the darts out", () => RpDartsOut(me, free)) : null;
+        if(p.Rig.Kind == "dartboard") return ballGame.RpDartsOf(me) > 0 ? ("Take the darts out", () => ballGame.RpDartsOut(me, free)) : null;
         switch(p.Rig.Kind) {
             case "hookah":
                 if(!p.Lit && propDoings.RpHeldAs(me, q => q.Rig.Kind == "lighter" || PropDoings.RpBurnsNow(q), out var flame)) return ("Light it", () => propDoings.RpDo(flame, Use.Kindle, p.Id));
@@ -198,6 +198,32 @@ public sealed partial class Plugin {
                 return null;
             case "drink" when PropDoings.RpStirs(p) && propDoings.RpHeldAs(me, q => q.Rig.Kind == "spoon", out var spoon): return ("Stir it", () => propDoings.RpDo(spoon, Use.Stir, p.Id));
             default: return null;
+        }
+    }
+
+    /// <summary>What else there is on its menu.</summary>
+    private void RpPlacedMore(RpItem item, nint me) {
+        var p = item.P;
+        var free = propDoings.RpHandFor(me, p.Grip.At);
+        void Line(string name, bool can, Action does) { ImGui.BeginDisabled(!can); if(ImGui.Selectable(name)) does(); ImGui.EndDisabled(); }
+        switch(p.Rig.Kind) {
+            case "hookah":
+                Line("Take a hose", free >= 0 && PropScene.FreePort(p) >= 0, () => propDoings.RpTakeFrom(item, free));
+                if(!p.Lit) Line("Light the coals", free >= 0 || propDoings.RpHeldAs(me, q => q.Rig.Kind == "lighter", out _), () => propDoings.RpKindle(item, free));
+                else Line("Put the coals out", true, () => { if(propOwners.RpAdopt(item)) props.Scene?.SetLit(me, p.Id, false); });
+                break;
+            case "crate" or "box" or "matchbox" or "bag":
+                Line("Take one", free >= 0 && p.Count > 0, () => propDoings.RpTakeFrom(item, free));
+                Line("Fill it up", p.Count < p.Rig.Holds, () => { if(propOwners.RpAdopt(item)) props.Scene?.Refill(p.Id); });
+                break;
+            case "drink": menus.RpDrinkMore(item, me); break;
+            case "hoop" or "dartboard": ballGame.RpStandMenu(item, me); break;
+            case "ashtray":
+                var smokes = propDoings.RpHeldAs(me, q => q.Rig.Kind == "smoke", out var one);
+                Line("Rest it here", smokes, () => propDoings.RpRest(one));
+                Line("Stub it out", smokes, () => propDoings.RpDo(one, Use.StubOut, p.Id));
+                Line("Empty it", p.Fill > 0 || p.Ends.Length > 0, () => { if(propOwners.RpAdopt(item)) props.Scene?.EmptyTray(me, p.Id); });
+                break;
         }
     }
 }
@@ -213,58 +239,20 @@ internal sealed partial class PropDoings {
     }
 }
 
-public sealed partial class Plugin {
-    /// <summary>What else there is on its menu.</summary>
-    private void RpPlacedMore(RpItem item, nint me) {
-        var p = item.P;
-        var free = RpHandFor(me, p.Grip.At);
-        void Line(string name, bool can, Action does) { ImGui.BeginDisabled(!can); if(ImGui.Selectable(name)) does(); ImGui.EndDisabled(); }
-        switch(p.Rig.Kind) {
-            case "hookah":
-                Line("Take a hose", free >= 0 && PropScene.FreePort(p) >= 0, () => propDoings.RpTakeFrom(item, free));
-                if(!p.Lit) Line("Light the coals", free >= 0 || propDoings.RpHeldAs(me, q => q.Rig.Kind == "lighter", out _), () => propDoings.RpKindle(item, free));
-                else Line("Put the coals out", true, () => { if(propOwners.RpAdopt(item)) props.Scene?.SetLit(me, p.Id, false); });
-                break;
-            case "crate" or "box" or "matchbox" or "bag":
-                Line("Take one", free >= 0 && p.Count > 0, () => propDoings.RpTakeFrom(item, free));
-                Line("Fill it up", p.Count < p.Rig.Holds, () => { if(propOwners.RpAdopt(item)) props.Scene?.Refill(p.Id); });
-                break;
-            case "drink": RpDrinkMore(item, me); break;
-            case "hoop" or "dartboard": RpStandMenu(item, me); break;
-            case "ashtray":
-                var smokes = propDoings.RpHeldAs(me, q => q.Rig.Kind == "smoke", out var one);
-                Line("Rest it here", smokes, () => propDoings.RpRest(one));
-                Line("Stub it out", smokes, () => propDoings.RpDo(one, Use.StubOut, p.Id));
-                Line("Empty it", p.Fill > 0 || p.Ends.Length > 0, () => { if(propOwners.RpAdopt(item)) props.Scene?.EmptyTray(me, p.Id); });
-                break;
-        }
-    }
+/// <summary>How high it is under a prop: looked for now and then, a hand's breadth at a time, and kept.</summary>
+internal sealed class PropGround {
+    private readonly Dictionary<(int, int), (float Y, int At)> known = new();
+    private int frame, looks;
 
-    // ---- parts of a big one: its glass and what's behind it, the hose a rope of its own
-    private Part[] RpManyParts(RpItem item, Vector3 at, Quaternion turn) {
-        var p = item.P;
-        if(item.DrinkParts == null) { item.DrinkParts = new Part[DrinkLevel.Bones]; Array.Fill(item.DrinkParts, Part.Identity); }
-        Array.Copy(p.Parts, item.DrinkParts, p.Parts.Length);
-        if(p.Rig.Kind != "hose") return item.DrinkParts;
-        var rope = item.Rope ??= new HoseRope(p.Rig);
-        if(p.On == null || p.Pack != null || !props.Find(p.On.Id, out var pipe) || !pipe.Shown) return item.DrinkParts;
-        var port = p.On.Rig.Ports[p.Notch];
-        Vector3 World(Vector3 socket) => pipe.DrawnAt + Vector3.Transform((socket - p.On.Rig.Anchor) * p.On.Size, pipe.DrawnTurn);
-        var end = at + Vector3.Transform((new Vector3(0, 0, p.Rig.Chain[1]) - p.Rig.Anchor) * p.Size, turn);
-        rope.Step(lastDtRp, end, Vector3.Transform(Vector3.UnitZ, turn), World(new(port[0], port[1], port[2])), Vector3.Transform(Vector3.Normalize(new(port[3], port[4], port[5])), pipe.DrawnTurn), p.Size, v => RpUnder(item, v));
-        rope.Pose(item.DrinkParts, p.Rig, at, turn, p.Size);
-        return item.DrinkParts;
-    }
-
-    /// <summary>What's under a hose there: looked for now and then, a hand's breadth at a time, and kept.</summary>
-    private unsafe float RpUnder(RpItem item, Vector3 at) {
+    /// <summary>What's under it there. Less than -1e5: nothing near.</summary>
+    internal unsafe float Under(Vector3 at) {
         var spot = ((int)MathF.Floor(at.X / .06f), (int)MathF.Floor(at.Z / .06f));
-        if(item.Under.TryGetValue(spot, out var had) && had.At > renderFrame - 90 && at.Y > had.Y - .10f) return had.Y;
-        if(item.UnderAt != renderFrame) (item.UnderAt, item.UnderN) = (renderFrame, 0);
-        if(item.UnderN++ >= 6) return item.Under.TryGetValue(spot, out had) ? had.Y : -1e6f;   // (so many a frame, no more)
-        if(item.Under.Count > 400) item.Under.Clear();
+        if(known.TryGetValue(spot, out var had) && had.At > renderFrame - 90 && at.Y > had.Y - .10f) return had.Y;
+        if(frame != renderFrame) (frame, looks) = (renderFrame, 0);
+        if(looks++ >= 6) return known.TryGetValue(spot, out had) ? had.Y : -1e6f;   // (so many a frame, no more)
+        if(known.Count > 400) known.Clear();
         var y = BGCollisionModule.RaycastMaterialFilter(at + Vector3.UnitY * .12f, -Vector3.UnitY, out var hit, 4f) ? hit.Point.Y : -1e6f;
-        item.Under[spot] = (y, renderFrame);
+        known[spot] = (y, renderFrame);
         return y;
     }
 }
@@ -285,7 +273,7 @@ internal sealed partial class PropWords {
             if(p.Ash > .05f) Add('a', N(MathF.Round(p.Ash * 5) / 5));
             if(p.Ends.Length > 0) Add('e', p.Ends);
             if(p.Rig.Zones.Length == 4 && item.Dyes.Length > 0) Add('k', item.Dyes);
-            moving.Toss(item, Add);
+            throwing.RpTossSay(item, Add);
         }
         if(p.Wakes > 0) Add('Y', N(MathF.Round(p.Wakes * 100) / 100));
         // (a drink's being made in it; lent for one)
@@ -309,7 +297,7 @@ internal sealed partial class PropWords {
         if(props.Scene?.TopOf(p.Id) is { } top) Add('p', ((int)top).ToString(CultureInfo.InvariantCulture));
         // (as big as whoever put it there has it: not as big as it'd be for whoever's it is now, or for how they look here)
         if(p.Placed && !PropScene.Fixture(p.Rig.Kind)) Add('S', N(p.Size));
-        moving.Tumble(item, Add);                              // (fallen: how it lies, how it got there)
+        throwing.RpTumbleSay(item, Add);                       // (fallen: how it lies, how it got there)
         return text.ToString();
     }
 

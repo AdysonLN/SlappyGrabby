@@ -13,11 +13,10 @@ namespace GrabbySlappy;
 // Signs add-on exports them). Pairs are sent only which sign and where it's held; their plugin has the shapes.
 internal sealed partial class Signs(Settings config, SignSelection selection, PairEmotes pairEmotes, Fight fight, Holds holds, Scene scene,
     HandPoser handPoser, PlacedHands placedHands, Leaning leaning, Faces faces, PhoneFaces phoneFaces, PhoneCrowd phoneCrowd,
-    PhoneCamera phoneCamera, PhoneShape phoneShape, Dictionary<string, RemotePlayer> remotes, Func<nint, RemotePlayer?> RemoteFor,
+    Dictionary<string, RemotePlayer> remotes, Func<nint, RemotePlayer?> RemoteFor,
     Signs.Phone phone, Signs.AfterHands after, SignEdits edits, Func<nint, int, bool> leading, Func<nint, bool> BalloonDangles,
     float HandsOffBeyond, Dictionary<nint, PutArm> selfieSignArms) {
-    internal readonly record struct View(int Camera, bool ArmKnown, Vector3 LiveOffset, Vector3 Offset, Vector3 Up, float Fov);
-    internal sealed record Phone(Func<bool> Up, Func<nint, int> SideOf, Func<nint, bool> Lowering, Func<nint, bool> CrowdBusy, Func<View> ViewNow);
+    internal sealed record Phone(Func<bool> Up, Func<nint, int> SideOf, Func<nint, bool> Lowering, Func<nint, bool> CrowdBusy, Func<nint, bool, PhoneShot> ShotFor);
     internal sealed record AfterHands(Func<Body, nint, int, hkQsTransformf, hkQsTransformf> Start,
         Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> Remember, Func<nint, int, bool> Lowered);
 
@@ -362,7 +361,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
             palmWay = SafeNormal(Body(new Vector3(-outward, 0, -0.35f)), -Vector3.UnitX * outward);
             palmWay = Vector3.Transform(palmWay, Quaternion.CreateFromAxisAngle(fingersWay, outward * place.Turn * MathF.PI / 180));   // (mirrored in the right hand)
             // Keep the bicep pose but let the fist turn partway with the lens.
-            var toCamera = SafeNormal(Body(SignCameraOffset(actor) - new Vector3(0,.054f,.078f)), Body(Vector3.UnitZ));
+            var toCamera = SafeNormal(Body(phone.ShotFor(actor, false).Offset - new Vector3(0,.054f,.078f)), Body(Vector3.UnitZ));
             var follow = Quaternion.Slerp(Quaternion.Identity, FromTo(Body(Vector3.UnitZ), toCamera), .55f);
             spot = shoulder + Vector3.Transform(spot - shoulder, follow);
             fingersWay = Vector3.Transform(fingersWay, follow);
@@ -440,21 +439,19 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
     private (Vector3 Spot, Vector3 Fingers, Vector3 Palm) PhoneSignGoal(nint actor, Vector3 head,
         Quaternion heading, float side, float hand, SignPlace place) {
         var face = head + Vector3.Transform(new Vector3(0, .054f, .078f), heading);
-        var lens = head + Vector3.Transform(SignCameraOffset(actor), heading);
+        var shot = phone.ShotFor(actor, true);
+        var lens = head + Vector3.Transform(shot.Offset, heading);
         var way = SafeNormal(lens - face, Vector3.Transform(Vector3.UnitZ, heading));
         var vertical = Vector3.Transform(Vector3.UnitY, heading);
         float fov = 0;
-        var view = phone.ViewNow();
-        if(phone.Up() && view.Camera == 0 && phoneCamera.OnPhone && SelfActor()?.Address == actor &&
-            Root(actor, out var origin, out var rot, out var scale) &&
-            CameraPosition(out var eye) && CameraOrbit(out var orbit, out _)) {
+        if(shot.Lens is { } view && Root(actor, out var origin, out var rot, out var scale)) {
             var inv = Quaternion.Inverse(rot);
-            lens = Vector3.Transform(eye - origin, inv) / scale;
-            way = SafeNormal(Vector3.Transform(orbit, inv) / scale, way);
-            vertical = Vector3.Transform(config.PhoneFlipCamera ? view.Up : Vector3.UnitY, inv);
+            lens = Vector3.Transform(view.Eye - origin, inv) / scale;
+            way = SafeNormal(Vector3.Transform(view.Way, inv) / scale, way);
+            vertical = Vector3.Transform(view.Up, inv);
             fov = view.Fov;
         }
-        return CameraSignGoal(face, lens, way, vertical, side, hand, fov, place, MathF.Min(phoneShape.Aspect, phoneShape.Screen));
+        return CameraSignGoal(face, lens, way, vertical, side, hand, fov, place, shot.Aspect);
     }
 
     internal static (Vector3 Spot, Vector3 Fingers, Vector3 Palm) CameraSignGoal(Vector3 face, Vector3 lens,
@@ -480,17 +477,6 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
         var palm = SafeNormal(toLens - fingers * Vector3.Dot(toLens, fingers), way);
         palm = Vector3.Transform(palm, Degrees(fingers, side * place.Turn));
         return (spot, fingers, palm);
-    }
-
-    /// <summary>Where the camera the sign's shown to is, from the head (the body's frame): the phone - yours as it is
-    /// held, a pair's as sent. No phone: straight out in front.</summary>
-    private Vector3 SignCameraOffset(nint actor) {
-        if(SelfActor() is { } me && me.Address == actor) {
-            if(!phone.Up()) return new Vector3(0, 0, 0.6f);
-            var view = phone.ViewNow();
-            return view.Camera == 0 && view.ArmKnown && float.IsFinite(view.LiveOffset.X) ? view.LiveOffset : view.Offset;
-        }
-        return RemoteFor(actor) is { Phone.PhoneUp: true } r && float.IsFinite(r.Phone.PhoneOffsetShown.X) ? r.Phone.PhoneOffsetShown : new Vector3(0, 0, 0.6f);
     }
 
     /// <summary>Signs from a Blender export (the Hand Signs add-on's JSON) - only on your screen till they're built in.</summary>

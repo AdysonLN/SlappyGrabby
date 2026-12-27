@@ -14,7 +14,7 @@ internal static class Unheld {
         var h = Wire.Start();
         IPlayerCharacter me = Headless.Someone("Invented One", 0, new(100, 5, 80)), pal = Headless.Someone("Invented Two", 2, new(101, 5, 80));
         // (a leash on somebody, the phone, its stick, the test toy: by the other half of their key)
-        var slots = new (string Name, nint Slot)[] { ("leash", pal.Address), ("phone", (nint)Headless.Field(Headless.PluginType, "PhoneSlot")!.GetValue(null)!), ("stick", (nint)Headless.Field(Headless.PluginType, "StickSlot")!.GetValue(null)!), ("toy", 2) };
+        var slots = new (string Name, nint Slot)[] { ("leash", pal.Address), ("phone", (nint)h.Get("PhoneSlot")!), ("stick", (nint)h.Get("StickSlot")!), ("toy", 2) };
         var stands = slots.Select((s, i) => Headless.Someone("", 240 + i, default)).ToArray();
         Headless.Around([me, pal, .. stands]);
         h.Put("standIns.ours", slots.SelectMany((s, i) => new object[] { new object[] { me.Address, s.Slot }, Headless.New("StandIns+StandIn", ("Index", (ushort)(40 + i)), ("Address", stands[i].Address), ("Stage", 2)) }).ToArray());

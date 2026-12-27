@@ -463,13 +463,6 @@ public sealed partial class Plugin {
     private readonly StateOut stateOut;
     private readonly StateIn stateIn;
 
-    private bool RemoteHolds(nint actor) {
-        foreach(var remote in remotes.Values)
-            foreach(var hold in remote.Hands)
-                if(hold != null && (hold.Actor == actor || remote.Owner == actor)) return true;
-        return false;
-    }
-
     // ------------------------------------------------------------------ who is who
 
     /// <summary>The players around, by their character hash (what pairs call each other by).</summary>
@@ -542,10 +535,10 @@ public sealed partial class Plugin {
         new("letting go", text => text.Append(",\"lg\":").Append(letGo.Count)),
         new("leash carried", text => { if(leashes.Carrying) text.Append(",\"lo\":1,\"lks\":\"").Append(leashes.CarrySkin).Append('"'); }),
         new("own spot", walkSync.SelfSpotState),
-        new("phone", PhoneState),
+        new("phone", phone.State),
         new("sign", signs.SignState),
         new("elbows", () => grabbing.FreeElbowState(gposeSession.WasGposing)),
-        new("face", () => heldFaces.State(phoneUp)),
+        new("face", () => heldFaces.State(phone.IsOut)),
         new("crouch", crouching.State),
         new("dangle", () => DangleState(config)),
         new("follow", walkSync.FollowState),
@@ -569,7 +562,7 @@ public sealed partial class Plugin {
         new("cage", cages.CageState),
         new("moans", () => Voices.State(config)),
         new("faces", () => FaceMoodState(config)),
-        new("idle face", () => IdleFaceState(mainConfig, phoneUp, heldFaces.Mine != 0)),
+        new("idle face", () => IdleFaceState(mainConfig, phone.IsOut, heldFaces.Mine != 0)),
         new("DPS speed", () => dpsSpeeds.State(config)),
         new("rates", dpsRates.RateState),
         new("climax", climaxes.ClimaxSyncState),
@@ -753,7 +746,7 @@ public sealed partial class Plugin {
         new("hands", ReceiveHolds),
         new("leashes", ReceiveLeashes),
         new("ways of holding hands", HoldPoses.Receive),
-        new("phone", ReceivePhone),
+        new("phone", phone.Receive),
         new("sign", Signs.ReceiveSign),
         new("elbows", Grabbing.ReceiveFreeElbow),
         new("face", heldFaces.Receive),
@@ -1291,10 +1284,10 @@ public sealed partial class Plugin {
     /// out, where nobody's hand goes then - and with someone who isn't a pair of yours any more.</summary>
     private void UpdateTouchRefused() {
         bool Refused(nint actor, int zone) => consents.TouchRefused(actor) || (ZoneDef.All[zone].Kind == ZoneKind.Hair && consents.HairRefused(actor)) || (LalaOff(ZoneDef.All[zone].Kind) && PassedOut.Is(actor));
-        if(!Client.IsGPosing && !StrangersTest)
+        if(!Client.IsGPosing && !devKey.StrangersTest)
             foreach(var hold in hands) {
                 if(hold is not { Releasing: false }) continue;
-                if(hold.Actor == (SelfActor()?.Address ?? 0) || ownActors.IsLocal(hold.Actor) || !IsPlayer(hold.Actor) || IsPair(hold.Actor)) { hold.Unpaired = -1; continue; }
+                if(hold.Actor == (SelfActor()?.Address ?? 0) || ownActors.IsLocal(hold.Actor) || !IsPlayer(hold.Actor) || pairRoster.IsPair(hold.Actor)) { hold.Unpaired = -1; continue; }
                 if(hold.Unpaired < 0) hold.Unpaired = clock.Elapsed.TotalSeconds;
                 else if(clock.Elapsed.TotalSeconds - hold.Unpaired > 8) hold.LetGo(HandRelease.Refused);
             }

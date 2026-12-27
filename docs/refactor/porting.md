@@ -174,7 +174,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Others' real characters held in place on your screen | `HeldPlayers`, a class of its own now |
 | What everybody borrows | `PlainMath`, `BoneMath`, `FaceMath`, `BodyKind`, `GameCamera`, `Unseen`, `FrameTime`: static classes, by name alone. `DpsReset` is one too now |
 | What props give off, a drink's colour | `PropEffects`, `SmokeAir`, `PropSmoke`, `PropSteam`, `PropSparks`, `PropSoap`, `PropPours`, `PropFlash`, `PropSounds`; `DrinkColour`; static: `PictureFrames`, `PictureView`, `SmokeFit` |
-| What props, leashes, toys and liquids are drawn with | `PropPack` (the props' pack, out of `RpProps`), `Posable`, `DrawnModel`, `LookKeys`, and `Forward/PropModels`, a part of `Plugin`. `RpWeapon.cs` is the classes `PropModels` and `LooseLooks` |
+| What props, leashes, toys and liquids are drawn with | `PropPack` (the props' pack, out of `RpProps`), `Posable`, `DrawnModel`, `LookKeys`. `WantLeashActor`, `LeashActorOf`, `ShowStandIn`, `StandInFor` and `HideNow` are `PropModels.Want`, `Of`, `Show`, `StandInFor` and `Hide`. `RpWeapon.cs` is the classes `PropModels` and `LooseLooks` |
 | Mouth, head, throat and face with a prop | No new files: `RpFaces.cs`, `RpMouth.cs`, `RpHead.cs` and `RpThroat.cs` are the classes `PropFaces`, `PropMouths`, `PropHeads` and `PropThroats` now |
 | How fingers lie round a thing | No new files: `RpGrip.cs` and `RpTopHold.cs` are the static class `GripWork`, with the fingers' part of six other `Rp...` files, and `RpGripsKept.cs` is the class `Grips` |
 | The faces' tables | No new files: `FacePoses.cs`, `ExpressionPreviews.cs`, `IdleExpressions.cs`, `IdleFacePoses.cs` (`IdlePose`) and `TongueRig.cs` are static classes now, and `FaceMotion` is a class beside `Plugin` |
@@ -242,7 +242,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Hand lock, mirror | `HandModes` |
 | Which hand, a grab begun, hands posed | `HandPlans`, `HandGrips`, `HandGrabs`; `LiveHands`, `HandReach`, `HandFrame`, `HandOverlay`, all in `Hands.cs` |
 | Slaps, resting hands, a held shaft | `SlapSwing`, `SlapBack`, `RestingHands` (`DpsRestHands.cs`), `StrokeFollow` |
-| What was in `Interaction.cs` | `Target`, `Press`, `Grabbing`, `GrabCircles`, `GrabMesh`, `GrabMath`, `SlapImpacts`, a file each. What is `Plugin`'s own is still there |
+| What was in `Interaction.cs` | `Target`, `Press`, `Grabbing`, `GrabCircles`, `GrabMesh`, `GrabMath`, `SlapImpacts`, a file each. `Interaction` is a class: the grab keys and the mouse |
 | The settings window and its DPS pages | `OptionsWindow` (no longer in `Plugin`), `DpsPages`, `DpsShaftPage`, `DpsSpotPage`, `DpsPosePage`, `UndressPage`, `FaceRows` |
 | Letting go of everything | `LetGoOfAll`: a `letGo.Add` line in `Plugin`'s constructor. `LetGoOfEverything(why)` is `letGo.Now(why)` |
 | A key that acts once at a press, `xKeyWasDown` | `keys.Pressed(KeyList.X)` |
@@ -457,7 +457,7 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `cuffs`, `carryWeight`, `leashFistPosed`, `frontArmWeight` | `leashArms`: `Cuffed`, `Carrying`, `Fist`, or `ArmBusy` for all of them | `3f548819` |
 | `KeptFluid.Needs`' five functions, `RemotePlayer.Liquids.KeptIn` | `KeptFluid`'s events; inside `KeptFluidSync` | `922e06fc`, `a9e9055f` |
 | `PassedOut(who)`, `outCold.Contains(who)`; `OutNow`, `outColdMe` | `PassedOut.Is(who)`; `PassedOut.Me` | `43943868` |
-| `OutLetsGo()`: a line in it for what ends as you pass out | A row in `EndsPassedOut` (`Watchers.cs`) | `43943868` |
+| `OutLetsGo()`: a line in it for what ends as you pass out | A row where `passedOut` is made in `Plugin.cs` | `43943868` |
 | `RpHelpSpot(on)` | `on.Spot` | `b064ed9` |
 | `LockCameraZoom(...)`, `KeepCameraZoom` and the lines about the zoom after a wheel | `cameraZoom`: `Tick`, `LetGo`; `Keep`, `Forget`, `Turned`, `PutBack` | `7174c863` |
 | `CameraLookYaw`, `FirstPersonCamera`, `CameraInHead` | `GameCamera.LookYaw()`, `GameCamera.FirstPerson()` | `15fd7b67`, `9fe6a5dd` |

@@ -58,6 +58,20 @@ internal static class Program {
             var far = Vector3.Dot(off, ahead);
             return far < .05f ? null : new Vector2(960, 540) + new Vector2(Vector3.Dot(off, right), Vector3.Dot(off, down)) * (Pixels / far);
         }
+        /// <summary>The same as the game has it: to clip space, and the picture's size.</summary>
+        public (Matrix4x4 Clip, Vector2 Size) Picture {
+            get {
+                var ahead = Vector3.Normalize(Arm.Middle - At);
+                var right = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY));
+                Vector3 x = right * (Pixels / 960), y = -Vector3.Cross(ahead, right) * (Pixels / 540);
+                return (new Matrix4x4(x.X, y.X, 0, ahead.X, x.Y, y.Y, 0, ahead.Y, x.Z, y.Z, 0, ahead.Z, -Vector3.Dot(At, x), -Vector3.Dot(At, y), 0, -Vector3.Dot(At, ahead)), new(1920, 1080));
+            }
+        }
+        public Vector2? OnPicture(Vector3 spot) {
+            var (through, size) = Picture;
+            var clip = Vector4.Transform(new Vector4(spot, 1), through);
+            return clip.W > float.Epsilon ? size * .5f * (new Vector2(clip.X, -clip.Y) * (1f / clip.W) + Vector2.One) : null;
+        }
     }
 
     // (down the arm but a little to the side: the way round is seen open. And square to it: one half behind the other)
@@ -85,7 +99,7 @@ internal static class Program {
             mouse = to;
             var seen = Arm.Seen;
             if(seen.Room == null) Pulls.Kept(seen.Swing);
-            var asked = Pulls.Goes(moved) ? Pulls.Pulled(seen, mouse, eye.See, eye.At, scale, dt) : Arm.Asked;
+            var asked = Pulls.Goes(moved) ? Pulls.Pulled(seen, mouse, eye.Picture, eye.At, scale, dt) : Arm.Asked;
             Arm.Pose(asked, dt);
             return asked;
         }
@@ -236,14 +250,66 @@ internal static class Program {
             var arm = new Arm(0, Does.Says) { Wide = 1e-4f, Asked = .4f, Drawn = .4f };
             var pulls = new ElbowPulls();
             pulls.Take(arm.Seen, 0, 0, default);
-            Check("a straight arm stays as it is", pulls.Pulled(arm.Seen, new(100, 100), Open.See, Open.At, 1, Tick) == .4f && !pulls.Goes(false));
+            Check("a straight arm stays as it is", pulls.Pulled(arm.Seen, new(100, 100), Open.Picture, Open.At, 1, Tick) == .4f && !pulls.Goes(false));
         }
         {
             var arm = new Arm(0, Does.Says) { Asked = .4f, Drawn = .4f };
             var pulls = new ElbowPulls();
             pulls.Take(arm.Seen, 0, 0, default);
-            var now = pulls.Pulled(arm.Seen, new(100, 100), _ => null, null, 1, Tick);
+            var now = pulls.Pulled(arm.Seen, new(100, 100), (default, new(1920, 1080)), null, 1, Tick);
             Check("one that can't be seen stays as it is", Off(now, .4f) < 1e-3f && !pulls.Goes(false), now);
+        }
+    }
+
+    /// <summary>Beside the way it was worked out here before (Before.cs): the same mouse, each with an arm of its own. On a nearly straight arm, or where
+    /// two spots are as near, the last digit decides - so that one also runs beside itself, its arm a ten-thousandth of a millimetre off by turns.</summary>
+    private static void AsBefore() {
+        var random = new Random(11);
+        float Some(float from, float to) => from + random.NextSingle() * (to - from);
+        foreach(var (name, eye) in new[] { ("open", Open), ("square to it", Flat), ("askew", new Eye(Arm.Middle + Vector3.Normalize(Arm.Ahead + Arm.Beside * 2 + Vector3.UnitX * .7f) * 1.1f)) }) {
+            const int all = 600;
+            var (apart, other) = (new List<float>(), new List<float>());
+            for(var run = 0; run < all; run++) {
+                var (side, along, scale, dt) = (run & 1, random.Next(3) * .3f, Some(.8f, 2), 1 / Some(30, 144));
+                var does = random.Next(3) == 0 ? Does.Refuses : Does.Says;
+                var limit = random.Next(3) == 0 ? new Vector2(-MathF.PI, MathF.PI) : new Vector2(Some(-3, -.2f), Some(.2f, 3));
+                var start = Some(limit.X, limit.Y) * .9f;
+                // (bent as it's taken: a straight one had its way from then, and has it now from as it first bends)
+                void Animated(Arm arm, int k) => (arm.Wide, arm.Own) = (MathF.Max(2e-4f, .07f + .08f * MathF.Cos(k * .07f + run % 5 * .2f)), .2f * MathF.Sin(k * .03f + run));
+                Arm Made() { var arm = new Arm(side, does) { Room = limit, Asked = start, Drawn = start }; Animated(arm, 0); return arm; }
+                var arms = new[] { Made(), Made(), Made() };   // (now, before, before by that hair)
+                var pulls = new ElbowPulls();
+                var before = new[] { new ElbowPullsBefore(), new ElbowPullsBefore() };
+                var grabbed = new Vector2(Some(-8, 8), Some(-8, 8));
+                pulls.Take(arms[0].Seen, side, along, grabbed);
+                foreach(var one in before) one.Take(arms[1].Seen, side, along, grabbed);
+                static ArmJoints Stirred(ArmJoints arm, int k) => arm with { Elbow = arm.Elbow + new Vector3(k % 2, k / 2 % 2, k / 4 % 2) * 1.2e-7f };
+                var mouse = arms[1].On(eye, start, along) + grabbed;
+                float swing = start, off = 0, offOther = 0;
+                for(var k = 0; k < 90; k++) {
+                    // (with the elbow, off to the side, flung somewhere, at rest; the arm straightened and bent by its animation meanwhile)
+                    var was = mouse;
+                    switch(k / 10 % 4) {
+                        case 0: case 1: mouse = arms[1].On(eye, swing += Some(-.06f, .1f), along) + grabbed; break;
+                        case 2: if(k % 10 == 0) mouse += new Vector2(Some(-300, 300), Some(-300, 300)); break;
+                    }
+                    var moved = mouse != was;
+                    foreach(var arm in arms) Animated(arm, k);
+                    if(does == Does.Refuses) { pulls.Kept(arms[0].Asked); for(var i = 0; i < 2; i++) before[i].Kept(arms[i + 1].Asked); }
+                    arms[0].Pose(pulls.Goes(moved) ? pulls.Pulled(arms[0].Seen, mouse, eye.Picture, eye.At, scale, dt) : arms[0].Asked, dt);
+                    for(var i = 0; i < 2; i++)
+                        arms[i + 1].Pose(before[i].Goes(moved) ? before[i].Pulled(i == 0 ? arms[1].Seen : Stirred(arms[2].Seen, k), mouse, eye.OnPicture, eye.At, scale, dt) : arms[i + 1].Asked, dt);
+                    off = MathF.Max(off, Off(arms[0].Drawn, arms[1].Drawn) * arms[1].Wide * 1000);
+                    offOther = MathF.Max(offOther, Off(arms[2].Drawn, arms[1].Drawn) * arms[1].Wide * 1000);
+                }
+                apart.Add(off);
+                other.Add(offOther);
+            }
+            apart.Sort();
+            other.Sort();
+            string Told(List<float> of) => $"{of[all / 2]:0.00} mm in half of the drags, {of[all * 95 / 100]:0.00} in 95 of 100, over 2 mm in {of.Count(w => w > 2)} of {all}";
+            Console.WriteLine($"     seen {name}: the elbow drawn off by {Told(apart)}\n        before, by a hair: {Told(other)}");
+            Check($"as it was worked out before, no further off than by a hair, seen {name}", apart[all / 2] < .3f && apart[all * 95 / 100] < 2 && apart.Count(w => w > 2) <= other.Count(w => w > 2) * 3 / 2 + 3);
         }
     }
 
@@ -372,6 +438,7 @@ internal static class Program {
         Settles();
         Halves();
         Others();
+        AsBefore();
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }

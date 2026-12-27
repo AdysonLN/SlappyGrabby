@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // a prop in its way changes too. Both hands full: one of the props is put away for it.
 public sealed partial class Plugin {
     /// <summary>The phone's in that hand - yours, a pair's.</summary>
-    private bool PhoneIn(nint who, int side) => phoneWeight.TryGetValue(who, out var up) && up > 0 && PhoneSideOf(who) == side;
+    private bool PhoneIn(nint who, int side) => phoneBodies.Weight(who) is > 0 && phone.SideOf(who) == side;
 }
 
 internal sealed partial class PropDoings {
@@ -73,14 +73,14 @@ internal sealed partial class PropDoings {
 public sealed partial class Plugin {
     /// <summary>(The props posed) the phone kept in its hand, while that's still on its way over from what it held.</summary>
     private unsafe void RpCarryPhone(nint who, int side) {
-        if(!PhoneIn(who, side) || !phonePlaced.TryGetValue(who, out var placed) || stickEnds.ContainsKey(who)) return;
+        if(!PhoneIn(who, side) || phonePoser.Placed(who) is not { } placed || phonePoser.OnStick(who)) return;
         var pose = Pose(who, out _);
         if(pose == null || !Root(who, out var rootAt, out var rootTurn, out var rootScale)) return;
         var hand = BoneIndex(HandBody(who), pose, $"j_te_{SideName[side]}");
         if(propHands.RpHandStart(who, side, hand) is not { } start || !Read(pose, hand, out var at, out var turn)) return;
         Vector3 World(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
         var (to, way) = RpAlong((placed.At, placed.Turn), (World(ToVector(start.Translation)), rootTurn * TurnOf(start)), (World(at), rootTurn * turn));
-        if(float.IsFinite(to.LengthSquared() + way.LengthSquared()) && PlacePhone(placed.Phone, who, to, way)) phonePlaced[who] = (placed.Phone, to, way);
+        if(float.IsFinite(to.LengthSquared() + way.LengthSquared())) phonePoser.PlaceHeldPhone(placed.Phone, who, to, way);
     }
 
     /// <summary>Something in a hand, that hand gone from one place to another.</summary>

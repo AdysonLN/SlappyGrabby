@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 // The existing model reserves slots 4 and 5 for Thin film. Hide all unused
 // geometry and simulate a single film strand on the tongue tip or lower lip.
 internal sealed partial class Drool(Settings mainConfig, ActorSettings whose, Faces faces, FluidPick fluidPick,
-    KeptDrawing.Needs.StandIn standInFor, Func<nint, CrowdOne?> crowdOf, Func<Settings> editingSettings, Func<bool> grabOverlayUp, Action<nint, bool> saveSpot) {
+    PropModels propModels, Func<nint, CrowdOne?> crowdOf, Func<Settings> editingSettings, Func<bool> grabOverlayUp, Action<nint, bool> saveSpot) {
     internal const string DroolType = "drool2";
     private const int DroolDrops = 16, DroolStrands = 6, DroolPoints = 8;
     private const string DroolLook = DroolType + "/clear";
@@ -90,7 +90,7 @@ internal sealed partial class Drool(Settings mainConfig, ActorSettings whose, Fa
         AdvanceDrool(run, now, stopping, tip, size);
 
         // onto the stand-in (material alpha alone renders solid in game: the original character fade for translucency)
-        if(!standInFor(who, FluidSlots.Drool, DroolLook, tip, 2f, 0.70f, out var stand, nameof(ApplyDroolFor))) return;
+        if(!propModels.StandInFor(who, FluidSlots.Drool, DroolLook, tip, 2f, 0.70f, out var stand, nameof(ApplyDroolFor))) return;
         for(var k = 0; k < DroolDrops; k++) {
             var d = droolDrops[k];
             if(!d.On) { PutShotBone(stand, k, tip, Quaternion.Identity, new Vector3(0.0001f)); continue; }

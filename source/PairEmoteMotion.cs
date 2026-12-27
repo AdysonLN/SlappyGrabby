@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 
 namespace GrabbySlappy;
 
@@ -43,12 +44,12 @@ internal sealed partial class PairEmotes
     internal void BuildDuos(nint self, DuoState? local, List<nint> recorded, Func<nint, int, RemotePlayer?, bool> busy)
     {
         duoSigns.Clear();
-        if (!settings().Enabled || self == 0) return;
+        if (!settings.Enabled || self == 0) return;
         if (local is { Stage: DuoStage.Playing, Preview: { } preview } && preview.Initiator == self &&
             preview.Actor.Address != self && PreviewActorReady(preview.Actor))
             PoseBoth(self, preview.Actor.Address, local, preview.Reply, null, null);
-        if (people.Uid().Length == 0) return;
-        if (local is { Stage: DuoStage.Playing, Preview: null }) Play(self, people.Uid(), local, null);
+        if (roster.Uid.Length == 0) return;
+        if (local is { Stage: DuoStage.Playing, Preview: null }) Play(self, roster.Uid, local, null);
         foreach (var remote in remotes.Values)
             if (remote.Emote.Duo is { Stage: DuoStage.Playing } state && remote.Owner != 0)
                 Play(remote.Owner, remote.Uid, state, remote);
@@ -56,7 +57,7 @@ internal sealed partial class PairEmotes
         void Play(nint a, string uid, DuoState s, RemotePlayer? from)
         {
             RemotePlayer? to = null;
-            if (s.Peer != people.Uid() && !remotes.TryGetValue(s.Peer, out to)) return;
+            if (s.Peer != roster.Uid && !remotes.TryGetValue(s.Peer, out to)) return;
             var b = to?.Owner ?? self;
             var reply = to == null ? local : to.Emote.Duo;
             if (b == 0 || a == b || (a == self && from != null) || (b == self && to != null) ||
@@ -72,7 +73,7 @@ internal sealed partial class PairEmotes
             if (s.Kind == DuoKind.Mirror)
             {
                 if (received) reply.MarkPosed();
-                var source = from == null ? people.Sign() : from.Signs.RaisedSign;
+                var source = from == null ? signs.Mine : from.Signs.RaisedSign;
                 if (source == null || source.Kind == Gesture.None || SuggestiveSign(source.Kind)) source = new(Gesture.Wave);
                 duoSigns[a] = source with { MirrorTime = t };
                 duoSigns[b] = source with { Sides = source.Sides switch { 1 => 2, 2 => 1, _ => 3 }, Face = reply.Face, MirrorTime = t };
@@ -126,8 +127,8 @@ internal sealed partial class PairEmotes
             if (kind == DuoKind.Kiss)
             {
                 center = Vector3.Lerp(center, rb.Mouth, .40f) - up * .05f;
-                var offer = center - ra.Chest;
-                if (offer.Length() > ra.Arm) center = ra.Chest + Vector3.Normalize(offer) * ra.Arm;
+                // Only the one offering the hand reaches. The other leans down to it.
+                center = BodyReach.SharedPoint(center, ra.Chest, ra.Arm, ra.Chest, ra.Arm, ordered: true);
                 Lean(b, center + up * .022f, up);
                 duoSigns[b] = new();
             }

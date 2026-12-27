@@ -32,7 +32,6 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
         internal required Func<nint, int> CageSquirtMode { get; init; }
         internal required Func<nint, CageSetup?> CageOf { get; init; }
         internal required Hole CageHole { get; init; }
-        internal required KeptDrawing.Needs.StandIn StandInFor { get; init; }
         internal required Func<bool> DevOpen { get; init; }
         internal required Action<List<nint>> AddLegMeasures { get; init; }
         internal required Func<nint, bool> MeasureLegs { get; init; }
@@ -425,7 +424,7 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
 
         // (the game's fade, the higher the more see-through as it turns out: milk at 1 was all but gone, squirting at
         // 0.35 as solid as milk - so milk low, squirting high)
-        if(!needs.StandInFor(who, run.Slot, null, standFrom, 2f, run.Type == SquirtType ? 0.75f : 0.15f, out var stand, nameof(ApplyFluid))) return;
+        if(!propModels.StandInFor(who, run.Slot, null, standFrom, 2f, run.Type == SquirtType ? 0.75f : 0.15f, out var stand, nameof(ApplyFluid))) return;
         DrawJetDrops(run, now, stand, standFrom);
         DrawStreams(run, now, stand, standFrom, at, dir, gravity);
     }

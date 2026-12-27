@@ -371,7 +371,7 @@ public sealed partial class Plugin {
             partialSwitches.Add(new PartialSwitch(collection, part.Mod, part.ModName, part.GroupId, part.Group, part.OptionId, part.Option, part.On, part.Previous, part.PreviousId,
                 owner, inherit, QueryTemporary(collection, part.Mod).Held));
             partialWatch = (part.Model, part.Attribute, part.File, part.Attributes, DateTime.UtcNow.AddSeconds(5));
-            Count(ref config.StatUndressed);
+            statCounts.Count(ref config.StatUndressed);
             Say($"[Slappy & Grabby] part of your {UndressName(part.Slot)} came off ({by}) - /slappy redress puts everything back.");
             Log.Information($"[undress] partial: {part.ModName} / {part.Group} / {part.Option} {(part.On ? "on" : "off")}{(part.Previous != null ? $" (was {part.Previous})" : "")} ({by}, in {owner}'s setting)");
         } catch(Exception ex) {

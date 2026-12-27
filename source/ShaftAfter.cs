@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -38,35 +39,33 @@ internal sealed class ShaftAfter(DpsRecording recording) {
         }
     }
 
-    /// <summary>The joints as they'll be drawn, from the joints as written.</summary>
-    internal static void Drawn(Change? m, Vector3[] at, Quaternion[] turn, Vector3[] drawnAt, Quaternion[] drawnTurn) {
-        for(var i = 0; i < at.Length; i++) {
-            if(m == null) { drawnAt[i] = at[i]; drawnTurn[i] = turn[i]; continue; }
-            if(i == 0 || !m.Carried[i]) {
-                drawnAt[i] = at[i] + Vector3.Transform(m.Shift[i], turn[i]);
-                drawnTurn[i] = Quaternion.Normalize(turn[i] * m.Turn[i]);
-                continue;
-            }
-            var local = Vector3.Transform(at[i] - at[i - 1], Quaternion.Inverse(turn[i - 1]));
-            drawnAt[i] = drawnAt[i - 1] + Vector3.Transform(Vector3.Transform(local, m.Lean[i]) * m.Grow[i], drawnTurn[i - 1]);
-            var carry = drawnTurn[i - 1] * Quaternion.Inverse(turn[i - 1]);
-            drawnTurn[i] = Quaternion.Normalize(carry * turn[i] * m.CarriedTurn[i]);
+    /// <summary>Apply the last measured change in model metres to see where the joints will be drawn.
+    /// Undo it on the bent joints to find what to write. A carried joint changes in its parent's space.</summary>
+    internal static void Apply(Change? m, Vector3[] at, Quaternion[] turn, Vector3[] resultAt, Quaternion[] resultTurn, bool undo) {
+        if(m == null) {
+            at.CopyTo(resultAt, 0);
+            turn.CopyTo(resultTurn, 0);
+            return;
         }
-    }
-
-    /// <summary>The joints to write, for them to be drawn as given.</summary>
-    internal static void Undrawn(Change? m, Vector3[] drawnAt, Quaternion[] drawnTurn, Vector3[] at, Quaternion[] turn) {
+        var parent = MotionTransform.Identity;
+        var changedParent = MotionTransform.Identity;
         for(var i = 0; i < at.Length; i++) {
-            if(m == null) { at[i] = drawnAt[i]; turn[i] = drawnTurn[i]; continue; }
+            var joint = new MotionTransform(at[i], turn[i], Vector3.One);
+            MotionTransform changed;
             if(i == 0 || !m.Carried[i]) {
-                turn[i] = Quaternion.Normalize(drawnTurn[i] * Quaternion.Inverse(m.Turn[i]));
-                at[i] = drawnAt[i] - Vector3.Transform(m.Shift[i], turn[i]);
-                continue;
+                var own = new MotionTransform(m.Shift[i], m.Turn[i], Vector3.One);
+                changed = MotionMath.Compose(joint, undo ? MotionMath.Relative(own, MotionTransform.Identity) : own);
+            } else {
+                var local = MotionMath.Relative(parent, joint);
+                var offset = undo ? Vector3.Transform(local.Position, Quaternion.Inverse(m.Lean[i])) / MathF.Max(m.Grow[i], 0.05f)
+                    : Vector3.Transform(local.Position, m.Lean[i]) * m.Grow[i];
+                var by = undo ? Quaternion.Inverse(m.CarriedTurn[i]) : m.CarriedTurn[i];
+                changed = MotionMath.Compose(changedParent, new(offset, local.Rotation * by, Vector3.One));
             }
-            var carry = drawnTurn[i - 1] * Quaternion.Inverse(turn[i - 1]);
-            turn[i] = Quaternion.Normalize(Quaternion.Inverse(carry) * drawnTurn[i] * Quaternion.Inverse(m.CarriedTurn[i]));
-            var local = Vector3.Transform(drawnAt[i] - drawnAt[i - 1], Quaternion.Inverse(drawnTurn[i - 1]));
-            at[i] = at[i - 1] + Vector3.Transform(Vector3.Transform(local, Quaternion.Inverse(m.Lean[i])) / MathF.Max(m.Grow[i], 0.05f), turn[i - 1]);
+            resultAt[i] = changed.Position;
+            resultTurn[i] = changed.Rotation;
+            parent = joint;
+            changedParent = changed;
         }
     }
 

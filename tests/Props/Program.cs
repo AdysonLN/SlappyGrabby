@@ -68,7 +68,14 @@ internal static unsafe class Program {
         Waiting();
         ArmRates();
         SharedRoom();
+        PassingInCombat();
+        PairHit();
+        DartRounds();
+        Baskets();
+        CaughtBall();
         OffersGone();
+        BurntGone();
+        LeftBehind();
         TestPropsGone();
         TestPropPlaces();
         typeof(Program).GetMethod(nameof(DyeRows), Headless.Any)!.MakeGenericMethod(Headless.Dll.GetType("SlappyProps.PropRig", true)!).Invoke(null, null);
@@ -140,7 +147,7 @@ internal static unsafe class Program {
             return $"[{Id(i) - first} {Of(p, "Type")} {((long)Of(p, "Owner")! == me ? "mine" : "theirs")} {where}{((bool)Of(i, "Lent")! ? " lent" : "")}{((bool)Of(i, "Going")! ? " going" : "")}{((bool)Of(i, "Test")! ? " test" : "")}{((bool)Of(i, "Near")! ? "" : " far")}{((bool)Of(i, "Hidden")! ? " hidden" : "")} slot {Of(i, "Slot")}]";
         }
         var arms = string.Join(' ', new[] { (me, 0), (me, 1), (pal, 0), (pal, 1) }.Where(a => Weight(a.Item1, a.Item2) >= 0).Select(a => $"{(a.Item1 == me ? "my" : "their")}{a.Item2}{(Weight(a.Item1, a.Item2) >= 1 ? "up" : Weight(a.Item1, a.Item2) > 0 ? "way" : "0")}"));
-        return $"{string.Join(' ', Items.Select(One))} arms ({arms}) in the scene {((IDictionary)Of(Scene, "items")!).Count} colours {((IDictionary)Of(h.Get("drinkColour")!, "known")!).Count} placing {(long)h.Get("rpPlacing")! != 0}";
+        return $"{string.Join(' ', Items.Select(One))} arms ({arms}) in the scene {((IDictionary)Of(Scene, "items")!).Count} colours {((IDictionary)Of(h.Get("drinkColour")!, "known")!).Count} placing {(long)h.Get("placedProps.rpPlacing")! != 0}";
     }
     private static string N(params float[] v) => string.Join(' ', v.Select(f => f.ToString("0.0000", CultureInfo.InvariantCulture)));
     /// <summary>Where one's drawn, by whoever has it.</summary>
@@ -253,12 +260,12 @@ internal static unsafe class Program {
         Frames(60);
         See("in the hands, both" + Held, $"{All()} {Drawn(Items[0])} {Drawn(Items[1])}");
         See("in the hands, asked for", $"{Of(P(Do("props.Held", me, 0).Gave!), "Type")} {Of(P(Do("props.Has", me, 1).Gave!), "Type")} {Do("props.Held", pal, 0).Gave == null} count {Do("props.CountOf", me).Gave} {Do("props.CountOf", pal).Gave}");
-        h["rpPlacing"] = Id(Items[0]);
+        h["placedProps.rpPlacing"] = Id(Items[0]);
         Do("props.LetGo", Id(Items[0]));
         See("in the hands, let go", $"{All()} had {Do("props.Has", me, 0).Gave != null} held {Do("props.Held", me, 0).Gave != null}");
         Till("gone with its hand", () => Items.Length == 1);
         See("in the hands, gone", All());
-        h["rpPlacing"] = Id(Items[0]);
+        h["placedProps.rpPlacing"] = Id(Items[0]);
         Do("props.PutAway", me);
         See("in the hands, all put away", All());
         Till("all gone", () => Items.Length == 0 && Arms.Count == 0);
@@ -411,7 +418,7 @@ internal static unsafe class Program {
         var had = (float)Of(P(glass), "Fill")!;
         Till("it pours", () => (float)Of(P(glass), "Fill")! > had);
         See("cleared, while it's poured", $"{Of(P(from), "Busy")} {Items.Length} {(string)Of(P(bottle), "Type")!}");
-        h["rpPlacing"] = Id(bottle);
+        h["placedProps.rpPlacing"] = Id(bottle);
         Do("props.Clear");
         See("cleared, all gone", $"{All()} effects {(bool)Do("propEffects.get_Any").Gave!} heads {((ICollection)Of(Of(h.Get("propFaces")!, "Heads")!, "backs")!).Count}");
         Frames(3);
@@ -624,10 +631,10 @@ internal static unsafe class Program {
         Headless.Set(p, "Goal", null);
         Headless.Set(item, "Going", true);
         Rate("put away", -1, -1.6f);
-        h.Put("phoneWeight", me, 1f);
+        h.Put("phoneBodies.holders|phoneWeight", me, 1f);
         Rate("phone taking over", -2, -4);
         Rate("phone while rising", 1, -1.4f);
-        h.Put("phoneWeight");
+        h.Put("phoneBodies.holders|phoneWeight");
         Headless.Set(item, "Going", false);
 
         var key = new object[] { (long)me, Of(p, "Side")! };
@@ -648,10 +655,10 @@ internal static unsafe class Program {
         h.Put("props.scene.assists");
 
         foreach(var (since, rate) in new[] { (.459f, 2f), (.46f, -1.9f) }) {
-            h.Put("rpSwings", Headless.New("RpSwing", ("Who", me), ("Let", true), ("Since", since), ("P", p)));
+            h.Put("throwing.rpSwings", Headless.New("Throwing+RpSwing", ("Who", me), ("Let", true), ("Since", since), ("P", p)));
             Rate($"after a throw, {since} s", MathF.CopySign(1.5f, rate), rate);
         }
-        h.Put("rpSwings");
+        h.Put("throwing.rpSwings");
         var lean = Headless.New("LeanHand");
         h.Put("leans.resting|leans", (me, 0), lean);
         var body = Headless.New("StandingBody+LeanBody", ("ToGo", .21f));
@@ -679,6 +686,138 @@ internal static unsafe class Program {
         Clear();
     }
 
+    private static void PassingInCombat() {
+        (nint Hit, nint PassTo) Aim(bool shift) {
+            var aim = (ITuple)Do("throwing.RpPersonUnder", me, Stood + Vector3.UnitY * 1.1f, Vector3.UnitX, 4f, true, shift).Gave!;
+            return ((nint)aim[0]!, (nint)aim[1]!);
+        }
+        Ready();
+        Taken(me, 0, "rp_basketball");
+        on.Add(ConditionFlag.InCombat);
+        Check(Aim(true) == (0, pal), "in combat, Shift still only passes the ball");
+        Theirs(0, "rp_wine", 1);
+        Theirs(1, "rp_cup", 2);
+        Check(Aim(false) == (0, 0), "...both hands full, no pass and no hit");
+        on.Remove(ConditionFlag.InCombat);
+        Clear();
+    }
+
+    private static void PairHit() {
+        var item = Theirs(0, "rp_can_cola", 1);
+        var pair = Headless.New("SyncPair", ("Uid", Of(item, "From")), ("TouchOk", false));
+        var pairs = (IList)Of(h.Settings, "SyncPairs")!;
+        pairs.Add(pair);
+        var here = (IDictionary)h.Get("byIdent")!;
+        here["TESTME"] = me;
+        var hit = Of(Do("propWords.RpReadMore", "yoAlWGeIPcPTESTME").Gave!, "Hits");
+        ITuple Heard() => (ITuple)Do("tumbling.RpHitsWhom", item, hit).Gave!;
+        var no = Heard();
+        Headless.Set(pair, "TouchOk", true);
+        var yes = Heard();
+        Check((nint)no[0]! == 0 && no[1] == null && (nint)yes[0]! == me && yes[1] != null, "a pair's throw hits you only with their Touch tick on");
+        here.Remove("TESTME");
+        pairs.Remove(pair);
+        Clear();
+    }
+
+    private static void DartRounds() {
+        bool Another() {
+            if(Do("ballGame.RpDartNext", me, 0, "").Gave is not { } dart) return false;
+            Do("props.Remove", Id(dart));
+            return true;
+        }
+        void Score(object dart, int points) => Do("ballGame.RpRound", dart, Stood, points);
+        var presence = Headless.Kind("Presence")!;
+        void Phase() => presence.GetMethod("Begin", Headless.Any)!.Invoke(null, ["the tick"]);
+
+        Check(Another() && Another(), "two darts thrown, a third ready");
+        Clear();
+        Phase();
+        Check(Another() && Another(), "cleared after two, the next round still has three darts");
+
+        var ours = Taken(me, -1, "rp_dart"); var other = Theirs(-1, "rp_dart", 1);
+        Score(ours, 20); Score(other, 50); Score(ours, 0);
+        Check(!Another(), "the third left the hand, no fourth while it flies");
+        Headless.Around(mine);
+        presence.GetMethod("Leave", Headless.Any)!.Invoke(null, [Enum.Parse(Headless.Kind("LeftWhy")!, "Zone"), ""]);
+        Headless.Around(mine, theirs);
+        var rounds = (IDictionary)h.Get("ballGame.rpRounds")!;
+        Check(rounds.Count == 1 && rounds.Contains(me), "one player left, only their round is gone");
+
+        Score(other, 50);
+        Headless.Around(mine); Phase();
+        Headless.Around(mine, theirs); Phase();
+        Do("ballGame.RpRoundsHere");
+        Check(rounds.Count == 1 && rounds.Contains(me), "the next player at the same address starts without the old score");
+        Score(ours, 7);
+        var shouts = (IList)h.Get("ballGame.rpShouts")!;
+        Check(rounds.Count == 0 && shouts.Count > 0 && Of(shouts[^1]!, "Says") is "Total 27", "a miss counts towards the three, with no points");
+        Clear();
+
+        var board = Down(Taken(me, -1, "rp_dartboard"), Stood + Vector3.UnitZ * 6);
+        var thrown = Taken(me, 0, "rp_dart");
+        var bull = (Vector3)Do("ballGame.RpBullOf", P(board)).Gave!;
+        var goal = Headless.New("BallGame+RpGoal", ("What", Enum.Parse(Headless.Kind("BallGame+RpAt")!, "Board")), ("At", bull), ("Item", Id(board)));
+        Do("ballGame.RpHowFast", thrown, Stood, bull, goal, 0f, null);
+        Do("ballGame.RpDartIn", Down(thrown, Stood));
+        Check(shouts.Count > 0 && Of(shouts[^1]!, "Says") is "Missed", "aimed at a board, even a wide miss counts");
+        Do("ballGame.RpDartIn", Down(thrown, There));
+        Score(thrown, 8); Score(thrown, 9);
+        Check(rounds.Count == 0 && shouts.Count > 0 && Of(shouts[^1]!, "Says") is "Total 17", "dropping the same dart far from the board costs no extra throw");
+        Clear();
+    }
+
+    private static void Baskets() {
+        var shouts = (IList)h.Get("ballGame.rpShouts")!;
+        Func<string> Game() {
+            var hoop = Down(Taken(me, -1, "rp_hoop"), Stood);
+            var ball = Taken(me, 0, "rp_basketball");
+            var rim = (Vector3)Do("ballGame.RpRimOf", P(hoop)).Gave!;
+            var shot = Activator.CreateInstance(Headless.Kind("Tumbling+RpShot")!, ball, rim + Vector3.UnitX * 4, rim, false)!;
+            return () => {
+                Do("ballGame.RpScored", Scene, hoop, shot, rim + Vector3.UnitY);
+                return (string)Of(shouts[^1]!, "Says")!;
+            };
+        }
+        var score = Game();
+        Check(score() == "2 points" && score() == "2 in a row", "two baskets in the same game count together");
+        Clear();
+        score = Game();
+        Check(score() == "2 points", "clearing the props ends the streak");
+        foreach(var item in Items) Do("props.Remove", Id(item));
+        Do("throwing.UpdateRpTumble");
+        score = Game();
+        Check(score() == "2 points", "putting the last prop away ends the streak even with nothing flying");
+        Do("ballGame.RpRoundsLeft", Enum.Parse(Headless.Kind("LeftWhy")!, "Zone"));
+        Check(score() == "2 points", "the streak stays behind with the hoop");
+        Clear();
+    }
+
+    private static void CaughtBall() {
+        var hoop = Down(Taken(me, -1, "rp_hoop"), Stood);
+        Headless.Set(hoop, "Shown", true);
+        var rim = (Vector3)Do("ballGame.RpRimOf", P(hoop)).Gave!;
+        var ball = Theirs(-1, "rp_basketball", 1);
+        Headless.Set(ball, "Key", "basketball");
+        Headless.Set(Do("propMessages.HeardOf", Id(ball)).Gave!, "tells", Headless.New("RpMoreSaid", ("Via", "in")));
+        var shouts = (IList)h.Get("ballGame.rpShouts")!;
+        int ThroughTwice() {
+            Down(ball, There);
+            Do("tumbling.RpRunSet");
+            var flight = ((IDictionary)h.Get("tumbling.rpRun.Things")!)[Id(ball)]!;
+            Do("tumbling.rpRun.Throw", flight, rim + Vector3.UnitY, Quaternion.Identity, -Vector3.UnitY, Vector3.Zero, (nint)0);
+            void At(Vector3 at) { Headless.Set(flight, "At", at); Do("ballGame.RpGameStep", Scene); }
+            shouts.Clear();
+            for(var i = 0; i < 2; i++) { At(rim + Vector3.UnitY); At(rim - Vector3.UnitY); }
+            At(Stood + Vector3.UnitY * 1.2f);
+            return shouts.Count;
+        }
+        Check(ThroughTwice() == 1, "a pair's ball scores once through the same hoop on one throw");
+        Do("ballGame.RpCaught", Scene, ball, me);
+        Check(Of(ball, "From") is "" && ThroughTwice() == 1, "caught and thrown again, it can score in that hoop again");
+        Clear();
+    }
+
     private static void OffersGone() {
         var gone = Id(Theirs(0, "rp_wine", 1));
         var left = Id(Theirs(1, "rp_cup", 2));
@@ -692,6 +831,43 @@ internal static unsafe class Program {
         Check(exchanges.Count == 1 && exchanges[left] is { } one && Of(one, "Answered") is true && Of(one, "Lips") is true && Of(one, "Visible") is float visible && visible > 0, "offers, only the other glass stays");
         Clear();
         Check(exchanges.Count == 0, "offers, all gone without another frame");
+    }
+
+    private static void BurntGone() {
+        var gone = Taken(me, 0, "rp_burn_cigarette");
+        var left = Taken(me, 1, "rp_burn_cigarette");
+        Headless.Set(P(gone), "Fill", 0f);
+        Headless.Set(P(left), "Fill", 0f);
+        h.Setting("RpTossSpent", true);
+        ui();
+        h.Setting("RpTossSpent", false);
+        var timers = (IDictionary)h.Get("throwing.rpBurntAt")!;
+        Check(timers.Contains(Id(gone)) && timers.Contains(Id(left)), "both burnt out, waiting to be tossed");
+        Do("props.Remove", Id(gone));
+        Check(timers.Count == 1 && timers.Contains(Id(left)), "only the other cigarette still waits");
+        Clear();
+        Check(timers.Count == 0, "both gone, no timer left without another frame");
+    }
+
+    private static void LeftBehind() {
+        var glass = Taken(me, -1, "rp_wine");
+        void Away(float metres, float seconds) {
+            Down(glass, Stood + Vector3.UnitX * metres);
+            Do("placedProps.RpPlacedLeft", seconds);
+        }
+        Away(60, 1);
+        Away(61, 15);
+        Check(Items.Length == 1, "left behind, fifteen seconds start beyond 60 m");
+        Away(58, 1);
+        Away(120, 14);
+        Away(59, 1);
+        Check(Items.Length == 1, "left behind, back at 58 m starts the count anew");
+        Away(59, .1f);
+        Check(Items.Length == 0, "left behind, at 59 m the count goes on");
+        glass = Taken(me, -1, "rp_wine");
+        Away(121, .1f);
+        Check(Items.Length == 0, "left behind, gone at once past 120 m");
+        Clear();
     }
 
     private static void TestPropsGone() {

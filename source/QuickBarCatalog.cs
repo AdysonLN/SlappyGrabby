@@ -94,7 +94,7 @@ public sealed partial class Plugin {
                 QuickLookAgain();
                 t.Do();
             }) { Tip = tile.Tip, Key = () => tile.Combo(config), OnTarget = tile.OnTarget,
-                Other = id == "phone" ? phoneSnap.Take : null, OtherName = id == "phone" ? () => phoneUp && !phoneSnap.Taking ? "Take photo" : null : null };
+                Other = id == "phone" ? phoneSnap.Take : null, OtherName = id == "phone" ? () => phone.IsOut && !phoneSnap.Taking ? "Take photo" : null : null };
         }
     }
 
@@ -103,11 +103,11 @@ public sealed partial class Plugin {
     private IEnumerable<QuickAction> QuickProps() {
         foreach(var (_, _, icon, props) in RpGroups)
             foreach(var (type, name) in props)
-                if(!RpDevOnly(type) || IsDev()) yield return QuickProp(type, name, icon);
+                if(!RpDevOnly(type) || devKey.IsDev()) yield return QuickProp(type, name, icon);
     }
 
     private QuickAction? QuickPropFind(string id) {
-        if(QuickRest(id, "prop:") is not { } wanted || RpDevOnly(wanted) && !IsDev()) return null;
+        if(QuickRest(id, "prop:") is not { } wanted || RpDevOnly(wanted) && !devKey.IsDev()) return null;
         foreach(var (_, _, icon, props) in RpGroups)
             foreach(var (type, name) in props)
                 if(type == wanted) return QuickProp(type, name, icon);
@@ -156,7 +156,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What a prop's mostly for: what a click on its bubble does. Null: nothing - an empty glass, the camera (only to be held).</summary>
-    internal static Use? QuickMainUse(Prop prop) => prop.Rig.Kind == "drink" && prop.Fill <= .001f ? null : BubbleMain(prop) is var use && use is Use.Film or Use.Photo or Use.Interview ? null : use;
+    internal static Use? QuickMainUse(Prop prop) => prop.Rig.Kind == "drink" && prop.Fill <= .001f ? null : PropDoings.BubbleMain(prop) is var use && use is Use.Film or Use.Photo or Use.Interview ? null : use;
 
     // (those that go on until they're stopped; the rest are soon over by themselves)
     internal static bool QuickGoesOn(Use use) => use is Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.Play;
@@ -171,11 +171,11 @@ public sealed partial class Plugin {
         if(!propPack.Ready() || SelfActor() is not { } me) return;
         QuickLookAgain();
         propDoings.Say(string.Empty);
-        if(propPack.Rigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) RpSetUp(type);
+        if(propPack.Rigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) ballGame.RpSetUp(type);
         else if(QuickHeld(me.Address, type) is { } item) QuickPropUse(me.Address, item);
         else if(QuickFreeHand(me.Address) is var hand and >= 0) {
             // (out of a pack, if there's a hand for one - not one that's holding someone)
-            if(type != "rp_cigarette" || HandBusy(1 - hand) || !propDoings.RpTakeOne(me.Address, hand)) propDoings.Equip(me.Address, hand, type, 1f);
+            if(type != "rp_cigarette" || holds.HandBusy(1 - hand) || !propDoings.RpTakeOne(me.Address, hand)) propDoings.Equip(me.Address, hand, type, 1f);
         } else propDoings.Say("Both hands are full.");
         // (their window's likely shut: said where it's seen)
         if(propDoings.Said.Length > 0) Say("[Slappy & Grabby] " + propDoings.Said);
@@ -194,7 +194,7 @@ public sealed partial class Plugin {
                 foreach(var glass in scene.PourTargets(me, prop.Id)) if(glass.Owner == me) { propDoings.RpDo(item, Use.Pour, glass.Id); return; }
                 propDoings.Say("Hold an open glass with room in your other hand, or put one down in reach.");
                 break;
-            case Use.PutDown: RpTogglePlacing(prop.Id); break;
+            case Use.PutDown: placedProps.TogglePlacing(prop.Id); break;
             // (the rest as their window's buttons and their bubble have it: lit first, a cutter, a match's box in the other hand)
             case { } use: propDoings.RpUseIt(item, use, prop.Side is { } hand ? RpSide(hand) : 1); break;
         }
@@ -229,7 +229,7 @@ public sealed partial class Plugin {
         if(PropScene.PoursOut(prop.Rig))
             foreach(var glass in scene.PourTargets(me, prop.Id))
                 if(glass.Owner == me) return (RpUse(Use.Pour).Name, () => propDoings.RpDo(item, Use.Pour, glass.Id));
-        foreach(var use in PropScene.Actions(prop)) if(use is Use.Finish or Use.Present) return (RpUse(use).Name, () => propDoings.RpDo(item, use));
+        foreach(var use in PropScene.Actions(prop)) if(use is Use.Finish or Use.Present) return (use == Use.Present ? RpUse(use).Tip : RpUse(use).Name, () => propDoings.RpDo(item, use));
         return null;
     }
 
@@ -257,16 +257,16 @@ public sealed partial class Plugin {
     private QuickAction QuickSign(Gesture kind) =>
         new("sign:" + kind, GestureNames[(int)kind], SignIcon(kind), Look.Violet, Look.VioletLit, () => {
             if(!mainConfig.Enabled) return QuickOff;
-            if(phoneUp && !PhoneGesture(kind)) return new(QuickState.Unavailable, "It takes both hands - put the phone away first.");
+            if(phone.IsOut && !PhoneGesture(kind)) return new(QuickState.Unavailable, "It takes both hands - put the phone away first.");
             return new(QuickSignUp == kind ? QuickState.On : QuickState.Idle);
         }, () => QuickSignPress(kind)) { PressName = () => QuickSignUp == kind ? "Lower hands" : "Make the sign" };
 
     // (the phone out: its free hand's)
-    private Gesture QuickSignUp => (phoneUp ? phoneFaces.Sign : signSelection.Mine).Kind;
+    private Gesture QuickSignUp => (phone.IsOut ? phoneFaces.Sign : signSelection.Mine).Kind;
 
     private void QuickSignPress(Gesture kind) {
         var next = QuickSignUp == kind ? Gesture.None : kind;
-        if(phoneUp) { phoneFaces.Pick(next); return; }
+        if(phone.IsOut) { phoneFaces.Pick(next); return; }
         pairEmotes.Stop();
         if(next != Gesture.Point) signs.CancelPointPick();
         // (moved by hand: kept from one sign to another of its sort, as in their window)
@@ -296,7 +296,7 @@ public sealed partial class Plugin {
     }
 
     // (one of the game's own faces held for the phone: that's what's seen, not yours)
-    private bool QuickFaceHidden => phoneUp && heldFaces.Mine != 0;
+    private bool QuickFaceHidden => phone.IsOut && heldFaces.Mine != 0;
 
     private QuickAction QuickFace(int id, IdleLook look) {
         // (a favourite with the same expression in it: that's what's on, not this)
@@ -305,7 +305,7 @@ public sealed partial class Plugin {
             () => !mainConfig.Enabled ? QuickOff : new(Worn() ? QuickState.On : QuickState.Idle),
             () => {
                 // (combined with another mouth: that goes too, or taking it off would leave half a face)
-                if(Worn()) { if(!phoneUp) mainConfig.IdleFaceMouth = 0; QuickWear(new(0)); }
+                if(Worn()) { if(!phone.IsOut) mainConfig.IdleFaceMouth = 0; QuickWear(new(0)); }
                 else QuickWear(new(id));
             }) { PressName = () => Worn() ? "Take off" : "Wear" };
     }
@@ -326,7 +326,7 @@ public sealed partial class Plugin {
     }
 
     private void QuickWear(FacePick pick) {
-        if(phoneUp) { phoneFaces.Wear(pick); return; }
+        if(phone.IsOut) { phoneFaces.Wear(pick); return; }
         wornFace.Wear(pick);
         Save();
     }

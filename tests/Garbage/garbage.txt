@@ -2,8 +2,9 @@
 # Written by "dotnet run --project tests/Garbage -- write", once one leaves less. "parts": how many ran.
 alone | parts | 217
 a pair | parts | 217
-your state | parts | 62
+your state | parts | 61
 40 props | parts | 2
+8 props | parts | 6
 alone | Bones | soft | 56
 alone | Bones | leash | 200
 alone | Bones | hands after phones | 64
@@ -25,7 +26,6 @@ alone | UiOn | climax | 752
 alone | UiOn | solo climax | 64
 alone | UiOn | dps speed | 512
 alone | UiOn | kiss | 32
-alone | UiOn | dps rest hands | 48
 alone | UiOn | arm body | 240
 alone | UiOn | sounds | 648
 alone | UiOn | leans and tipsy | 32
@@ -53,7 +53,6 @@ a pair | UiOn | climax | 752
 a pair | UiOn | solo climax | 64
 a pair | UiOn | dps speed | 512
 a pair | UiOn | kiss | 32
-a pair | UiOn | dps rest hands | 48
 a pair | UiOn | arm body | 240
 a pair | UiOn | sounds | 648
 a pair | UiOn | leans and tipsy | 72
@@ -79,3 +78,8 @@ your state | cum style | 352
 your state | penis mode | 40
 your state | soft | 360
 40 props | one flies | what stands there | 3520
+8 props | UiOn | rp props | 1416
+8 props | UiOn | leans and tipsy | 304
+8 props | UiOn | sign handles | 8
+8 props | UiOn | prop bubbles | 2160
+8 props | UiOn | prop offers | 88
