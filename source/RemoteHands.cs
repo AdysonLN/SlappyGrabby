@@ -41,7 +41,7 @@ internal static class ArmSync {
             text.Append(",\"na\":"); arm.Write(text);
             if(hold.Arm.Meet != default) text.Append(",\"nm\":[").Append(F(hold.Arm.Meet.X)).Append(',').Append(F(hold.Arm.Meet.Y)).Append(',').Append(F(hold.Arm.Meet.Z)).Append(']');   // (your other arm come to meet it: ArmMeet.cs)
         }
-        if(hold is { Arm.Grasp: true, Arm.GraspTold: { } grasp }) { text.Append(",\"ng\":"); grasp.Write(text); }   // (a hand DPS held by its grasp: HandGrasp.cs)
+        if(hold.Arm.GraspTold is { } grasp && (hold.Arm.Grasp == true || grasp == ToldGrasp.Waiting)) { text.Append(",\"ng\":"); grasp.Write(text); }   // (a hand DPS by its grasp: HandGrasp.cs)
     }
 
     internal static (ToldArm? Arm, Vector3 Meet, ToldGrasp? Grasp) Read(JsonElement hold) =>
@@ -852,6 +852,7 @@ public sealed partial class Plugin {
             // (every number from a pair: finite and in range, or not taken - nothing they send can put a bone anywhere wild)
             if(h.TryGetProperty("c", out var c) && Vec(c, 0, 3) is { } clicked && clicked.Length() < 5) w.Clicked = clicked;
             (w.Arm, w.Meet, w.Grasp) = ArmSync.Read(h);
+            if(w.Grasp == ToldGrasp.Waiting && (!w.Stroking || zone != PenisZone)) w.Grasp = null;
             if(Str(h, "hb") is { Length: > 0 and <= 64 } hairLock) w.HairLock = hairLock;
             if(h.TryGetProperty("hd", out var hd) && Vec(hd, 0, 3) is { } heldSpot && heldSpot.Length() < 5) w.HeldSpot = heldSpot;
             w.HasIt = Int(h, "hk", 0) == 1;
@@ -1063,6 +1064,7 @@ public sealed partial class Plugin {
                 var newSlap = w is { SlapId: not 0 } && hold?.Strike.SlapId != w.SlapId;
                 // (let go, and only kept till their body's back up: the next one goes on from there)
                 if(w != null && hold is { Releasing: true, Arm.Told: not null, Weight: <= 0 }) { remote.Hands.Drop(side); hold = null; }
+                if(w != null && TakesOverGrasp(hold, w.Grasp)) hold = null;
                 // (the one before is just about to land here - theirs has: that first. Far from it yet: it lands now)
                 if(newSlap && hold is { Slap: true, Strike.SlapHit: false } landing) {
                     if(landing.Strike.UntilHit < .16f) continue;

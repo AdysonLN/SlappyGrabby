@@ -13,15 +13,16 @@ using SolvedArm = Ape.ArmPose;
 namespace GrabbySlappy;
 
 internal sealed unsafe partial class HandPoser : Arms.IGraspAim {
-    // If the measured arm refuses, the plain arm keeps the turn chosen on the fitted ring.
+    // Easing the chosen turn would keep starting the search over. Keep the eased palm for a refusal.
     Vector3 Arms.IGraspAim.Facing(int side) {
         var solve = handSolves[side];
         solve.HandUndo = Matrix4x4.Invert(solve.HandDelta, out var undo) ? undo : Matrix4x4.Identity;
         PrepareReach(solve);
         AimDirectedGrip(solve, null, solve.HandUndo, placed: true);
+        var chosen = solve.FacePosed;
         solve.FacePosed = solve.PalmFace;
         solve.DirectedGrip = false;   // (don't turn the grip a second time this frame)
-        return solve.ShaftArmGrip ? solve.PalmFace : default;
+        return solve.ShaftArmGrip ? chosen : default;
     }
 }
 
@@ -41,16 +42,34 @@ internal sealed partial class Arms {
     /// <summary>One hand of yours held this way.</summary>
     private sealed class GraspHand(HandHold hold, ArmScene scene, int side) {
         private readonly ArmGrasp grasp = new(scene.Mine.Rigs[side]) { Regrip = true };
-        private readonly ToldGrasp words = new(hold.Finger);
-        private bool back;
+        private ToldGrasp words = new(hold.Finger);
+        private bool back, there;
         private float lost;
+        private int seen = -1;
         public HandHold Hold => hold;
         public ArmScene Scene { get; private set; } = scene;
         public GraspTube Tube { get; } = new(MeasuredRingsMost + 2);
         public ArmState State => grasp.State;
-        public float Along => grasp.Along;
         public bool Shown => grasp.Driver.Shown.Reaches;
         public bool GoingPlain { get; private set; }
+        public bool Missed(int through) => seen >= 0 && seen < through;
+
+        // A new hold while the arm is out. Release starts a fresh search but keeps the driver.
+        public void Take(HandHold next) {
+            grasp.Release();
+            Tube.Clear();
+            hold = next;
+            words = new(hold.Finger);   // (the last hold's words may still be going out)
+            back = there = GoingPlain = false;
+            lost = 0;
+            (hold.Arm.Grasp, hold.Arm.GraspTold) = (true, null);
+        }
+
+        public void GoPlain() {
+            GoingPlain = Shown;
+            back = false;   // (even on the way back, start from the last arm drawn)
+            if(!GoingPlain) hold.Weight = 0;
+        }
 
         // A new reading of their body doesn't change the arm that holds it.
         public ArmScene On(ArmScene? ready) {
@@ -60,6 +79,7 @@ internal sealed partial class Arms {
 
         // The frame is empty when the measurement is missing. Show keeps the last arm a moment, fingers and all.
         public ArmProgress Show(in ArmFrame frame, in Matrix4x4 metres, bool otherToCome, float share, Vector3 facing, in GraspOpening opening, float depth, float deepest, float dt) {
+            seen = renderFrame;
             var surface = Scene.Surface;
             if(GoingPlain || hold.Releasing || hold.OwnerOut) {
                 if(!back) {
@@ -91,14 +111,19 @@ internal sealed partial class Arms {
                 if(state == ArmState.Held) {
                     (hold.Arm.Grasp, hold.Arm.GraspWaited, hold.Away, lost) = (true, 0, false, 0);
                     // A replacement is held too. Tell the new grip while the arm is still going over.
-                    hold.Arm.GraspTold = words.Of(grasp.Tell(), hold.Arm.GraspTold);
+                    var told = grasp.Tell();
+                    if(there && ToldGrip.Replaced(words.Value, told)) there = false;
+                    hold.Arm.GraspTold = words.Of(told, hold.Arm.GraspTold);
                 } else if(state == ArmState.Lost || state == ArmState.Searching && lost > 0) {
                     // APE keeps the same arm through the search after a loss.
                     lost += Math.Clamp(dt, 0f, 0.1f);
+                } else if(state == ArmState.Searching && Shown && hold.Arm.GraspTold == ToldGrasp.Waiting) {
+                    // Give the new grip the usual wait, keeping the arm where it was, even halfway home.
+                    hold.Arm.GraspWaited += Math.Clamp(dt, 0f, 0.1f);
+                    dt = 0;
                 }
-                if(state == ArmState.Refused || lost > GraspLostFor) {
-                    GoingPlain = Shown;
-                    if(!Shown) hold.Weight = 0;
+                if(state == ArmState.Refused || lost > GraspLostFor || hold.Arm.GraspWaited > GraspWait) {
+                    GoPlain();
                     GraspNot(hold, side, state == ArmState.Refused ? "no arm holds it" : "its arm can't follow");
                     return GoingPlain ? ArmProgress.Moving : ArmProgress.Home;
                 }
@@ -111,6 +136,10 @@ internal sealed partial class Arms {
             // Weight still eases what goes with the hand. Only the driver knows when the arm is back.
             if(!Shown) hold.Weight = 0;
             else if(progress == ArmProgress.There) hold.Weight = 1;
+            if(hold.Finger) {
+                there = FingerThere(grasp.Driver, progress, there && State == ArmState.Held);
+                GraspFingerNote(hold, grasp.Along, depth, there);
+            }
             if(back && progress == ArmProgress.Home) (hold.Arm.Grasp, hold.Arm.GraspTold) = (null, null);
             return progress;
         }
@@ -124,19 +153,33 @@ internal sealed partial class Arms {
     private const float GraspLostFor = 0.5f;                         // seconds a held arm that can't follow keeps its last pose before it goes the plain way
     private const int GraspFingers = 0b10;                           // the middle finger in, as the old pose has it
 
-    /// <summary>UI, after the hands have been chosen. The search and its driver belong to this hold alone.</summary>
-    internal void PrepareGrasp(int side, HandHold? hold) {
+    /// <summary>UI, after the hands have been chosen. The driver stays with the hand across holds.</summary>
+    internal void PrepareGrasp(int side, HandHold? hold, bool enabled) {
+        if(hold == null) { graspHands[side] = null; return; }
         var mine = graspHands[side];
-        if(hold == null || !(hold.Stroking || hold.Finger) || hold.Pat || hold.Slap) {
-            graspHands[side] = null;
+        // The bone update has run. If it skipped this arm, its last pose isn't the one on screen any more.
+        if(mine != null && mine.Missed(renderFrame)) {
+            if(mine.Hold == hold && hold.Arm.Grasp == true) (hold.Arm.Grasp, hold.Arm.GraspTold, hold.Weight) = (null, null, 0);
+            graspHands[side] = mine = null;
+        }
+        var canTake = (hold.Stroking || hold.Finger) && !hold.Slap && hold.Arm.Grasp != false;
+        var plain = !enabled || !canTake || hold.Pat;
+        if(plain && hold.Arm.GraspTold == ToldGrasp.Waiting) hold.Arm.GraspTold = null;
+        if(plain && mine == null) return;
+        armScenes.TryGetValue(hold.Actor, out var scene);
+        if(mine != null && mine.Hold != hold) {
+            if(canTake && mine.Shown && (scene == null || scene.Mine == mine.Scene.Mine)) mine.Take(hold);
+            else graspHands[side] = mine = null;
+        }
+        // The plain arm still needs the driver until the hand has gone over to it.
+        if(plain) {
+            if(mine?.Shown != true || scene != null && scene.Mine.Rig != mine.Scene.Mine.Rig) graspHands[side] = null;
             return;
         }
-        if(mine?.Hold != hold) graspHands[side] = mine = null;
-        if(hold.Arm.Grasp == false) {
-            if(mine?.GoingPlain != true || armScenes.TryGetValue(hold.Actor, out var current) && current.Mine.Rig != mine.Scene.Mine.Rig) graspHands[side] = null;
-            return;
-        }
-        if(hold.Releasing || !armScenes.TryGetValue(hold.Actor, out var scene) || mine?.Scene.Mine == scene.Mine) return;
+        if(hold.Releasing) return;
+        // The first message can go out before either body is ready.
+        hold.Arm.GraspTold ??= ToldGrasp.Waiting;
+        if(scene == null || mine?.Scene.Mine == scene.Mine) return;
         graspHands[side] = new(hold, scene, side);
     }
 
@@ -145,10 +188,16 @@ internal sealed partial class Arms {
         toldPeople.Clear();
     }
 
+    // Another grasp takes the driver on its way back. A plain hand still waits for the ordinary fade.
+    internal static bool TakesOverGrasp(HandHold? hand, ToldGrasp? next) =>
+        hand is { Releasing: true, Arm.Grasp: true } && (next != null || hand.Weight <= 0);
+
     /// <summary>A pair's hand DPS to be made from the grasp they told.</summary>
-    internal static bool GoesToldGrasp(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
-        !afterKiss && hold.Arm.GraspTold != null && !hold.Slap && !hold.Pat &&
-        (hold.Arm.Grasp == true || !hold.Releasing && (grip && hold.Stroking && !hold.Finger || fingering)) && !LalaOnly(actor) && !LalaOnly(hold.Actor);
+    internal static bool GoesToldGrasp(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) {
+        if(afterKiss || hold.Arm.GraspTold is not { } told || hold.Slap || hold.Pat) return false;
+        var taking = fingering || hold.Stroking && (told == ToldGrasp.Waiting || grip && !hold.Finger);
+        return (hold.Arm.Grasp == true || !hold.Releasing && taking) && !LalaOnly(actor) && !LalaOnly(hold.Actor);
+    }
 
     private bool ArmBodyFresh(nint who, ArmBody made) => Skin(who) is { } cloud && cloud.Surface == made.Mesh;
 
@@ -163,7 +212,7 @@ internal sealed partial class Arms {
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
         var tree = Subtree(body, pose, ArmRoot(body, pose, side));
         var mine = graspHands[side];
-        if(mine == null || mine.Hold != hold || !SkeletonOf(mine.Scene.Mine, pose))
+        if(mine == null || mine.Hold != hold || mine.Missed(renderFrame - 1) || !SkeletonOf(mine.Scene.Mine, pose))
             return GraspWaits(hold, side, pose, tree, blendFrom, dt, "the bodies aren't prepared", armMaking is { IsCompleted: false });
         var current = SceneFor(hold, actor, pose);
         var scene = mine.On(current);
@@ -192,7 +241,6 @@ internal sealed partial class Arms {
             return GraspWaits(hold, side, pose, tree, blendFrom, dt, !ready ? "the bodies aren't prepared" : measured ? "still looking" :
                 fingering ? "her opening isn't measured" : "the shaft isn't measured", !ready && armMaking is { IsCompleted: false });
         if(mine.Shown) WriteArmBones(made, pose, tree, touched);
-        if(hold.Finger) GraspFingerNote(hold, mine.Along, depth, mine.State == ArmState.Held && mine.Shown);
         return true;
     }
 
@@ -205,7 +253,8 @@ internal sealed partial class Arms {
         if(!making) hold.Arm.GraspWaited += Math.Clamp(dt, 0f, 0.1f);
         if(hold.Arm.GraspWaited > GraspWait) return GraspNot(hold, side, why);
         if(hold.Arm.Grasp == true && LoggingOn) Log.Information($"[grasp] your {new OurText(SideName[side])} hand looked for again: {new OurText(why)}");
-        (hold.Arm.Grasp, hold.Arm.GraspTold, hold.Weight) = (null, null, 0);
+        (hold.Arm.Grasp, hold.Arm.GraspTold, hold.Weight) = (null, ToldGrasp.Waiting, 0);
+        if(hold.Finger) GraspFingerNote(hold, 0, 0, false);
         foreach(var index in tree)
             if(blendFrom.TryGetValue(index, out var from) && BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) *bone = from;
         return true;
@@ -218,9 +267,17 @@ internal sealed partial class Arms {
         return false;
     }
 
-    /// <summary>After a loss the plain arm, as posed this frame, is the animation the driver goes back to. True until it's there.</summary>
+    /// <summary>The hold no longer goes by a grasp, even if the driver still has the arm out.</summary>
+    internal void PlainGrasp(HandHold hold, int side) {
+        hold.Arm.GraspTold = null;
+        if(hold.Arm.Grasp != true) return;
+        hold.Arm.Grasp = false;
+        if(graspHands[side] is { } mine && mine.Hold == hold && !mine.Missed(renderFrame - 1)) mine.GoPlain();
+    }
+
+    /// <summary>The plain arm, as posed this frame, is the animation the driver goes back to. True until it's there.</summary>
     internal unsafe bool FromGrasp(HandHold hold, int side, nint actor, Body body, hkaPose* pose, Vector3 rootScale, HashSet<int> touched, float dt) {
-        if(graspHands[side] is not { GoingPlain: true } mine || mine.Hold != hold) return false;
+        if(graspHands[side] is not { GoingPlain: true } mine || mine.Hold != hold || mine.Missed(renderFrame - 1)) return false;
         var scene = mine.Scene;
         var made = scene.Mine;
         if(!SkeletonOf(made, pose)) return false;
@@ -238,13 +295,21 @@ internal sealed partial class Arms {
         return true;
     }
 
+    // Moving also covers easing a stroke. Once there, only a new way over sets the hand off again.
+    private static bool FingerThere(ArmDriver driver, ArmProgress progress, bool stayed) {
+        if(!stayed || progress != ArmProgress.Moving) return progress == ArmProgress.There;
+        driver.Request(out var from, out _);
+        return !from.Reaches;
+    }
+
     /// <summary>A fingering hand as held: how deep the middle finger is - the strokes, the moans and her opening go by it.</summary>
-    private void GraspFingerNote(HandHold hold, float along, float depth, bool held) {
-        hold.Grip.FingerDepth = MathF.Max(along, 0f);
-        hold.Grip.FingerOff = held ? MathF.Abs(along - depth) : float.MaxValue;
-        hold.Grip.FingerIn = held && !hold.Away && !hold.Releasing && hold.Weight >= 0.9f && hold.Grip.FingerOff <= FingerInWithin;
+    private static void GraspFingerNote(HandHold hold, float along, float depth, bool there) {
+        hold.Grip.FingerDepth = there ? MathF.Max(along, 0f) : 0;
+        hold.Grip.FingerOff = there ? MathF.Abs(along - depth) : float.MaxValue;
+        hold.Grip.FingerIn = there && !hold.Away && !hold.Releasing && hold.Grip.FingerOff <= FingerInWithin;
         hold.Grip.FingerInFrame = renderFrame;
         if(hold.Grip.FingerIn) hold.Grip.FingerInAt = clock.Elapsed.TotalSeconds;
+        else if(!there) hold.Grip.FingerInAt = -10;   // (the last stroke's grace doesn't carry over to another reach)
     }
 
     /// <summary>One grasp told by a pair. The stroke runs here, the choices come from them about ten times a second.</summary>
@@ -253,20 +318,26 @@ internal sealed partial class Arms {
         private ToldGrasp? last;
         private GraspSetting eased;
         private SolvedArm before;
-        private bool off;
+        private bool off, there;
         private float lastAt, lastSpeed;
         private int seen = -1;
         public HandHold Hold => hold;
         public GraspTube Tube { get; } = new(MeasuredRingsMost + 2);
         public bool Missed => seen >= 0 && seen < renderFrame - 1;
         public bool Shown => driver.Shown.Reaches;
-        public bool Held => before.Reaches;
         public bool NeedsWay => !Shown && !off || driver.Request(out _, out _) != 0 ||
-            last != null && (hold.Releasing || hold.OwnerOut || last != hold.Arm.GraspTold);
+            (hold.Releasing || hold.OwnerOut ? last != null : !off && last != hold.Arm.GraspTold);
+
+        public void Take(HandHold next) {
+            hold = next;
+            Tube.Clear();
+            off = there = false;
+            last = null;   // (even the same words on another body are a change of grip)
+        }
 
         // There's no new-grip bit. A turn further than a held grasp can go between messages is for the driver
         // to go over to, as is a change of thumb. Small steps keep the held arm's own easing.
-        private static bool Replaced(in GraspTold a, in GraspTold b) =>
+        public static bool Replaced(in GraspTold a, in GraspTold b) =>
             a.Inserted != b.Inserted || Apart(a.Turn, b.Turn) > ToldHandWithin ||
             MathF.Abs(MathF.IEEERemainder(a.Setting.Around - b.Setting.Around, 360)) > 90 * ToldTakes ||
             MathF.Abs(a.Setting.Swing - b.Setting.Swing) > 120 * ToldTakes ||
@@ -276,9 +347,14 @@ internal sealed partial class Arms {
             seen = renderFrame;
             var told = hold.Arm.GraspTold;
             var back = hold.Releasing || hold.OwnerOut || told == null;
+            var waiting = !back && told == ToldGrasp.Waiting;
             var changed = false;
             SolvedArm goal = default;
-            if(!back && told != null) {
+            if(waiting) {
+                // Leave a first hand as animated, a replacement where the driver last drew it.
+                hold.Weight = 0;
+                dt = 0;
+            } else if(!back && told != null) {
                 var value = told.Value;
                 changed = last == null || last != told && Replaced(last.Value, value);
                 if(changed) before = default;   // (the driver takes the fingers over with the rest of the arm)
@@ -309,7 +385,11 @@ internal sealed partial class Arms {
                 if(!was || !Shown) hold.Weight = 0;
                 if(progress == ArmProgress.There) hold.Weight = 1;
             }
-            return progress;
+            if(hold.Finger) {
+                there = FingerThere(driver, progress, there && goal.Reaches && !changed);
+                if(told != null) GraspFingerNote(hold, depth, depth, there);
+            }
+            return waiting ? ArmProgress.Moving : progress;   // (Home would set the plain arm off)
         }
     }
 
@@ -327,7 +407,15 @@ internal sealed partial class Arms {
     /// <summary>A pair's grasp, made on their bones with this screen's own measure and stroke. False: the plain way shows it.</summary>
     internal unsafe bool PoseToldGrasp(HandHold hold, int side, nint actor, Body body, hkaPose* pose, bool fingering, float depth, float deepest, float fit,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
-        if(ToldGripFor(hold, side, actor, pose) is not var (made, grip)) return false;
+        if(ToldGripFor(hold, side, actor, pose) is not var (made, grip)) {
+            // Even the finished grip can get here before their arm is ready.
+            if(hold.Releasing || hold.OwnerOut || (hold.Arm.ToldWaited += dt) > ToldWait) return false;
+            ArmAsAnimated(body, pose, side, blendFrom);
+            hold.Weight = 0;
+            if(hold.Finger) GraspFingerNote(hold, 0, 0, false);
+            return true;
+        }
+        hold.Arm.ToldWaited = 0;
         var tree = Subtree(body, pose, ArmRoot(body, pose, side));
         foreach(var index in tree)
             if(blendFrom.TryGetValue(index, out var from) && BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) *bone = from;
@@ -337,14 +425,14 @@ internal sealed partial class Arms {
         var back = hold.Releasing || hold.OwnerOut;
         var share = 0f;
         GraspOpening opening = default;
-        var measured = hold.Finger
+        var waiting = !back && hold.Arm.GraspTold == ToldGrasp.Waiting;
+        var measured = !waiting && (hold.Finger
             ? !back && fingering && MeasuredGraspOpening(hold.Actor, hold.Grip.FingerWhich, rootAt, rootTurn, out opening)
-            : (back || hold.Grip.HasChain) && MeasuredShaftTube(hold.Actor, grip.Tube, rootAt, rootTurn, fit, hold.Grip.StrokeThick, hold.Grip.GripPointWorld, out share);
+            : (back || hold.Grip.HasChain) && MeasuredShaftTube(hold.Actor, grip.Tube, rootAt, rootTurn, fit, hold.Grip.StrokeThick, hold.Grip.GripPointWorld, out share));
         if(!measured) grip.Tube.Clear();
-        var progress = grip.Show(measured || back ? frame : default, made.Model, metres, share, opening, depth, deepest, dt, ToldQueries(grip));
+        var progress = grip.Show(measured || back ? frame : default, made.Model, metres, share, opening, depth, deepest, dt, waiting ? 0 : ToldQueries(grip));
         if(progress == ArmProgress.Home && !back) return false;
         if(grip.Shown) WriteArmBones(made, pose, tree, touched);
-        if(hold.Finger) GraspFingerNote(hold, depth, depth, grip.Held && grip.Shown);
         return true;
     }
 
@@ -364,6 +452,8 @@ internal sealed partial class Arms {
 
     /// <summary>A grasp as it's told, rounded as it's sent. A pair's stays as it came.</summary>
     internal sealed class ToldGrasp {
+        // An empty array says the grip is still being looked for. Older readers skip it.
+        public static readonly ToldGrasp Waiting = new([]);
         public const int Count = 23;   // the five choices, the fingers in, five fingers' two bends, the hand's turn, its point; round a shaft one more: the share they were told at
         private readonly float[] n, other;
         private int revision;
@@ -377,7 +467,7 @@ internal sealed partial class Arms {
 
         private ToldGrasp(float[] numbers) {
             n = other = numbers;
-            Value = From(numbers);
+            if(numbers.Length != 0) Value = From(numbers);
         }
 
         private float[] Numbers(int which) => (which & 1) == 0 ? n : other;
@@ -390,7 +480,7 @@ internal sealed partial class Arms {
 
         /// <summary>The one told last while it's as good as this (null: none could be made of it).</summary>
         public ToldGrasp? Of(in GraspTold g, ToldGrasp? last) {
-            if(last != null && Near(g, last.Value)) return last;
+            if(last != null && last != Waiting && Near(g, last.Value)) return last;
             var next = revision + 1;
             var n = Numbers(next);
             var s = g.Setting;
@@ -435,7 +525,9 @@ internal sealed partial class Arms {
 
         /// <summary>From a pair: null for anything that isn't a grasp - then the plain way shows the hand.</summary>
         public static ToldGrasp? Read(JsonElement hold) {
-            if(!hold.TryGetProperty("ng", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() is not (Count or Count + 1)) return null;   // (an older sender's: no share)
+            if(!hold.TryGetProperty("ng", out var a) || a.ValueKind != JsonValueKind.Array) return null;
+            if(a.GetArrayLength() == 0) return Waiting;
+            if(a.GetArrayLength() is not (Count or Count + 1)) return null;   // (an older sender's: no share)
             var n = new float[a.GetArrayLength()];
             for(var i = 0; i < n.Length; i++) {
                 if(Finite(a[i]) is not { } v) return null;
