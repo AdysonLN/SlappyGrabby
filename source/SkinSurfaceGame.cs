@@ -631,7 +631,7 @@ public sealed partial class Plugin {
         hold.Spot.SurfBary = bary;
         hold.Spot.SurfSign = sign;
         hold.Spot.SurfNear = flood.ToArray();
-        var rest = mesh.Rest[mesh.Tri[tri * 3]] * bary.X + mesh.Rest[mesh.Tri[tri * 3 + 1]] * bary.Y + mesh.Rest[mesh.Tri[tri * 3 + 2]] * bary.Z;
+        var rest = mesh.RestAt(tri, bary);
         hold.Spot.SurfClose = Array.FindAll(hold.Spot.SurfNear, v => Vector3.Distance(mesh.Rest[v], rest) < SurfaceCloseBy);
         hold.Spot.SurfFlooded = flooded;
         hold.Spot.SurfSheet = piece >= 0 && piece < mesh.Sheet.Length && mesh.Sheet[piece];

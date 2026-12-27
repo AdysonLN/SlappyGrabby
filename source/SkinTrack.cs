@@ -32,48 +32,37 @@ public sealed partial class Plugin {
         var pose = Pose(hold.Actor, out _);
         if(pose == null) return false;
         var body = BodyFor(hold.Actor);
-        // each point counts by how near it is to that spot along the shaft (fading out over the band) - so sliding along
-        // it, points fade in and out instead of popping: no jumps
+        // The band and distances are both fractions of the rest length, even when the shaft bends.
         var band = 0.02f / cloud.ChainLength[chain];
-        bool Ring(float t, out Vector3 middle, List<(Vector3 At, float Weight)>? keep) {
-            middle = Vector3.Zero;
-            var total = 0f;
-            var n = 0;
+        var (points, distances) = ringScratch;
+        void Section(float t) {
+            points.Clear();
+            distances.Clear();
             foreach(var v in cloud.Vertices) {
                 if(v.Chain != chain) continue;
-                var near = 1 - MathF.Abs(v.T - t) / band;
-                if(near <= 0) continue;
+                var distance = v.T - t;
+                if(MathF.Abs(distance) >= band) continue;
                 if(!skinNow.SkinPointNow(body, pose, cloud, v, out var at, out _)) continue;
-                var w = near * near;
-                middle += at * w;
-                total += w;
-                keep?.Add((at, w));
-                n++;
+                points.Add(at);
+                distances.Add(distance);
             }
-            if(n < 6 || total <= 0) return false;
-            middle /= total;
-            return true;
         }
-        ringScratch.Clear();
+        bool Measure(Vector3 direction, out Vector3 middle, out float width) =>
+            HandSeat.Ring(CollectionsMarshal.AsSpan(points), default, direction, band, out middle, out width, CollectionsMarshal.AsSpan(distances));
+
+        // With distances supplied the axis only affects the radius. Find the centres first, up to the tip.
         var t0 = hold.Grip.GripT;
-        if(!Ring(t0, out centre, ringScratch)) return false;
-        // its direction: from a bit before to a bit after (the shaft can be bent)
-        var (back, ahead) = (Math.Max(t0 - 0.08f, 0.02f), t0 + 0.08f);
-        if(Ring(back, out var behind, null) && Ring(ahead, out var before, null) && Vector3.DistanceSquared(behind, before) > 1e-8f)
-            axis = Vector3.Normalize(before - behind);
-        else if(Ring(back, out behind, null) && Vector3.DistanceSquared(behind, centre) > 1e-8f) axis = Vector3.Normalize(centre - behind);
-        else return false;
-        float sum = 0, weights = 0;
-        foreach(var (p, w) in ringScratch) {
-            var off = p - centre;
-            sum += (off - axis * Vector3.Dot(off, axis)).Length() * w;
-            weights += w;
-        }
-        radius = sum / weights;
-        return radius > 0.002f;
+        Section(Math.Max(t0 - 0.08f, 0.02f));
+        if(!Measure(Vector3.UnitZ, out var behind, out _)) return false;
+        Section(t0 + 0.08f);
+        var hasAhead = Measure(Vector3.UnitZ, out var ahead, out _) && Vector3.DistanceSquared(behind, ahead) > 1e-8f;
+        Section(t0);
+        if(!hasAhead && (!Measure(Vector3.UnitZ, out ahead, out _) || Vector3.DistanceSquared(behind, ahead) <= 1e-8f)) return false;
+        axis = Vector3.Normalize(ahead - behind);
+        return Measure(axis, out centre, out radius) && radius > 0.002f;
     }
 
-    private readonly List<(Vector3 At, float Weight)> ringScratch = new();
+    private readonly (List<Vector3> Points, List<float> Distances) ringScratch = (new(512), new(512));
     private const float LocalReach = 0.06f;   // the skin round a point that tells its outside
 
     // ---------------------------------------------------------------- breasts / butt: stuck to the skin it landed on

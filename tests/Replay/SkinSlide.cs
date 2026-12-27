@@ -58,7 +58,7 @@ internal sealed class SkinSlide : Replay {
         var contact = Headless.New("Contact");
         var reset = contact.GetType().GetMethod("Clear")!.CreateDelegate<Action>(contact);
         var add = contact.GetType().GetMethod("Add")!.CreateDelegate<Action<Vector3, Vector3>>(contact);
-        var gap = contact.GetType().GetMethod("Gap")!.CreateDelegate<Func<Vector3, float>>(contact);
+        var prepare = contact.GetType().GetMethod("Patch")!.CreateDelegate<Func<Ape.Posing.HandPatch>>(contact);
         var before = new Sample[fps + 1];
         var after = new Sample[before.Length];
         h.Call("BeginBoneUpdate");
@@ -85,7 +85,7 @@ internal sealed class SkinSlide : Replay {
                 for(var k = -2; k <= 2; k++) add(at + Vector3.UnitY * (.004f * k), facing);
                 add(at - facing * .025f, facing);
                 before[i] = new(i, expected, normal, offset);
-                after[i] = new(i, at, facing, gap(expected + normal * offset));
+                after[i] = new(i, at, facing, prepare().Gap(expected + normal * offset));
             }
         } finally { h.Call("EndBoneUpdate"); }
         return Compare(before, after, mm: 1, degrees: .25f, contactMm: .5f);

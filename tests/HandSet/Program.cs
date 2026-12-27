@@ -780,7 +780,7 @@ internal static unsafe class Program {
     /// <summary>The nearest skin found by its boxes is the nearest there is.</summary>
     private static void Skins() {
         var contact = Activator.CreateInstance(Headless.Kind("Contact")!, true)!;
-        var gap = contact.GetType().GetMethod("Gap")!.CreateDelegate<Func<Vector3, float>>(contact);
+        var prepare = contact.GetType().GetMethod("Patch")!.CreateDelegate<Func<Ape.Posing.HandPatch>>(contact);
         var skin = Patch(0, 0.02f, 0.06f);
         const float Trust = 0.04f;
         float Slow(Vector3 p) {
@@ -790,15 +790,19 @@ internal static unsafe class Program {
         }
         var random = new Random(4);
         var asked = Enumerable.Range(0, 2000).Select(_ => skin[random.Next(skin.Count)]).Select(s => s.At + new Vector3(random.NextSingle() - 0.5f, random.NextSingle() - 0.5f, random.NextSingle() - 0.5f) * 0.05f).ToList();
-        float Off() => asked.Max(p => MathF.Abs(gap(p) - Slow(p)));
+        float Off() {
+            var patch = prepare();
+            var worst = 0f;
+            foreach(var p in asked) worst = MathF.Max(worst, MathF.Abs(patch.Gap(p) - Slow(p)));
+            return worst;
+        }
         Fill(contact, Hold(0, "Skin"), skin);
         Check("a point's distance from the skin: by all of its points", Off() < 1e-4f, Off());
-        // (one point far off: too many boxes for the flat table, so by the keyed ones)
         Fill(contact, Hold(0, "Skin"), skin.Append((new Vector3(900, 900, 900), Vector3.UnitZ)));
         Check("...the same with a point miles away among them", Off() < 1e-4f, Off());
-        Check("nowhere near the skin: off it", gap(new Vector3(5, 5, 5)) > Trust);
+        Check("nowhere near the skin: off it", prepare().Gap(new Vector3(5, 5, 5)) > Trust);
         Fill(contact, Hold(0, "Skin"), []);
-        Check("no skin at all: off it", gap(skin[0].At) > Trust);
+        Check("no skin at all: off it", prepare().Gap(skin[0].At) > Trust);
     }
 
     /// <summary>What a hand touches is its own: not the other hand's, not the ghost's, not that of the hold before.</summary>
