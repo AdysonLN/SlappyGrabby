@@ -48,7 +48,7 @@ public sealed partial class Plugin {
         if(mouseOwner.HasMoved(handle)) { moved = FootLooksAway(footView.Eye, footView.Through, camera, now); if(!moved) (camera, now) = footView; }
         footView = (camera, now);
         var view = ImGui.GetMainViewport();
-        return ViewRay((mouse - view.Pos) / view.Size, camera, now, out way);
+        return LeanSpots.ViewRay((mouse - view.Pos) / view.Size, camera, now, out way);
     }
     internal static bool FootLooksAway(Vector3 eye, Matrix4x4 through, Vector3 eyeNow, Matrix4x4 now) {
         static Vector3 Ahead(Matrix4x4 m) => SafeNormal(new Vector3(m.M14, m.M24, m.M34), Vector3.UnitZ);

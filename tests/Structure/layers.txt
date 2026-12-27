@@ -470,8 +470,11 @@
   Knots
   Leading
   Lean
+  LeanFingers
   Leaning
   LeanMath
+  LeanSpot
+  LeanSpots
   LeashArms
   Leashes
   LeashLine

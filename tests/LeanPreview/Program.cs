@@ -69,7 +69,7 @@ internal static unsafe class Program {
     private static object Key(int side) => Activator.CreateInstance(typeof(ValueTuple<nint, int>), me, side)!;
     private static IDictionary Arms => (IDictionary)h.Get("propHands.rpArms")!;
     private static object Static(string name, params object?[] args) =>
-        Headless.PluginType.GetMethods(Headless.Any).Single(m => m.Name == name && m.GetParameters().Length == args.Length).Invoke(null, args)!;
+        (Headless.Dll.GetType("GrabbySlappy.LeanSpots") ?? Headless.PluginType).GetMethods(Headless.Any).Single(m => m.Name == name && m.GetParameters().Length == args.Length).Invoke(null, args)!;
 
     /// <summary>What a look sees of a plane through there.</summary>
     private static Vector3?[] Seen(Vector3 at, Vector3 out_) {
@@ -266,7 +266,7 @@ internal static unsafe class Program {
             if(z > 0) Say($"wall {x} {z}", Spot(new(100 + x, 6.2f, 80 + z), -Vector3.UnitZ));
         }
         Took("a hand planned on a face");
-        var bar = Headless.PluginType.GetNestedType("LeanSpot", Headless.Any)!.GetConstructors().First(c => c.GetParameters().Length == 6);
+        var bar = Headless.Kind("LeanSpot")!.GetConstructors().First(c => c.GetParameters().Length == 6);
         foreach(var (x, z) in places) foreach(var along in new[] { Vector3.UnitX, Vector3.UnitY })
             Say($"bar {x} {z} {along}", bar.Invoke([new Vector3(100 + x, 5.95f, 80 + z), Vector3.UnitY, Array.Empty<Vector3>(), Array.Empty<Vector3>(), .018f, along]));
         Took("a hand planned round a bar");

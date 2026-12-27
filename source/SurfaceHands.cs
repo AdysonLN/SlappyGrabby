@@ -14,87 +14,27 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using ObjectKind = Dalamud.Game.ClientState.Objects.Enums.ObjectKind;
 using ConditionFlag = Dalamud.Game.ClientState.Conditions.ConditionFlag;
+using static GrabbySlappy.LeanFingers;
+using static GrabbySlappy.LeanSpots;
 
 namespace GrabbySlappy;
 
-// A hand on whatever's there: a wall, a table, its edge, a rail. Taken hold of as a body is - the grab key and the hand's button, dragged along,
-// kept by the hand lock. Where: by what's seen under the mouse (the scene's depth: RpSurface.cs), the game's collision only where that says
-// nothing. The arm's the props' (RpProps.cs); each finger's closed till it touches what's under it.
-public sealed partial class Plugin {
-    /// <summary>What's under the mouse: a spot, its facing, and what's round it. Points: the world's.
-    /// Thick: it's a bar (a rail, a pole, the back of a chair), half that thick, along Along - and At its middle.</summary>
-    internal sealed record LeanSpot(Vector3 At, Vector3 Out, Vector3[] Points, Vector3[] Facing, float Thick = 0, Vector3 Along = default) { public bool Upright { get; init; } public Vector3 Seen { get; init; } = At; public float Keep { get; init; }
-        public Vector3[] Real { get; init; } = Array.Empty<Vector3>();   // (what's seen of it, your own hand and what's behind that left out)
-        public Vector3 Post { get; init; }                       // (too thick to go round, a lamp post, a trunk: the way that goes)
-        public bool Wall => Thick <= 0 && MathF.Abs(Out.Y) <= .5f;
-        public bool Pole => Thick > 0 && !Upright && MathF.Abs(Along.Y) > .6f || MathF.Abs(Post.Y) > .6f;
-    }
+/// <summary>What's under the mouse: a spot, its facing, and what's round it. Points: the world's.
+/// Thick: it's a bar (a rail, a pole, the back of a chair), half that thick, along Along - and At its middle.</summary>
+internal sealed record LeanSpot(Vector3 At, Vector3 Out, Vector3[] Points, Vector3[] Facing, float Thick = 0, Vector3 Along = default) { public bool Upright { get; init; } public Vector3 Seen { get; init; } = At; public float Keep { get; init; }
+    public Vector3[] Real { get; init; } = Array.Empty<Vector3>();   // (what's seen of it, your own hand and what's behind that left out)
+    public Vector3 Post { get; init; }                       // (too thick to go round, a lamp post, a trunk: the way that goes)
+    public bool Wall => Thick <= 0 && MathF.Abs(Out.Y) <= .5f;
+    public bool Pole => Thick > 0 && !Upright && MathF.Abs(Along.Y) > .6f || MathF.Abs(Post.Y) > .6f;
+}
 
-    internal sealed class LeanHand {
-        public Vector3 At, Out, Fingers;                         // (the world's: where the palm's on it, which way that faces, which way the fingers go. A bar's: its middle, and which way round it the hand is)
-        public float Thick;                                      // (...a bar: half as thick as it is)
-        public Vector3 Along, ShownAlong;
-        public float[] Bends = (float[])LeanFlat.Clone();        // (the thumb's rise, then each finger's three: LeanFingers)
-        public Vector3 ShownAt, ShownOut, ShownFingers;          // (...eased)
-        public readonly float[] ShownBends = new float[LeanBends];
-        public readonly float[] Shape = new float[84];
-        public bool Shown, Going, Theirs;
-        public float Turn, FarFor, GoneFor, Short, Cost;
-        public long Bar;                                         // (round a glass that stands there: RpAtTheBar.cs)
-        public float Level;                                      // (a pair's: how far bent over it)
-        public Vector3 Way, WayFor;                              // (which way it is from them, level; for which spot)
-        public bool Wall => Thick <= 0 && MathF.Abs(Out.Y) <= .5f;   // (upright, and nothing to go over)
-        public bool Pole;                                        // (the knees go either side of it)
-        public bool Stood;                                       // (where to stand for it's been decided)
-        public Vector3 Home;                                     // (where it was put, slid along with you since: SurfaceBody.cs)
-        public Vector3 Stands => Home == Vector3.Zero ? At : Home;   // (...what they stand off goes by that)
-        public long SlidAt;
-        public float Edge = -1;                                  // (how far it goes on towards you from there; below 0: not known)
-        public readonly HashSet<(int, int, int)> Known = new();  // (where it's been seen to be, in little cubes: your hand may be in the way of it now)
-        public Vector3 KeepFor;                                  // (the spot its Keep was seen for)
-        private (Vector3 At, Vector3 Off)? loose;                // (let go of: the wrist off the shoulder then, the way off what it was on - the chest's)
-        public float Swing;                                      // (the elbow, clear of what it lies on)
-        public float Elbow;                                      // (...as it's been put by hand: 0 by itself)
-        public Vector3 LeftAt, LeftOut;                          // (where it came from: round the corner between, not through it)
-        public float Keep;                                       // (how far off it the hips stay, going up to it: SurfaceBody.cs)
-        public Vector3 Wrist, HandWay, PalmWay;                  // (the hand there, the world's: its wrist, its fingers' way, its palm's)
-        public object? Said;
-        internal void ForgetLift() => loose = null;
-
-        // (off the surface first, then with them as they turn away)
-        internal Vector3 Lifted(Vector3 wrist, Quaternion frame, float weight, float length) {
-            loose ??= (wrist, Vector3.Transform(ShownOut, Quaternion.Inverse(frame)));
-            return loose.Value.At + loose.Value.Off * (.07f * SmoothStep(1 - weight) / length);
-        }
-
-        public void Take(LeanHand plan) => (At, Out, Fingers, Bends, Thick, Along, Wrist, HandWay, PalmWay, Keep, Pole, Home) = (plan.At, plan.Out, plan.Fingers, plan.Bends, plan.Thick, plan.Along, plan.Wrist, plan.HandWay, plan.PalmWay, plan.Keep, plan.Pole, plan.At);
-    }
-    private const float LeanSlack = .03f;                        // (metres short that don't show)
-
-    private const int LeanBends = 13;
-    private const float LeanAlong = .72f;                        // (where a palm's middle is: along the hand, in its own lengths)
-    private const float LeanApart = .115f;                       // (two hands next to each other: no nearer)
-    private const float LeanRound = .15f;                        // (how far round the spot it's looked at, metres)
-    private static readonly float[] LeanFlat = { 4, 2, 8, 12, 1, 7, 11, 2, 9, 13, 4, 12, 18 };
-    private static readonly float[] LeanLoose = { 10, 14, 36, 50, 15, 38, 52, 17, 42, 57, 20, 47, 64 };
-    private static readonly float[] LeanFan = { 0, 6, 1.5f, -3, -8 };
-    private readonly Dictionary<(nint Who, int Side), LeanHand> leans = new();
-    private long leanLooks;                                      // (when it was last looked for)
-    private (DepthPatch? Patch, LeanSpot? Spot, Vector3?[] From) leanSeen = (null, null, new Vector3?[DepthProbe.Side * DepthProbe.Side]);
-    private long leanPutAt, leanTriedAt;
-    private int leanTries = -1;                                  // (the hand whose button's down, not on anything yet)
-
-    private bool LeanAny => leans.Count > 0;
-    private int LeanSide() => mouseOwner.Side(MouseOwner.Kind.Lean);
-    private LeanHand? LeanOf(nint who, int side) => leans.GetValueOrDefault((who, side));
-    private void LeanOwners(HashSet<nint> owners) { foreach(var key in leans.Keys) owners.Add(key.Who); }
-    private void LeanForget(nint who, int side) => leans.Remove((who, side));
-    private void LeanReached() => leanLooks = Math.Max(leanLooks, Environment.TickCount64 - 250);
+internal static class LeanSpots {
+    internal const float LeanRound = .15f;                        // (how far round the spot it's looked at, metres)
 
     // ---- what's there
 
     /// <summary>Each place's facing, by those round it, toward the eye.</summary>
-    internal static Vector3?[] SurfaceFacing(Vector3?[] places, int side, Vector3 eye, int by = 2, Vector3?[]? into = null) {
+    private static Vector3?[] SurfaceFacing(Vector3?[] places, int side, Vector3 eye, int by = 2, Vector3?[]? into = null) {
         var facing = into ?? new Vector3?[places.Length];
         if(into != null) Array.Clear(into);
         for(var y = 0; y < side; y++) for(var x = 0; x < side; x++) {
@@ -120,15 +60,16 @@ public sealed partial class Plugin {
 
     /// <summary>What a patch is gone through with, used again for the next one: twenty a second, some 300 KB each. (One at a time, on the UI's thread. What a
     /// spot keeps is its own: copied out.)</summary>
-    internal static class LeanRoom {
+    private static class LeanRoom {
         public static Vector3?[] Places = Array.Empty<Vector3?>(), Facing = Array.Empty<Vector3?>();
         public static float[] Wide = Array.Empty<float>(), Long = Array.Empty<float>(), Deep = Array.Empty<float>(), Half = Array.Empty<float>();
         public static readonly List<Vector3> Seen = new(), Hidden = new(), Points = new(), Ways = new(), On = new(), Deeper = new();
         public static readonly List<int> Close = new(), Near = new();
         public static readonly List<Vector3> Round = new(), Faces = new();
-        public static T[] Of<T>(ref T[] kept, int length) => kept.Length == length ? kept : kept = new T[length];
         public static List<T> Empty<T>(List<T> kept) { kept.Clear(); return kept; }
     }
+
+    internal static T[] LeanRoomFor<T>(ref T[] kept, int length) => kept.Length == length ? kept : kept = new T[length];
 
     /// <summary>The spot in the middle of a patch. instead: what's there really, where a hand or an arm's in the way (none: not known).</summary>
     internal static LeanSpot? LeanFrom(Vector3?[] places, int side, Vector3 eye, Func<Vector3, Vector3?>? instead = null) {
@@ -136,7 +77,7 @@ public sealed partial class Plugin {
         var hidden = LeanRoom.Empty(LeanRoom.Hidden);            // (the ways to where you're in front of it yourself)
         if(instead != null) {
             var seenOnes = LeanRoom.Empty(LeanRoom.Seen);
-            var really = LeanRoom.Of(ref LeanRoom.Places, places.Length);
+            var really = LeanRoomFor(ref LeanRoom.Places, places.Length);
             for(var i = 0; i < places.Length; i++) {
                 really[i] = null;
                 if(places[i] is not { } q) continue;
@@ -160,7 +101,7 @@ public sealed partial class Plugin {
         }
         if(middle is not { } spot) return null;
         if(LeanBar(places, spot, eye) is { } bar) return bar;
-        var facing = SurfaceFacing(places, side, eye, into: LeanRoom.Of(ref LeanRoom.Facing, places.Length));
+        var facing = SurfaceFacing(places, side, eye, into: LeanRoomFor(ref LeanRoom.Facing, places.Length));
         var points = LeanRoom.Empty(LeanRoom.Points);
         var ways = LeanRoom.Empty(LeanRoom.Ways);
         for(var i = 0; i < places.Length; i++) if(places[i] is { } p && facing[i] is { } n && Vector3.Distance(p, spot) < LeanRound * 1.5f) { points.Add(p); ways.Add(n); }
@@ -216,7 +157,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How wide it is there, what faces that way, the narrower way of the two (as far as a palm needs to know).</summary>
-    internal static float LeanWide(List<Vector3> points, List<Vector3> ways, Vector3 spot, Vector3 out_) {
+    private static float LeanWide(List<Vector3> points, List<Vector3> ways, Vector3 spot, Vector3 out_) {
         var a = SafeNormal(Vector3.Cross(out_, MathF.Abs(out_.X) < .8f ? Vector3.UnitX : Vector3.UnitY), Vector3.UnitZ);
         var b = Vector3.Cross(out_, a);
         Span<float> least = stackalloc float[6], most = stackalloc float[6];
@@ -241,7 +182,7 @@ public sealed partial class Plugin {
 
     /// <summary>Looked at from low down, a table's places are far apart: those between, where it goes on level from one to the next. (A finger went down
     /// between two of them, into it.)</summary>
-    internal static void LeanFill(Vector3?[] places, Vector3?[] facing, int side, Vector3 spot, List<Vector3> points, List<Vector3> ways) {
+    private static void LeanFill(Vector3?[] places, Vector3?[] facing, int side, Vector3 spot, List<Vector3> points, List<Vector3> ways) {
         const float apart = .011f;
         for(var y = 0; y < side - 1 && points.Count < 4000; y++) for(var x = 0; x < side - 1; x++) {
             var i = y * side + x;
@@ -261,7 +202,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Round, and too thick for a hand to go round: a lamp post, a pillar, a trunk. How its facings turn says which way it goes and how thick it is.</summary>
-    internal static LeanSpot? LeanPost(List<Vector3> points, List<Vector3> ways, int seen, Vector3 spot) {
+    private static LeanSpot? LeanPost(List<Vector3> points, List<Vector3> ways, int seen, Vector3 spot) {
         float xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
         var near = LeanRoom.Empty(LeanRoom.Near);
         for(var i = 0; i < seen; i++) {
@@ -318,7 +259,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A bar there, thin enough for a hand to go round: what's as near as the spot is a narrow band.</summary>
-    internal static LeanSpot? LeanBar(Vector3?[] places, Vector3 spot, Vector3 eye) {
+    private static LeanSpot? LeanBar(Vector3?[] places, Vector3 spot, Vector3 eye) {
         var look = SafeNormal(spot - eye, Vector3.UnitZ);
         var on = LeanRoom.Empty(LeanRoom.On);
         var middle = Vector3.Zero;
@@ -381,6 +322,219 @@ public sealed partial class Plugin {
         return new LeanSpot(spot + across * mid + ahead * (At(deep, .06f) + thick), -ahead, Array.Empty<Vector3>(), Array.Empty<Vector3>(), thick, along);
     }
 
+    /// <summary>...through a camera that's there, looking so. (uv: over the screen, from its top left)</summary>
+    internal static bool ViewRay(Vector2 uv, Vector3 camera, Matrix4x4 m, out Vector3 way) {
+        way = default;
+        if(!Matrix4x4.Invert(Matrix4x4.CreateTranslation(camera) * m, out var back)) return false;
+        var p = Vector4.Transform(new Vector4(uv.X * 2 - 1, 1 - uv.Y * 2, .5f, 1), back);
+        way = new Vector3(p.X, p.Y, p.Z) / p.W;
+        if(Vector3.Dot(way, new Vector3(m.M14, m.M24, m.M34)) < 0) way = -way;
+        way = SafeNormal(way, Vector3.UnitZ);
+        return float.IsFinite(way.LengthSquared());
+    }
+
+    internal static Vector3 LeanDragged(Vector3 was, Vector3 at, Vector3 out_, Vector3 camera, Vector3 way) {
+        var down = Vector3.Dot(way, out_);
+        // (looked at too flat, or off the end of it: as far off as it was)
+        if(down < -.08f && camera + way * (Vector3.Dot(at - camera, out_) / down) is var to && Vector3.Distance(to, was) < .4f && Vector3.Dot(to - camera, way) > 0) return to;
+        return camera + way * Vector3.Distance(camera, was);
+    }
+
+    private const float LeanCube = .03f;
+    internal static (int, int, int) LeanCubeOf(Vector3 p) => ((int)MathF.Floor(p.X / LeanCube), (int)MathF.Floor(p.Y / LeanCube), (int)MathF.Floor(p.Z / LeanCube));
+    /// <summary>It's there: seen so before your hand was on it. (Not past its edge.)</summary>
+    internal static bool LeanKnown(HashSet<(int, int, int)> known, Vector3 p) {
+        var (x, y, z) = LeanCubeOf(p);
+        for(var i = -1; i <= 1; i++) for(var j = -1; j <= 1; j++) for(var k = -1; k <= 1; k++) if(known.Contains((x + i, y + j, z + k)) && (i == 0 ? 0 : 1) + (j == 0 ? 0 : 1) + (k == 0 ? 0 : 1) <= 2) return true;
+        return false;
+    }
+
+    /// <summary>How thick someone is round a bone: near enough for what's theirs and what isn't.</summary>
+    internal static float LeanFlesh(string bone) => bone switch {
+        _ when bone.StartsWith("j_f_", StringComparison.Ordinal) || bone.StartsWith("n_f", StringComparison.Ordinal) || bone.StartsWith("j_ago", StringComparison.Ordinal) || bone.StartsWith("j_mimi", StringComparison.Ordinal) => 0,
+        _ when bone.StartsWith("j_te", StringComparison.Ordinal) => .034f,
+        _ when bone.Contains("hito", StringComparison.Ordinal) || bone.Contains("naka", StringComparison.Ordinal) || bone.Contains("kusu", StringComparison.Ordinal) || bone.Contains("_ko_", StringComparison.Ordinal) || bone.Contains("oya", StringComparison.Ordinal) => .019f,
+        _ when bone.StartsWith("j_ude_b", StringComparison.Ordinal) || bone.StartsWith("n_h", StringComparison.Ordinal) => .055f,
+        _ when bone.StartsWith("j_ude", StringComparison.Ordinal) || bone.StartsWith("j_sako", StringComparison.Ordinal) => .075f,
+        _ when bone.StartsWith("j_asi_a", StringComparison.Ordinal) => .12f,
+        _ when bone.StartsWith("j_asi", StringComparison.Ordinal) => .075f,
+        _ when bone.StartsWith("j_sebo", StringComparison.Ordinal) || bone.StartsWith("j_kosi", StringComparison.Ordinal) || bone.StartsWith("n_hara", StringComparison.Ordinal) => .16f,
+        _ when bone.StartsWith("j_mune", StringComparison.Ordinal) => .10f,
+        _ when bone.StartsWith("j_ka", StringComparison.Ordinal) || bone.StartsWith("j_ku", StringComparison.Ordinal) => .13f,
+        _ => .05f,
+    };
+
+    /// <summary>Do two looks see the same: each place within what a look wavers by itself, but for a few at something's edge.</summary>
+    internal static bool LeanAlike(Vector3?[] now, Vector3?[] was, Vector3 eye) {
+        if(now.Length != was.Length) return false;
+        var others = 0;
+        for(var i = 0; i < now.Length; i++)
+            if((now[i] is { } a && was[i] is { } b ? !LeanClose(a, b, eye) : now[i].HasValue != was[i].HasValue) && ++others > now.Length / 32) return false;
+        return true;
+    }
+    // (half a centimetre from where the camera mostly is: a pixel or two)
+    private static bool LeanClose(Vector3 a, Vector3 b, Vector3 eye) => Vector3.Distance(a, b) <= .002f + .001f * Vector3.Distance(a, eye);
+    /// <summary>...and two spots: a hand planned for the one lies as well on the other.</summary>
+    internal static bool LeanSame(LeanSpot a, LeanSpot b, Vector3 eye) => ReferenceEquals(a, b) || LeanClose(a.At, b.At, eye) && Vector3.Dot(a.Out, b.Out) > .9995f &&
+        MathF.Abs(a.Thick - b.Thick) < .001f && MathF.Abs(a.Keep - b.Keep) < .05f && (a.Thick <= 0 || MathF.Abs(Vector3.Dot(a.Along, b.Along)) > .9995f);
+
+    /// <summary>...decided: with skin right under the mouse it's the body, unless something's in front of it. Next to it: the body to a good way off (up close
+    /// its points are that far apart themselves) and till the mouse has stayed there, and back on it only nearer - not on and off along its edge.</summary>
+    /// <param name="off">As beside (pixels), but metres.</param>
+    internal static bool LeanTakes(bool was, bool known, bool body, bool before, float beside, float off, float under, float wide, ref long since, long now) {
+        if(!known) return was && beside > under;
+        if(before && !body) return true;
+        if(body || off < LeanBeside || beside <= MathF.Max(under, wide * (was ? .5f : .75f))) { since = 0; return false; }
+        if(since == 0) since = now;
+        return was || now - since >= LeanBesideFor;
+    }
+    private const float LeanBeside = .03f;
+    private const long LeanBesideFor = 120;
+
+    /// <summary>What a look saw where the mouse points now. Null: it's not in it.</summary>
+    internal static Vector3? LeanSeenAt(DepthPatch seen, Vector3 camera, Vector3 way) {
+        const int side = DepthProbe.Side;
+        var (best, x, y) = (.9f, -1, -1);
+        for(var j = 0; j < side; j++) for(var i = 0; i < side; i++)
+            if(seen[i, j] is { } p && Vector3.Dot(Vector3.Normalize(p - camera), way) is var near && near > best) (best, x, y) = (near, i, j);
+        if(x < 0) return null;
+        // (no further from it than one place is from the next)
+        var (at, apart) = (seen[x, y]!.Value, .003f);
+        foreach(var (i, j) in new[] { (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1) })
+            if(i >= 0 && j >= 0 && i < side && j < side && seen[i, j] is { } next) apart = MathF.Max(apart, Vector3.Distance(Vector3.Normalize(next - camera), Vector3.Normalize(at - camera)));
+        return Vector3.Distance(Vector3.Normalize(at - camera), way) <= apart * 1.1f ? at : null;
+    }
+}
+
+internal static class LeanFingers {
+    internal const int LeanBends = 13;
+    internal const float LeanAlong = .72f;                        // (where a palm's middle is: along the hand, in its own lengths)
+    private static readonly float[] fan = { 0, 6, 1.5f, -3, -8 };
+    internal static ReadOnlySpan<float> LeanFan => fan;
+
+    internal static (Vector3 First, Vector3 Second) LeanThumb(float rise) {
+        var (s, c) = MathF.SinCos(rise * MathF.PI / 180);
+        return (new Vector3(.70f * c, s, .714f * c), new Vector3(.86f * c, s, .51f * c));
+    }
+
+    internal static void LeanShape(float[] shape, RpHandForm hand, float[] bends) {
+        for(var f = 1; f < 5; f++) RpSetFinger(shape, hand, f, bends[f * 3 - 2], bends[f * 3 - 1], bends[f * 3], LeanFan[f]);
+        var (one, two) = LeanThumb(bends[0]);
+        RpSetThumb(shape, hand, one, two, Vector3.UnitY);
+    }
+
+    // ---- how a hand lies on it
+
+    /// <summary>How a hand lies on what's flat: the ball of the thumb, the knuckles and the little finger's side on it, the hollow of the palm off it. High: the
+    /// wrist's middle off it (its own lengths); Dips: the fingers' end so much lower, Rolls: the thumb's side so much higher (radians).</summary>
+    internal readonly record struct LeanSole(float High, float Dips, float Rolls);
+    private const float LeanGives = .03f;                        // (how far skin gives, in palm lengths: a couple of millimetres)
+
+    /// <summary>...worked out from what's lowest under it: places on its palm's skin (x along the fingers, y out of the palm, z to the thumb).</summary>
+    internal static LeanSole LeanSoleOf(IReadOnlyList<Vector3> under) {
+        var best = new LeanSole(.26f, .1f, .1f);
+        var least = float.MaxValue;
+        // (what should be on it: the knuckles, the little finger's side. As near as they get, tilted no more than looks right)
+        for(var dips = 0; dips <= 9; dips++) for(var rolls = 0; rolls <= 11; rolls++) {
+            float a = dips * MathF.PI / 180, b = rolls * MathF.PI / 180;
+            var way = Vector3.Normalize(new Vector3(MathF.Sin(a), MathF.Cos(a) * MathF.Cos(b), -MathF.Sin(b)));
+            float high = 0, knuckles = 0, edge = 0;
+            foreach(var p in under) {
+                var deep = Vector3.Dot(p, way);
+                high = MathF.Max(high, deep);
+                if(p.X > .75f) knuckles = MathF.Max(knuckles, deep);
+                if(p.Z < -.12f) edge = MathF.Max(edge, deep);
+            }
+            var cost = high + .8f * (high - knuckles) + .5f * (high - edge) + .35f * (a + b);
+            if(cost < least) (least, best) = (cost, new(high - LeanGives, a, b));
+        }
+        return best with { High = Math.Clamp(best.High, .10f, .50f) };
+    }
+
+    /// <summary>What's under a hand by its bones, its skin not known: the ball of the thumb, the heel, the knuckles.</summary>
+    internal static List<Vector3> LeanUnderOf(RpHandForm hand) {
+        var under = new List<Vector3> { new(.08f, .20f, 0), new(.14f, .20f, -.20f), new(.12f, .20f, .12f) };
+        var (thumb, _) = LeanThumb(0);
+        for(var i = 0; i < 3; i++) under.Add(hand.Root[0] + thumb * (hand.Part[0, 0] * i * .25f) + Vector3.UnitY * .07f);
+        for(var f = 1; f < 5; f++) under.Add(hand.Root[f] + Vector3.UnitY * RpHandForm.Skin * 1.15f);
+        return under;
+    }
+
+    /// <summary>The hand for a spot: its wrist off the shoulder, its fingers, its palm - the arm's own frame, the world's metres.</summary>
+    internal static (Vector3 Wrist, Vector3 Fingers, Vector3 Palm) LeanWrist(Vector3 spot, Vector3 out_, Vector3 fingers, float knuckles, in LeanSole sole) {
+        var n = SafeNormal(-out_, Vector3.UnitZ);
+        var f = SafeNormal(fingers - n * Vector3.Dot(fingers, n), SafeNormal(Vector3.Cross(n, Vector3.UnitX), Vector3.UnitY));
+        var thumb = Vector3.Cross(n, f);
+        var way = f * MathF.Cos(sole.Dips) + n * MathF.Sin(sole.Dips);
+        var side = thumb * MathF.Cos(sole.Rolls) - n * MathF.Sin(sole.Rolls);
+        return (spot - (f * LeanAlong + n * sole.High) * knuckles, way, SafeNormal(Vector3.Cross(way, side), n));
+    }
+}
+
+internal static partial class GripWork {
+    internal static RpHow LeanRoundHow(float thick) => new(RpHoldKind.Wrap, MathF.Round(thick * 500) / 500, Second: true);
+}
+
+// A hand on whatever's there: a wall, a table, its edge, a rail. Taken hold of as a body is - the grab key and the hand's button, dragged along,
+// kept by the hand lock. Where: by what's seen under the mouse (the scene's depth: RpSurface.cs), the game's collision only where that says
+// nothing. The arm's the props' (RpProps.cs); each finger's closed till it touches what's under it.
+public sealed partial class Plugin {
+    internal sealed class LeanHand {
+        public Vector3 At, Out, Fingers;                         // (the world's: where the palm's on it, which way that faces, which way the fingers go. A bar's: its middle, and which way round it the hand is)
+        public float Thick;                                      // (...a bar: half as thick as it is)
+        public Vector3 Along, ShownAlong;
+        public float[] Bends = (float[])LeanFlat.Clone();        // (the thumb's rise, then each finger's three: LeanFingers)
+        public Vector3 ShownAt, ShownOut, ShownFingers;          // (...eased)
+        public readonly float[] ShownBends = new float[LeanBends];
+        public readonly float[] Shape = new float[84];
+        public bool Shown, Going, Theirs;
+        public float Turn, FarFor, GoneFor, Short, Cost;
+        public long Bar;                                         // (round a glass that stands there: RpAtTheBar.cs)
+        public float Level;                                      // (a pair's: how far bent over it)
+        public Vector3 Way, WayFor;                              // (which way it is from them, level; for which spot)
+        public bool Wall => Thick <= 0 && MathF.Abs(Out.Y) <= .5f;   // (upright, and nothing to go over)
+        public bool Pole;                                        // (the knees go either side of it)
+        public bool Stood;                                       // (where to stand for it's been decided)
+        public Vector3 Home;                                     // (where it was put, slid along with you since: SurfaceBody.cs)
+        public Vector3 Stands => Home == Vector3.Zero ? At : Home;   // (...what they stand off goes by that)
+        public long SlidAt;
+        public float Edge = -1;                                  // (how far it goes on towards you from there; below 0: not known)
+        public readonly HashSet<(int, int, int)> Known = new();  // (where it's been seen to be, in little cubes: your hand may be in the way of it now)
+        public Vector3 KeepFor;                                  // (the spot its Keep was seen for)
+        private (Vector3 At, Vector3 Off)? loose;                // (let go of: the wrist off the shoulder then, the way off what it was on - the chest's)
+        public float Swing;                                      // (the elbow, clear of what it lies on)
+        public float Elbow;                                      // (...as it's been put by hand: 0 by itself)
+        public Vector3 LeftAt, LeftOut;                          // (where it came from: round the corner between, not through it)
+        public float Keep;                                       // (how far off it the hips stay, going up to it: SurfaceBody.cs)
+        public Vector3 Wrist, HandWay, PalmWay;                  // (the hand there, the world's: its wrist, its fingers' way, its palm's)
+        public object? Said;
+        internal void ForgetLift() => loose = null;
+
+        // (off the surface first, then with them as they turn away)
+        internal Vector3 Lifted(Vector3 wrist, Quaternion frame, float weight, float length) {
+            loose ??= (wrist, Vector3.Transform(ShownOut, Quaternion.Inverse(frame)));
+            return loose.Value.At + loose.Value.Off * (.07f * SmoothStep(1 - weight) / length);
+        }
+
+        public void Take(LeanHand plan) => (At, Out, Fingers, Bends, Thick, Along, Wrist, HandWay, PalmWay, Keep, Pole, Home) = (plan.At, plan.Out, plan.Fingers, plan.Bends, plan.Thick, plan.Along, plan.Wrist, plan.HandWay, plan.PalmWay, plan.Keep, plan.Pole, plan.At);
+    }
+    private const float LeanSlack = .03f;                        // (metres short that don't show)
+    private const float LeanApart = .115f;                       // (two hands next to each other: no nearer)
+    private static readonly float[] LeanFlat = { 4, 2, 8, 12, 1, 7, 11, 2, 9, 13, 4, 12, 18 };
+    private static readonly float[] LeanLoose = { 10, 14, 36, 50, 15, 38, 52, 17, 42, 57, 20, 47, 64 };
+    private readonly Dictionary<(nint Who, int Side), LeanHand> leans = new();
+    private long leanLooks;                                      // (when it was last looked for)
+    private (DepthPatch? Patch, LeanSpot? Spot, Vector3?[] From) leanSeen = (null, null, new Vector3?[DepthProbe.Side * DepthProbe.Side]);
+    private long leanPutAt, leanTriedAt;
+    private int leanTries = -1;                                  // (the hand whose button's down, not on anything yet)
+
+    private bool LeanAny => leans.Count > 0;
+    private int LeanSide() => mouseOwner.Side(MouseOwner.Kind.Lean);
+    private LeanHand? LeanOf(nint who, int side) => leans.GetValueOrDefault((who, side));
+    private void LeanOwners(HashSet<nint> owners) { foreach(var key in leans.Keys) owners.Add(key.Who); }
+    private void LeanForget(nint who, int side) => leans.Remove((who, side));
+    private void LeanReached() => leanLooks = Math.Max(leanLooks, Environment.TickCount64 - 250);
+
     // ---- the fingers
 
     /// <summary>How far each finger closes before it's on something. points, facing: in the hand's own frame (x along the fingers, y out of the palm,
@@ -442,54 +596,6 @@ public sealed partial class Plugin {
         return bends;
     }
 
-    internal static (Vector3 First, Vector3 Second) LeanThumb(float rise) {
-        var (s, c) = MathF.SinCos(rise * MathF.PI / 180);
-        return (new Vector3(.70f * c, s, .714f * c), new Vector3(.86f * c, s, .51f * c));
-    }
-
-    internal static void LeanShape(float[] shape, RpHandForm hand, float[] bends) {
-        for(var f = 1; f < 5; f++) RpSetFinger(shape, hand, f, bends[f * 3 - 2], bends[f * 3 - 1], bends[f * 3], LeanFan[f]);
-        var (one, two) = LeanThumb(bends[0]);
-        RpSetThumb(shape, hand, one, two, Vector3.UnitY);
-    }
-
-    // ---- how a hand lies on it
-
-    /// <summary>How a hand lies on what's flat: the ball of the thumb, the knuckles and the little finger's side on it, the hollow of the palm off it. High: the
-    /// wrist's middle off it (its own lengths); Dips: the fingers' end so much lower, Rolls: the thumb's side so much higher (radians).</summary>
-    internal readonly record struct LeanSole(float High, float Dips, float Rolls);
-    private const float LeanGives = .03f;                        // (how far skin gives, in palm lengths: a couple of millimetres)
-
-    /// <summary>...worked out from what's lowest under it: places on its palm's skin (x along the fingers, y out of the palm, z to the thumb).</summary>
-    internal static LeanSole LeanSoleOf(IReadOnlyList<Vector3> under) {
-        var best = new LeanSole(.26f, .1f, .1f);
-        var least = float.MaxValue;
-        // (what should be on it: the knuckles, the little finger's side. As near as they get, tilted no more than looks right)
-        for(var dips = 0; dips <= 9; dips++) for(var rolls = 0; rolls <= 11; rolls++) {
-            float a = dips * MathF.PI / 180, b = rolls * MathF.PI / 180;
-            var way = Vector3.Normalize(new Vector3(MathF.Sin(a), MathF.Cos(a) * MathF.Cos(b), -MathF.Sin(b)));
-            float high = 0, knuckles = 0, edge = 0;
-            foreach(var p in under) {
-                var deep = Vector3.Dot(p, way);
-                high = MathF.Max(high, deep);
-                if(p.X > .75f) knuckles = MathF.Max(knuckles, deep);
-                if(p.Z < -.12f) edge = MathF.Max(edge, deep);
-            }
-            var cost = high + .8f * (high - knuckles) + .5f * (high - edge) + .35f * (a + b);
-            if(cost < least) (least, best) = (cost, new(high - LeanGives, a, b));
-        }
-        return best with { High = Math.Clamp(best.High, .10f, .50f) };
-    }
-
-    /// <summary>What's under a hand by its bones, its skin not known: the ball of the thumb, the heel, the knuckles.</summary>
-    internal static List<Vector3> LeanUnderOf(RpHandForm hand) {
-        var under = new List<Vector3> { new(.08f, .20f, 0), new(.14f, .20f, -.20f), new(.12f, .20f, .12f) };
-        var (thumb, _) = LeanThumb(0);
-        for(var i = 0; i < 3; i++) under.Add(hand.Root[0] + thumb * (hand.Part[0, 0] * i * .25f) + Vector3.UnitY * .07f);
-        for(var f = 1; f < 5; f++) under.Add(hand.Root[f] + Vector3.UnitY * RpHandForm.Skin * 1.15f);
-        return under;
-    }
-
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Who, int Side), (RpHandForm? Form, bool Skin, LeanSole Sole)> leanSoles = ByAddress.Shared<(nint Who, int Side), (RpHandForm? Form, bool Skin, LeanSole Sole)>(k => k.Who);   // (asked for from the bones too)
     /// <summary>That hand's: by its skin, once that's known.</summary>
     private LeanSole LeanSoleFor(nint who, int side, RpHandForm? form) {
@@ -529,16 +635,6 @@ public sealed partial class Plugin {
     }
 
     // ---- where the hand goes for it
-
-    /// <summary>The hand for a spot: its wrist off the shoulder, its fingers, its palm - the arm's own frame, the world's metres.</summary>
-    internal static (Vector3 Wrist, Vector3 Fingers, Vector3 Palm) LeanWrist(Vector3 spot, Vector3 out_, Vector3 fingers, float knuckles, in LeanSole sole) {
-        var n = SafeNormal(-out_, Vector3.UnitZ);
-        var f = SafeNormal(fingers - n * Vector3.Dot(fingers, n), SafeNormal(Vector3.Cross(n, Vector3.UnitX), Vector3.UnitY));
-        var thumb = Vector3.Cross(n, f);
-        var way = f * MathF.Cos(sole.Dips) + n * MathF.Sin(sole.Dips);
-        var side = thumb * MathF.Cos(sole.Rolls) - n * MathF.Sin(sole.Rolls);
-        return (spot - (f * LeanAlong + n * sole.High) * knuckles, way, SafeNormal(Vector3.Cross(way, side), n));
-    }
 
     private (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward)? LeanArm(nint who, int side, in RpArmView arm) {
         if(arm.Length < .01f || !Root(who, out var rootAt, out var rootTurn, out var rootScale)) return null;
@@ -656,7 +752,6 @@ public sealed partial class Plugin {
     }
 
     private bool LeanRoundReady(float thick, RpHandForm form, float knuckles) => grips.Ready(LeanRoundHow(thick), form, knuckles, 1, 0);
-    internal static RpHow LeanRoundHow(float thick) => new(RpHoldKind.Wrap, MathF.Round(thick * 500) / 500, Second: true);
 
     /// <summary>How that hand would be on it. Null: it can't be told yet. lean.Short: how far it is from getting there.</summary>
     private LeanHand? LeanPlan(nint who, int side, in RpArmView arm, LeanSpot spot, float turn) {
@@ -815,16 +910,6 @@ public sealed partial class Plugin {
         var view = ImGui.GetMainViewport();
         return CameraPosition(out camera) && RpViewNow() is { } m && ViewRay((mouse - view.Pos) / view.Size, camera, m, out way);
     }
-    /// <summary>...through a camera that's there, looking so. (uv: over the screen, from its top left)</summary>
-    internal static bool ViewRay(Vector2 uv, Vector3 camera, Matrix4x4 m, out Vector3 way) {
-        way = default;
-        if(!Matrix4x4.Invert(Matrix4x4.CreateTranslation(camera) * m, out var back)) return false;
-        var p = Vector4.Transform(new Vector4(uv.X * 2 - 1, 1 - uv.Y * 2, .5f, 1), back);
-        way = new Vector3(p.X, p.Y, p.Z) / p.W;
-        if(Vector3.Dot(way, new Vector3(m.M14, m.M24, m.M34)) < 0) way = -way;
-        way = SafeNormal(way, Vector3.UnitZ);
-        return float.IsFinite(way.LengthSquared());
-    }
 
     // (held: where on it you've got it - it's only the mouse that slides it from there. Not whatever comes under it as the camera goes: that
     // may go with your head, that with the body stepping up, and so on and on)
@@ -837,12 +922,6 @@ public sealed partial class Plugin {
     private void LeanDrag(Vector2 by, LeanHand held) {
         if(!GameGui.WorldToScreen(leanAt, out var on) || !MouseRay(on + by, out var camera, out var way)) return;
         leanAt = LeanDragged(leanAt, held.At, held.Out, camera, way);
-    }
-    internal static Vector3 LeanDragged(Vector3 was, Vector3 at, Vector3 out_, Vector3 camera, Vector3 way) {
-        var down = Vector3.Dot(way, out_);
-        // (looked at too flat, or off the end of it: as far off as it was)
-        if(down < -.08f && camera + way * (Vector3.Dot(at - camera, out_) / down) is var to && Vector3.Distance(to, was) < .4f && Vector3.Dot(to - camera, way) > 0) return to;
-        return camera + way * Vector3.Distance(camera, was);
     }
 
     private long leanOnHandAt;                                   // (seen with the grab key held, just now)
@@ -889,30 +968,6 @@ public sealed partial class Plugin {
         };
     }
 
-    private const float LeanCube = .03f;
-    internal static (int, int, int) LeanCubeOf(Vector3 p) => ((int)MathF.Floor(p.X / LeanCube), (int)MathF.Floor(p.Y / LeanCube), (int)MathF.Floor(p.Z / LeanCube));
-    /// <summary>It's there: seen so before your hand was on it. (Not past its edge.)</summary>
-    internal static bool LeanKnown(HashSet<(int, int, int)> known, Vector3 p) {
-        var (x, y, z) = LeanCubeOf(p);
-        for(var i = -1; i <= 1; i++) for(var j = -1; j <= 1; j++) for(var k = -1; k <= 1; k++) if(known.Contains((x + i, y + j, z + k)) && (i == 0 ? 0 : 1) + (j == 0 ? 0 : 1) + (k == 0 ? 0 : 1) <= 2) return true;
-        return false;
-    }
-
-    /// <summary>How thick someone is round a bone: near enough for what's theirs and what isn't.</summary>
-    internal static float LeanFlesh(string bone) => bone switch {
-        _ when bone.StartsWith("j_f_", StringComparison.Ordinal) || bone.StartsWith("n_f", StringComparison.Ordinal) || bone.StartsWith("j_ago", StringComparison.Ordinal) || bone.StartsWith("j_mimi", StringComparison.Ordinal) => 0,
-        _ when bone.StartsWith("j_te", StringComparison.Ordinal) => .034f,
-        _ when bone.Contains("hito", StringComparison.Ordinal) || bone.Contains("naka", StringComparison.Ordinal) || bone.Contains("kusu", StringComparison.Ordinal) || bone.Contains("_ko_", StringComparison.Ordinal) || bone.Contains("oya", StringComparison.Ordinal) => .019f,
-        _ when bone.StartsWith("j_ude_b", StringComparison.Ordinal) || bone.StartsWith("n_h", StringComparison.Ordinal) => .055f,
-        _ when bone.StartsWith("j_ude", StringComparison.Ordinal) || bone.StartsWith("j_sako", StringComparison.Ordinal) => .075f,
-        _ when bone.StartsWith("j_asi_a", StringComparison.Ordinal) => .12f,
-        _ when bone.StartsWith("j_asi", StringComparison.Ordinal) => .075f,
-        _ when bone.StartsWith("j_sebo", StringComparison.Ordinal) || bone.StartsWith("j_kosi", StringComparison.Ordinal) || bone.StartsWith("n_hara", StringComparison.Ordinal) => .16f,
-        _ when bone.StartsWith("j_mune", StringComparison.Ordinal) => .10f,
-        _ when bone.StartsWith("j_ka", StringComparison.Ordinal) || bone.StartsWith("j_ku", StringComparison.Ordinal) => .13f,
-        _ => .05f,
-    };
-
     /// <summary>Someone, as they stand there: from each bone to the next (the world's), and how thick round it.</summary>
     private (Vector3 A, Vector3 B, float Thick)[] LeanSkinOf(nint who) {
         if(!leanSkins.TryGetValue(who, out var its)) {
@@ -955,14 +1010,14 @@ public sealed partial class Plugin {
             its.Take((nint)draw, (nint)pose->Skeleton, (nint)pose->Skeleton->Bones.Data, parents, between.ToArray());
         }
         Vector3 Bone(int i) { var b = pose->ModelPose[i].Translation; return at + Vector3.Transform(new Vector3(b.X, b.Y, b.Z) * scale, turn); }
-        var all = LeanRoom.Of(ref its.Room, its.Between.Length);
+        var all = LeanRoomFor(ref its.Room, its.Between.Length);
         var n = 0;
         foreach(var (parent, bone, flesh) in its.Between) {
             Vector3 a = Bone(parent), b = Bone(bone);
             if(Vector3.DistanceSquared(a, b) <= .6f) all[n++] = (a, b, flesh * MathF.Max(scale.Y, .05f));
         }
         // (as many as last frame, nearly always)
-        var skin = LeanRoom.Of(ref its.Skin, n);
+        var skin = LeanRoomFor(ref its.Skin, n);
         Array.Copy(all, skin, n);
         return skin;
     }
@@ -1038,20 +1093,6 @@ public sealed partial class Plugin {
     }
     private readonly Vector3?[] leanPlaces = new Vector3?[DepthProbe.Side * DepthProbe.Side];   // (a look's places, while it's gone through)
     internal static LeanSpot? LeanCollides(Vector3 camera, Vector3 way) => BGCollisionModule.RaycastMaterialFilter(camera, way, out var hit, 30f) ? new LeanSpot(hit.Point, RpNormal(hit, way), Array.Empty<Vector3>(), Array.Empty<Vector3>()) : null;
-
-    /// <summary>Do two looks see the same: each place within what a look wavers by itself, but for a few at something's edge.</summary>
-    internal static bool LeanAlike(Vector3?[] now, Vector3?[] was, Vector3 eye) {
-        if(now.Length != was.Length) return false;
-        var others = 0;
-        for(var i = 0; i < now.Length; i++)
-            if((now[i] is { } a && was[i] is { } b ? !LeanClose(a, b, eye) : now[i].HasValue != was[i].HasValue) && ++others > now.Length / 32) return false;
-        return true;
-    }
-    // (half a centimetre from where the camera mostly is: a pixel or two)
-    private static bool LeanClose(Vector3 a, Vector3 b, Vector3 eye) => Vector3.Distance(a, b) <= .002f + .001f * Vector3.Distance(a, eye);
-    /// <summary>...and two spots: a hand planned for the one lies as well on the other.</summary>
-    internal static bool LeanSame(LeanSpot a, LeanSpot b, Vector3 eye) => ReferenceEquals(a, b) || LeanClose(a.At, b.At, eye) && Vector3.Dot(a.Out, b.Out) > .9995f &&
-        MathF.Abs(a.Thick - b.Thick) < .001f && MathF.Abs(a.Keep - b.Keep) < .05f && (a.Thick <= 0 || MathF.Abs(Vector3.Dot(a.Along, b.Along)) > .9995f);
 
     /// <summary>What the preview's being worked out for: one hand a frame, then the better of the two's shown.</summary>
     internal sealed class LeanAsk {
@@ -1175,33 +1216,6 @@ public sealed partial class Plugin {
     private (nint Actor, bool Off, long At) leanOver;            // (the mouse by someone's body: is it on something else?)
 
     private long leanBesideAt;                                   // (since when it's been next to them)
-
-    /// <summary>...decided: with skin right under the mouse it's the body, unless something's in front of it. Next to it: the body to a good way off (up close
-    /// its points are that far apart themselves) and till the mouse has stayed there, and back on it only nearer - not on and off along its edge.</summary>
-    /// <param name="off">As beside (pixels), but metres.</param>
-    internal static bool LeanTakes(bool was, bool known, bool body, bool before, float beside, float off, float under, float wide, ref long since, long now) {
-        if(!known) return was && beside > under;
-        if(before && !body) return true;
-        if(body || off < LeanBeside || beside <= MathF.Max(under, wide * (was ? .5f : .75f))) { since = 0; return false; }
-        if(since == 0) since = now;
-        return was || now - since >= LeanBesideFor;
-    }
-    private const float LeanBeside = .03f;
-    private const long LeanBesideFor = 120;
-
-    /// <summary>What a look saw where the mouse points now. Null: it's not in it.</summary>
-    internal static Vector3? LeanSeenAt(DepthPatch seen, Vector3 camera, Vector3 way) {
-        const int side = DepthProbe.Side;
-        var (best, x, y) = (.9f, -1, -1);
-        for(var j = 0; j < side; j++) for(var i = 0; i < side; i++)
-            if(seen[i, j] is { } p && Vector3.Dot(Vector3.Normalize(p - camera), way) is var near && near > best) (best, x, y) = (near, i, j);
-        if(x < 0) return null;
-        // (no further from it than one place is from the next)
-        var (at, apart) = (seen[x, y]!.Value, .003f);
-        foreach(var (i, j) in new[] { (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1) })
-            if(i >= 0 && j >= 0 && i < side && j < side && seen[i, j] is { } next) apart = MathF.Max(apart, Vector3.Distance(Vector3.Normalize(next - camera), Vector3.Normalize(at - camera)));
-        return Vector3.Distance(Vector3.Normalize(at - camera), way) <= apart * 1.1f ? at : null;
-    }
     internal static Vector2 SurfaceUv(Vector2 mouse) { var view = ImGui.GetMainViewport(); return (mouse - view.Pos) / view.Size; }
 
     // ---- the preview: your own hand's ghost, put there
