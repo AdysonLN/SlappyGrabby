@@ -38,7 +38,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
     internal delegate bool LoosePoint(nint actor, ZoneDef zone, float t, out Vector3 at, out float length);
     internal delegate bool Reach(nint actor, int side, Vector3 world, out float reach, out float distance, Stance? stance = null);
     internal sealed record HandActions(Action<HandHold, Vector3> StartGrip, Func<nint, bool> ParkedOn, Action<nint> CancelKey,
-        LoosePoint LoosePointWorld, Reach HandReaches, Func<TailDragOne?> Tail, Action<string> TailDragStop);
+        LoosePoint LoosePointWorld, Reach HandReaches, Func<(nint Real, string Name)?> Tail, Action<string> TailDragStop);
 
     private Holds.Slots hands => holds.ActingNow.Hands;
 

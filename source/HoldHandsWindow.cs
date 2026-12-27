@@ -124,7 +124,7 @@ public sealed partial class Plugin {
     /// <summary>Your target's hand taken in this hand of yours (they have to be right by you).</summary>
     private unsafe void HoldTargetWith(int side) {
         if(Objects.LocalPlayer is not { } self) return;
-        var who = PickHoldHands(self);
+        var who = holdHandsKey.PickHoldHands(self);
         if(who == 0) { Say("[Slappy & Grabby] target someone within 5 m to hold hands with."); return; }
         if(hands[side] is { Releasing: false }) { Say("[Slappy & Grabby] that hand's busy."); return; }
         var theirAt = (Vector3)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->Position;
@@ -321,7 +321,7 @@ public sealed partial class Plugin {
                         if(plugin.hands[side] is { } h && Holds.OnTheirHand(h, who)) h.LetGo(HandRelease.HandsParted);
                         else if(plugin.holds.Parked[side]?.Actor == who) plugin.holds.ForgetParked(side);
                         else plugin.ReleaseHandsOn(who);
-                        if(people[1 - side] == 0 || people[1 - side] == who) { plugin.holdHandsMode.On = false; plugin.holdHandsCommand = false; }
+                        if(people[1 - side] == 0 || people[1 - side] == who) plugin.holdHandsKey.Off();
                     }
                     ImGui.PopStyleColor(2);
                     // where this one stands (both hands, face to face: the one pair of sliders, under the left)

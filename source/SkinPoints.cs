@@ -528,7 +528,7 @@ public sealed partial class Plugin {
             float front;
             using(Time("pick: bones")) front = PickBonesNear(who, cloud, at, turn, scale, mouse, camera, wide + cell * 2, state, projection);
             // (someone else's hands, to hold them: not by their bones' skin - looked at whatever)
-            if(HoldsHandsWith(who) && SelfActor() is { } holder && who != holder.Address) front = 0;
+            if((config.UseHands || IsPair(who)) && SelfActor() is { } holder && who != holder.Address) front = 0;
             if(front == float.MaxValue) continue;
             pickBodies.Add((who, cloud, at, turn, scale, front, state, surface));
             RequestSurface(who);   // (only the bodies near the mouse: their surface, built if it isn't there)

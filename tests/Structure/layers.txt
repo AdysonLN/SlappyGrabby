@@ -399,6 +399,7 @@
   HairStrands
   Hand
   HandHold
+  HandInHand
   HandLife
   HandPlace
   HandPlaceArm
@@ -416,6 +417,7 @@
   HeldPlayers
   HeldStandIns
   HeldThings
+  HoldHandsKey
   HoldPoseData
   HoldPoses
   Holds
@@ -670,6 +672,7 @@
   SurfaceSpots
   Sweeps
   SweptSpots
+  TailDrag
   Tally
   TestCopy
   TestToy
@@ -746,13 +749,11 @@
   HandDemo.cs
   HandDps.cs
   HandDpsEdit.cs
-  HandHolding.cs
   HandleGhost.cs
   HandPreview.cs
   HandPreviewNative.cs
   Hands.cs
   HoldElbow.cs
-  HoldHandsKey.cs
   IdleFace.cs
   Interaction.cs
   LeadSwap.cs
@@ -801,7 +802,6 @@
   SlapSwing.cs
   StrokeFollow.cs
   SurfaceHands.cs
-  TailDrag.cs
   TouchPresets.cs
   Undress.cs
   WalkWithPair.cs
@@ -1030,4 +1030,5 @@ plain data, kept by the one class it stands in, which nobody else sees:
   Leading.Retake
   Shafts.SoftState
   StandIns.StandIn
+  TailDrag.TailDragOne
   ToyRemote.RemoteSession

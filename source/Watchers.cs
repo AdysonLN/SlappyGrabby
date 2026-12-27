@@ -163,14 +163,12 @@ public sealed partial class Plugin {
         dpsCommands.DpsStopAll();
         lineUps.Cancel(false);
         carrying.CarryStopAll();
-        TailDragStop(string.Empty);   // (dragging someone by the tail: over - TailDrag.cs)
+        tailDrag.Stop(string.Empty);   // (dragging someone by the tail: over - TailDrag.cs)
         holds.ReleaseAllHands(hands);
         handLock = false;
         FreeElbowsLetGo();   // (elbows swung by hand: back to the animation's)
         leading.LetGoLed();
-        holdHandsMode.On = false;
-        holdHandsCommand = false;
-        holdHandsWith = 0;
+        holdHandsKey.Stop();
         leashes.LetGo();
         consents.SlipLeashes();                                  // (off pairs' leashes on your side at once - whatever theirs does)
         letGoCount++;                                   // (sent: pairs' hands on you let go)
@@ -184,11 +182,11 @@ public sealed partial class Plugin {
         new("a DPS", _ => dpsCommands.DpsStopAll()),
         new("a kiss", _ => kissControls.End()),
         new("a grab", _ => EndGrab()),
-        new("dragging by the tail", _ => TailDragStop(string.Empty)),
+        new("dragging by the tail", _ => tailDrag.Stop(string.Empty)),
         new("locked hands", _ => Unlock()),
         new("hands on something", _ => holds.ReleaseAllHands(hands)),
         new("leading somebody", _ => leading.LetGoLed()),
-        new("holding hands", _ => (holdHandsMode.On, holdHandsCommand, holdHandsWith) = (false, false, 0)),
+        new("holding hands", _ => holdHandsKey.Stop()),
         new("carrying", _ => carrying.CarryStop(string.Empty)),
         new("the phone", _ => PutPhoneAway()),
         new("a sign", _ => signSelection.LowerPhoneSign()),

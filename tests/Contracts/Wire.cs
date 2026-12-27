@@ -54,7 +54,7 @@ internal static class Wire {
             var later = DateTime.UtcNow.AddHours(1);
             foreach(var denied in new[] { "handsDenied", "leashDenied", "kissDenied", "remoteToyDenied", "fightDenied" }) h.Put(denied, OtherUid, later);
             h.Put("handsUnticked", OtherUid, DateTime.UtcNow);
-            (h["holdHandsDown"], h["holdHandsWith"]) = (true, Pal.Address);
+            (h["holdHandsDown|holdHandsKey.holdHandsDown"], h["holdHandsWith|holdHandsKey.holdHandsWith"]) = (true, Pal.Address);
             h["SyncPairs"] = new[] { Headless.New("SyncPair", ("Uid", PalUid), ("HandsOk", true)) };
             h.Put("syncPeers", PalUid, Headless.New("PeerInfo", ("Online", true), ("Ident", Ident(Pal)), ("Zone", "0:0")));
             h["lastHere"] = "here";

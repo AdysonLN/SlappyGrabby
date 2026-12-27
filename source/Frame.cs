@@ -160,7 +160,7 @@ public sealed partial class Plugin {
                 new("dps prop in hand", () => { if(testToy.InHands) testToy.Apply(); }),
                 // (before the hands: a hand on a soft shaft holds it where it hangs)
                 new("soft", () => { shafts.ApplyPenisSoft(toyPosing.Taken(), toysOnBodies); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }),
-                new("holds gone", DropGoneHolds),
+                new("holds gone", holds.DropGoneHolds),
                 new("waiting arms", PrepareHands),
                 new("hand preview", DrawHandPreviewRender),
                 new("lean ghost", LeanGhost),
@@ -318,7 +318,7 @@ public sealed partial class Plugin {
                 new("dps speed", () => { if(dpsSpeeds.Update(config, sequence.Now?.Actors(), sequence.Controlled, dps.LostOne)) Save(); }, dpsSpeeds.NothingPaced),   // (it failed: nobody told that their speed's ours - Anim.Paced)
                 new("receiver shoot", climaxes.UpdateReceiverShoot),
                 new("carry", UpdateCarry),
-                new("tail drag", UpdateTailDrag),
+                new("tail drag", tailDrag.Tick),
                 new("kiss", () => kissControls.UpdateKiss(actorsShown)),
                 new("hug", hugging.Update),
                 new("dps rest hands", UpdateDpsRest),
@@ -326,7 +326,7 @@ public sealed partial class Plugin {
                 new("tits crouch", tits.UpdateTitsCrouch),
                 new("command keys", UpdateCommandKeys),
                 new("touch", UpdateTouchRefused),
-                new("hold hands key", UpdateHoldHandsKey),
+                new("hold hands key", holdHandsKey.Tick),
                 new("hold pose", holdPoses.Tick),
                 new("hold hands window", HoldHandsWindowTick),
                 new("parked hands", ParkedHandsTick),
@@ -339,7 +339,7 @@ public sealed partial class Plugin {
                 new("watching pairs", leading.UpdateWatchers),
                 new("target circle", targetCircle.Update),
                 new("C+ undo (draw)", UndoDeltas),
-                new("refresh hands", () => { DropGoneHolds(); RefreshHands(); }),
+                new("refresh hands", () => { holds.DropGoneHolds(); RefreshHands(); }),
                 new("arm body", UpdateArmBody),
                 new("leash reach", leashReach.UpdateLeashReach),
                 new("leash window", leashCommands.UpdateLeashWindow),
@@ -505,7 +505,7 @@ public sealed partial class Plugin {
         if(pressed.Cum) hearts.CumCommand();
         if(pressed.CumAim) hearts.CumAimCommand();
         if(pressed.Carry) carrying.CarryCommand();
-        if(pressed.TailDrag) TailDragCommand();
+        if(pressed.TailDrag) tailDrag.Command();
         if(pressed.Leash) leashCommands.LeashCommand(null);
         if(pressed.Hug) hugging.Start();
     }

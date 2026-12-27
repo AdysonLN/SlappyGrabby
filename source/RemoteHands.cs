@@ -927,7 +927,7 @@ public sealed partial class Plugin {
                 if(w.To == mine && consents.IAcceptLeash(remote.Uid, w)) {
                     var real = companions.PairOfCopy(remote.Owner) is var lr and not 0 ? lr : remote.Owner;
                     if(leading.IHoldHandOf(real)) { ReleaseHandsOn(remote.Owner); Log.Event("leash", $"{APair(remote.Uid)} put you on their leash - your hand lets go"); }
-                    if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }
+                    holdHandsKey.Stop(real);
                 }
     }
 
@@ -939,7 +939,7 @@ public sealed partial class Plugin {
                 ReleaseHandsOn(remote.Owner);
                 // (your hold hands key on toggle, holding hands with them: off too)
                 var real = companions.PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
-                if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }
+                holdHandsKey.Stop(real);
                 // (on your leash: they slipped off it)
                 foreach(var line in leashes.Mine.ToList())
                     if(RemoteFor(line.Actor) == remote) {
@@ -1223,7 +1223,7 @@ public sealed partial class Plugin {
     private bool IAskHands(RemotePlayer remote) {
         if(remote.Owner == 0) return false;
         if(leading.IHoldHandOf(remote.Owner)) return true;
-        return holdHandsDown && holdHandsWith != 0 && RemoteFor(holdHandsWith) == remote;
+        return holdHandsKey.Down && holdHandsKey.With != 0 && RemoteFor(holdHandsKey.With) == remote;
     }
 
     /// <summary>Added to your hands' state: who you accept, who you just denied (pairs around only - it's kept short).</summary>
@@ -1247,7 +1247,7 @@ public sealed partial class Plugin {
         var now = DateTime.UtcNow;
         consents.WriteHandUnticks(text, now);
         // (the hold hands key on a pair not agreed yet: asking them - their prompt comes up)
-        if(holdHandsDown && holdHandsWith != 0 && RemoteFor(holdHandsWith) is { } asked && !consents.HandsAgreed(asked))
+        if(holdHandsKey.Down && holdHandsKey.With != 0 && RemoteFor(holdHandsKey.With) is { } asked && !consents.HandsAgreed(asked))
             text.Append(",\"hq\":[\"").Append(asked.Uid).Append("\"]");
         consents.WriteHandDenials(text, now);
     }
@@ -1274,7 +1274,7 @@ public sealed partial class Plugin {
                 ReleaseHandsOn(remote.Owner);
                 // (your hold hands key asking them: off)
                 var real = companions.PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
-                if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; Say($"[Slappy & Grabby] {NameOf(real)} said no to holding hands."); }
+                if(holdHandsKey.Stop(real)) Say($"[Slappy & Grabby] {NameOf(real)} said no to holding hands.");
             }
         }
         remote.Consent.DeniesMe = denies;
@@ -1324,7 +1324,7 @@ public sealed partial class Plugin {
             if(remote.Consent.DeniesMe && leading.IHoldHandOf(remote.Owner)) {
                 ReleaseHandsOn(remote.Owner);
                 // (the key still held: not taken again and again, and told once)
-                if(RemoteFor(holdHandsWith) == remote) { holdHandsMode.On = false; holdHandsWith = 0; }
+                if(RemoteFor(holdHandsKey.With) == remote) holdHandsKey.Stop(holdHandsKey.With);
                 if(clock.Elapsed.TotalSeconds - handNoSaidAt > 5) Say($"[Slappy & Grabby] {NameOf(remote.Owner)} said no to holding hands a moment ago.");
                 handNoSaidAt = clock.Elapsed.TotalSeconds;
             }
@@ -1358,7 +1358,7 @@ public sealed partial class Plugin {
     private bool WalkAgreed(RemotePlayer remote) {
         if(consents.HandsAgreed(remote)) return true;
         if(carrying.ICarry(remote) || carrying.CarriesMe(remote)) return true;   // (carrying: said yes to - Carry.cs)
-        if(TailDragAgreed(remote)) return true;                 // (dragged by the tail: said yes to as carrying is - TailDrag.cs)
+        if(tailDrag.Agreed(remote)) return true;                // (dragged by the tail: said yes to as carrying is - TailDrag.cs)
         if(remote.Owner == 0 || Objects.LocalPlayer is not { } self) return false;
         foreach(var line in remote.Leashes.LeashLines) if(line.Actor == self.Address) return true;   // (only there once you accepted)
         foreach(var line in leashes.Mine) if(RemoteFor(line.Actor) == remote && consents.LeashAcceptedBy(line)) return true;

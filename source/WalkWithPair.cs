@@ -107,7 +107,7 @@ public sealed partial class Plugin {
         if(holdingHand && !statHoldingHand) Count(ref config.StatHandsHeld);
         statHoldingHand = holdingHand;
         SaveStats();
-        if(holdHandsDown) holdingHand = true;   // (the hold hands key held: slow-walking at once)
+        if(holdHandsKey.Down) holdingHand = true;   // (the hold hands key held: slow-walking at once)
         if(holdingHand) cammyFreeCam.Off();
         // (a player on your leash: slow-walking too, like holding a hand - only minions / NPCs on it: you can run)
         var leashing = false;
@@ -565,8 +565,8 @@ public sealed partial class Plugin {
             Tell(h.Actor, ((GameObjectStruct*)h.Actor)->Position, holds.HoldsBoth(self.Address, h.Actor), false);
         }
         // the hold hands key: the pair you're calling over - where to come to, beside you
-        if(holdHandsWith != 0 && HoldHandsCallSpot(holdHandsWith) is { } callSpot && !text.ToString().Contains(IdentOf(holdHandsWith)))
-            Tell(holdHandsWith, callSpot, false, false, true);
+        if(holdHandsKey.With != 0 && holdHandsKey.CallSpot(holdHandsKey.With) is { } callSpot && !text.ToString().Contains(IdentOf(holdHandsKey.With)))
+            Tell(holdHandsKey.With, callSpot, false, false, true);
         return text.Length == 0 ? string.Empty : ",\"l\":[" + text + "]";
     }
 

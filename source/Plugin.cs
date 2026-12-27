@@ -21,7 +21,6 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly SettingsStore store;
     private readonly Keys keys;
     private readonly KeyConditions keyConditions;
-    private readonly KeyMode holdHandsMode = new();
     internal Settings config => store.Mine;
     private Settings mainConfig => store.Mine;   // (yours, always)
     /// <summary>The DPS speed - yours always (the heart's wheel, the slider), even while an actor's settings are being drawn.</summary>
@@ -115,6 +114,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HeldPlayers heldPlayers;
     private readonly LedAnimation ledAnimation;
     private readonly Leading leading;
+    private readonly HoldHandsKey holdHandsKey;
+    private readonly TailDrag tailDrag;
     private readonly Leashes leashes;
     private readonly Balloons balloons;
     private readonly LeashCommands leashCommands;
@@ -273,9 +274,9 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(() => pairRoster.Uid, pairRoster.Peers, byIdent, KnownCodes.PinDays, pairList.AutoPrefFor, pairList.AutoPrefMake, pairList.AutoPrefAs, pairList.AutoPrefForUid, pairList.AutoPrefMakeForUid),
             participants,
             new(leashLines, line => leashes!.FreeFor(line), line => leashes!.TakeOff(line, quiet: true), () => walker!.Unlock()), Save);
-        carrying = new Carrying(mainConfig, scene, holds, remotes, byIdent, carryPoser,
-            new(RemoteFor, IdentOf, NameOf, PairUidHere, who => companions!.PairOfCopy(who), who => companions!.RealOf(who), who => companions!.IsNpcCopy(who), who => leading!.LedKey(who), LocalOne, IsPlayer, SelfRiding, () => NoFollowHere, () => tailDrag?.Name),
-            consents, Save);
+        var carryPeople = new Carrying.CarryPeople(RemoteFor, IdentOf, NameOf, PairUidHere, who => companions!.PairOfCopy(who), who => companions!.RealOf(who),
+            who => companions!.IsNpcCopy(who), who => leading!.LedKey(who), LocalOne, IsPlayer, SelfRiding, () => NoFollowHere, () => tailDrag!.Dragged?.Name);
+        carrying = new Carrying(mainConfig, scene, holds, remotes, byIdent, carryPoser, carryPeople, consents, Save);
         actorSettings = new ActorSettings(mainConfig, scene, RemoteFor, RebuildStyle);
         weaponFollow = new WeaponFollow(scene, Time, ex => frameLists?.Bones.Say("weapons couldn't be noted", "weapons", ex));
         names = new Names(NameOf, actor => companions!.PairOfCopy(actor), LogActor, LogPair);
@@ -398,10 +399,15 @@ public sealed partial class Plugin : IDalamudPlugin {
             names, NameOf, soundPlayer, Save, PutPhoneAway, TakePickedSpot, (holder, leashed) => leashRopes!.SayIfNoLeashMinion(holder, leashed));
         var leadPeople = new Leading.People(RemoteFor, IsPair, LocalOne, IdentOf, NameOf, LeaderReallyAt, () => StrangersTest, WalkAgreedWith,
             WalkAgreed, consents.LeashCrossed, () => followingPair ? followedOwner : 0);
-        leading = new Leading(mainConfig, holds, holdPoses, carrying, companions, heldPlayers, ledAnimation, perf, remotes, byIdent, leadPeople,
-            new((hold, at) => StartGrip(hold, at), ParkedOn, real => { if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; } },
-                LoosePointWorld, HandReaches, () => tailDrag, TailDragStop),
+        var handActions = new Leading.HandActions((hold, at) => StartGrip(hold, at), ParkedOn, real => holdHandsKey!.Stop(real),
+            LoosePointWorld, HandReaches, () => tailDrag!.Dragged, why => tailDrag!.Stop(why));
+        leading = new Leading(mainConfig, holds, holdPoses, carrying, companions, heldPlayers, ledAnimation, perf, remotes, byIdent, leadPeople, handActions,
             leashes, () => LeashPlaceNowOn);
+        tailDrag = new TailDrag(mainConfig, holds, carrying, carryPoser, carryPeople, leashes, leading, handActions,
+            new(TailZone, TailLine, actor => {
+                if(press is { } p && p.Target.Zone == TailZone && p.Target.Actor == actor) press = null;
+                looseDrag.Remove((actor, ZoneDef.All[TailZone].Name));
+            }, TargetFor, LooseGripFromPose, () => GrabStretch), consents.TouchRefused, consents.TailDragAccepted);
         walker = new Walker(mainConfig, Save, new(() => config, () => press is { Approaching: true }, leading.ClaimLead), ledAnimation.SelfSwim, companions.CloneSay);
         measuredSpots = new MeasuredSpots(() => config.MeasuredSpots, (actor, which) => holeSpots!.For(actor, which),
             (nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 mid, out Vector3 inside, out Vector3 midBy, out Vector3 insideBy) =>
@@ -463,6 +469,8 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(Lowered, NoteLowered, StartLowered, RememberLowered, StartAfterHands, RememberAfterHands));
         leashYanks = new LeashYanks(mainConfig, leashes, leading, ledAnimation, soundPlayer, names, leashArms.FistPoint);
         leashReach = new LeashReach(mainConfig, leashes, leading, leadPeople, soundPlayer, PickedClip, leashArms, who => leashCommands.AttachLeash(who));
+        holdHandsKey = new HoldHandsKey(mainConfig, keys, holds, leading, leadPeople, leashes, leashReach, companions, names,
+            consents.HandsAgreed, ReleaseHandsOn, handActions.StartGrip);
         spotShifts = new SpotShifts(() => config.MeasuredSpots, holeSpots, measuredSpots);
         bodyView = new BodyView(new BodyAims(mainConfig, holeSpots, spotShifts, openMouths, measuredSpots), dpsPick, WorldSteady);
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, dps, shafts, animByOther, Who);
@@ -719,6 +727,12 @@ public sealed partial class Plugin : IDalamudPlugin {
         hiddenNamePlates.Listen();
         targetCircle.Listen();
         frameLists = MakeFrameLists();   // (last: from here on the frame runs - CodeReady)
+    }
+
+    private unsafe List<Vector3>? TailLine(nint actor) {
+        if(!LooseChain(actor, ZoneDef.All[TailZone], out var pose, out var links, out _) || links.Count < 4) return null;
+        var line = new List<Vector3>();
+        return ChainLine(actor, pose, links, ZoneKind.Tail, line) ? line : null;
     }
 
     // ---- where somebody's spot is (HoleSpots.cs)

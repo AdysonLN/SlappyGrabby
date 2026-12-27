@@ -808,7 +808,7 @@ public sealed partial class Plugin {
             }
         }
         // (a click on the tail you drag them by, with that hand's button: it lets go - TailDrag.cs)
-        else if(TailDragClicked(t, press.Button)) { press = null; return; }
+        else if(tailDrag.Clicked(t, press.Button)) { press = null; return; }
         var brief = MeantAsSlap(press, now);
         if(!press.Grabbing || brief) SlapClicked(t, press.Pair, press.Button, press.Vertex, press.Hit, brief, now);
         press = null;
@@ -843,7 +843,7 @@ public sealed partial class Plugin {
     /// <summary>(A grab only just begun) the other hand slaps what's under the mouse, this one holds on.</summary>
     private void SlapOther(Press p, Target t, int vertex, SurfaceHit hit, double now) {
         var button = SlapSide(p.Button) == 1 ? ImGuiMouseButton.Left : ImGuiMouseButton.Right;
-        if(!propDoings.RpFullPress(SlapSide(button)) && !TailDragClicked(t, button)) SlapClicked(t, null, button, vertex, hit, false, now);
+        if(!propDoings.RpFullPress(SlapSide(button)) && !tailDrag.Clicked(t, button)) SlapClicked(t, null, button, vertex, hit, false, now);
     }
 
     /// <summary>A click: a slap - now, or as soon as that hand's last one has landed.</summary>

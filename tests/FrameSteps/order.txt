@@ -33,7 +33,7 @@ Bones | trace: crouch-first | () => headWatch.Trace("crouch-first")
 Bones | free elbows | SwingFreeElbows
 Bones | dps prop in hand | () => { if(testToy.InHands) testToy.Apply(); }
 Bones | soft | () => { shafts.ApplyPenisSoft(toyPosing.Taken(), toysOnBodies); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }
-Bones | holds gone | DropGoneHolds
+Bones | holds gone | holds.DropGoneHolds
 Bones | waiting arms | PrepareHands
 Bones | hand preview | DrawHandPreviewRender
 Bones | lean ghost | LeanGhost
@@ -172,7 +172,7 @@ UiOn | solo climax | climaxes.UpdateSoloSeq
 UiOn | dps speed | () => { if(dpsSpeeds.Update(config, sequence.Now?.Actors(), sequence.Controlled, dps.LostOne)) Save(); } | dpsSpeeds.NothingPaced
 UiOn | receiver shoot | climaxes.UpdateReceiverShoot
 UiOn | carry | UpdateCarry
-UiOn | tail drag | UpdateTailDrag
+UiOn | tail drag | tailDrag.Tick
 UiOn | kiss | () => kissControls.UpdateKiss(actorsShown)
 UiOn | hug | hugging.Update
 UiOn | dps rest hands | UpdateDpsRest
@@ -180,7 +180,7 @@ UiOn | crouch | UpdateCrouch
 UiOn | tits crouch | tits.UpdateTitsCrouch
 UiOn | command keys | UpdateCommandKeys
 UiOn | touch | UpdateTouchRefused
-UiOn | hold hands key | UpdateHoldHandsKey
+UiOn | hold hands key | holdHandsKey.Tick
 UiOn | hold pose | holdPoses.Tick
 UiOn | hold hands window | HoldHandsWindowTick
 UiOn | parked hands | ParkedHandsTick
@@ -192,7 +192,7 @@ UiOn | first person camera | walker.TurnFirstPersonCamera
 UiOn | watching pairs | leading.UpdateWatchers
 UiOn | target circle | targetCircle.Update
 UiOn | C+ undo (draw) | UndoDeltas
-UiOn | refresh hands | () => { DropGoneHolds(); RefreshHands(); }
+UiOn | refresh hands | () => { holds.DropGoneHolds(); RefreshHands(); }
 UiOn | arm body | UpdateArmBody
 UiOn | leash reach | leashReach.UpdateLeashReach
 UiOn | leash window | leashCommands.UpdateLeashWindow

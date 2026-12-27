@@ -81,30 +81,30 @@ internal static class Program {
         });
         Case("a pair gone who only held a leash: the leash and who held it dropped together", h => {
             var remote = Remote(h, Gone, [null, null], Line(Me.Address));
-            h.Call("DropGoneHolds");
+            h.Call("DropGoneHolds|holds.DropGoneHolds");
             return Owner(remote) == 0 && Leashes(remote) == 0;
         });
         Case("a pair gone with hands on you: all of it dropped", h => {
             var remote = Remote(h, Gone, [Hold(Me.Address), null], Line(Me.Address));
-            h.Call("DropGoneHolds");
+            h.Call("DropGoneHolds|holds.DropGoneHolds");
             return Owner(remote) == 0 && Leashes(remote) == 0 && Hands(remote).All(x => x == null);
         });
         Case("a pair who's there: what's on you kept, what's on somebody gone dropped", h => {
             var remote = Remote(h, Pal.Address, [Hold(Me.Address), Hold(Gone, 1)], Line(Me.Address), Line(Gone, 1));
-            h.Call("DropGoneHolds");
+            h.Call("DropGoneHolds|holds.DropGoneHolds");
             return Owner(remote) == Pal.Address && Leashes(remote) == 1 && Hands(remote) is [not null, null];
         });
         Case("your hands: on somebody there kept, on the test toy that's gone dropped", h => {
             h.Put(Headless.OwnHands, Hold(Pal.Address), Hold(Gone, 1));
             var toy = h.Get("testToy")!;
             Headless.Field(toy.GetType(), "shaft")!.SetValue(toy, Headless.New("PropShaft", ("Actor", Gone)));
-            h.Call("DropGoneHolds");
+            h.Call("DropGoneHolds|holds.DropGoneHolds");
             return ((Array)h.Get(Headless.OwnHands)!).Cast<object?>().ToArray() is [not null, null];
         });
         Case("your hand on a copy the game took away: dropped, though it's still in our list", h => {
             h.Put(Headless.OwnHands, Hold(Gone), null);
             h.Put("npcClones|companions.npcClones", Headless.New("NpcClone", ("Clone", Gone)));
-            h.Call("DropGoneHolds");
+            h.Call("DropGoneHolds|holds.DropGoneHolds");
             return ((Array)h.Get(Headless.OwnHands)!).GetValue(0) == null;
         });
         Case("the test toy not there: nothing left of it for the hands", h => {
