@@ -103,3 +103,4 @@ global using static GrabbySlappy.PairHolds;
 global using static GrabbySlappy.LedAnimation;
 global using static GrabbySlappy.FightRules;
 global using static GrabbySlappy.Fight;
+global using static GrabbySlappy.Undressing;

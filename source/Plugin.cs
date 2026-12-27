@@ -98,6 +98,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal readonly Kissing kissing;
     private readonly KissControls kissControls;
     private readonly Hugging hugging;
+    private readonly Undressing undressing;
     internal readonly Oral oral;
     private readonly PropPack propPack;
     private readonly Props props;
@@ -363,6 +364,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         kissControls = new KissControls(mainConfig, keys, scene, holds, companions, heldFaces, leaning, soundPlayer, consents, participants,
             remotes.Values, byIdent, () => InPvPMatch, PickForKiss, Save);
         hugging = new Hugging(mainConfig, holds, companions, names, IdentOf, Allowed, () => InPvPMatch, Count);
+        undressing = new Undressing(mainConfig, skinNow, SlidOnto, Count, PutPartsBack);
         phoneCamera = new PhoneCamera(mainConfig, SelfieAimedWay, cameraZoom.LetGo);
         phoneFlipCamera = new PhoneFlipCamera(mainConfig, FlipSelfie);
         phoneShape = new PhoneShape(mainConfig);
@@ -649,7 +651,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         devWindows.AddWindow(perfWindow);
         statsWindow = new StatsWindow(this);
         windows.AddWindow(statsWindow);
-        cageWindow = new CageWindow(this, cages, () => { LoadWearables(); return new(mainConfig.Cages, wearables, wearableNames); }, WornNow);
+        cageWindow = new CageWindow(this, cages, () => { LoadWearables(); return new(mainConfig.Cages, wearables, wearableNames); }, undressing.WornNow);
         windows.AddWindow(cageWindow);
         dangleWindow = new DangleWindow(this, () => config);
         windows.AddWindow(dangleWindow);

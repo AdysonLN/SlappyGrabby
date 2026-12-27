@@ -26,12 +26,6 @@ public sealed class HandStroke {
     public float ElbowStroke, ElbowFinger, ElbowPat;   // the elbow swung round the arm's line - stroking, fingering, tapping (degrees; HandDpsEdit.cs)
 }
 
-/// <summary>What a piece of clothing turns into when it's taken off (nothing, unless picked) - and its dyes.</summary>
-public sealed class UndressPiece {
-    public uint Item;        // (the game's item; 0: nothing)
-    public byte Dye1, Dye2;  // (the game's dyes; 0: none)
-}
-
 internal static class SoundOptions {
     internal static bool Sound(Settings config) {
         var changed = false;
@@ -157,30 +151,15 @@ public sealed partial class Plugin {
         return changed;
     }
 
-    // (Glamourer's slots: ears 9, neck 10, wrists 11, right ring 12, left ring 14)
-    private static readonly (int Slot, string Name)[] UndressExtras = { (9, "Earrings"), (10, "Necklace"), (11, "Bracelets"), (12, "Right ring"), (14, "Left ring"), (UndressFacewear, "Facewear") };
-    private const int UndressFacewear = 100;   // (not one of Glamourer's equipment slots: its "bonus item" - glasses and the like; no dyes)
-    // (every row, named and ordered as Glamourer's own equipment list)
-    private static readonly (int Slot, string Name)[] UndressRows = {
-        (3, "Head"), (4, "Body"), (5, "Hands"), (7, "Legs"), (8, "Feet"), (9, "Ears"), (10, "Neck"), (11, "Wrists"), (12, "Right Ring"), (14, "Left Ring"), (UndressFacewear, "Facewear"),
-    };
-    private static readonly (int Slot, string Name)[] UndressPieceNames = { (3, "Head"), (4, "Body"), (5, "Hands"), (7, "Legs"), (8, "Feet") };
-
-    internal static int GoesWith(Dictionary<int, int> with, int slot) =>
-        with.TryGetValue(slot, out var picked) ? picked : UndressSlotKnown(slot) ? slot : 0;
-
     private Dictionary<int, List<(uint Id, string Name)>>? wearables;     // per slot, by name
     private Dictionary<uint, string>? wearableNames;
     private List<(byte Id, string Name, Vector4 Colour)>? dyes;
-
-    private const string UndressSmallclothes = "Smallclothes (NPC)";
-    internal static uint UndressSmallclothesId(int slot) => uint.MaxValue - 256u - (uint)slot;   // (as Glamourer numbers it)
 
     /// <summary>The game's clothes per slot and its dyes, read once.</summary>
     private void LoadWearables() {
         if(wearables != null) return;
         var bySlot = new Dictionary<int, List<(uint, string)>>();
-        foreach(var (slot, _) in UndressRows) bySlot[slot] = new List<(uint, string)>();
+        foreach(var (slot, _) in Undressing.Rows) bySlot[slot] = new List<(uint, string)>();
         var names = new Dictionary<uint, string>();
         var dyeList = new List<(byte, string, Vector4)>();
         try {
@@ -1432,7 +1411,7 @@ public sealed partial class Plugin {
             var square = ImGui.GetFrameHeight();
             var itemWidth = 300 * Scale;
             var labelWidth = 90 * Scale;
-            foreach(var (slot, name) in UndressRows) {
+            foreach(var (slot, name) in Undressing.Rows) {
                 wearAs.TryGetValue(slot, out var piece);
                 // the two dyes (facewear has none)
                 if(slot == UndressFacewear) ImGui.Dummy(new Vector2(square * 2 + style.ItemInnerSpacing.X, square));
@@ -1462,7 +1441,7 @@ public sealed partial class Plugin {
                     ImGui.SetNextItemWidth(150 * Scale);
                     if(ImGui.BeginCombo($"##with{slot}", goesWith == 0 ? "Stays on" : $"Off with {PieceName(goesWith)}")) {
                         if(ImGui.Selectable("Stays on", goesWith == 0)) { SetGoesWith(wearWith, slot, 0); changed = true; }
-                        foreach(var (pieceSlot, pieceName) in UndressPieceNames)
+                        foreach(var (pieceSlot, pieceName) in Undressing.Pieces)
                             if(ImGui.Selectable($"Off with {pieceName}", goesWith == pieceSlot)) { SetGoesWith(wearWith, slot, pieceSlot); changed = true; }
                         ImGui.EndCombo();
                     }
@@ -1471,7 +1450,7 @@ public sealed partial class Plugin {
             }
             if(underwearShown && !config.UnderwearOn) ImGui.EndDisabled();
             ImGui.Spacing();
-            if(ImGui.Button("Get dressed again")) plugin.RedressCommand();
+            if(ImGui.Button("Get dressed again")) plugin.undressing.RedressCommand();
             if(ImGui.IsItemHovered()) PluginTip.Text("Same as /slappy redress: what you wore before the first piece came off, back on.");
             ImGui.SameLine();
             if(ImGui.Button("Redress target")) plugin.RedressTargetCommand();
@@ -1513,22 +1492,6 @@ public sealed partial class Plugin {
                 PluginTip.EndPopup();
             }
             return done;
-        }
-
-        /// <summary>(Kept only when it isn't the slot's default.)</summary>
-        private static void SetGoesWith(Dictionary<int, int> with, int slot, int with_) {
-            if(with_ == (UndressSlotKnown(slot) ? slot : 0)) with.Remove(slot);
-            else with[slot] = with_;
-        }
-
-        private static UndressPiece PieceFor(Dictionary<int, UndressPiece> wearAs, int slot) {
-            if(!wearAs.TryGetValue(slot, out var piece) || piece == null) wearAs[slot] = piece = new UndressPiece();
-            return piece;
-        }
-
-        private static string PieceName(int slot) {
-            foreach(var (s, name) in UndressPieceNames) if(s == slot) return name;
-            return "Stays on";
         }
 
         /// <summary>A piece's clothes to pick from, with a search box.</summary>
