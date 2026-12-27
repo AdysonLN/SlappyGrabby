@@ -247,7 +247,7 @@ internal struct HandSpot {
     internal TouchPreset? Preset;         // resting on the skin: the hand shape for that area (from the example poses) - the spot's own
     internal int PresetSide, PresetVertex = -2;
     internal int PresetApproach = -1;
-    internal HandWayChoice<(TouchPreset? Preset, int Side, bool Gate)> Way;   // ...the shape in use, and whether the hand carries its way (HandWay.cs)
+    internal Ape.HandWayChoice<(TouchPreset? Preset, int Side, bool Gate)> Way;   // ...the shape in use, and whether the hand carries its way
     internal Vector3 RoundWayWas;         // ...the way round a rounded part the fingers went last frame (zero: none yet)
     internal readonly TouchPreset? ShapeNow => Way.Started ? Way.Now.Preset : Preset;   // ...the fingers' own pose: kept while it's slid about
 }

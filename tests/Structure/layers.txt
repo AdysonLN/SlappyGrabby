@@ -166,7 +166,6 @@
   HandPreviewMeshes
   HandPreviewRequest
   HandPreviewResult
-  HandSeat
   HiddenHead
   IOverlayFrame
   KeptSkin
@@ -239,9 +238,7 @@
   StandInBones
   StandInFrame
   SurfaceHit
-  SurfaceMesh
   SurfaceSeen
-  SurfaceSource
   SurfaceWish
   TailFit
   TailFits
@@ -436,8 +433,6 @@
   HandSet
   HandSolve
   HandSpot
-  HandWay
-  HandWayChoice
   HeadWatch
   HeartArt
   HeldFaces
@@ -993,7 +988,6 @@ plain data, read once from a file or a model and then only asked:
   PoseFile
   PropRig
   SkinVertex
-  SurfaceSource
   ZoneDef
 plain data, what is known of a skeleton, a body or a skin (docs/refactor/architecture.md, rule 15):
   Body

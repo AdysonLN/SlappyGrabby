@@ -1,3 +1,8 @@
+global using HandSeat = Ape.HandSeat;
+global using HandWay = Ape.HandWay;
+global using SurfaceMesh = Ape.SurfaceMesh;
+global using SurfaceSource = Ape.SurfaceSource;
+
 // What a class taken out of Plugin still uses of it, by name alone: its static members and the types in it. And what's used that way of the ones taken out.
 global using static GrabbySlappy.Plugin;
 global using static GrabbySlappy.Services;
