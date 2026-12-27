@@ -26,7 +26,6 @@ alone | UiOn | climax | 752
 alone | UiOn | solo climax | 64
 alone | UiOn | dps speed | 512
 alone | UiOn | kiss | 32
-alone | UiOn | dps rest hands | 48
 alone | UiOn | arm body | 240
 alone | UiOn | sounds | 648
 alone | UiOn | leans and tipsy | 32
@@ -54,7 +53,6 @@ a pair | UiOn | climax | 752
 a pair | UiOn | solo climax | 64
 a pair | UiOn | dps speed | 512
 a pair | UiOn | kiss | 32
-a pair | UiOn | dps rest hands | 48
 a pair | UiOn | arm body | 240
 a pair | UiOn | sounds | 648
 a pair | UiOn | leans and tipsy | 72
