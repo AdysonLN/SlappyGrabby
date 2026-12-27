@@ -152,8 +152,8 @@ public sealed partial class Plugin {
         new("capture", climaxCapture.CaptureStop, Unloaded),
         new("timeline", timeline.Stop, Unloaded),   // (an animation held on it: played on)
         new("posed DPS", () => posedDps.Clear(), LoggedOut),
-        new("posed DPS over ipc", () => dpsPoseByIpc.Clear(), LoggedOut),
-        new("timing over ipc", () => externalTiming = false, LoggedOut),
+        new("posed DPS over ipc", ClearIpcPoseMarks, LoggedOut),
+        new("timing over ipc", () => SetExternalTiming(false), LoggedOut),
         new("pairs' hands", DropAllRemotes, LoggedOut),
         // (by address: after logging in again that could be somebody else. What's made with ByAddress goes with "who was there")
         new("others' climaxes", climaxes.OtherClimaxesForget, LoggedOut),

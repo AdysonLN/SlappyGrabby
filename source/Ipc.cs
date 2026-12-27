@@ -28,7 +28,7 @@ public sealed partial class Plugin {
         ipcGates.AddList("Dps.Pose.Pairs", IpcDpsPosePairs);
         ipcGates.Add<int, int, int, bool>("Dps.Pose.Add", IpcDpsPoseAdd, false);
         ipcGates.Add<int, int, int, bool>("Dps.Pose.Remove", IpcDpsPoseRemove, false);
-        ipcGates.AddAction("Dps.Pose.Clear", () => { posedDps.Clear(); DpsPoseByIpcPrune(); });
+        ipcGates.AddAction("Dps.Pose.Clear", () => { posedDps.Clear(); ClearIpcPoseMarks(); });
         RegisterGposeIpc();
         animationSync.RegisterAnimIpc(ipcGates);
         RegisterLiveIpc();
@@ -36,13 +36,31 @@ public sealed partial class Plugin {
 
     private void StopIpc() {
         ipcGates.Stop();
-        externalTiming = false;
+        SetExternalTiming(false);
         if(ipcSaveAt >= 0) { ipcSaveAt = -1; Save(); }
     }
 
+    private bool IpcPoseMarked(nint giver, nint receiver) => dpsPoseByIpc.Contains((giver, receiver));
+    private void UnmarkIpcPose(nint giver, nint receiver) => dpsPoseByIpc.Remove((giver, receiver));
+    private void ClearIpcPoseMarks() => dpsPoseByIpc.Clear();
+
+    // (the mark is the pair's: a second hand may not fit, but the first can still be there)
+    private void MarkIpcPose(nint giver, nint receiver, bool added, bool wasMarked, IReadOnlyList<(nint Giver, nint Receiver, int Hole)> scenePoses) {
+        if(added || (wasMarked && PairStillPosed(scenePoses, giver, receiver))) dpsPoseByIpc.Add((giver, receiver));
+    }
+
+    private static bool PairStillPosed(IReadOnlyList<(nint Giver, nint Receiver, int Hole)> scenePoses, nint giver, nint receiver) {
+        for(var i = 0; i < scenePoses.Count; i++) {
+            var pair = scenePoses[i];
+            if(pair.Giver == giver && pair.Receiver == receiver) return true;
+        }
+        return false;
+    }
+
     /// <summary>(Every frame, and as pairs go) the IPC marks of pairs no longer posed: dropped.</summary>
-    private void DpsPoseByIpcPrune() {
-        if(dpsPoseByIpc.Count > 0) dpsPoseByIpc.RemoveWhere(k => !posedDps.All.Any(p => p.Giver == k.Giver && p.Receiver == k.Receiver));
+    private void DpsPoseByIpcPrune(IReadOnlyList<(nint Giver, nint Receiver, int Hole)> scenePoses) {
+        foreach(var pair in dpsPoseByIpc)
+            if(!PairStillPosed(scenePoses, pair.Giver, pair.Receiver)) dpsPoseByIpc.Remove(pair);
     }
 
     /// <summary>The character at that object table index - 0 if there's none.</summary>
@@ -67,10 +85,9 @@ public sealed partial class Plugin {
         // (only those the DPS tab would offer)
         var actors = dpsActors.DpsPoseActors();
         if(!actors.Any(a => a.Address == giver) || !actors.Any(a => a.Address == receiver)) return false;
-        var was = dpsPoseByIpc.Contains((giver, receiver));
+        var wasMarked = IpcPoseMarked(giver, receiver);
         var added = gposeLinks.AddSceneDps(giver, receiver, spot);
-        // (marked again - also when it wasn't added but the pair's other hand, put there through IPC too, still is)
-        if(added || (was && posedDps.All.Any(p => p.Giver == giver && p.Receiver == receiver))) dpsPoseByIpc.Add((giver, receiver));
+        MarkIpcPose(giver, receiver, added, wasMarked, posedDps.All);
         return added;
     }
 
@@ -79,7 +96,7 @@ public sealed partial class Plugin {
         var receiver = IpcActorAt(receiverIndex);
         if(giver == 0 || receiver == 0) return false;
         var removed = posedDps.Remove((giver, receiver, spot));
-        DpsPoseByIpcPrune();
+        DpsPoseByIpcPrune(posedDps.All);
         return removed;
     }
 }

@@ -300,9 +300,9 @@ internal sealed class AnimationSync(Settings config, IReadOnlyDictionary<string,
     private volatile bool animHeldPaced;   // (held by HoldPlace: how fast they play is still ours)
 
     /// <summary>The other plugin times and places this one now: not started over or lined up here - nor sped up, unless it's
-    /// left that to us (SpeedByIpc).</summary>
+    /// left that to us (HoldsSpeed).</summary>
     internal bool AnimHeld(nint actor) => actor != 0 && Environment.TickCount64 - animHeldAt < AnimHereFor && Array.IndexOf(animHeld, actor) >= 0;
-    internal bool HoldsSpeed(nint actor) => AnimHeld(actor) && !animHeldPaced;
+    internal bool HoldsSpeed(nint actor) => (AnimHeld(actor) && !animHeldPaced) || timing.PoseTimed(actor);
 
     private float animPace = 1f;                 // (Anim.Pace: how fast some of those held by HoldPlace play by the other plugin's doing...)
     private nint[] animPaceOn = Array.Empty<nint>();   // (...which of them...)
@@ -315,7 +315,7 @@ internal sealed class AnimationSync(Settings config, IReadOnlyDictionary<string,
     /// <summary>What of this one's animation is the other plugin's now, all of it in one answer.</summary>
     internal AnimBy AnimByOther(nint actor) {
         var held = AnimHeld(actor);
-        var posed = timing.External() && timing.PoseTimed(actor);
+        var posed = timing.PoseTimed(actor);
         return new(held, held || posed, (held && !animHeldPaced) || posed, timing.Posed(actor), AnimPaceOf(actor));
     }
 

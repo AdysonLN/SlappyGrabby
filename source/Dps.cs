@@ -75,8 +75,8 @@ internal sealed class DpsSide {
 // GPose: givers and receivers picked by hand (the DPS tab) - any number of givers on a receiver, a giver a
 // receiver too; each giver's one shaft goes to one place
 internal sealed class PosedDps(HoleSpots holeSpots, ActorSettings settings, SceneAligns sceneAligns, AnimationSync animationSync,
-    Func<bool> timedByIpc, Action<nint, nint> unmark, Action prune, Action save) {
-    private readonly List<(nint Giver, nint Receiver, int Hole)> dpsPose = new();
+    List<(nint Giver, nint Receiver, int Hole)> scenePoses, Func<bool> timedByIpc, Action<nint, nint> unmark, Action prune, Action save) {
+    private readonly List<(nint Giver, nint Receiver, int Hole)> dpsPose = scenePoses;
     // (a posed hand: 1 - fingering her pussy whatever the body has; 2 - the butthole. None: a stroke - or, no shaft there, fingering)
     private readonly Dictionary<(nint Giver, nint Receiver, int Hole), int> dpsPoseKinds = ByAddress.Map<(nint Giver, nint Receiver, int Hole), int>(k => k.Giver, k => k.Receiver);
     internal IReadOnlyList<(nint Giver, nint Receiver, int Hole)> All => dpsPose;
