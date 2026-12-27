@@ -111,6 +111,7 @@
   CarryPair
   DpsLink
   DpsLinks
+  ExternalTiming
   Fact
   Kisses
   KissLink

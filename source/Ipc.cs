@@ -8,9 +8,6 @@ namespace GrabbySlappy;
 // by their object table index; spots as DpsNames (0-4). Calls come on the framework / draw thread. (Version 1 - version
 // 2, everything the DPS tab does in GPose: IpcGpose.cs, IpcFields.cs, IpcAlign.cs.)
 public sealed partial class Plugin {
-    // (pairs put there through IPC: their animations' timing is the other plugin's - not started over when they begin)
-    private readonly HashSet<(nint Giver, nint Receiver)> dpsPoseByIpc = ByAddress.Set<(nint Giver, nint Receiver)>(k => k.Giver, k => k.Receiver);
-
     private readonly IpcGates ipcGates = new();
 
     private void StartIpc() {
@@ -28,7 +25,7 @@ public sealed partial class Plugin {
         ipcGates.AddList("Dps.Pose.Pairs", IpcDpsPosePairs);
         ipcGates.Add<int, int, int, bool>("Dps.Pose.Add", IpcDpsPoseAdd, false);
         ipcGates.Add<int, int, int, bool>("Dps.Pose.Remove", IpcDpsPoseRemove, false);
-        ipcGates.AddAction("Dps.Pose.Clear", () => { posedDps.Clear(); ClearIpcPoseMarks(); });
+        ipcGates.AddAction("Dps.Pose.Clear", () => { posedDps.Clear(); externalTiming.ClearIpcPoseMarks(); });
         RegisterGposeIpc();
         animationSync.RegisterAnimIpc(ipcGates);
         RegisterLiveIpc();
@@ -36,31 +33,8 @@ public sealed partial class Plugin {
 
     private void StopIpc() {
         ipcGates.Stop();
-        SetExternalTiming(false);
+        externalTiming.SetExternalTiming(false);
         if(ipcSaveAt >= 0) { ipcSaveAt = -1; Save(); }
-    }
-
-    private bool IpcPoseMarked(nint giver, nint receiver) => dpsPoseByIpc.Contains((giver, receiver));
-    private void UnmarkIpcPose(nint giver, nint receiver) => dpsPoseByIpc.Remove((giver, receiver));
-    private void ClearIpcPoseMarks() => dpsPoseByIpc.Clear();
-
-    // (the mark is the pair's: a second hand may not fit, but the first can still be there)
-    private void MarkIpcPose(nint giver, nint receiver, bool added, bool wasMarked, IReadOnlyList<(nint Giver, nint Receiver, int Hole)> scenePoses) {
-        if(added || (wasMarked && PairStillPosed(scenePoses, giver, receiver))) dpsPoseByIpc.Add((giver, receiver));
-    }
-
-    private static bool PairStillPosed(IReadOnlyList<(nint Giver, nint Receiver, int Hole)> scenePoses, nint giver, nint receiver) {
-        for(var i = 0; i < scenePoses.Count; i++) {
-            var pair = scenePoses[i];
-            if(pair.Giver == giver && pair.Receiver == receiver) return true;
-        }
-        return false;
-    }
-
-    /// <summary>(Every frame, and as pairs go) the IPC marks of pairs no longer posed: dropped.</summary>
-    private void DpsPoseByIpcPrune(IReadOnlyList<(nint Giver, nint Receiver, int Hole)> scenePoses) {
-        foreach(var pair in dpsPoseByIpc)
-            if(!PairStillPosed(scenePoses, pair.Giver, pair.Receiver)) dpsPoseByIpc.Remove(pair);
     }
 
     /// <summary>The character at that object table index - 0 if there's none.</summary>
@@ -85,9 +59,9 @@ public sealed partial class Plugin {
         // (only those the DPS tab would offer)
         var actors = dpsActors.DpsPoseActors();
         if(!actors.Any(a => a.Address == giver) || !actors.Any(a => a.Address == receiver)) return false;
-        var wasMarked = IpcPoseMarked(giver, receiver);
+        var wasMarked = externalTiming.IpcPoseMarked(giver, receiver);
         var added = gposeLinks.AddSceneDps(giver, receiver, spot);
-        MarkIpcPose(giver, receiver, added, wasMarked, posedDps.All);
+        externalTiming.MarkIpcPose(giver, receiver, added, wasMarked);
         return added;
     }
 
@@ -96,7 +70,7 @@ public sealed partial class Plugin {
         var receiver = IpcActorAt(receiverIndex);
         if(giver == 0 || receiver == 0) return false;
         var removed = posedDps.Remove((giver, receiver, spot));
-        DpsPoseByIpcPrune(posedDps.All);
+        externalTiming.DpsPoseByIpcPrune();
         return removed;
     }
 }

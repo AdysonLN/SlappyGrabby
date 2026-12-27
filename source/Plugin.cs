@@ -52,6 +52,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Signs signs;
     private readonly SignsWindow signsWindow;
     private readonly SignHandles signHandles;
+    private readonly ExternalTiming externalTiming;
     private readonly AnimationSync animationSync;
     private readonly Fight fight;
     private readonly FightWindow fightWindow;
@@ -545,13 +546,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         fightWindow = new FightWindow(fight, consents, mainConfig, Save, NameOf);
         // (a pose added between frames already counts for timing)
         var scenePoses = new List<(nint Giver, nint Receiver, int Hole)>();
+        externalTiming = new ExternalTiming(scenePoses, static () => Client.IsGPosing);
         animationSync = new AnimationSync(mainConfig, pairRoster.Peers, remotes, new() {
             Uid = () => pairRoster.Uid, Authorized = pairRoster.OwnerOf, NameOf = NameOf, AutoPref = pairList.AutoPrefForUid, MakeAutoPref = pairList.AutoPrefMakeForUid,
             Fighting = () => fight.Active, PhoneUp = () => phoneUp, Ask = consents.ConsentPrompt, Save = Save
-        }, lineUps, dpsSpeeds, new(() => TimingIsTheirs, actor => PoseTimedByIpc(actor, scenePoses), PosedByIpc, held => sequence!.SequenceReleaseTimed(held, scenePoses)));
+        }, lineUps, dpsSpeeds, externalTiming, held => sequence!.SequenceReleaseTimed(held, scenePoses));
         sceneAligns = new SceneAligns(spotShifts, ownActors.Is, ownActors.OfMine);
-        posedDps = new PosedDps(holeSpots, actorSettings, sceneAligns, animationSync, scenePoses, () => TimingIsTheirs,
-            UnmarkIpcPose, () => DpsPoseByIpcPrune(scenePoses), Save);
+        posedDps = new PosedDps(holeSpots, actorSettings, sceneAligns, animationSync, scenePoses, externalTiming, Save);
         dangles = new Dangles(scene, lineUps, remotes, actorSettings, new(MineFor, ownActors.Is,
             scene.InCarryPose, (who, zone) => AnyHandOn(who, zone)?.Stroking,
             DangleHands, CarryLooseWithin, () => ownActors.InScene, () => InPvPMatch, () => InCutscene));

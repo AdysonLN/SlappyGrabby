@@ -75,7 +75,7 @@ internal sealed class DpsSide {
 // GPose: givers and receivers picked by hand (the DPS tab) - any number of givers on a receiver, a giver a
 // receiver too; each giver's one shaft goes to one place
 internal sealed class PosedDps(HoleSpots holeSpots, ActorSettings settings, SceneAligns sceneAligns, AnimationSync animationSync,
-    List<(nint Giver, nint Receiver, int Hole)> scenePoses, Func<bool> timedByIpc, Action<nint, nint> unmark, Action prune, Action save) {
+    List<(nint Giver, nint Receiver, int Hole)> scenePoses, ExternalTiming timing, Action save) {
     private readonly List<(nint Giver, nint Receiver, int Hole)> dpsPose = scenePoses;
     // (a posed hand: 1 - fingering her pussy whatever the body has; 2 - the butthole. None: a stroke - or, no shaft there, fingering)
     private readonly Dictionary<(nint Giver, nint Receiver, int Hole), int> dpsPoseKinds = ByAddress.Map<(nint Giver, nint Receiver, int Hole), int>(k => k.Giver, k => k.Receiver);
@@ -142,14 +142,14 @@ internal sealed class PosedDps(HoleSpots holeSpots, ActorSettings settings, Scen
     internal void Add(nint giver, nint receiver, int hole) {
         if(giver == 0 || receiver == 0 || hole is < 0 or > 5 || (giver == receiver && !DpsLink.Hand(hole))) return;
         // (put there again: not the other plugin's any more - its IPC add marks it again after this, Ipc.cs)
-        unmark(giver, receiver);
+        timing.UnmarkIpcPose(giver, receiver);
         // (a giver's one shaft goes one place - but both of someone's hands may be on it at once)
         // (...and it may be between several pairs of breasts at once)
         dpsPose.RemoveAll(p => p.Giver == giver && !(DpsLink.Hand(hole) && DpsLink.Hand(p.Hole) && p.Receiver == receiver && p.Hole != hole) &&
                                !(hole == DpsTits && p.Hole == DpsTits && p.Receiver != receiver));
         if(dpsPose.Count < 16) dpsPose.Add((giver, receiver, hole));
-        prune();
-        if(timedByIpc() || animationSync.AnimHeld(giver) || animationSync.AnimHeld(receiver)) { animationSync.ReleaseTimedByIpc(); return; }   // (the other plugin lines them up, whoever put them there)
+        timing.DpsPoseByIpcPrune();
+        if(timing.TimingIsTheirs || animationSync.AnimHeld(giver) || animationSync.AnimHeld(receiver)) { animationSync.ReleaseTimedByIpc(); return; }   // (the other plugin lines them up, whoever put them there)
         sceneAligns.Ask(settings.Yours(), giver, receiver, hole);   // (auto align on: the one that can be moved, put there - SceneAlign.cs)
     }
 
@@ -171,7 +171,7 @@ internal sealed class PosedDps(HoleSpots holeSpots, ActorSettings settings, Scen
                 }
             }
         if(dpsPoseKinds.Count > 0) foreach(var key in dpsPoseKinds.Keys.ToList()) if(!dpsPose.Contains(key)) dpsPoseKinds.Remove(key);
-        prune();   // (whatever's left GPose's list - gone, taken off, cleared: no longer the other plugin's)
+        timing.DpsPoseByIpcPrune();   // (whatever's left GPose's list - gone, taken off, cleared: no longer the other plugin's)
         return fingerNow;
     }
 }

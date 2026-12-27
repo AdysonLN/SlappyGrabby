@@ -57,7 +57,7 @@ public sealed partial class Plugin {
         }, false);
         ipcGates.Add<string, bool>("Gpose.Preset.Delete", name => IpcGposeReady && dpsPresets.Remove(name), false);
 
-        ipcGates.AddAction<bool>("Gpose.ExternalTiming", on => { SetExternalTiming(on); animationSync.ReleaseTimedByIpc(); });
+        ipcGates.AddAction<bool>("Gpose.ExternalTiming", on => { externalTiming.SetExternalTiming(on); animationSync.ReleaseTimedByIpc(); });
         ipcChanged = IpcGates.Event("Gpose.Changed");
     }
 
@@ -111,14 +111,14 @@ public sealed partial class Plugin {
     private bool IpcLinkRemove(int doerIndex, int otherIndex, int action) {
         if(IpcLinkOf(doerIndex, otherIndex, action) is not { } link) return false;
         gposeLinks.EndSceneLink(link);
-        DpsPoseByIpcPrune(posedDps.All);
+        externalTiming.DpsPoseByIpcPrune();
         return true;
     }
 
     private void IpcLinkClear() {
         if(!Client.IsGPosing) return;
         gposeLinks.ClearSceneLinks();
-        DpsPoseByIpcPrune(posedDps.All);
+        externalTiming.DpsPoseByIpcPrune();
     }
 
     private bool IpcLinkSet(int doerIndex, int otherIndex, int action, string json) {
@@ -262,35 +262,6 @@ public sealed partial class Plugin {
         return sequence.SequenceOn;
     }
 
-    // ---------------------------------------------------------------- whose timing it is
-
-    private bool timingRequested;   // (the other plugin plays the animations: no DPS posed in GPose is started over, sped up or lined up here - whoever put it there)
-    private bool TimingIsTheirs => timingRequested && Client.IsGPosing;
-    private void SetExternalTiming(bool on) => timingRequested = on;
-
-    /// <summary>In a DPS posed in GPose, the timing the other plugin's: how fast and from where it plays isn't ours.</summary>
-    private bool PoseTimedByIpc(nint actor, IReadOnlyList<(nint Giver, nint Receiver, int Hole)> scenePoses) {
-        if(!TimingIsTheirs) return false;
-        for(var i = 0; i < scenePoses.Count; i++) {
-            var pair = scenePoses[i];
-            if(pair.Giver == actor || pair.Receiver == actor) return true;
-        }
-        return false;
-    }
-
-    /// <summary>In a DPS the other plugin posed itself, whoever has the timing.</summary>
-    private bool PosedByIpc(nint actor) {
-        foreach(var pair in dpsPoseByIpc)
-            if(pair.Giver == actor || pair.Receiver == actor) return true;
-        return false;
-    }
-
-    private bool wasPosing;
-    private void TimingGposeTick(bool posing) {
-        if(wasPosing && !posing) SetExternalTiming(false);
-        wasPosing = posing;
-    }
-
     // ---------------------------------------------------------------- told when something's changed
 
     private int ipcSceneWas;          // (the links and how they're set, the crouches - as last told)
@@ -304,7 +275,7 @@ public sealed partial class Plugin {
     /// <summary>(Every frame) what's changed since the last - here or over IPC: told once.</summary>
     private void IpcGposeTick() {
         var posing = Client.IsGPosing;
-        TimingGposeTick(posing);
+        externalTiming.TimingGposeTick(posing);
         if(ipcSaveAt >= 0 && clock.Elapsed.TotalSeconds >= ipcSaveAt) { ipcSaveAt = -1; Save(); }
         var changed = false;
         // (nobody listening: not looked through - whoever starts to is told if it's another by then)
