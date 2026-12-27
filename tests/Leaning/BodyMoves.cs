@@ -196,4 +196,38 @@ internal static unsafe partial class Program {
                 $"elbow {far} mm, wrist {wrists} mm, turned {turned}, halfway {half} mm, let go {straight} mm");
         }
     }
+
+    // ---------------------------------------------------------------- one carried by another
+
+    private static void Carries(bool show) {
+        var kinds = (bool[])Headless.Kind("CarryData")!.GetField("ByGrab", Headless.Any)!.GetValue(null)!;
+        foreach(var (mine, theirs) in new[] { (1f, 1f), (1.3f, .75f), (.75f, 1.2f) })
+            for(var kind = 0; kind < kinds.Length; kind++) {
+                var two = new Two(mine, theirs);
+                bits = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+                var drag = kind == 6;
+                object? fit = null;
+                if(kinds[kind]) {
+                    fit = Headless.New("CarryFit", ("Kind", kind));
+                    // (the carrier's two on the other's back and thigh, the other's on the carrier's shoulders)
+                    (string Joint, Vector3 At, Vector3 Out)[] spots = [("j_sebo_b", new(.09f, .02f, -.06f), new(.4f, 0, -.9f)), ("j_asi_a_l", new(.02f, -.2f, -.08f), new(0, -.2f, -1)),
+                        ("j_sebo_c", new(.12f, .1f, .02f), new(.3f, .9f, 0)), ("j_sebo_c", new(-.12f, .1f, -.05f), new(-.3f, .5f, -.8f))];
+                    for(var i = 0; i < 4; i++) {
+                        ((string[])Headless.Field(fit.GetType(), "Joint")!.GetValue(fit)!)[i] = spots[i].Joint;
+                        ((Vector3[])Headless.Field(fit.GetType(), "At")!.GetValue(fit)!)[i] = spots[i].At * (i < 2 ? theirs : mine);
+                        ((Vector3[])Headless.Field(fit.GetType(), "Out")!.GetValue(fit)!)[i] = Vector3.Normalize(spots[i].Out);
+                    }
+                }
+                foreach(var weight in new[] { .5f, 1f }) {
+                    two.Go(20, t => {
+                        h.Going("Carries", "no such field", (object)new object?[] { Me.Address, Pal.Address, kind, weight, .4f, mine, drag, At(.1f, .15f, -.6f), Quaternion.CreateFromYawPitchRoll(.3f, -1.4f, 0), true, fit });
+                        h.Call("carryPoser.ApplyCarry");
+                    });
+                    string Arms(Figure f) => string.Join(" ", new[] { "l", "r" }.Select(s => $"{N(f.At("j_ude_b_" + s) - Here)} {N(f.At("j_te_" + s) - Here)} {N(f.At("j_naka_a_" + s) - Here)}"));
+                    said.Add($"carried way {kind}, {mine} and {theirs}, by {weight} | {N(two.Theirs.At("n_hara") - Here)} {Arms(two.Mine)} / {Arms(two.Theirs)}");
+                }
+                if(show) said.Add($"carried way {kind}, {mine} and {theirs} | bits {Convert.ToHexString(bits.GetHashAndReset())[..16]}");
+            }
+        h.Going("Carries", "no such field");
+    }
 }

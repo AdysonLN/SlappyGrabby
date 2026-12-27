@@ -375,7 +375,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 new(mainConfig, RemoteFor, SettingsFor, () => ledAnimation.SelfSwim() != 0 || lineUps!.Placed),
                 new(who => kissing!.Weight(who), who => kissing!.TakesLegs(who), (who, since) => oral!.LegWeight(who, since), () => kissing!.GposeNoCrouch), kissBones.KissDone, Time);
             leaning = new Leaning(crouching, scene, new(kissBones.LipsClicked, stances.StanceHands, scene.InCarryPose),
-                new(stances.LeanLegs, carryPoser.CarryReachOnce, kissBones.KissDone, Stances.EaseLick), Time);
+                new(stances.LeanLegs, carryPoser.PalmBack, kissBones.KissDone, Stances.EaseLick), Time);
         }
         kissing = new Kissing(mainConfig, scene, holds, crouching, leaning, stances, skinNow, kissBones, RemoteFor, Count);
         Func<nint, AnimBy> animByOther = actor => animationSync!.AnimByOther(actor);
