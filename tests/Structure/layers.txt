@@ -1063,7 +1063,7 @@ plain data, read once from a file or a model and then only asked:
   PropRig
   SkinVertex
   ZoneDef
-plain data, what is known of a skeleton, a body or a skin (docs/refactor/architecture.md, rule 15):
+plain data, what is known of a skeleton, a body or a skin (docs/ARCHITECTURE.md, rule 11):
   Body
   CarrySkeleton
   CreatureSkins.CreatureCloud

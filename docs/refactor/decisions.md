@@ -19,7 +19,7 @@ Everything here is on `main` unless it stands under a heading that says "planned
 11. [Work per frame, files and log](#11-work-per-frame-files-and-log)
 12. [Removed code](#12-removed-code)
 13. [Open upstream pull requests](#13-open-upstream-pull-requests)
-14. [Planned, not done](#14-planned-not-done)
+14. [Decided for the stages](#14-decided-for-the-stages)
 15. [Turned down](#15-turned-down)
 
 Two terms:
@@ -477,7 +477,7 @@ What is different in #116, and why. Only this part is in: it is a bug that `main
 - Letting go of everything and the end of the DPS still let go of it. The hand lock switched off doesn't.
 - An actor's hands were in two sets, one of the DPS's and one of the mouse's, and the first grab put one in place of the other. They are one set now (`ActorHandsTogether`). The pull request doesn't have that.
 
-### Will be taken (planned, not on `main`)
+### Taken in the refactor
 
 | PR | Author | Topic | How |
 |---|---|---|---|
@@ -507,11 +507,11 @@ Where no reason is given, none was recorded. "Useful to know" is from reading th
 | 101 | link-0402 | Overtaken: APE's arm is in, as the only one |
 | 116, the rest | Nyotee | Stroking a shaft with Customize+ and Live Pose. No decision yet. By reading: 4bbf0d0 (`ShaftsDrawn`) already makes a stroking hand go by the length as drawn, from base to tip on purpose, and APE's grasp goes by the thickness ring by ring. The pull request also takes out "Thickness", which is a saved setting, an IPC field and a word of the sync text: that can't go. Still to be looked at in the game: the thumb on a thin shaft, fingers standing off with a hold of the mouse or in GPose, a soft shaft that the hand misses |
 
-## 14. Planned, not done
+## 14. Decided for the stages
 
-**None of this is on `main`, but for `SkinNow` (4.0), `Arms` (4.1), and `Contact` and `Tube` (4.3) of stage 4, `Scene` of stage 5, the state's writers that are handed their settings (7.1a), `IpcGates` (7.2a) and the test for the layers (7.4a) of stage 7, and `CameraZoom`, `CameraWay`, `PovHead` and `CammyFreeCam` (6.3b), `HeldPlayers`, `ActorLooks`, `ActorAnimations`, what everybody borrows (6.5a), the faces' tables (6.5b), `Voices`, `Plaps`, `DpsSounds` and `Tally` (6.5c), `PropModels`, `LooseLooks` and `PropPack` (6.4a), `Grips` (6.4b), what props give off (6.4c), `PropFaces` (6.4d), `SurfaceLook` (6.4e), `ToysOnBodies` (6.4f), `Sounds` (6.1m), `Crouching` (6.6a), `LegSolver` and `Leaning` (6.6d), the phone's camera, mouse and photo (6.6h), `OpenMouths` and `OpenHoles` (6.5g), `Faces`, `HeldFaces` and `FacePoseExport` (6.5h), `LineUps`, `DpsSpeeds` and `SceneAligns` (6.5i), `HoleSpots`, `DpsBender` and `TestToy` (6.5j), `StandInFrame` (6.2a), `FluidLooks` and `CumGroup` (6.2c), `KeptFluid`, `Puddles` and `Sweeps` (6.2d), `HandleScreen`, `FingerShape` and `BoneShape` (6.8a), and `SignTables` and `SignText` (6.8b) of stage 6, and `ElbowPulls` (U5) and `PassedOut` (U3) beside the stages.** Names may change. Don't write code that expects these classes.
+**All of it has been done since,** but for `Presence.Acts`. It stands here for what was decided.
 
-The layers, the stages and their steps are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure). Decided for them already:
+The layers, the stages and their steps are in [architecture.md, section 14](architecture.md#14-the-target-structure-as-it-was-planned). Decided for them already:
 
 | Stage | Decision |
 |---|---|

@@ -179,13 +179,13 @@ Decide in `UiOn`, pose in `Bones`. The game poses bones only during the bone upd
 
 ### Writing the bones
 
-`HandPoser.ApplyHandSet` runs one person's two hands in parts: `PrepareBody`, then for each side `Contact.Begin`, `StepHold`, `AimPalm`, `SwingAndTurn`, `PlaceShoulder`, `SolveArm`, `BendFingers`, `FinishHand`, and at last `LeaveBody`. A part that answers false says there is nothing more to do for that hand. What one hand's solving hands on lives in `HandSolve`. A new field goes into `HandSolve.Empty` too, because one instance is used again and again. The suite `HandSet` holds this.
+`HandPoser.ApplyHandSet` runs one person's two hands in parts: first the body, then for each side `Contact.Begin`, `StepHold`, `AimPalm`, `SwingAndTurn`, `PlaceShoulder`, `SolveArm`, `BendFingers` and `FinishHand`. `HandSetBones` takes the body up before and leaves it after. A part that answers false says there is nothing more to do for that hand. What one hand's solving hands on lives in `HandSolve`. A new field goes into `HandSolve.Empty` too, because one instance is used again and again. The suite `HandSet` holds this.
 
 There are two `HandPoser`s: the real one and one for the ghost preview. They do not share their memory of the last frame.
 
 `Skeletons.Of` gives the `Rig` of a pose: the bone names and the data APE needs. A `Body` holds what was written to one person last time.
 
-**Start from the game's bone, not from ours.** A frozen or paused animation leaves our own last write in the bone, and posing from it adds the turn again every frame. `Skeletons.StartOf` returns what the game had, and every write is recorded with `Skeletons.RecordPre` and `Skeletons.Follow`, which later tells who has moved the bone since.
+**Start from the game's bone, not from ours.** A frozen or paused animation leaves our own last write in the bone, and posing from it adds the turn again every frame. `Skeletons.StartOf` returns what the game had, and every write is recorded with `SkinNow.RecordPre` and `Skeletons.Follow`, which later tells who has moved the bone since.
 
 `PosedBones` is the same idea for bones posed over the game every frame, such as an open mouth: `PosedBones.Start`, `PosedBones.PutBack`, `PosedBones.Write`.
 

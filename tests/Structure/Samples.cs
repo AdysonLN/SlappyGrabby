@@ -57,6 +57,7 @@ internal static class Samples {
         Move();
         Cut();
         Mapping();
+        Paged();
         Solved();
         Lists();
     }
@@ -254,7 +255,7 @@ internal static class Samples {
             public sealed partial class Plugin { class Inner { float Of() => reach + Best + Far(); } }
             """) == 0);
 
-        Program.Check("...and says what to do instead, and where that's written", Counter.Against(counts.Select(c => $"{c.Key}: -1"), counts).All(c => !c.Ok && c.Saw.Contains("architecture.md, section") && c.Saw.Length > 80));
+        Program.Check("...and says what to do instead, and where that's written", Counter.Against(counts.Select(c => $"{c.Key}: -1"), counts).All(c => !c.Ok && c.Saw.Contains("(docs/") && c.Saw.Length > 80));
         Program.Check("a number without a limit fails", Counter.Against(limits.Skip(2), counts).Any(c => !c.Ok));
         Program.Check("a limit nothing counts fails", Counter.Against(limits.Append("Plugin feilds: 3"), counts).Any(c => !c.Ok));
         var lowered = Counter.Lowered(["# a comment: 3", "Plugin fields: 9", "Task.Run: 0"], counts);
@@ -302,6 +303,21 @@ internal static class Samples {
         Shows("a type in another namespace, its access changed too", Compare([("source/Look.cs", "namespace GrabbySlappy;\n" + look)], ("source/Look.cs", "namespace GrabbySlappy.Data;\n" + look.Replace("public sealed", "internal sealed"))), 1, "is now GrabbySlappy.Data.Look  ");
         Shows("two that changed places, their access changed too", Compare(two, ("source/A.cs", Class("A", "internal void Draw() { Two(); }")), ("source/B.cs", Class("B", "internal void Draw() { One(); }"))), 2, "changed places  A.Draw");
         Shows("a class that got a base", Compare(two, ("source/A.cs", two[0].Item2.Replace("(Plugin old)", "(Plugin old) : Base")), two[1]), 1, "changed  A  ");
+    }
+
+    private static void Paged() {
+        var files = Parsed(("Lamp.cs", "class Lamp(int cord) { int oil; void Light() { } enum Colour { Red } } enum Shade { Paper } class Torch : Lamp { }"));
+        void Is(string what, string says, string page) {
+            var saw = string.Join(" / ", Pages.Against([("docs/page.md", page)], ["Lamp", "Light", "Colour", "Red", "Shade", "Paper", "Torch", "Match", "Lamp.cs"], Pages.Members(files.Select(f => f.Tree)),
+                path => path == "docs/other.md" ? "# Other\n## How it's lit, and why\n" : null).Where(s => !s.Ok && s.What[0] != 'w').Select(s => $"{s.Saw}"));
+            Program.Check(what, saw == says, saw);
+        }
+        Is("a page that names what's there: nothing said", "", "`Lamp`, `Lamp.Light(...)`, `Lamp.Colour`, `Shade.Paper`, `Lamp.cs`, `a word`, `lamp`");
+        Is("...a class that's gone", "docs/page.md:2 Candle", "`Lamp`\n`Candle`");
+        Is("...a member another class has", "docs/page.md:1 Lamp.Match (Lamp has no Match)", "`Lamp.Match`");
+        Is("...one with a base may have more", "", "`Torch.Match`");
+        Is("...a file that's gone, an example left alone", "docs/page.md:1 Candle.cs", "`Candle.cs`\n```\n`Wick.cs`\n```");
+        Is("...links: there, to a heading, to one that's gone, nowhere", "docs/page.md:3 other.md#lit / docs/page.md:4 gone.md", "[a](other.md) [b](https://x.y/z)\n[c](other.md#how-its-lit-and-why)\n[d](other.md#lit)\n[e](gone.md)");
     }
 
     private static void Mapping() {

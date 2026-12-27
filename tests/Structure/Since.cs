@@ -60,7 +60,7 @@ internal static class Since {
             else if(Saved.Contains(file.Path)) {
                 // (moved to another place or file: it's still written down)
                 var moved = files.Where(f => Saved.Contains(f.Path)).SelectMany(f => Names(f, f.Now).Except(Names(f, f.Was))).Select(n => n.Name).ToHashSet();
-                foreach(var (at, gone) in Names(file, file.Was).Except(Names(file, file.Now)).Where(n => !moved.Contains(n.Name))) Meant(gone, $"a saved name gone from {name}{(at == "" ? "" : ", " + at)}", "Settings and slots are read by it: put it back, and give what's new a new name (docs/refactor/architecture.md, section 9)");
+                foreach(var (at, gone) in Names(file, file.Was).Except(Names(file, file.Now)).Where(n => !moved.Contains(n.Name))) Meant(gone, $"a saved name gone from {name}{(at == "" ? "" : ", " + at)}", "Settings and slots are read by it: put it back, and give what's new a new name (docs/ARCHITECTURE.md, rules 22 and 23)");
             }
             // (a list that's new hasn't been raised)
             else if(file.Path.StartsWith(Lists) && file.Was != null && name.EndsWith(".txt")) {
@@ -105,7 +105,7 @@ internal static class Since {
         void Kept(Changed file, string name) {
             if(file.Was == null) said.Add(("a new reference", true, file.Path));
             else if(file.Now == null || Without(file.Was, file.Now).Any() || name != "differences.txt" && Without(file.Now, file.Was).Any())
-                Meant(file.Path, "a reference changed", "It says what an older build did, and nothing changes that: mend the plugin, or explain a difference that's meant in differences.txt (docs/refactor/architecture.md, section 8, Contracts)");
+                Meant(file.Path, "a reference changed", "It says what an older build did, and nothing changes that: mend the plugin, or explain a difference that's meant in differences.txt (docs/ARCHITECTURE.md, rule 30)");
         }
     }
 

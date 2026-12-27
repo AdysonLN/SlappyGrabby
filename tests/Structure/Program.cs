@@ -15,7 +15,8 @@ namespace GrabbySlappy.Tests;
 //                                                             the other suites: when one looks for a name that source hasn't got (othernames.txt: it isn't meant to),
 //                                                             against shape.txt: when a new file or class is too big, spread over files or named otherwise, or an old one grew,
 //                                                             against solvers.txt: when a method works out how a body reaches, bends, looks or stands, which is APE's,
-//                                                             and against docs/architecture/classes.md: when that isn't what "map" would write
+//                                                             against docs/architecture/classes.md: when that isn't what "map" would write,
+//                                                             and the pages on the architecture: when one names or links to what isn't there any more
 //   dotnet run --project tests/Structure -- plain             the same without a build, Dalamud or the submodules, but for two numbers that need the game's types
 //   dotnet run --project tests/Structure -- map               writes docs/architecture/classes.md: every class with its layer, its file and what it's for. No build needed
 //   dotnet run --project tests/Structure -- since <commit>    what was changed in the lists and in what's promised others since the branch left that commit: fails when a
@@ -63,6 +64,8 @@ internal static class Program {
                     Say(Shape.Against(List("shape.txt"), Shapes(source.Own, layers)));
                     Say(Solvers.Against(List("solvers.txt"), Solvers.All(source.Own)));
                     Say([Map.Against(File.Exists(map) ? File.ReadAllLines(map) : [], Map.Written(layers, Map.Classes(source.Own)))]);
+                    string? Page(string path) => Path.Combine(root, path) is var full && File.Exists(full) ? File.ReadAllText(full) : Directory.Exists(full) ? "" : null;
+                    Say(Pages.Against(Pages.All(root).Select(p => (p, Page(p)!)), Pages.Words(root), Pages.Members(source.Own.Select(f => f.Tree)), Page));
                     if(args.Length > 0) Console.WriteLine($"     (not counted without the game's types: {string.Join(", ", Counter.NeedGame)})");
                     Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
                     return failed == 0 ? 0 : 1;

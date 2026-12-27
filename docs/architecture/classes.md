@@ -2,7 +2,7 @@
 
 What there is, and where. Written by `dotnet run --project tests/Structure -- map`, never by hand: the layer is from `tests/Structure/layers.txt`, the line on what a class is for from the comment above it. The suite `Structure` fails when this page is out of date. Has a merge a conflict here, take either side and write it anew.
 
-A class names only what is in its own layer or in a lower one. Within a layer they stand by the first word of their file's name; `Rp...` and `Prop...` are both about props. No line: nobody has said yet what it is for.
+A class names only what is in its own layer or in a lower one. Within a layer they stand by the first word of their file's name; `Rp...` and `Prop...` are both about props.
 
 ## 1 Base
 

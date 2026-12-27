@@ -82,33 +82,33 @@ internal static class Counter {
     internal const string OneThread = "ThreadStatic ";
     internal const int LongMethod = 300, Handed = 3;
 
-    /// <summary>Each number, and what to do instead when it rises, with the section of docs/refactor/architecture.md.</summary>
+    /// <summary>Each number, and what to do instead when it rises, and where that is written.</summary>
     private static readonly Dictionary<string, (string Instead, string Section)> Numbers = new() {
-        ["Plugin fields"] = ("Keep it, private, in the class it belongs to: Plugin only makes the classes and hands them to each other.", "section 7, rule 1"),
-        ["Plugin fields used in other files"] = ("Hand the class that needs it what it needs when it's made.", "section 7, rule 1"),
-        ["partial files"] = ("Don't write another part of Plugin: write a class of its own, and make it in Plugin.cs.", "section 14, Layers"),
-        ["partial files in Forward"] = ("Ask the class itself: Forward is to be empty.", "section 14, Stages"),
-        ["HookFromAddress"] = ("Ask GameHooks for the hook: it makes them all and gives them back.", "section 5.5"),
-        ["HookFromAddress outside GameHooks.cs"] = ("Ask GameHooks for the hook: it makes them all and gives them back.", "section 5.5"),
-        ["Task.Run"] = ("Use Background.Run, or Background.Surely for what has to be done before unloading.", "section 5.14"),
-        ["Task.Run outside Background.cs"] = ("Use Background.Run, or Background.Surely for what has to be done before unloading.", "section 5.14"),
-        ["work queued outside Background.cs"] = ("Use Background.Run, or Background.Surely for what has to be done before unloading.", "section 5.14"),
-        ["characters made or deleted outside OwnObjectsGame.cs"] = ("Ask OwnObjects: it ends what it made late enough, and only while it's ours.", "section 5.8"),
-        ["things in the world made or destroyed outside OwnObjectsGame.cs"] = ("Ask OwnObjects: it ends what it made late enough, and only while it's ours.", "section 5.8"),
-        ["casts of an address"] = ("Ask Skeletons, Presence or a class that has the getter already: an address may be somebody else's by now.", "section 7, rule 4"),
-        ["uses of old."] = ("Hand the class what it needs when it's made, not the whole plugin.", "section 14, Stages"),
-        ["static members of Plugin used outside it"] = ("Put it into the class it belongs to and name that one.", "section 8"),
-        ["uses of Plugin by the classes in it"] = ("Take the class out of Plugin, and hand it only what it shows.", "section 14, Layers"),
-        ["fields that aren't private"] = ("Make it private, and give the class a method that does what's needed. Does the class only hold something for others: name it as plain data in layers.txt.", "section 7, rule 1"),
-        ["fields used by another class"] = ("Ask the class to do it instead of reaching into its field.", "section 7, rule 1"),
-        ["the game's structs in windows"] = ("Let a class of layer 3 or 4 read the game, and show what it says.", "section 14, Layers"),
-        ["methods over 300 lines"] = ("Cut it into methods, each named after what it does.", "section 8"),
-        ["functions handed to a constructor beyond three"] = ("Hand over the class that does it. Is that one in a higher layer, a small record of functions.", "section 14, Layers"),
-        [Layers.Up] = ("A class names its own layer and the lower ones only: hand it what it needs from above when it's made, or write it into the layer it belongs to.", "section 14, Layers"),
-        [Layers.Circles] = ("Only one of the two may know the other: what both need goes into a third class, or is handed over in Plugin.cs.", "section 14, Layers"),
+        ["Plugin fields"] = ("Keep it, private, in the class it belongs to: Plugin only makes the classes and hands them to each other.", "docs/ARCHITECTURE.md, rule 1"),
+        ["Plugin fields used in other files"] = ("Hand the class that needs it what it needs when it's made.", "docs/ARCHITECTURE.md, rule 1"),
+        ["partial files"] = ("Don't write another part of Plugin: write a class of its own, and make it in Plugin.cs.", "docs/ARCHITECTURE.md, rule 1"),
+        ["partial files in Forward"] = ("Ask the class itself: Forward is to be empty.", "docs/ARCHITECTURE.md, rule 1"),
+        ["HookFromAddress"] = ("Ask GameHooks for the hook: it makes them all and gives them back.", "docs/architecture/core.md, Hooks"),
+        ["HookFromAddress outside GameHooks.cs"] = ("Ask GameHooks for the hook: it makes them all and gives them back.", "docs/architecture/core.md, Hooks"),
+        ["Task.Run"] = ("Use Background.Run, or Background.Surely for what has to be done before unloading.", "docs/architecture/core.md, Background work"),
+        ["Task.Run outside Background.cs"] = ("Use Background.Run, or Background.Surely for what has to be done before unloading.", "docs/architecture/core.md, Background work"),
+        ["work queued outside Background.cs"] = ("Use Background.Run, or Background.Surely for what has to be done before unloading.", "docs/architecture/core.md, Background work"),
+        ["characters made or deleted outside OwnObjectsGame.cs"] = ("Ask OwnObjects: it ends what it made late enough, and only while it's ours.", "docs/architecture/core.md, Our own objects in the world"),
+        ["things in the world made or destroyed outside OwnObjectsGame.cs"] = ("Ask OwnObjects: it ends what it made late enough, and only while it's ours.", "docs/architecture/core.md, Our own objects in the world"),
+        ["casts of an address"] = ("Ask Skeletons, Presence or a class that has the getter already: an address may be somebody else's by now.", "docs/ARCHITECTURE.md, rule 16"),
+        ["uses of old."] = ("Hand the class what it needs when it's made, not the whole plugin.", "docs/ARCHITECTURE.md, rule 1"),
+        ["static members of Plugin used outside it"] = ("Put it into the class it belongs to and name that one.", "docs/ARCHITECTURE.md, rule 1"),
+        ["uses of Plugin by the classes in it"] = ("Take the class out of Plugin, and hand it only what it shows.", "docs/ARCHITECTURE.md, rule 1"),
+        ["fields that aren't private"] = ("Make it private, and give the class a method that does what's needed. Does the class only hold something for others: name it as plain data in layers.txt.", "docs/ARCHITECTURE.md, rule 4"),
+        ["fields used by another class"] = ("Ask the class to do it instead of reaching into its field.", "docs/ARCHITECTURE.md, rule 4"),
+        ["the game's structs in windows"] = ("Let a class of layer 3 or 4 read the game, and show what it says.", "docs/ARCHITECTURE.md, The layers"),
+        ["methods over 300 lines"] = ("Cut it into methods, each named after what it does.", "docs/ARCHITECTURE.md, rule 3"),
+        ["functions handed to a constructor beyond three"] = ("Hand over the class that does it. Is that one in a higher layer, a small record of functions.", "docs/ARCHITECTURE.md, Where does my code go?"),
+        [Layers.Up] = ("A class names its own layer and the lower ones only: hand it what it needs from above when it's made, or write it into the layer it belongs to.", "docs/ARCHITECTURE.md, rule 2"),
+        [Layers.Circles] = ("Only one of the two may know the other: what both need goes into a third class, or is handed over in Plugin.cs.", "docs/ARCHITECTURE.md, rule 2"),
     };
-    private static string Instead(string number) => Numbers.TryGetValue(number, out var known) ? $"{known.Instead} (docs/refactor/architecture.md, {known.Section})"
-        : "Keep it in a local, or hand it over. Does it have to be one for each thread, write it into limits.txt in a commit that says why (docs/refactor/architecture.md, section 8)";
+    private static string Instead(string number) => Numbers.TryGetValue(number, out var known) ? $"{known.Instead} ({known.Section})"
+        : "Keep it in a local, or hand it over. Does it have to be one for each thread, write it into limits.txt in a commit that says why (docs/ARCHITECTURE.md, rule 20)";
     /// <summary>What can't be counted without the game's own types.</summary>
     public static readonly IReadOnlySet<string> NeedGame = new HashSet<string> { "casts of an address", "the game's structs in windows" };
 

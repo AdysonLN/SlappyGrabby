@@ -39,7 +39,7 @@ internal static class Solvers {
     /// <summary>What a reason in solvers.txt begins with when its methods belong to APE and nobody has moved them yet: no new one goes there.</summary>
     internal const string ToGo = "still to go to APE";
     private const string Instead = "How a body reaches, bends, looks or stands is worked out by APE, once for all: ask it (Ape/Ape/Posing: ArmPlacer for arms and hands, ElbowSolver, BodyReach for back, hips and legs, HeadSolver for head and eyes, HandShapes for fingers), "
-        + "and if it can't do that yet, add it there and move the pin. Isn't it about a body's joints: name it in solvers.txt under what it is, with \"# why\" (docs/refactor/architecture.md, section 7, rule 16)";
+        + "and if it can't do that yet, add it there and move the pin. Isn't it about a body's joints: name it in solvers.txt under what it is, with \"# why\" (docs/ARCHITECTURE.md, rule 8)";
 
     /// <summary>What was found against solvers.txt: a new one fails, one that's gone is told.</summary>
     public static List<(string What, bool Ok, object? Saw)> Against(IEnumerable<string> lines, IReadOnlyList<Solving> found) {

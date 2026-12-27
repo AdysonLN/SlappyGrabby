@@ -61,7 +61,7 @@ internal static class Keyed {
             else if(there.All(f => f.Made)) said.Add(("listed, but made with ByAddress: take it off the list", false, name));
         }
         foreach(var f in fields.Where(f => !f.Made && !listed.Contains(f.Name)))
-            said.Add(("kept by an address, and nobody drops it once they've gone: make it with ByAddress.Map or ByAddress.Set, or say why not in byaddress.txt (docs/refactor/architecture.md, section 5.2)", false, $"{f.Path}:{f.Line} {f.Name}"));
+            said.Add(("kept by an address, and nobody drops it once they've gone: make it with ByAddress.Map or ByAddress.Set, or say why not in byaddress.txt (docs/architecture/core.md, What is kept by address)", false, $"{f.Path}:{f.Line} {f.Name}"));
         said.Add(("what's kept by an address", said.Count == 0, $"{fields.Count(f => f.Made)} dropped with who was there, {listed.Count} listed with a reason"));
         return said;
     }

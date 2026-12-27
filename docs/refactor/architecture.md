@@ -1,4 +1,6 @@
-# Architecture after the refactor (stages 0 to 3)
+# How the parts came out of `Plugin`, step by step
+
+> **How the plugin is built now is in [ARCHITECTURE.md](../ARCHITECTURE.md) and its pages.** This file is the record of the refactor: what each step took out, what it was handed, and where things went. A section says how it was when its step landed, and later ones may have changed it. Where this file and those pages differ, those are right. The rules that hold are in [ARCHITECTURE.md](../ARCHITECTURE.md#the-rules).
 
 This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, where a skin is now (5.16) at **e826fbd**, the faces' tables (5.26) at **d5a4f2c**, sounds (5.15) at **27c249c7**, crouching (5.27) at **f3100855**, mouths and holes (5.28) at **0e3d9193**, a DPS's bend and the test toy (5.29) at **8486a6a4**, what lies under the mouse (5.30) at **23ac2dfc**, lining up and a DPS's speed (5.31) at **ef476dd0**, the arms (6) and what queues itself (5.14) at **62d079f4**, the toy remote's toys on bodies (5.32) at **d61f17b3**, leaning to a spot (5.33) at **5bbccbb1**, voices and a DPS's sounds (5.34) at **eb6fa20c**, stand-ins (5.8) at **c46ac8d8**, the IPC's gates (5.35) at **59338f06**, how a set of hands is posed (6) at **95944114**, your state going out (5.11) and the counts of section 8 at **8da7a3bb**, what follows the leashes in the frame (4, 5.8) at **1f45860e**, what props, leashes, toys and liquids are drawn with (5.36, 5.8) at **2a8c8d40**, an elbow dragged (5.37) at **ac2c6cd8**, handles on the screen and fingers in a shape (5.38) at **f56c7c47**, passing out (5.39) at **8d19a72a**, the camera (5.41) at **37ac9247**, the phone's camera, mouse and photo (5.42) at **7294fcf9**, faces as they are worn (5.43) at **b9c94910**, the signs' tables and words (5.44) at **cc47cb1e**, the liquids that stay (5.45) at **c121d3ee**, and the hands' poser (6) with 5.46 to 5.53 at **b9b497af**, and stand-ins, plain models and room for a skeleton (5.8, 5.36) with 5.54 to 5.61 at **54003835**, and who has each hand, actors' settings and the commands (5.62 to 5.64) with the ears (5.5) at **e5fe500a**, and the toybox, the hands that hold a prop, what is done with one, and carrying (5.68 to 5.70) at **85f49b1c**, and a pair's state, every yes and no, the ways of holding hands, partner animations and the frame's timings (5.71 to 5.74, 5.11) at **e85780b0**. The counts of section 8 are those of 5.45: they weren't taken anew since. Where this text and the code differ, the code is right.
 
@@ -19,14 +21,14 @@ Contents:
 11. [The old arm: backup/old-arm](#11-the-old-arm-backupold-arm)
 12. [Where did X go](#12-where-did-x-go)
 13. [Known limits](#13-known-limits)
-14. [PLANNED, not on main: the target structure](#14-planned-not-on-main-the-target-structure)
+14. [The target structure, as it was planned](#14-the-target-structure-as-it-was-planned)
 
 ## 1. State and starting point
 
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
 - Upstream's 0.1.1933 (`cc2c698`) was merged after stage 3 and step 5.1: `cdcb813`, and `0f41bd2` for what had landed here meanwhile. What came with it, and through which owners it goes: [5.18](#518-what-came-with-011933).
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `SkinNow` (step 4.0), `Contact` and `Tube` (step 4.3), `Scene` (step 5.1), one way to draw a liquid on a stand-in (step 6.2a), whose look it has (step 6.2c), the liquids that stay (step 6.2d), the camera (step 6.3b), `HeldPlayers` (step 6.3c), `Grips` (step 6.4b), `SurfaceLook` (step 6.4e), what props give off (step 6.4c), `PropFaces` (step 6.4d), what everybody borrows (step 6.5a), the faces' tables (step 6.5b), mouths and holes (step 6.5g), faces as they are worn (step 6.5h), lining up and a DPS's speed (step 6.5i), a DPS's bend and the test toy (step 6.5j), what sounds are heard (step 6.1m), `Crouching` (step 6.6a), the phone's camera, mouse and photo (step 6.6h), actors' looks and animations (step 6.7b), the signs' tables and words (step 6.8b), stand-ins with their looks (step 6.3f), leash points (step 6.3g), hair and loose limbs (step 6.5e), cages and knots (step 6.5f), the phone's crowd and the face you wear (step 6.6i), pair emotes (step 6.8c), what undressing part by part decides (step 6.1f), what all windows are drawn with (step 7.3b) and the state's writers with their settings (step 7.1a) have landed, none looked at in the game, and the IPC's gates (step 7.2a) and the test for the layers (step 7.4a); the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `SkinNow` (step 4.0), `Contact` and `Tube` (step 4.3), `Scene` (step 5.1), one way to draw a liquid on a stand-in (step 6.2a), whose look it has (step 6.2c), the liquids that stay (step 6.2d), the camera (step 6.3b), `HeldPlayers` (step 6.3c), `Grips` (step 6.4b), `SurfaceLook` (step 6.4e), what props give off (step 6.4c), `PropFaces` (step 6.4d), what everybody borrows (step 6.5a), the faces' tables (step 6.5b), mouths and holes (step 6.5g), faces as they are worn (step 6.5h), lining up and a DPS's speed (step 6.5i), a DPS's bend and the test toy (step 6.5j), what sounds are heard (step 6.1m), `Crouching` (step 6.6a), the phone's camera, mouse and photo (step 6.6h), actors' looks and animations (step 6.7b), the signs' tables and words (step 6.8b), stand-ins with their looks (step 6.3f), leash points (step 6.3g), hair and loose limbs (step 6.5e), cages and knots (step 6.5f), the phone's crowd and the face you wear (step 6.6i), pair emotes (step 6.8c), what undressing part by part decides (step 6.1f), what all windows are drawn with (step 7.3b) and the state's writers with their settings (step 7.1a) have landed, none looked at in the game, and the IPC's gates (step 7.2a) and the test for the layers (step 7.4a); the rest is planned: see [section 14](#14-the-target-structure-as-it-was-planned).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
 - **`Plugin` is still one very large `partial class`**: 270 files, 2286 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things, the arms among them ([6](#6-the-arms-now)). Of the features only a part of the actors ([5.19](#519-actors-looks-and-animations)), those held in place ([5.20](#520-heldplayers-who-is-held-in-place)), what props give off ([5.22](#522-what-props-give-off-and-a-drinks-colour)), the face with a prop ([5.23](#523-propfaces-the-face-with-a-prop)) the grips on one ([5.25](#525-grips-how-fingers-lie-round-a-thing)) the faces' tables ([5.26](#526-the-faces-tables)), the sounds ([5.15](#515-sound)), crouching ([5.27](#527-crouching)), mouths and holes ([5.28](#528-mouths-holes-and-what-goes-by-a-measured-body)), a DPS's bend and the test toy ([5.29](#529-a-spot-the-shaft-bent-into-it-and-the-test-toy)), what lies under the mouse ([5.30](#530-what-lies-under-the-mouse)), lining up with a DPS's speed ([5.31](#531-lining-up-how-fast-a-dps-goes-a-scene-lined-up)), the toy remote's toys on bodies ([5.32](#532-the-toy-remotes-toys-on-bodies)), leaning to a spot ([5.33](#533-leaning-to-a-spot)), voices and a DPS's sounds ([5.34](#534-voices-a-dpss-sounds-and-what-is-counted)), passing out ([5.39](#539-passing-out)), whose look a liquid has with your group ([5.40](#540-whose-look-a-liquid-has-its-stand-ins-numbers-your-group)), the liquids that stay ([5.45](#545-the-liquids-that-stay)), the camera ([5.41](#541-the-camera)), the phone's camera, mouse and photo ([5.42](#542-the-phones-camera-mouse-and-photo)), and faces as they are worn ([5.43](#543-faces-as-they-are-worn)) are split off.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
@@ -165,7 +167,7 @@ Step 2.1: `860ce2c` (move), `88ee0a3` (`private` to `internal`), `9992aa7` (`Glo
 
 ## 4. The frame
 
-Files: `Frame.cs` (lists), `FrameSteps.cs` (how a list runs), `AutoPair.cs` (`OnFrameworkUpdate`), `Warm.cs`.
+Files: `Frame.cs` (lists), `FrameSteps.cs` (how a list runs), `Frames.cs` (`Frames`, which the game calls), `Warm.cs`.
 
 ### Three entry points
 
@@ -182,8 +184,7 @@ Each one waits for `CodeReady` (the lists are made and the warm-up is done or ha
 | List | When | Contents |
 |---|---|---|
 | `Tick` | Each tick | Stand-in kinds, loose models, mouse and keys, IPC changes, sync plugins, writing the settings |
-| `Skins` | Bone update, world steady | Tidies the skins |
-| `Bones` | Bone update, world steady, plugin on (and up to 0.5 s after turning off) | Everything that poses, before the game's own |
+| `Bones` | Bone update, world steady, plugin on (and up to 1.4 s after turning off) | Everything that poses, before the game's own |
 | `Drawn` | Bone update, always, after the game's own | What must be known as drawn. Last: `deleting objects` |
 | `UiFirst` | Each UI frame | Frame start, server info bar, toys, measured bodies, status notes, statuses over names |
 | `UiTurnOff` | Once, when turned off | Resets, `TurnOffEverything`, DPS speed |
@@ -203,7 +204,7 @@ The full order is in `tests/FrameSteps/order.txt`. Some places in `Bones` that m
 ### OnRender
 
 1. `LookAtRenderOrder`, then `Presence.Begin`.
-2. If `WorldSteady()` (logged in, not logging out, not between areas): `BoneUpdate()` (`renderFrame` counts on, nobody is followed yet: 5.9), then `Skins` and `Bones`.
+2. If `WorldSteady()` (logged in, not logging out, not between areas): `BoneUpdate()` (`renderFrame` counts on, nobody is followed yet: 5.9), then `Bones`.
 3. **The game's original, exactly once, outside every guard of ours.**
 4. `Drawn`, always.
 
@@ -213,7 +214,7 @@ The hook is never switched off by an error. `renderFrame` stands still between a
 
 - A step is `new(name, run, failed?)`. The name is at most 47 bytes (UTF-8) and never a character's name. It appears in the crash note.
 - Each step is guarded. If one throws, the thread's scratch values are cleared, `failed` cleans up, the next step runs, and the step is tried again next frame.
-- Only `Skins` and `Bones` **rest**. After 10 failures in a row a step is left out for 2 s. When it is back, one more failure is enough for the next rest, twice as long, up to 60 s. A minute without a failure starts over. No step is ever off for good.
+- Only `Bones` **rests**. After 10 failures in a row a step is left out for 2 s. When it is back, one more failure is enough for the next rest, twice as long, up to 60 s. A minute without a failure starts over. No step is ever off for good.
 - Steps of the tick, of `Drawn` and of the UI never rest, so consent, sync and the let go key can't be left out for a while.
 - The same error of the same step is logged once per 5 s.
 - `frameLists.Resting` is what the settings window shows as paused.
@@ -494,7 +495,7 @@ What a liquid is drawn with goes one way since `e207ed9a` to `4621796f` (offline
 
 - **What runs before the step `hands` asks `FollowedLast`.** Nobody has said anything yet by then. Today these are the springs (`Springs.Step`), which drop a body that nobody follows and nothing pulls, and the pose record.
 - `FluidRecordPre` follows the liquids' people at the very end, so the joints' limits and the finger watch don't have them.
-- `RecordPre`, `UpdateDelta` and `CancelAfterUs` are static in `SkinNow.cs`: they work on the body's record, which is there once whoever asks. `DeltaDue` is still in `Plugin` (`Frame.cs`). Planned: stage 4.
+- `RecordPre`, `UpdateDelta` and `CancelAfterUs` are static in `SkinNow.cs`: they work on the body's record, which is there once whoever asks. `DeltaDue` is in `DrawnDeltas.cs`.
 
 **Where a bone starts from.** `StartOf(body, bone, now)` gives the bone as the game posed it. If the game hasn't posed it again since our last change, it gives what was under that change, so that the change isn't added twice. It compares the bone with the record in `Body.Last` (`Written`):
 
@@ -902,7 +903,7 @@ Suite `tests/Grips`. Commits `f69b61f` (the test, before), `0075f30` (move), `b0
 - The types `RpHow`, `RpHoldKind`, `RpHandForm` and `RpGripped` are no longer nested in `Plugin`. `RpHandForm`, a hand at rest, is of the body's layer: `Rig` keeps it.
 - A test makes `new Grips(atOnce: true)`: always ready, no other thread. It was a static switch.
 - The class isn't called `Grip` because APE has a type of that name, which `ArmTold.cs` and `HandGrasp.cs` use.
-- `GripWork` still asks five statics of `Plugin`: `GripPlaceAt`, `RpRound`, `LeanRoundHow`, `RpCrooked`, `ToyFingers`; `Grips` asks `GripPlaceAt` too. A hand's form off its skeleton (`RpFormOf`) is still `Plugin`'s, in `RpProps.cs`. Planned: 4.4 and the later steps of 6.4.
+- `GripWork` asked five statics of `Plugin` then. None is left: `RpRound` is its own.
 - What is kept has a lock, as before. Whether the windows and the bone update ask on the same thread wasn't checked.
 - The files that hold a part of `GripWork` and a part of `Plugin` are to become classes later. The fingers stay `GripWork`'s then.
 
@@ -1086,7 +1087,7 @@ Suites `tests/Fluids` (`VoiceCases.cs`, on the built plugin) and `tests/Sound` (
 
 Suite `tests/Contracts` (`Gates.cs`). Commits `1d6ea4a4` (move), `59338f06`. Offline only.
 
-`IpcGates` (`IpcGates.cs`, layer 1) has all 47 gates. `Plugin` has the one instance, `ipcGates`. A feature that has gates of its own is handed it.
+`IpcGates` (`IpcGates.cs`, layer 1) has all 47 gates. The one instance is `Ipc`'s, `ipcGates`. A feature that has gates of its own is handed it.
 
 - **`Add(name, answer, otherwise)`** registers `GrabbySlappy.<name>`. `otherwise` is the safe answer: given when something throws, which is logged by the gate's name, and to a call from another thread than the game's, for which nothing is done. So what a gate calls needn't look at the thread, and must not be called from anywhere else without looking.
 - `AddList` answers with a new empty list otherwise, the caller's own. `AddAction` answers nothing.
@@ -1476,7 +1477,7 @@ Step 4.5. Commits `517dacdf`, `31e97cf6`, `1e4f0460` (letting go, the lists, for
 | Type | File | What |
 |---|---|---|
 | `Holds` (`holds`) | `Hands.cs`, with parts in `Actors.cs`, `GPose.cs`, `HandDps.cs`, `DpsRestHands.cs`, `HandHolding.cs`, `SlapBack.cs` | Every list of hands: `Own`, yours; `Others`, actors' in GPose; `Parked`, put aside for a grab; `Dps`, which hands a hand DPS has |
-| `Holds.Slots` | `Hands.cs` | One character's two hands. Read by number, changed only with `Take`, `Drop`, `Clear` and `CopyFrom`. `Copy` for a set of its own |
+| `HandSlots` | `Hands.cs` | One character's two hands. Read by number, changed only with `Take`, `Drop`, `Clear` and `CopyFrom`. `Copy` for a set of its own |
 | `Acting` | `Hands.cs` | Whose hands the mouse or the poser is busy with, and who that is. `using(new Acting(slots, actor).Begin())`; at the end the one before is back. Kept per thread |
 | `HandHold` | `Hands.cs` | One hand on something |
 | `HandRelease` | `Hands.cs` | Why a hand was let go of |
@@ -1525,7 +1526,7 @@ Step 7.3c. Commit `ee7879cc`. Tests: `tests/SupportLog`. Passed: [testing.md, se
 `CommandTable` (`CommandTable.cs`), static: one row a command, with its words, whether something may or must follow them, and who may use it. The first row that fits wins; toys and DPS can pass the text on to the next. `OnCommand` (`Commands.cs`) does what the row's `Verb` says. The support log asks the same table which first words it may write down.
 
 - **A new command** is a `Verb`, a row, and a case in `OnCommand`. A longer one stands above a shorter one that would take it.
-- **`/slappy stop` does what the button Stop All does** (`SettingsWindow.StopAll`). That is more than before: [fixes.md](fixes.md#different-behaviour-a-player-will-notice).
+- **`/slappy stop` does what the button Stop All does** (`InteractionStop.Command`). That is more than before: [fixes.md](fixes.md#different-behaviour-a-player-will-notice).
 
 ### 5.65 The liquids that move
 
@@ -1744,7 +1745,7 @@ Step 7.3a. Commits `0734e535` to `5f812799`. Suites: `ToyStrokes` (a made-up key
 | Class | File | What |
 |---|---|---|
 | `KeyList`, static | `KeyCombos.cs` | The 24 shortcuts in one table: number, setting, whether it can be cleared, what goes with it |
-| `Keys` (`keys`) | `KeyCombos.cs`, `KeyConditions.cs`, `CommandKeys.cs` | Whether a shortcut is held, whether you are typing or setting one, and the presses of the seven that run a command |
+| `Keys` (`keys`) | `KeyCombos.cs`, `KeyConditions.cs` | Whether a shortcut is held, whether you are typing or setting one, and the presses of the seven that run a command |
 
 - **Ask `keys.Down(combo)`,** which minds typing and the switch for shortcuts, and `keys.Typing` and `keys.Capturing` for the rest. `PanicKeyDown` is for the toys' stop, which works while others don't.
 - **A new shortcut is a row in `KeyList`.** Numbers are never used again: they name a shortcut between two windows.
@@ -2465,7 +2466,7 @@ Step 7.4b, second part. Commits `1826fa94` to `28ef171a`. Suites: `Contracts`, `
 | Class | File | What |
 |---|---|---|
 | `Pairs` | `Pairs.cs` | Who around you is a pair: `For(actor)`, `ByCode`, `ByIdent`, `IdentOf`, `NameOf`, `RealOf` (who a copy is of) |
-| `PairRoster` | `PairRoster.cs` | Whether somebody may be a pair at all |
+| `PairRoster` | `Sync.cs`, `AutoPair.cs` | Whether somebody may be a pair at all |
 | `RemoteStates` | `RemoteStates.cs` | A state arrives (`Take`), a pair goes (`Drop`) |
 | `RemoteHands` | `RemoteHands.cs` | Pairs' hands and leashes put on what they hold here, every frame |
 | `HandsSync`, `LeashSync` | files of their names | The words for hands and for leashes, written and read |
@@ -2606,7 +2607,7 @@ Every arm is worked out by the submodule `Ape`. All that calls it is the class `
 
 - If a placed arm isn't sound (`ArmSound`), the arm stays as animated (`ArmAsAnimated`).
 - `BendArm`, `ReachArm`, `ReachInPlane` and `ReachLimb` bend a limb to a spot, with APE's maths.
-- No arm is worked out by hand any more. The last, `TitsHandBy` in `Tits.cs`, asks `ReachArm` since `e5a45faf`. `LeanElbow` only asks APE for the swing.
+- No arm is worked out by hand any more. The last, `TitsHandBy` in `Tits.cs`, asks APE's `ArmPlacer.ReachPalm`. `LeanElbow` only asks APE for the swing.
 - **What `Arms` is handed:** `SkinNow`, and `ArmNeeds`, five questions about somebody: `Free` (nothing else poses that arm), `MayLean`, `Kissing`, `Holding`, `Riding`. It knows no `Plugin`. The answers are `ArmsTaken`'s and `ArmsAhead`'s, with whose bodies are to be got ready (`UpdateArmBody`) and which hold may go by its grasp (`GraspFor`). Something new that poses an arm is added to `ArmFree` there. Planned: steps 4.4 to 4.6 take that file apart.
 - **Its state is private.** What an arm keeps from frame to frame is told, not set: `PutArm.Afresh()`, `Reset()`, `ArmRise.To(at)`, `ToldArm.On(cloud, vertex)`, `arms.ArmLegsTook()`, `UseMoreArmExamples(on)`.
 - `ArmBody`, what is prepared of a body for APE, goes by its `Rig`: another skeleton at the same address gets one of its own (`e5a2e855`).
@@ -2669,7 +2670,9 @@ What a placed arm doesn't do, and why there is only this one: [decisions.md, 2.1
 
 ## 7. Rules for new code
 
-This is the one list of rules; the other files point here. "Held by" names the test that fails. "Reading only" means that no test notices. What must never change for others (saved settings, sync text, IPC, lists sent by number) is in [section 9](#9-what-must-never-change).
+**Out of date as a list: [ARCHITECTURE.md, The rules](../ARCHITECTURE.md#the-rules) is the one that holds.** The numbers here are kept because steps and commits name them.
+
+"Held by" names the test that fails. "Reading only" means that no test notices. What must never change for others (saved settings, sync text, IPC, lists sent by number) is in [section 9](#9-what-must-never-change).
 
 | # | Rule | Held by |
 |---|---|---|
@@ -3101,7 +3104,6 @@ Limits of the structure. Open bugs are in `fixes.md`.
 - Minions' skins aren't kept by `SkinKeeper` and aren't counted among the two read at once.
 - The first grab on somebody still works out where the hand lands in the frame, and a skin's first reading the skeleton's rest pose.
 - `bodies` and `handBodies` are open to every file, and several look in and take out. Planned: closed in 6.5, with the springs.
-- `BoneAt` still asks `Plugin` for the hand preview's own pose (`handPreviewPose`). Planned: 4.4.
 - `LooseModels` is handed its twelve questions as functions: it can't know the class that answers them, which is in a higher layer. The count of skeletons is out of it since U6.
 - Another character logging in while the plugin is turned off gets their own support log file only once it is on. Until then lines go into the last character's file, with its numbers for people. No name gets out by that. By reading.
 - `SupportLog.Now` and `ActionWatch.Now` are static, as `CrashNote.Now` is: a line can come from any thread and from classes that don't know `Plugin`.
@@ -3109,9 +3111,9 @@ Limits of the structure. Open bugs are in `fixes.md`.
 - How long it takes to make the settings' text wasn't measured.
 - `Overlay`, `GhostKept` and the renderer (`NativeGhostGpu`) are classes of their own but still use types and static helpers nested in `Plugin`: `NativeGhostFrame`, `CaptureGhostSkin` and others. They ask nothing of the plugin's instance.
 
-## 14. PLANNED, not on main: the target structure
+## 14. The target structure, as it was planned
 
-**Nothing in this section exists yet, but for what is marked.** It is the plan, so that new work can lean towards it. Names may change. The steps of stages 4 to 7 weren't checked line by line.
+**Done.** All stages have landed, and `source/Forward/` and `Plugin old` are gone. The layers as they are: [ARCHITECTURE.md](../ARCHITECTURE.md#the-layers). This is the plan as it stood on the way. Names may change. The steps of stages 4 to 7 weren't checked line by line.
 
 ### Layers
 

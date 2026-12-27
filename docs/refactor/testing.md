@@ -262,15 +262,17 @@ The plugin began as one class in many files. `Structure` keeps that from coming 
 | Has 500 lines at most (`///` lines not counted) | Nine of ten files have fewer |
 | Is one class in one file | 91 classes are spread over several, one over 24 |
 | Keeps 30 fields and has 40 methods at most. Plain data (`layers.txt`) may have any number of fields | Nearly all of a thousand classes do |
-| Says in one sentence what it is for, in a `<summary>` above it | The map of all classes shows that sentence. 291 don't have one |
+| Says in one sentence what it is for, in a `<summary>` above it | The map of all classes shows that sentence |
 
 - `shape.txt` names the old ones that are beyond a line, and how far each may go. These numbers only fall. They are rounded up a little, so a mend in an old file passes and going on in it doesn't.
 - **Solvers belong to APE:** how an arm, a back, a head or legs reach, bend, look or stand. `Structure` knows them by their sums, whatever they are called: a joint's angle from three lengths, a bone turned by a turn worked out there, the cheapest of many ways tried in a loop, a turn made on from itself until it fits, bounds halved. All but the first two count only where the method names a part of a body.
-- `solvers.txt` names what is still in the plugin. Under "still to go to APE" nothing new is added. A glass, a rope or a towel that is worked out by the same sums stands under what it is, with its reason beside it: `Class.Method  # why`.
+- `solvers.txt` names what still looks like one, with the reason why it isn't. None is left that would have to go to APE, and none is added. A glass, a rope or a towel that is worked out by the same sums stands under what it is, with its reason beside it: `Class.Method  # why`.
 - What it doesn't see: a solver that hides its sums in small helpers, or one that is added to a method already listed.
 - `-- plain` does it all without a build, without Dalamud and without the submodules, in half a minute. Only two numbers need the game's own types: casts of an address, and the game's structs in windows.
 
 **The map:** [classes.md](../architecture/classes.md) has every class with its layer, its file and that sentence. `dotnet run --project tests/Structure -- map` writes it, without a build. Do so after a class is new, gone, renamed, moved to another file or layer, or described otherwise: the suite fails when the page is out of date. After a merge conflict in it, take either side and write it anew.
+
+**The pages:** what [ARCHITECTURE.md](../ARCHITECTURE.md), the pages in `docs/architecture`, `AGENTS.md` and `CONTRIBUTING.md` name in backticks has to be there: a class, a member (`Skeletons.StartOf`), a file. So do the places they link to. If the suite says a page names what's gone, write there how it is now. It doesn't see whether a sentence is still true. Pages in `docs/refactor` say how things came to be, and may name what is gone.
 
 **Before each commit:** `git config core.hooksPath tests/githooks` switches on a hook that runs `-- plain` when `source` or `tests/Structure` is in the commit. It is off until you do.
 
@@ -283,7 +285,7 @@ The plugin began as one class in many files. `Structure` keeps that from coming 
    | It fails when | |
    |---|---|
    | a number in `limits.txt` or `shape.txt` is higher, or a line of `limits.txt` new or gone | the line of a `ThreadStatic` field may go with the field |
-   | something is new in `shape.txt`, under "still to go to APE" in `solvers.txt`, or among the parts of `Plugin` in `layers.txt` | a rule that is new brings its first list with it |
+   | something is new in `shape.txt`, under "still to go to APE" in `solvers.txt` (there is no such heading any more), or among the parts of `Plugin` in `layers.txt` | a rule that is new brings its first list with it |
    | another new line in `solvers.txt` has no reason beside it | the other lists have it above |
    | a file in `tests/Contracts/reference` is changed or gone | a new file, and more lines in `differences.txt`, are fine |
    | a name is gone from the saved ones: `settings.txt`, `neither.txt`, `quickbar.txt` in `tests/Contracts` | from one into another is fine |

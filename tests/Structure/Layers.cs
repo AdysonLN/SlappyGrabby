@@ -62,8 +62,8 @@ internal sealed class Layers {
         // (the class itself, besides its files)
         there.TryAdd("Plugin", "Plugin.cs");
         foreach(var (owner, path) in there.Where(t => !of.ContainsKey(t.Key)).OrderBy(t => t.Key))
-            said.Add(owner.EndsWith(".cs") ? ("a new part of Plugin. Don't: write a class of its own that's handed what it needs, make it in Plugin.cs, and name it in layers.txt (docs/refactor/architecture.md, section 14, Layers)", false, owner)
-                : ("a class without a layer: write it into layers.txt, under the lowest layer that has all it names (docs/refactor/architecture.md, section 14, Layers)", false, $"{owner} ({path})"));
+            said.Add(owner.EndsWith(".cs") ? ("a new part of Plugin. Don't: write a class of its own that's handed what it needs, make it in Plugin.cs, and name it in layers.txt (docs/ARCHITECTURE.md, The layers)", false, owner)
+                : ("a class without a layer: write it into layers.txt, under the lowest layer that has all it names (docs/ARCHITECTURE.md, The layers)", false, $"{owner} ({path})"));
         foreach(var owner in of.Keys.Where(o => !there.ContainsKey(o)).Order())
             said.Add(owner.EndsWith(".cs") ? ("in layers.txt as \"not yet\", but no part of Plugin is in it any more: take it off", false, owner) : ("in layers.txt, but there's no such class: take it off", false, owner));
         foreach(var name in Plain.Where(p => !types.Contains(p)).Order()) said.Add(("plain data in layers.txt, but there's no such class: take it off", false, name));
