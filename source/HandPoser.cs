@@ -318,6 +318,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             using(old.Time("hands: grasp"))
                 grasped = local ? arms.PoseGrasp(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose.Live, solve.Fingering, solve.FingerGraspDepth, solve.FingerGraspDeepest, config.PenisFit, solve.DirectedGrip ? this : null, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt)
                     : arms.PoseToldGrasp(hold, side, actor, body, pose.Live, solve.Fingering, solve.FingerGraspDepth, solve.FingerGraspDeepest, config.PenisFit, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt);
+        if(hold.Finger && hold.Stroking && !hold.Releasing && (!grasped || hold.Grip.FingerIn)) dpsSounds.Finger(hold, hold.Actor, hold.Grip.GripT, hold.Part.SurfaceWorld, hold.Grip.StrokeSpeed);
         if(local && !grasped) hold.Arm.GraspTold = null;   // (placed as any other hand here, below: the pairs aren't told otherwise)
         if(grasped) {
             // Keep the hand's usual turn while waiting for the measured arm. No placed arm to try here.

@@ -53,8 +53,8 @@ internal static class ArmAnew {
         var scene = Headless.New("ArmScene", ("mine", made), ("on", (nint)1));
         ((System.Collections.IDictionary)h.Get("arms.armScenes")!)[(nint)1] = scene;
         var hands = (Array)h.Get("arms.graspHands")!;
-        (object, object, GraspTube, ShowGrasp) Take() {
-            var next = Headless.New("HandHold", ("Actor", (nint)1), ("Stroking", true));
+        (object, object, GraspTube, ShowGrasp) Take(bool finger = false) {
+            var next = Headless.New("HandHold", ("Actor", (nint)1), ("Stroking", true), ("Finger", finger));
             h.Call("arms.PrepareGrasp", Side, next);
             var prepared = hands.GetValue(Side)!;
             return (next, prepared, (GraspTube)Of(prepared, "Tube")!, prepared.GetType().GetMethod("Show", Headless.Any)!.CreateDelegate<ShowGrasp>(prepared));
@@ -206,6 +206,50 @@ internal static class ArmAnew {
             return float.NaN;
         }
         if(!(Height(-Vector3.UnitY) > Height(Vector3.UnitY))) wrong.Add("top and underneath on the measured shaft");
+
+        // The ordinary blend can be all the way up while the measured arm is still reaching.
+        var hips = new Vector3(.16f, .17f, .11f);
+        var outwards = Vector3.Normalize(new Vector3(0, -.3f, 1));
+        var opening = new GraspOpening(new Vector3(0, .9f, 0) + hips * outwards, -Vector3.Normalize(outwards / hips), .006f);
+        void Finger(object one, Func<float, ArmProgress> draw, string who) {
+            var sawReach = false;
+            ArmProgress Step(float dt = 1 / 60f) {
+                rest.CopyTo(model, 0);
+                Headless.Set(one, "Weight", 1f);
+                return draw(dt);
+            }
+            for(var i = 0; i < 600; i++) {
+                var progress = Step();
+                if(progress == ArmProgress.There) {
+                    if(!sawReach || h.Call("FingersIn", one) is not true) wrong.Add($"{who}: no contact on arrival");
+                    if(Step(0) != ArmProgress.Moving || h.Call("FingersIn", one) is not true) wrong.Add($"{who}: a pause lost contact");
+                    if(one == hold) Headless.Set(one, "Releasing", true);
+                    else {
+                        var old = Headless.HandValue(one, "GraspTold")!;
+                        var value = (GraspTold)Of(old, "Value")!;
+                        var next = value with { Setting = value.Setting with { Around = value.Setting.Around + 30 } };
+                        Headless.Set(one, "GraspTold", Do(Activator.CreateInstance(old.GetType(), [true])!, "Of", next, null));
+                    }
+                    Step();
+                    if(h.Call("FingersIn", one) is true || h.Call("FingersInLately", one) is true) wrong.Add($"{who}: still in after setting off again");
+                    return;
+                }
+                if(progress == ArmProgress.Moving && Headless.HandValue(one, "Grasp") is true) sawReach = true;
+                if(Headless.HandValue(one, "FingerIn") is true || Headless.HandValue(one, "FingerDepth") is > 0f) {
+                    wrong.Add($"{who}: in before arrival");
+                    return;
+                }
+            }
+            wrong.Add($"{who}: never arrived");
+        }
+        (hold, hand, tube, show) = Take(finger: true);
+        Finger(hold, dt => show(frame, Matrix4x4.Identity, false, 0, default, opening, .02f, .027f, dt), "own finger");
+        if(Headless.HandValue(hold, "GraspTold") is { } fingerWords) {
+            var pair = Headless.New("HandHold", ("Finger", true), ("GraspTold", fingerWords));
+            var received = Headless.New("ToldGrip", ("hold", pair), ("rig", rigs[Side]));
+            var draw = received.GetType().GetMethod("Show", Headless.Any)!.CreateDelegate<ShowTold>(received);
+            Finger(pair, dt => draw(frame, model, Matrix4x4.Identity, 0, opening, .02f, .027f, dt, 250), "told finger");
+        } else wrong.Add("no finger grip to tell");
 
         // Put a 4 cm ball of skin round the elbow. A new grip moves the solved elbow at once, ahead of the arm drawn.
         (hold, hand, tube, show) = Take();

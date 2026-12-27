@@ -399,7 +399,6 @@ internal sealed unsafe partial class HandPoser {
         solve.StrokeT = hold.Grip.GripT;
         solve.StrokePoint = solve.StrokeDir = default;
         solve.ShaftArmGrip = false;
-        if(hold.Finger && hold.Stroking && !hold.Releasing) dpsSounds.Finger(hold, hold.Actor, hold.Grip.GripT, hold.Part.SurfaceWorld, hold.Grip.StrokeSpeed);
         if(solve.Grip) AimAtShaft(solve);
         AimAtLoosePart(solve);
         AimToFinger(solve);
