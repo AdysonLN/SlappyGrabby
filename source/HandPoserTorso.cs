@@ -127,7 +127,7 @@ internal sealed unsafe partial class HandPoser {
     /// <summary>Someone's back turned toward what their hands hold when it's off to one side or behind them - so
     /// grabbing someone and turning round, the body twists to keep them, not just the arm. Done after the legs (a crouch),
     /// before the arms are posed. True: turned some.</summary>
-    private unsafe bool HandsTwist(nint actor, Body body, PoseView pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, bool may) {
+    private unsafe bool HandsTwist(nint actor, Body body, PoseView pose, HandSlots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, bool may) {
         using var timing = perf.Time("hands: twist");
         var on = SelfActor() is { } me && me.Address == actor ? config.GrabTwist : pairs.For(actor)?.Grabs.GrabTwist ?? true;
         if(!may || scene.InCarryPose(actor) || kissing.InPose(actor)) on = false;
@@ -204,7 +204,7 @@ internal sealed unsafe partial class HandPoser {
     /// now: the body doesn't go in and out with it), 45 degrees at most, both hands: the more. Kept till it's clearly
     /// different, let up only once well in reach; eased, and on only as much as the fingering hand is. After the legs and
     /// the turn, before the arms are posed; the bones moved go in <paramref name="touched"/>. True: bent some.</summary>
-    private unsafe bool FingerReachBend(nint actor, Body body, PoseView pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, HashSet<int> touched) {
+    private unsafe bool FingerReachBend(nint actor, Body body, PoseView pose, HandSlots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, HashSet<int> touched) {
         using var timing = perf.Time("hands: reach bend");
         var on = !Seated(actor) && !scene.InCarryPose(actor) && !kissing.InPose(actor);
         // (their mouth on someone: the body's where the mouth needs it - a bend would take the head off it)

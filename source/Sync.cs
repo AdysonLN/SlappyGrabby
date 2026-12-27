@@ -387,7 +387,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
 
     /// <summary>Your state, if there's something new in it or its time has come.</summary>
     /// <returns>It went out.</returns>
-    private bool SendState(Holds.Slots hands) => Active && roster.Uid.Length > 0 && stateOut.Send((hands[0], hands[1], hands[0]?.Releasing, hands[1]?.Releasing));
+    private bool SendState(HandSlots hands) => Active && roster.Uid.Length > 0 && stateOut.Send((hands[0], hands[1], hands[0]?.Releasing, hands[1]?.Releasing));
 
     private SyncClient? ConnectSync() {
         // (the code is the character's: none logged in - not connected; another one - their own code and pairs)

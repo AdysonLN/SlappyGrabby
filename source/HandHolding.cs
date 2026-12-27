@@ -156,7 +156,7 @@ internal sealed partial class Holds {
 
     /// <summary>One holding both the other's hands (yours, or a pair's): they face each other.</summary>
     internal bool HoldsBoth(nint holder, nint held) {
-        static bool Both(Slots set, nint held) => OnTheirHand(set[0], held) && OnTheirHand(set[1], held);
+        static bool Both(HandSlots set, nint held) => OnTheirHand(set[0], held) && OnTheirHand(set[1], held);
         if(SelfActor() is { } self && holder == self.Address && Both(ActingNow.Hands, held)) return true;
         foreach(var remote in pairs.All) if(remote.Owner == holder && Both(remote.Hands, held)) return true;
         return false;
@@ -245,8 +245,8 @@ internal sealed partial class Holds {
 
     // ---------------------------------------------------------------- the held hand's arm
 
-    private readonly Dictionary<nint, Slots> partners = ByAddress.Map<Slots>();
-    internal View<nint, Slots> Partners => new(partners);
+    private readonly Dictionary<nint, HandSlots> partners = ByAddress.Map<HandSlots>();
+    internal View<nint, HandSlots> Partners => new(partners);
     internal void ClearPartners() => partners.Clear();
     internal void ForgetPartner(nint who) => partners.Remove(who);
 
@@ -298,7 +298,7 @@ internal sealed partial class Holds {
     /// go (blending back) when that hand does.</summary>
     internal void UpdatePartners(Acting acting, Dictionary<string, RemotePlayer> remotes) {
         using var lent1 = Spare.Map(out Dictionary<(nint Actor, int Side), (nint Owner, HandHold By)> wanted);
-        void Consider(nint owner, Slots set) {
+        void Consider(nint owner, HandSlots set) {
             foreach(var h in set)
                 if(h is { Releasing: false, Away: false, Partner: false, Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand)
                     wanted[(h.Actor, ZoneDef.HandSideOf(h.Zone))] = (owner, h);
@@ -353,7 +353,7 @@ internal sealed partial class Holds {
                 stopLeading(mine.Actor);
                 hands.Drop(s);
             }
-        void Drop(Slots set) { for(var s = 0; s < set.Length; s++) if(set[s] is { } h && Gone(h.Actor)) set.Drop(s); }
+        void Drop(HandSlots set) { for(var s = 0; s < set.Length; s++) if(set[s] is { } h && Gone(h.Actor)) set.Drop(s); }
         foreach(var remote in pairs.All) {
             if(Gone(remote.Owner)) { remote.ClearOwner(); continue; }
             Drop(remote.Hands);

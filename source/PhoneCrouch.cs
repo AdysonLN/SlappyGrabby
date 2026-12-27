@@ -27,7 +27,7 @@ internal sealed partial class PhonePoser {
     private bool PhoneLate(nint who) => InCarry(who) || PhoneBodyTaken(who);
 
     /// <summary>The hands take the legs to what they hold themselves, before the phone (KissLegs.cs: HandsLegs).</summary>
-    private bool HandsHaveLegs(nint who, Holds.Slots? set) {
+    private bool HandsHaveLegs(nint who, HandSlots? set) {
         if(set == null || liveHands.HandsAfterKissFor(who, set)) return false;
         var holds = false;
         foreach(var h in set) {

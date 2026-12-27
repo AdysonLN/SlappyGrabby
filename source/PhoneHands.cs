@@ -37,8 +37,8 @@ internal sealed partial class PhoneBodies(Scene scene, Crouching crouching, Func
 }
 
 internal sealed partial class PhonePoser {
-    private readonly Dictionary<nint, (Holds.Slots Set, bool Local, bool Cheap)> handsWithPhone = new();   // (on their own body, the phone in the other hand: in the phone's own pass)
-    private readonly List<(nint Who, Holds.Slots Set, bool Local, bool Cheap)> handsAfterPhones = new();   // (on someone turned: once all the phones are done)
+    private readonly Dictionary<nint, (HandSlots Set, bool Local, bool Cheap)> handsWithPhone = new();   // (on their own body, the phone in the other hand: in the phone's own pass)
+    private readonly List<(nint Who, HandSlots Set, bool Local, bool Cheap)> handsAfterPhones = new();   // (on someone turned: once all the phones are done)
 
     internal void ForgetPhoneHands() {
         handsWithPhone.Clear();
@@ -46,7 +46,7 @@ internal sealed partial class PhonePoser {
     }
 
     /// <summary>These hands are put off till the phones have turned who they're on (true: not posed now).</summary>
-    internal bool HandsWaitForPhone(nint actor, Holds.Slots set, bool local, bool cheap) {
+    internal bool HandsWaitForPhone(nint actor, HandSlots set, bool local, bool cheap) {
         if(!phoneBodies.AnyTurned) return false;
         if(phoneBodies.Weight(actor) is { } up) {
             // (all the way up: while it's still coming up or going down, the old way - along with the turn)

@@ -898,7 +898,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         foreach(var who in legMeasure) if(!measured.Contains(who) && Presence.Has(who)) measured.Add(who);
     }
 
-    internal Holds.Slots? StanceHands(nint who) => SelfActor() is { } me && me.Address == who ? holds.ActingNow.Hands : people.Pairs.For(who)?.Hands;
+    internal HandSlots? StanceHands(nint who) => SelfActor() is { } me && me.Address == who ? holds.ActingNow.Hands : people.Pairs.For(who)?.Hands;
 
     /// <summary>Keep what the game gave us, even where it hasn't posed somebody again since we had them last.</summary>
     private unsafe bool StanceStart(Body body, hkaPose* pose, int count, bool fromStart = false) {
@@ -928,7 +928,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         }
     }
 
-    private unsafe void ArmsPutBack(Body body, hkaPose* pose, float unit, float armsHang, Holds.Slots? holds = null) {
+    private unsafe void ArmsPutBack(Body body, hkaPose* pose, float unit, float armsHang, HandSlots? holds = null) {
         Quaternion? Was(int side) => armsHad[side] && !(holds != null && side < holds.Length && holds[side] is { Releasing: false }) ? armsWere[side] : null;
         var now = StanceReach.Read(body, pose, ref reachModel);
         Span<ReachMove> moves = stackalloc ReachMove[2];
@@ -1016,7 +1016,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
     /// <summary>Someone's hands on what they hold: if that's out of the arms' reach as they stand (low down, too far
     /// off), their legs take them to it - and their back bends the rest - before the arms are posed. Down on the knees,
     /// they stay down after, as after a kiss.</summary>
-    internal unsafe void HandsLegs(nint actor, Body body, hkaPose* pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
+    internal unsafe void HandsLegs(nint actor, Body body, hkaPose* pose, HandSlots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
         using var timing = time("hands: legs");
         if(pose->Skeleton == null || scene.InCarryPose(actor)) return;
         // (whether they crouch and kneel to a grab: each one's own setting - yours here, a pair's as they sent it)

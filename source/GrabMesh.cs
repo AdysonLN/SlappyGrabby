@@ -11,7 +11,7 @@ internal sealed class GrabMesh(Settings config, Perf perf, Func<float> uiScale, 
     internal delegate bool PickFromSkin(Vector2 mouse, Vector3 camera, IEnumerable<nint> actors, out nint actor, out ZoneKind kind,
         out int side, out int vertex, out SurfaceHit hit, int? hand);
 
-    internal readonly record struct MeshInput(Holds.Slots Hands, Press? Press, int Hand, bool Group, bool Slide, bool Preview,
+    internal readonly record struct MeshInput(HandSlots Hands, Press? Press, int Hand, bool Group, bool Slide, bool Preview,
         bool Clicked, bool ButtonsUnchanged);
 
     internal (bool Picked, nint Actor, ZoneKind Kind, int Side, int Vertex, SurfaceHit Hit) PickGrabMesh(
@@ -85,7 +85,7 @@ internal sealed class GrabMesh(Settings config, Perf perf, Func<float> uiScale, 
     /// <summary>Middle-drag: the hand holding that part (the one on that side) slides to that skin point - the penis:
     /// to that point along the shaft. With the group key the other hand goes to the same spot mirrored. <paramref name="hit"/>:
     /// where on the skin's surface the mouse is (the hand lands right there; the mirrored one by its point).</summary>
-    internal void MoveHandTo(Holds.Slots hands, nint actor, ZoneKind kind, int side, int vertex, SurfaceHit hit, bool both, bool upDownMirror) {
+    internal void MoveHandTo(HandSlots hands, nint actor, ZoneKind kind, int side, int vertex, SurfaceHit hit, bool both, bool upDownMirror) {
         if(Skin(actor) is not { } cloud || vertex < 0 || vertex >= cloud.Vertices.Count) return;
         // anywhere on the body: the hand resting nearest there slides over (just the one)
         // (a breast, the butt that no hand has hold of: one with the measured arm does)

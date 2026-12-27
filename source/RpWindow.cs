@@ -231,9 +231,6 @@ internal sealed partial class PropDoings {
         Save();
     }
 
-    /// <summary>What floats in it is marshmallows, not ice.</summary>
-    internal static bool RpFluffy(Prop p) => (GlassTops.Can(p.Rig) & Top.Fluff) != 0;
-
     /// <summary>One of yours to be lit: in a hand, in your lips.</summary>
     internal RpItem? RpUnlit(nint me) {
         foreach(var one in props.All) if(one.P is { Rig.Kind: "smoke", Lit: false, Busy: false, Placed: false, Pack: null } && !one.Going && one.P.Owner == me) return one;

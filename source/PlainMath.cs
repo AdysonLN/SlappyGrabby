@@ -20,6 +20,25 @@ internal static class PlainMath {
         return d.Length();
     }
 
+    /// <summary>0: they're on your left (your left hand toward them), 1: your right.</summary>
+    internal static int SideToward(Vector3 me, float myYaw, Vector3 them) {
+        var myLeft = Vector3.Transform(Vector3.UnitX, Quaternion.CreateFromAxisAngle(Vector3.UnitY, myYaw));
+        return Vector3.Dot(Horizontal(them - me), myLeft) >= 0 ? 0 : 1;
+    }
+
+    /// <summary>The turn taking the axes X, Y, Z onto these three (orthonormal) ones.</summary>
+    internal static Quaternion Basis(Vector3 x, Vector3 y, Vector3 z) {
+        var m = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1);
+        return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(m));
+    }
+
+    /// <summary>A frame from the fingers' way and the palm's.</summary>
+    internal static Quaternion RpFrame(Vector3 fingers, Vector3 palm) {
+        var y = SafeNormal(palm, Vector3.UnitY);
+        var z = SafeNormal(fingers - y * Vector3.Dot(fingers, y), SafeNormal(Vector3.Cross(y, Vector3.UnitX), Vector3.UnitZ));
+        return Basis(Vector3.Cross(y, z), y, z);
+    }
+
     internal static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b) {
         var ab = b - a;
         var t = ab.LengthSquared() > 1e-6f ? Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0, 1) : 0;

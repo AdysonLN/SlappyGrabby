@@ -26,7 +26,7 @@ internal sealed partial class Grabbing {
     private nint FreeElbowYou() => (Client.IsGPosing ? actorSettings.GposeSelfCopy() : null)?.Address ?? Objects.LocalPlayer?.Address ?? 0;
 
     /// <summary>(The bone update) whose arms the mouse has - yours, whoever you pose as in GPose, or an actor's (Actor Hands) - and what they hold.</summary>
-    private nint FreeElbowMouse(nint actor, out Holds.Slots? held) {
+    private nint FreeElbowMouse(nint actor, out HandSlots? held) {
         held = actor != 0 ? holds.Others.GetValueOrDefault(actor) : hands;
         return actor != 0 ? actor : holds.ActingNow.Self?.Address ?? 0;
     }

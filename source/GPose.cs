@@ -16,12 +16,12 @@ using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 namespace GrabbySlappy;
 
 internal sealed partial class Holds {
-    private readonly Dictionary<nint, Slots> gposeHands = ByAddress.Map<Slots>();   // (the others' grabs, kept while you work on someone else)
-    internal View<nint, Slots> Others => new(gposeHands);
+    private readonly Dictionary<nint, HandSlots> gposeHands = ByAddress.Map<HandSlots>();   // (the others' grabs, kept while you work on someone else)
+    internal View<nint, HandSlots> Others => new(gposeHands);
     internal void ForgetOther(nint who) => gposeHands.Remove(who);
     internal void ClearOthers() => gposeHands.Clear();
 
-    internal Slots KeepFor(nint owner) {
+    internal HandSlots KeepFor(nint owner) {
         if(!gposeHands.TryGetValue(owner, out var set)) gposeHands[owner] = set = new();
         return set;
     }
@@ -93,7 +93,7 @@ internal sealed partial class Holds {
             var set = giver == (SelfActor()?.Address ?? 0) ? ActingNow.Hands : KeepFor(giver);
             var from = (GameObjectStruct*)giver;
             var to = (GameObjectStruct*)receiver;
-            var side = HoldHandsKey.SideToward(from->Position, from->Rotation, to->Position);
+            var side = SideToward(from->Position, from->Rotation, to->Position);
             var hold = HandHold.TakeHand(side, receiver, (Vector3)to->Position);
             set.Take(side, hold);
             startGrip(hold);
@@ -104,7 +104,7 @@ internal sealed partial class Holds {
     internal List<(nint Giver, nint Receiver, HandHold Hold)> GposeHandHolds() {
         var found = new List<(nint, nint, HandHold)>();
         if(!Client.IsGPosing) return found;
-        void From(nint owner, Slots set) {
+        void From(nint owner, HandSlots set) {
             foreach(var h in set)
                 if(h is { Releasing: false, Partner: false, Leash: false } && h.Actor != owner && h.Zone >= 0 && h.Zone < ZoneDef.All.Length && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand)
                     found.Add((owner, h.Actor, h));
@@ -288,7 +288,7 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
             return copy;
         }
         // (whose hands are "the hands" there: the one you pose as - anyone else's are kept beside)
-        Holds.Slots SetOf(nint owner) => owner == posedAs.Address ? holds.ActingNow.Hands : holds.KeepFor(owner);
+        HandSlots SetOf(nint owner) => owner == posedAs.Address ? holds.ActingNow.Hands : holds.KeepFor(owner);
         HandHold? Taken(HandHold h, nint onto) {
             var copy = h.Copy();
             copy.Actor = onto;

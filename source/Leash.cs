@@ -963,7 +963,7 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
     Holds holds, HoldPoses holdPoses, Consents consents, Companions companions, Pairs pairs,
     Names names, Sounds soundPlayer, Action Save, Action PutPhoneAway,
     Action<nint, nint> SayIfNoLeashMinion) {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
 
     /// <summary>/slappy cpose: the pose of what you're doing changed - on a leash: them pulled along behind you, or walked
     /// in front of you.</summary>

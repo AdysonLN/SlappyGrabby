@@ -200,7 +200,6 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         flood.ReceiveFloodSync(remote, d);
         drips.ReceiveHoleDrip(remote, d);
         jets.ReceiveFluidSync(remote, d);
-        GrabTits.ReceiveGrabTits(remote, d);
         MilkKey.ReceiveMilkKey(remote, d);
         CumAim.ReceiveCumAim(remote, d);
         CumGroup.Receive(remote, d);

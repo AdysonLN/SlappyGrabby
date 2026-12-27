@@ -417,7 +417,7 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
         return holds.Others.TryGetValue(actor, out var set) && (set[0] is { Titjob: true } || set[1] is { Titjob: true });
     }
 
-    private void TitsHandsFor(nint me, Holds.Slots hands, bool mine) {
+    private void TitsHandsFor(nint me, HandSlots hands, bool mine) {
         TitsRun? run = null;
         var on = me != 0 && config.Enabled && (!mine || (config.UseHands && !SelfLalafell)) && scene.Dps.Takes(me, DpsTits) &&
             titsRuns.TryGetValue(me, out run) && run.Weight > 0.05f;

@@ -91,23 +91,15 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
         }
     }
 
-    /// <summary>How someone's liquids look and go: their spots, thickness, aim, power - yours from your settings, a pair's
-    /// as they sent them.</summary>
-    internal sealed class FluidLook {
-        public bool SquirtSet, MilkSet;
-        public Vector3 SquirtSpot, MilkSpot;
-        public float SquirtThick = 1f, MilkThick = 1f, SquirtAim, MilkAim, SquirtSide, MilkSide, SquirtPower = 1f, MilkPower = 1f;
-    }
-
-    private FluidLook FluidLookOf(nint who) {
+    private JetLook FluidLookOf(nint who) {
         if(who == (SelfActor()?.Address ?? 0)) return FluidLookFrom(needs.SettingsFor(who));   // (yours - or, posed as an actor with its own, those)
         if(FluidActor(who)) return FluidLookFrom(needs.SettingsFor(who));   // (an actor of yours: its own settings)
-        return pairs.For(who)?.Liquids.Fluids ?? new FluidLook();
+        return pairs.For(who)?.Liquids.Fluids ?? new JetLook();
     }
 
-    private static FluidLook FluidLookFrom(Settings c) {
+    private static JetLook FluidLookFrom(Settings c) {
         {
-            return new FluidLook {
+            return new JetLook {
                 SquirtSet = c.SquirtSpotSet, MilkSet = c.MilkSpotSet, SquirtSpot = c.SquirtSpot, MilkSpot = c.MilkSpot,
                 SquirtThick = c.SquirtThickness, MilkThick = c.MilkThickness, SquirtAim = c.SquirtAim, MilkAim = c.MilkAim,
                 SquirtSide = c.SquirtAimSide, MilkSide = c.MilkAimSide, SquirtPower = c.SquirtPower, MilkPower = c.MilkPower,
@@ -291,7 +283,7 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
     }   // (measured for the liquids' spots - Customize+: the draw step's, with the hands')
 
     /// <summary>Where it comes out (world) and which way, by source: the pussy's opening - or a nipple (0 left, 1 right).</summary>
-    private unsafe bool FluidSource(FluidRun run, nint who, FluidLook look, int source, out Vector3 at, out Vector3 dir) {
+    private unsafe bool FluidSource(FluidRun run, nint who, JetLook look, int source, out Vector3 at, out Vector3 dir) {
         at = dir = default;
         // (in a cage set to squirt: out of its hole, the way it's set to aim)
         if(run.Type == SquirtType && needs.CageSquirtMode(who) != 0 && needs.CageOf(who) is { } cage) return needs.CageHole(who, cage, false, out at, out dir);
@@ -373,7 +365,7 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
     }
 
     /// <summary>The way it shoots: the way given, tipped up or down by the aim set (degrees).</summary>
-    private static Vector3 FluidAim(FluidRun run, FluidLook look, Vector3 way) {
+    private static Vector3 FluidAim(FluidRun run, JetLook look, Vector3 way) {
         var pitch = (run.Type == SquirtType ? look.SquirtAim : look.MilkAim) * MathF.PI / 180f;
         var yaw = (run.Type == SquirtType ? look.SquirtSide : look.MilkSide) * MathF.PI / 180f;
         var flat = SafeNormal(new Vector3(way.X, 0, way.Z), Vector3.UnitZ);

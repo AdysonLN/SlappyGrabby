@@ -59,19 +59,19 @@ internal sealed unsafe partial class HandPoser(Settings config, Perf perf, Pairs
 
     /// <summary>Poses one character's arms and hands onto what they hold. <paramref name="local"/>: yours (the debug
     /// overlay is drawn for these). <paramref name="cheap"/>: a pair's, some way off - without the fine work.</summary>
-    internal unsafe void ApplyHandSet(nint actor, Holds.Slots hands, bool local, List<nint> followed, bool legs = false, bool afterKiss = false, bool cheap = false) =>
+    internal unsafe void ApplyHandSet(nint actor, HandSlots hands, bool local, List<nint> followed, bool legs = false, bool afterKiss = false, bool cheap = false) =>
         ApplyHandSet(Pose(actor, out _), actor, hands, local, followed, legs, afterKiss, cheap, false, null, lastDt);
 
     /// <summary>The hand of someone a phone has turned, on their own body: from the arm as the turn left it, and the plain way only.</summary>
-    internal void ApplyBesidePhone(nint actor, Holds.Slots hands, bool local, List<nint> followed, bool cheap) =>
+    internal void ApplyBesidePhone(nint actor, HandSlots hands, bool local, List<nint> followed, bool cheap) =>
         ApplyHandSet(Pose(actor, out _), actor, hands, local, followed, false, true, cheap, true, null, lastDt);
 
     /// <summary>The ghost's hands, put on a copy of its owner's pose and taken down in <paramref name="mesh"/>. Asked of the ghost's own HandPoser:
     /// what it eases is nobody else's.</summary>
-    internal void PoseGhost(PoseView copy, nint actor, Holds.Slots hands, List<nint> followed, GhostMesh mesh, float step) =>
+    internal void PoseGhost(PoseView copy, nint actor, HandSlots hands, List<nint> followed, GhostMesh mesh, float step) =>
         ApplyHandSet(copy, actor, hands, false, followed, false, false, false, false, mesh, step);
 
-    private void ApplyHandSet(PoseView pose, nint actor, Holds.Slots hands, bool local, List<nint> followed, bool legs, bool afterKiss, bool cheap, bool plainOnly, GhostMesh? previewMesh, float dt) {
+    private void ApplyHandSet(PoseView pose, nint actor, HandSlots hands, bool local, List<nint> followed, bool legs, bool afterKiss, bool cheap, bool plainOnly, GhostMesh? previewMesh, float dt) {
         var preview = previewMesh != null;
         if(pose.None || pose.ModelInSync == 0 || !Root(actor, pose.Stance, out var rootAt, out var rootTurn, out var rootScale)) return;
         var body = HandBody(actor);

@@ -36,7 +36,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
     // (their owners need this class in turn: HandGrips, HoldHandsKey, HandPlans, TailDrag)
     internal sealed record HandActions(Action<HandHold, Vector3> StartGrip, Action<nint> CancelKey, Reach HandReaches, Func<(nint Real, string Name)?> Tail, Action<string> TailDragStop);
 
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
 
     /// <summary>
     /// Holding hands, you turn round (quickly - they're left where they were): they're on your other side now, so the
@@ -729,12 +729,6 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         }
         l.At += away * (keepOff - near);
     }
-
-    // ---------------------------------------------------------------- you on a mount
-
-    /// <summary>You on a mount.</summary>
-    internal static unsafe bool SelfRiding() =>
-        Objects.LocalPlayer is { } me && ((CharacterStruct*)me.Address)->Mount.MountId != 0;
 
     // ---------------------------------------------------------------- held: standing idle (or swimming with you)
 

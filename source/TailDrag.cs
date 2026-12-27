@@ -23,7 +23,7 @@ namespace GrabbySlappy;
 internal sealed class TailDrag(Settings config, Holds holds, Carrying carrying, CarryPoser carryPoser, CarryPeople people,
     Leashes leashes, Leading leading, LooseChains looseChains, Grabbing grabbing, HandPlans handPlans, HandGrips handGrips,
     Func<nint, bool> touchRefused, Func<string, bool> tailDragAccepted) {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
 
     private sealed class TailDragOne {
         public HandHold Hold = null!;

@@ -90,7 +90,7 @@ internal static partial class GripWork {
         var along = (p.Rig.Rim[2] - p.Rig.Anchor.Z) * p.Size;
         var up = Math.Clamp(along - (p.Type == "rp_syrup" ? .28f : RpNeckReach) * arm, 0, MathF.Max(0, along - .05f));
         if(up < .004f) return (how, 0);
-        return (how with { Radius = MathF.Max(.012f, how.Radius * BarSips.RpRound(p, p.Rig.Anchor.Z + up / p.Size) / BarSips.RpRound(p)) }, up);
+        return (how with { Radius = MathF.Max(.012f, how.Radius * RpRound(p, p.Rig.Anchor.Z + up / p.Size) / RpRound(p)) }, up);
     }
     private const float RpNeckReach = .36f;                // (of the arm: from the hand to the lips)
 
@@ -99,7 +99,16 @@ internal static partial class GripWork {
     // (how it's carried from then on, whatever has it for the moment)
     internal static RpHow RpKeptHow(Prop p) => !p.ByTop ? RpHowOf(p) : p.Grasp > 0 ? RpTopHow(p) : RpHowOf(p.Type, p.Rig);
     internal static string RpKeptType(Prop p) => !p.ByTop ? RpHoldType(p) : p.Grasp > 0 ? $"{p.Type}.{p.Grasp}" : p.Type;
-    internal static RpHow RpCupHow(Prop p) => new(RpHoldKind.Wrap, LeanRoundHow(BarSips.RpRound(p)).Radius / p.Size);
+    /// <summary>How thick it is where it's held (half), as a hand can be closed round.</summary>
+    internal static float RpRound(Prop p) => RpRound(p, p.Rig.Anchor.Z);
+    internal static float RpRound(Prop p, float z) {
+        var inner = p.Rig.Inner;
+        var r = inner.Length == 0 ? .02f : inner[^1][1];
+        for(var i = 1; i < inner.Length; i++) if(z <= inner[i][0]) { r = inner[i - 1][1] + (inner[i][1] - inner[i - 1][1]) * Math.Clamp((z - inner[i - 1][0]) / MathF.Max(inner[i][0] - inner[i - 1][0], 1e-6f), 0, 1); break; }
+        return Math.Clamp((r + p.Rig.Shell) * p.Size, .006f, .048f);
+    }
+
+    internal static RpHow RpCupHow(Prop p) => new(RpHoldKind.Wrap, LeanRoundHow(RpRound(p)).Radius / p.Size);
     internal static string RpHoldType(Prop p) => p.Offered ? p.Type + ".show" : p.Rig.Kind == "purse" ? RpCrooked(p) ? p.Type + ".1" : p.Arm != null && p.Pose >= PropScene.OverShoulder ? $"{p.Type}.{p.Pose}" : p.Type : p.AsGripped != null ? p.Like + ".cup" : p.OtherWay != null ? p.Like + ".shake" : p.Rig.Kind == "drink" ? p.ByTop && RpNeckHow(p) != null ? p.Type + ".neck" : p.Grasp == 0 ? p.Type : $"{p.Type}.{p.Grasp}" : p.Pose == 0 ? p.Like : $"{p.Like}.{p.Pose}";
 
     internal static RpHow RpHowOf(string type, PropRig rig) => PropScene.LikeOf(type) switch {

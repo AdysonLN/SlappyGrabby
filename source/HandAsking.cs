@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 /// (any more). What you said yes to is the Consents'.</summary>
 internal sealed class HandAsking(Settings config, Pairs pairs, PairRoster roster, Holds holds, HoldHandsKey holdHandsKey, Leading leading, Leading.People people,
     Leashes leashes, Carrying carrying, TailDrag tailDrag, Grabbing grabbing, Actors ownActors, Consents consents, Func<bool> saidHere) {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
     private double handNoSaidAt = -100;
 
     /// <summary>You're asking this pair: your hand on theirs, or your hold hands key on them.</summary>

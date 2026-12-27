@@ -32,7 +32,7 @@ internal sealed class LeadInfo {
 internal sealed partial class Following(Settings config, Walker walker, Holds holds, HoldHandsKey holdHandsKey,
     Leading leading, Leading.People people, Companions companions, Carrying carrying, Leashes leashes,
     Grabbing grabbing, Names names, Dictionary<string, RemotePlayer> remotes, Consents consents, LetGoOfAll letGo, DevKey devKey, StatCounts statCounts, Action saveStats) {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
     internal bool Active => followingPair;
     internal nint Owner => followingPair ? followedOwner : 0;
 
@@ -533,7 +533,7 @@ internal sealed partial class Leading {
 
 internal sealed partial class WalkSync(Following following, Leading leading, Leading.People people, LedAnimation ledAnimation,
     Holds holds, HoldHandsKey holdHandsKey, Consents consents) {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
 
     /// <summary>Where a pair says they really are (sent while they follow someone). Null: they don't, or not lately.</summary>
     internal static Vector3? SaysWhere(RemotePlayer? pair) =>

@@ -109,7 +109,7 @@ internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey,
     Leading.People partners, Companions companions, Names names, Dictionary<string, RemotePlayer> remotes,
     Dictionary<string, nint> byIdent, Func<RemotePlayer, bool> handsAgreed,
     HandGrips handGrips) {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
 
     /// <summary>Your target's hand taken in this hand of yours (they have to be right by you).</summary>
     internal unsafe void HoldTargetWith(int side) {

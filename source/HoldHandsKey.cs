@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Leading leading, Leading.People people,
     Leashes leashes, LeashReach leashReach, Companions companions, Names names, Func<RemotePlayer, bool> handsAgreed,
     HandGrips handGrips) {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
     private const float HoldHandsRange = 5f, HoldHandsGrab = 1.0f, HoldHandsBeside = 0.7f;
     private readonly KeyMode holdHandsMode = new();
     private bool holdHandsDown;          // the key held now
@@ -155,12 +155,6 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
         hands.Take(mySide, hold);
         handGrips.StartGrip(hold, hold.Part.SurfaceWorld);
         Log.Trace("hold hands", "holding hands");
-    }
-
-    /// <summary>0: they're on your left (your left hand toward them), 1: your right.</summary>
-    internal static int SideToward(Vector3 me, float myYaw, Vector3 them) {
-        var myLeft = Vector3.Transform(Vector3.UnitX, Quaternion.CreateFromAxisAngle(Vector3.UnitY, myYaw));
-        return Vector3.Dot(Horizontal(them - me), myLeft) >= 0 ? 0 : 1;
     }
 
     /// <summary>Your target (a pair, or an NPC) in 5 m - nobody else (0: none).</summary>

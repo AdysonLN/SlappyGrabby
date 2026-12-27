@@ -20,13 +20,13 @@ internal sealed partial class Holds {
     /// <summary>That hand of theirs is busy in a hand DPS.</summary>
     internal bool DpsHasHand(nint on, int side) => handDps.TryGetValue((on, side), out var going) && !going.Hold.Releasing;
 
-    internal void TakeDps(Slots set, (nint On, int Side) key, nint from, HandHold hold) {
+    internal void TakeDps(HandSlots set, (nint On, int Side) key, nint from, HandHold hold) {
         startGrip(hold);
         set.Take(key.Side, hold);
         handDps[key] = (from, hold);
     }
 
-    internal void EndDps(Slots? set, (nint On, int Side) key, HandHold hold, bool armless) {
+    internal void EndDps(HandSlots? set, (nint On, int Side) key, HandHold hold, bool armless) {
         if(set != null && set[key.Side] == hold && !hold.Releasing) hold.LetGo(HandRelease.DpsEnded);
         if(armless && set![key.Side] == hold) set.Drop(key.Side);
         handDps.Remove(key);
@@ -43,7 +43,7 @@ internal sealed partial class HandDps(ActorSettings settings, Scene scene, Holds
     DpsFingers dpsFingers, HoleSpots holeSpots, TestToy testToy, PatHands patHands, Shafts shafts, Springs springs, Climaxes climaxes, Oral oral, OpenMouths openMouths,
     Voices voices, Tally tally, OwnToys ownToys, Names names, Pairs pairs, HandPlans handPlans, HandGrips handGrips) {
     private Settings config => settings.Yours();
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
 
     /// <summary>...or one of yours that this press would send: nothing to walk over for.</summary>
     internal bool DpsHasHandFor(Press p) => (SelfActor()?.Address ?? 0) is var me and not 0 &&
@@ -53,7 +53,7 @@ internal sealed partial class HandDps(ActorSettings settings, Scene scene, Holds
     private readonly Dictionary<(nint On, int Side), double> handDpsWrongSince = ByAddress.Map<(nint On, int Side), double>(k => k.On);
 
     /// <summary>The hands that hold for this one: yours; in GPose, another actor's kept set (GPose.cs).</summary>
-    private Holds.Slots? HandSetOf(nint on, nint me) {
+    private HandSlots? HandSetOf(nint on, nint me) {
         if(on == me) return hands;
         // (GPose's actors - or, out of it, an actor of your own or a pet: no game of its own to hold for it)
         if(!Client.IsGPosing && !dps.LocalOrPet(on)) return null;
@@ -298,7 +298,7 @@ internal sealed partial class HandDps {
         }
     }
 
-    private bool TryTakeHand(Holds.Slots set, (nint On, int Side) key, nint from, bool anal) {
+    private bool TryTakeHand(HandSlots set, (nint On, int Side) key, nint from, bool anal) {
         var (on, side) = key;
         Vector3 centre, outward, up;
         float size;

@@ -353,7 +353,7 @@ internal sealed class Headless {
             rise.GetType().GetMethod("To", Any)!.Invoke(rise, [weight]);
             return holder;
         }
-        if(value is Array && to.FullName == "GrabbySlappy.Holds+Slots") {
+        if(value is Array && to.FullName == "GrabbySlappy.HandSlots") {
             var slots = Activator.CreateInstance(to, true)!;
             Set(slots, "items", value);
             return slots;
@@ -431,7 +431,7 @@ internal sealed class Headless {
             if(dot < 0) on = Owner(one.DeclaringType);
             var takes = one.GetParameters();
             for(var i = 0; i < args.Length; i++)
-                if(args[i] is Pointer || args[i] is Array && takes[i].ParameterType.FullName == "GrabbySlappy.Holds+Slots")
+                if(args[i] is Pointer || args[i] is Array && takes[i].ParameterType.FullName == "GrabbySlappy.HandSlots")
                     args[i] = Fit(args[i], takes[i].ParameterType);
             try { return one.Invoke(one.IsStatic ? null : on, args); }
             catch(TargetInvocationException ex) { throw new InvalidOperationException($"{name}: {ex.InnerException}", ex.InnerException); }

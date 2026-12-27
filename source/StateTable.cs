@@ -108,6 +108,7 @@ public sealed partial class Plugin {
         new("DPS speed", DpsSpeeds.Receive),
         new("rates", DpsRates.ReceiveRates),
         new("climax", climaxes.ReceiveClimaxSync),
+        new("grab tits", GrabTits.ReceiveGrabTits),
         new("cum style", FluidLooks.Receive),
         new("penis mode", PenisModes.ReceivePenisMode),
         new("soft", Shafts.ReceivePenisSoft),

@@ -18,7 +18,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly DevKey devKey;
     private readonly Keys keys;
     private readonly Holds holds;
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
     private readonly HandModes handModes;
     private readonly LetGoOfAll letGo;
     private readonly HandDemo handDemo = new();

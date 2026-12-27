@@ -176,6 +176,7 @@
   HandPreviewResult
   HiddenHead
   IOverlayFrame
+  JetLook
   KeptSkin
   LegsDrawn
   LineUpBones
@@ -214,6 +215,7 @@
   RestPrint
   ReverbSet
   Rig
+  RpArmView
   RpHandForm
   ScreenMood
   ShaftBones
@@ -317,7 +319,6 @@
   Companions
   Contact
   CopyLooks
-  CountStat
   CrouchFrame
   Crouching
   CrowdLooks
@@ -448,6 +449,7 @@
   HandReach
   HandRelease
   HandSet
+  HandSlots
   HandSolve
   HandSpot
   HeadWatch
@@ -1092,6 +1094,7 @@ plain data, handed from one to another:
   HandPoint
   HandSet
   HandSolve
+  JetLook
   KeptBlob
   KeptPiece
   KeptPoint
