@@ -627,6 +627,8 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 78. **A breast let go of before its middle was measured** doesn't hand its sides on to the next hold (`9f2f406d`).
 79. **The phone:** the arm is out of the first frame of Back and Me; a selfie opened outside its pitch limits gives the old angle back; tapping to recentre can't throw; the toy remote leaves a phone alone that you took out yourself; elbow, stick, head and back start anew with each time it's taken out.
 80. **The support log** gets a file of its own for a session begun in the same second as the last, and a full log no longer swallows the next one's first actions.
+81. **Dev window:** "Copy values" on the Phone tab has the toy remote's phone, the zoom and the seated camera too (`80734330`).
+82. **Tuning window:** Hold saves the hand debug setting it turns on (`19468895`).
 
 What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
 
