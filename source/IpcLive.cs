@@ -38,8 +38,7 @@ public sealed partial class Plugin {
         using var lent = Spare.List(out List<(nint From, nint On, int Spot)> pairs);
         dpsFrame.DpsLivePairs(me, pairs);
         if(pairs.Count == 0) return list;
-        var index = new Dictionary<nint, int>();
-        foreach(var obj in Objects) index.TryAdd(obj.Address, obj.ObjectIndex);
+        var index = IpcActorIndexes();
         foreach(var (from, on, which) in pairs)
             if(index.TryGetValue(from, out var giver) && index.TryGetValue(on, out var receiver))
                 list.Add((giver, receiver, which, dpsFrame.DpsLiveMine(from, on, which)));

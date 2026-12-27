@@ -17,10 +17,10 @@ public sealed partial class Plugin {
     private void RegisterIpc() {
         // (these read one value each: answered from any thread)
         ipcGates.Add("Api.Version", () => 2, 2, anyThread: true);
-        ipcGates.Add("IsEnabled", () => config.Enabled, false, anyThread: true);
-        ipcGates.Add("Dps.IsOn", () => config.DpsOn, false, anyThread: true);
+        ipcGates.Add("IsEnabled", () => actorSettings.Yours().Enabled, false, anyThread: true);
+        ipcGates.Add("Dps.IsOn", () => actorSettings.Yours().DpsOn, false, anyThread: true);
         // (DPS only - the whole plugin's switch stays the player's own)
-        ipcGates.AddAction("Dps.TurnOn", () => { config.DpsOn = true; Save(); });
+        ipcGates.AddAction("Dps.TurnOn", () => { actorSettings.Yours().DpsOn = true; Save(); });
         ipcGates.AddList("Dps.Pose.Pairs", IpcDpsPosePairs);
         ipcGates.Add<int, int, int, bool>("Dps.Pose.Add", IpcDpsPoseAdd, false);
         ipcGates.Add<int, int, int, bool>("Dps.Pose.Remove", IpcDpsPoseRemove, false);
@@ -36,14 +36,22 @@ public sealed partial class Plugin {
         if(ipcSaveAt >= 0) { ipcSaveAt = -1; Save(); }
     }
 
-    /// <summary>The character at that object table index - 0 if there's none.</summary>
+    /// <summary>The object at that table index - 0 if there's none.</summary>
     internal static nint IpcActorAt(int index) => index >= 0 && index < Objects.Length ? Objects[index]?.Address ?? 0 : 0;
+
+    private static nint IpcCharacterAt(int index) =>
+        IpcActorAt(index) is var actor and not 0 && Objects[index] is Dalamud.Game.ClientState.Objects.Types.ICharacter ? actor : 0;
+
+    private static Dictionary<nint, int> IpcActorIndexes() {
+        var index = new Dictionary<nint, int>();
+        foreach(var obj in Objects) index.TryAdd(obj.Address, obj.ObjectIndex);
+        return index;
+    }
 
     private List<(int Giver, int Receiver, int Spot)> IpcDpsPosePairs() {
         var list = new List<(int Giver, int Receiver, int Spot)>();
         if(posedDps.All.Count == 0) return list;
-        var index = new Dictionary<nint, int>();
-        foreach(var obj in Objects) index.TryAdd(obj.Address, obj.ObjectIndex);
+        var index = IpcActorIndexes();
         // (one whose character's no longer in the object table: left out)
         foreach(var (giver, receiver, spot) in posedDps.All)
             if(index.TryGetValue(giver, out var g) && index.TryGetValue(receiver, out var r)) list.Add((g, r, spot));

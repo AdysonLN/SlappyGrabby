@@ -862,6 +862,7 @@
   HoleSeeThrough
   HonorificPage
   IpcFields
+  IpcSettingsChanges
   JiggleSync
   KissControls
   KnownCodes

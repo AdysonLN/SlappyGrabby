@@ -10,6 +10,19 @@ using SpotPoints = (System.Numerics.Vector3? Mid, System.Numerics.Vector3? Insid
 
 namespace GrabbySlappy;
 
+// Saves and actor edits can come before the gates are set up. Either asks for one more look at the settings.
+internal sealed class IpcSettingsChanges {
+    private volatile bool touched = true;
+
+    internal void Touch() => touched = true;
+
+    internal bool Take() {
+        if(!touched) return false;
+        touched = false;
+        return true;
+    }
+}
+
 // IPC version 2: GPose, all of it - what the DPS tab's Action list does between two actors there (a link), each actor's
 // own settings, its crouch, coming, the presets - so another plugin can set a scene up in its own window. Actors by their
 // object table index; an action by its place in that list. Out of GPose, or with something that can't be: the safe answer,
@@ -49,7 +62,7 @@ public sealed partial class Plugin {
         ipcGates.Add<string, bool>("Gpose.Preset.Save", name => {
             var trimmed = name?.Trim() ?? string.Empty;
             if(!IpcGposeReady || trimmed.Length is 0 or > 64) return false;
-            dpsPresets.Save(trimmed, mainConfig);
+            dpsPresets.Save(trimmed, actorSettings.Yours());
             return true;
         }, false);
         ipcGates.Add<string, bool>("Gpose.Preset.Delete", name => IpcGposeReady && dpsPresets.Remove(name), false);
@@ -64,7 +77,7 @@ public sealed partial class Plugin {
     private const int IpcOk = 0, IpcDisabled = 1, IpcNotInGpose = 2, IpcActorRefused = 3, IpcRuleRefused = 4, IpcFull = 5, IpcInvalid = 6;
 
     /// <summary>In GPose, and the plugin's on: it can be changed.</summary>
-    private bool IpcGposeReady => Client.IsGPosing && config.Enabled;
+    private bool IpcGposeReady => Client.IsGPosing && actorSettings.Yours().Enabled;
 
     /// <summary>That GPose actor - one the DPS tab offers (0: not).</summary>
     private nint IpcGposeActor(int index) => Client.IsGPosing && IpcActorAt(index) is var actor and not 0 && gposeActors.SceneActorsOffered(actor) ? actor : 0;
@@ -77,8 +90,7 @@ public sealed partial class Plugin {
     private List<(int Doer, int Other, int Action, int Kind)> IpcLinks() {
         var list = new List<(int Doer, int Other, int Action, int Kind)>();
         if(!Client.IsGPosing) return list;
-        var index = new Dictionary<nint, int>();
-        foreach(var obj in Objects) index.TryAdd(obj.Address, obj.ObjectIndex);
+        var index = IpcActorIndexes();
         foreach(var l in gposeLinks.SceneLinks())
             if(index.TryGetValue(l.Doer, out var doer) && index.TryGetValue(l.Other, out var other)) list.Add((doer, other, l.Action, l.Kind));
         return list;
@@ -178,7 +190,7 @@ public sealed partial class Plugin {
     }
 
     private string IpcActorState(int index) {
-        if(!Client.IsGPosing || IpcActorAt(index) is not (var actor and not 0) || Objects[index] is not Dalamud.Game.ClientState.Objects.Types.ICharacter) return string.Empty;
+        if(!Client.IsGPosing || IpcCharacterAt(index) is not (var actor and not 0)) return string.Empty;
         var offered = IpcGposeActor(index) != 0;
         using var lent = Spare.List(out List<int> holes);
         var state = offered ? gposeActors.SceneActorState(actor, holes) : default;
@@ -199,7 +211,7 @@ public sealed partial class Plugin {
 
     private int ipcSceneWas;          // (the links and how they're set, the crouches - as last told)
     private int? ipcSettingsWere;     // (...the actors' settings, the presets)
-    private volatile bool ipcSettingsTouched = true;   // (some of them saved or put on since: looked through again)
+    private readonly IpcSettingsChanges ipcSettingsChanges = new();
     private double ipcSaveAt = -1;
 
     /// <summary>(A setting of yours set over IPC) saved once it's stopped moving - not on every step of a slider.</summary>
@@ -215,8 +227,7 @@ public sealed partial class Plugin {
         var scene = !posing ? 0 : ipcChanged?.SubscriptionCount > 0 ? IpcSceneHash() : ipcSceneWas;
         if(scene != ipcSceneWas) { ipcSceneWas = scene; changed = true; }
         // (not before the first GPose: nobody's settings are asked for till then - told as it begins)
-        if(ipcSettingsTouched && (posing || ipcSettingsWere != null)) {
-            ipcSettingsTouched = false;
+        if((posing || ipcSettingsWere != null) && ipcSettingsChanges.Take()) {
             var settings = IpcSettingsHash();
             changed |= ipcSettingsWere != settings;
             ipcSettingsWere = settings;
@@ -242,7 +253,7 @@ public sealed partial class Plugin {
             foreach(var f in IpcProfileFields) hash.Add(f.Get(s));
             for(var i = 0; i < 3; i++) { var hole = HoleIn(s, i); hash.Add((hole.At, hole.Way)); }
         }
-        Of(mainConfig);
+        Of(actorSettings.Yours());
         foreach(var (actor, own) in actorSettings.Profiles) { hash.Add(actor); Of(own); }
         foreach(var preset in dpsPresets.All) { hash.Add(preset.Name); hash.Add(preset.Settings); hash.Add(preset.Pairs.Count); }
         return hash.ToHashCode();

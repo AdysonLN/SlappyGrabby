@@ -185,6 +185,30 @@ internal static class Gates {
             Check("IPC keeps a point set by hand and leaves the measured one to the body");
         }
 
+        void Changes() {
+            var notices = 0;
+            h["ipcChanged"] = StandIn.Make<Dalamud.Plugin.Ipc.ICallGateProvider<object>>(new Dictionary<string, StandIn.Answer> {
+                ["SendMessage"] = (_, _) => { notices++; return null; }
+            });
+            void Tick(int expected) {
+                h.Call("IpcGposeTick");
+                if(notices != expected) wrong.Add($"Gpose.Changed sent {notices} times, expected {expected}");
+            }
+            Headless.Answer(Posing, _ => false);
+            Tick(0);
+            Headless.Answer(Posing, _ => true);
+            Tick(1);
+            h.Call("Save");
+            Tick(1);
+            h["FaceStrength"] = .75f;
+            h.Call("Save");
+            Tick(2);
+            Expect("Gpose.Actor.SetSettings", true, 201, """{"faceStrength":1}""");
+            Tick(3);
+            Tick(3);
+            Check("IPC reports the first GPose settings, then only changes to yours or an actor's");
+        }
+
         void Live() {
             // (both ways at the same spot: the one ended is gone even before the next frame)
             h.Going("Dps", "dpsNow", new object[] { me.Address, pair.Address, 2, Headless.New("DpsHole") }, new object[] { pair.Address, me.Address, 2, Headless.New("DpsHole") });
@@ -213,6 +237,7 @@ internal static class Gates {
             Poses();
             Links();
             Actors();
+            Changes();
             Headless.Answer(Posing, _ => false);
             Live();
         } finally {
