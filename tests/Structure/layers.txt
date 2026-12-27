@@ -855,6 +855,7 @@
   Consents
   CrowdList
   DangleWindow
+  DpsButtons
   DpsCommands
   DpsConfigWindow
   DpsDevFluids
@@ -862,6 +863,7 @@
   DpsDropdowns
   DpsFrame
   DpsPages
+  DpsPanel
   DpsPick
   DpsPosePage
   DpsPresets
@@ -887,6 +889,7 @@
   HonorificPage
   IdleFaceWindow
   Interaction
+  InteractionStop
   Ipc
   IpcFields
   IpcSettingsChanges
@@ -909,6 +912,7 @@
   PhoneButtons
   PhonePoseBar
   PickList
+  KeyBindings
   KeyConditions
   PropOffers
   PropWords
@@ -916,11 +920,15 @@
   LeashCommands
   LeashMouse
   Look
+  MainPanel
+  MainTiles
   PluginTip
   RemoteToyWindow
+  RightNow
   ServerInfoBar
   ServerLink
   SettingsConnection
+  SettingsWindow
   ShaftTipPick
   SharpFonts
   SignHandles
@@ -965,7 +973,6 @@
   RemoteHands.cs
   RpMake.cs
   RpWindow.cs
-  SettingsWindow.cs
   StatsWindow.cs
   TuningWindow.cs
 6 Plugin:

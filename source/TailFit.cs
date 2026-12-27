@@ -4,6 +4,7 @@ using System.Numerics;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using Ape;
+using Ape.Posing;
 
 namespace GrabbySlappy;
 
@@ -101,7 +102,8 @@ internal static class TailFits {
             }
             window = Math.Clamp(window, 0.02f, 0.12f);
             var dir = Vector3.Normalize(joint[link + 1] - joint[link]);
-            var onLine = joint[link] + dir * (s - start[link]);
+            var onLine = PinSolver.PathPoint(joint, 0, s);
+            // Linear weights, even where only a few points of the fur were read.
             float weight = 0;
             var middle = Vector3.Zero;
             foreach(var (pointS, at) in points) {
@@ -166,7 +168,7 @@ internal static class TailFits {
             var gap = rings[after].S - rings[before].S;
             var part = gap > 1e-5f ? Math.Clamp((s - rings[before].S) / gap, 0, 1) : 1;
             var dir = Vector3.Normalize(joint[link + 1] - joint[link]);
-            var off = Vector3.Lerp(rings[before].At, rings[after].At, part) - joint[link] - dir * (s - start[link]);
+            var off = Vector3.Lerp(rings[before].At, rings[after].At, part) - PinSolver.PathPoint(joint, 0, s);
             off -= dir * Vector3.Dot(off, dir);
             fit.Local[k] = Vector3.Transform(off, Quaternion.Inverse(turn[link])) / size[link];
             fit.Radius[k] = (rings[before].Radius * (1 - part) + rings[after].Radius * part) * TailFitSink / size[link];
@@ -233,7 +235,7 @@ internal static class TailFits {
     }
 
     /// <summary>The bend's version (UpdateReach): the tail's skin there with its links as they start (model space), and
-    /// as they'd be bent by <paramref name="bend"/> shared evenly between them (as BentLine bends the line).</summary>
+    /// as they'd be bent by <paramref name="bend"/> shared evenly between them (as PinSolver.BendAt bends the line).</summary>
     internal static unsafe bool TailFitBent(nint actor, List<int> links, string[]? names, Dictionary<int, hkQsTransformf> starts, float t, Vector3? bend, out Vector3 offset) {
         offset = default;
         if(names == null || links.Count < 2 || links.Count > 32 || TailFitFor(actor, names, links.Count) is not { } fit) return false;

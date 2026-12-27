@@ -150,7 +150,7 @@ public sealed partial class Plugin {
     }
 
     private void StopCommand(string arg) {
-        settingsWindow.StopAll("/slappy " + arg.ToLowerInvariant());
+        interactionStop.StopAll("/slappy " + arg.ToLowerInvariant());
         Say("[Slappy & Grabby] let go of everything - hands, leashes, walking with anyone.");
     }
 

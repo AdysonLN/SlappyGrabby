@@ -2242,7 +2242,7 @@ Step 4.7, and the solvers' lane S4. Commits `4bbc07be` to `211bc1b6`. Suites: `S
 | `SkinPoints`, static | `SkinPoints.cs` | Where a skin's points are in this frame |
 | `SkinDots` (`skinDots`) | `SkinPoints.cs` | The debug drawing |
 
-- **The surface itself is APE's:** `Ape.Skin.SurfaceMesh` and what goes with it. The copies `SkinSurface.cs` and `HandWay.cs` are gone (992 and 142 lines). Something the surface can't do yet is added in APE.
+- **The surface itself is APE's:** `Ape.SurfaceMesh` and what goes with it. The copies `SkinSurface.cs` and `HandWay.cs` are gone (992 and 142 lines). Something the surface can't do yet is added in APE.
 - **A palm's measured depth** is kept by skin and by the setting `FlipPalm`.
 - `tests/run.ps1` runs APE's offline checks beside ours, by the names `Ape.<group>`.
 

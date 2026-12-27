@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
+using Ape.Posing;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
@@ -533,20 +534,8 @@ internal static class DangleJoints {
         var upTurn = Quaternion.Normalize(new Quaternion(up->Rotation.X, up->Rotation.Y, up->Rotation.Z, up->Rotation.W));
         var r = skeleton->ReferencePose[b].Rotation;
         var rest = Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W));
-        var off = Quaternion.Normalize(Quaternion.Inverse(rest) * Quaternion.Inverse(upTurn) * turn);
-        if(off.W < 0) off = Quaternion.Negate(off);
-        var angle = 2f * MathF.Acos(Math.Clamp(off.W, -1f, 1f));
-        var sin = MathF.Sqrt(MathF.Max(1f - off.W * off.W, 0f));
-        var vec = sin > 1e-6f ? new Vector3(off.X, off.Y, off.Z) / sin * angle * (180f / MathF.PI) : Vector3.Zero;
-        if(!float.IsFinite(vec.X + vec.Y + vec.Z)) return false;
-        static float Spare(float edge, bool low, float other) => MathF.Abs(edge) < 0.5f && MathF.Abs(other) < 0.5f ? 0f : low ? edge - 5f : edge + 5f;
-        var lo = new Vector3(Spare(limit.Min.X, true, limit.Max.X), Spare(limit.Min.Y, true, limit.Max.Y), Spare(limit.Min.Z, true, limit.Max.Z));
-        var hi = new Vector3(Spare(limit.Max.X, false, limit.Min.X), Spare(limit.Max.Y, false, limit.Min.Y), Spare(limit.Max.Z, false, limit.Min.Z));
-        var kept = Vector3.Clamp(vec, lo, hi);
-        if(Vector3.DistanceSquared(kept, vec) < 0.01f) return false;
-        var keptAngle = kept.Length() * MathF.PI / 180f;
-        var keptOff = keptAngle > 1e-6f ? Quaternion.CreateFromAxisAngle(Vector3.Normalize(kept), keptAngle) : Quaternion.Identity;
-        var want = Quaternion.Normalize(upTurn * rest * keptOff);
+        if(!JointLimits.ClampRotationVector(rest, Quaternion.Inverse(upTurn) * turn, limit.Min, limit.Max, 5f, out var local)) return false;
+        var want = Quaternion.Normalize(upTurn * local);
         var fix = Quaternion.Normalize(want * Quaternion.Inverse(turn));
         if(!float.IsFinite(fix.W + fix.X)) return false;
         RotateSubtree(body, pose, b, pivot, fix, touched);
@@ -562,27 +551,7 @@ internal static class DangleJoints {
         var hipBone = BoneAt(pose, h, hkaPose.PropagateOrNot.DontPropagate);
         if(hipBone == null) return null;
         var thigh = knee - ToVector(hipBone->Translation);
-        if(thigh.LengthSquared() < 1e-8f || swung.LengthSquared() < 1e-10f) return null;
-        thigh = Vector3.Normalize(thigh);
-        // (the bend's way: the shin's part across the thigh - the animation's, if it bends there enough to tell)
-        var across = posedShin - thigh * Vector3.Dot(posedShin, thigh);
-        Vector3 back;
-        if(posedShin.LengthSquared() > 1e-10f && across.Length() > posedShin.Length() * 0.05f) back = Vector3.Normalize(across);
-        else {
-            var behind = new Vector3(0f, -0.3f, -1f);
-            behind -= thigh * Vector3.Dot(behind, thigh);
-            if(behind.LengthSquared() < 1e-6f) return null;
-            back = Vector3.Normalize(behind);
-        }
-        var side = Vector3.Normalize(Vector3.Cross(thigh, back));
-        var dir = Vector3.Normalize(swung);
-        // (how bent: 0 straight on from the thigh, up to 150 degrees - a hair past straight at most)
-        var bend = MathF.Atan2(Vector3.Dot(dir, back), Vector3.Dot(dir, thigh));
-        bend = Math.Clamp(bend, -3f * MathF.PI / 180, 150f * MathF.PI / 180);
-        var sideways = Math.Clamp(Vector3.Dot(dir, side), -0.12f, 0.12f);
-        var inPlane = thigh * MathF.Cos(bend) + back * MathF.Sin(bend);
-        var kept = Vector3.Normalize(inPlane * MathF.Sqrt(1f - sideways * sideways) + side * sideways);
-        return float.IsFinite(kept.X) ? kept * swung.Length() : null;
+        return JointLimits.KneeDirection(thigh, posedShin, swung, out var kept) ? kept : null;
     }
 }
 

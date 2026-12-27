@@ -31,9 +31,9 @@ JiggleOn[3] JiggleStrength[3] BellyDepthFrom BellyDepthTo
 OralBob OralBobSpeed OralBobFrom OralBobTo MouthOpens MouthJaw ThroatOn ThroatStrength
 ThroatDepthFrom ThroatDepthTo
 [Section 6]
-ButtholeOpens ButtholeStrength ButtholeGapes BellyFills
+ButtholeOpens ButtholeStrength ButtholeGapes BellyFills M:HolesFit
 [Section 7]
-IHavePussy PussyOpens PussyStrength PussyGapes
+IHavePussy PussyOpens PussyStrength PussyGapes M:HolesFit
 [Section 8]
 FacesOn FaceStrength FaceStyle FaceTongue FaceTongueLift FaceTongueSide FaceGiverStyle FaceGiverTongue
 FaceDrool FaceLipRest FaceTongueRest
@@ -43,15 +43,15 @@ KnotOn KnotAtCm KnotGiveCm
 PermaDangle DangleStyle DangleParts DangleStrength DangleNoLeft DangleNoRight
 [Section 12]
 CumColor CumDroplets CumSplats CumThickness CumRopeThickMin CumRopeThickMax CumAmount CumDistanceMin
-CumDistanceMax CumSpread CumEyeClose
+CumDistanceMax CumSpread CumEyeClose M:CumOn
 [Section 13]
 IHavePenis PenisPhysicsOn PenisRests PenisSoftens PenisPermaSoft PenisSoftAfterCums PenisStaysHard PenisSwingUp
 PenisSwingDown PenisSwingSides PenisSoftOut PenisSoftUp M:PenisSoftTransfer BallPhysics BallsShrink BallDroop
 BallDroopMost BallLower CumShowTip PenisTip PenisTipSet PenisTipSetF DripTipAlong DripTipUp
 DripTipSide CumTipAlong CumTipUp CumTipSide CumTipPitch CumTipYaw CumTipAlongF CumTipUpF
-CumTipSideF CumTipPitchF CumTipYawF
+CumTipSideF CumTipPitchF CumTipYawF M:CageSquirt M:CageSquirtStyle
 [Section 14]
-ClimaxUi HeartScale HeartOpacity
+ClimaxUi HeartScale HeartOpacity M:HeartHideWithUi
 [Section 15]
 OralLick OralLickSpeed OralLickLength OralTongue OralLickVolume OralLickGap OralRimGap
 [Section 16]
