@@ -118,11 +118,11 @@ internal static unsafe partial class SkinLibrary {
         unsafe (string[], string[])? Ask() {
             if(Background.Stopping.IsCancellationRequested) return null;   // (its turn comes after we're unloaded: nobody waits for it any more)
             if(!Presence.Has(actor) || ((GameCharacter*)actor)->GameObject.ObjectIndex != objectIndex) return null;
-            var inPlace = (string[])models.Clone();
+            var inPlace = new string[models.Length];
             try {
-                var resolve = Interface.GetIpcSubscriber<string, int, string>("Penumbra.ResolveGameObjectPath.V5");
+                var resolve = Interface.GetIpcSubscriber<string, int, string>(ModPaths.ResolveGameObjectPath);
                 for(var i = 0; i < models.Length; i++) inPlace[i] = resolve.InvokeFunc(models[i], objectIndex);
-            } catch(Exception) { }   // (no Penumbra: the game's own)
+            } catch(Exception) { }   // (leave unanswered paths empty so the collection's answer stands)
             return (inPlace, Array.ConvertAll(files, file => GamePathOf(file, objectIndex)));
         }
         try { return Framework.RunOnFrameworkThread(Ask).WaitAsync(Background.Stopping).GetAwaiter().GetResult(); } catch(Exception) { return null; }

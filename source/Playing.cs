@@ -30,7 +30,7 @@ internal sealed class Playing {
             var now = clock.Elapsed.TotalSeconds;
             if(timelineResolved.TryGetValue((actor, gamePath), out var known) && now - known.At < 2) file = known.File;
             else {
-                try { file = Interface.GetIpcSubscriber<string, int, string>("Penumbra.ResolveGameObjectPath.V5").InvokeFunc(gamePath, ((GameCharacter*)actor)->GameObject.ObjectIndex); }
+                try { file = Interface.GetIpcSubscriber<string, int, string>(ModPaths.ResolveGameObjectPath).InvokeFunc(gamePath, ((GameCharacter*)actor)->GameObject.ObjectIndex); }
                 catch(Exception) { file = gamePath; }
                 if(string.IsNullOrEmpty(file)) file = gamePath;
                 if(timelineResolved.Count > 64) timelineResolved.Clear();

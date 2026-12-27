@@ -7,6 +7,8 @@ namespace GrabbySlappy;
 /// Only when that one can't say (a sync plugin's temporary one can't be asked by its id; or it isn't the one they're drawn with: it doesn't know their
 /// files) is it asked by who they are, as that has to be: on the game's thread. No game in here (tests/FilesAhead).</summary>
 internal static class ModPaths {
+    internal const string ResolveGameObjectPath = "Penumbra.ResolveGameObjectPath";
+
     /// <summary>Penumbra.ResolvePaths of one collection: whether it could (0), what's in place of each game file, all each file stands in for.</summary>
     internal delegate (int Code, string[] InPlace, string[][] For) Collection(string[] games, string[] files);
 
@@ -25,9 +27,17 @@ internal static class ModPaths {
                 if(code == 0 && inPlace.Length == games.Length && standFor.Length == files.Length && Array.TrueForAll(standFor, f => f.Length > 0))
                     said = (inPlace, Array.ConvertAll(standFor, Model));
             } catch(Exception) { }   // (an older Penumbra, or its collections changing just now)
-        if(said is not { } its) return character();
+        if(said is not { } its) return character() is { } actor ? (WithFallback(actor.InPlace, games), actor.For) : null;
         if(theirs == null || games.Length == 0) return its;
-        return theirs() is { } own ? (own, its.For) : null;
+        return theirs() is { } own ? (WithFallback(own, its.InPlace), its.For) : null;
+    }
+
+    // The game path itself is an answer: a temporary collection can leave that file alone.
+    private static string[] WithFallback(string[] paths, string[] fallback) {
+        if(paths.Length != fallback.Length) return fallback;
+        for(var i = 0; i < paths.Length; i++)
+            if(string.IsNullOrEmpty(paths[i])) paths[i] = fallback[i];
+        return paths;
     }
 
     /// <summary>Of the game files one stands in for: the first model, else the first.</summary>

@@ -18,6 +18,7 @@ internal static class Paths {
         ModPaths.Collection Of(int code, string[] inPlace, params string[][] stands) => (_, _) => (code, inPlace, stands);
         const string byCharacter = "theirs|their game file|1";
 
+        check("Penumbra's name for a path by character", ModPaths.ResolveGameObjectPath == "Penumbra.ResolveGameObjectPath", ModPaths.ResolveGameObjectPath);
         var good = Said(Of(0, [@"D:\mods\hand.mdl"], [Body]));
         check("mod paths: the collection knows them all, nobody else is asked", good == $@"D:\mods\hand.mdl|{Body}|0", good);
         string[]? games = null, files = null;
@@ -39,6 +40,11 @@ internal static class Paths {
         }
         check("saved, and a temporary one on them: the hand is the one they have, no mod's file on them or one that both have",
             Saved([], () => [@"D:\theirs\hand.mdl"]) == @"D:\theirs\hand.mdl||0" && Saved(["a.mdl"], () => [@"D:\theirs\hand.mdl"]) == $@"D:\theirs\hand.mdl|{Body}|0", Saved([], () => ["x"]));
+        var partial = ModPaths.Ask([Hand, Body], ["a.mdl"], Of(0, ["saved hand", "saved body"], [Body]), Character, () => [Hand, string.Empty]);
+        check("...the game's own hand is an answer, a missing body keeps the collection's file",
+            partial is var (paths, originals) && paths.SequenceEqual([Hand, "saved body"]) && originals.SequenceEqual([Body]), partial);
+        check("...the call failed: keep the collection's hand", Saved([], () => new string[1]) == @"D:\saved\hand.mdl||0", null);
+        check("...no collection either: the game's hand", ModPaths.Ask([Hand], [], null, () => (new string[1], []))?.InPlace[0] == Hand, null);
         check("...gone by then: nobody to ask", Saved([], () => null) == "nobody", null);
         var theirsAsked = false;
         ModPaths.Ask([], ["a.mdl"], Of(0, [], [Body]), Character, () => { theirsAsked = true; return []; });
