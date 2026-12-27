@@ -829,10 +829,10 @@
   RpTumble.cs
   SelfieStick.cs
   SurfaceHands.cs
-  Watchers.cs
 5 Edges:
   ActorsPanel
   ArmSync
+  BodyCommands
   BodyView
   CageWindow
   CharacterListWindow
@@ -878,6 +878,7 @@
   JiggleSync
   KissControls
   KnownCodes
+  NamedCommands
   NearbyPairs
   NoteStyle
   OnlineCount

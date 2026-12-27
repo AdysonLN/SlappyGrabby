@@ -235,6 +235,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HandleGhost handleGhost;
     private readonly Grabbing grabbing;
     private readonly Interaction interaction;
+    private readonly BodyCommands bodyCommands;
+    private readonly NamedCommands namedCommands;
     private readonly GrabCircles grabCircles;
     private readonly GrabMesh grabMesh;
     private readonly SlapImpacts slapImpacts;
@@ -668,7 +670,22 @@ public sealed partial class Plugin : IDalamudPlugin {
         HearProps();
         unsafe {
             passedOut = new PassedOut(mainConfig, tipsiness, remotes, new(() => SelfActor()?.Address ?? 0, RemoteFor, () => tipsiness.Off || InDuty || Client.IsGPosing || fight.Down),
-                new(who => (Seated(who), standing!.Leant(who)), fight.FightSkeletonOf, kissBones.KissDone), EndsPassedOut(), () => RpClock);
+                new(who => (Seated(who), standing!.Leant(who)), fight.FightSkeletonOf, kissBones.KissDone), [
+                    // (pairs are told so. No hand's left on anything, locked or not: it stayed up there, the arm drawn out to it. Not what everything
+                    // let go of does besides: a leash stays where it is, pairs' hands stay on you)
+                    new("a DPS", _ => dpsCommands!.DpsStopAll()),
+                    new("a kiss", _ => kissControls.End()),
+                    new("a grab", _ => grabbing!.EndGrab()),
+                    new("dragging by the tail", _ => tailDrag!.Stop(string.Empty)),
+                    new("locked hands", _ => handModes.Unlock()),
+                    new("hands on something", _ => holds.ReleaseAllHands(hands)),
+                    new("leading somebody", _ => leading.LetGoLed()),
+                    new("holding hands", _ => holdHandsKey.Stop()),
+                    new("carrying", _ => carrying.CarryStop(string.Empty)),
+                    new("the phone", _ => PutPhoneAway()),
+                    new("a sign", _ => signSelection.LowerPhoneSign()),
+                    new("props", props.PutAway),   // (what's in the hands: gone. With loose props it would fall)
+                ], () => RpClock);
         }
         standing = MakeStandingBody();
         tipsyScreen = new TipsyScreen(mainConfig, tipsiness, passedOut, dpsSounds, overlay, picture, new(() => SelfActor()?.Address ?? 0, () => phoneUp && phoneCam != 2, () => GameGui.GameUiHidden && InCutscene), Ghosts.GhostHostReady, () => RpClock);
@@ -830,6 +847,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(signsWindow);
         signHandles = new SignHandles(signs, signEdits, signSelection, signsWindow, pairEmotes, phoneFaces, phoneCrowd, holds,
             mouseOwner, grabbing, handleGhost, handleScreen);
+        bodyCommands = new BodyCommands(mainConfig, penisModes, shafts, climaxes, hearts, climaxCapture, openHoles, bellies, flood, jets, keptFluid);
+        namedCommands = new NamedCommands(wornFace, phoneFaces, signSelection, signs, pairEmotes, () => phoneUp, Save);
         stateOut = MakeStateOut();
         stateIn = MakeStateIn();
         serverLink = new ServerLink(mainConfig, pairRoster, autoPairs, knownCodes, pairList, pairSounds, consents, byIdent,
