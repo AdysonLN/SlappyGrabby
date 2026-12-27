@@ -273,6 +273,14 @@ internal sealed partial class Holds {
         return false;
     }
 
+    /// <summary>A pair's hand is on this one, or it's a pair with a hand on somebody.</summary>
+    internal bool ByPair(nint actor) {
+        foreach(var remote in pairs)
+            foreach(var hold in remote.Hands)
+                if(hold != null && (hold.Actor == actor || remote.Owner == actor)) return true;
+        return false;
+    }
+
     /// <summary>Hands on one character moved onto another (the NPC and its copy): the spot found again on the new one.</summary>
     internal void Retarget(nint from, nint to) {
         foreach(var h in ActingNow.Hands)

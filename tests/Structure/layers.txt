@@ -794,7 +794,6 @@
   Forward/Names.cs
   Forward/Perf.cs
   Forward/PropModels.cs
-  Interaction.cs
   LeadSwap.cs
   LeanAgain.cs
   LeashSkins.cs
@@ -874,6 +873,7 @@
   HoleSeeThrough
   HonorificPage
   IdleFaceWindow
+  Interaction
   IpcFields
   JiggleSync
   KissControls

@@ -1,16 +1,20 @@
 using System;
-using System.Collections.Generic;
-using System.Numerics;
-using Dalamud.Game.ClientState.Keys;
+using Dalamud.Game.ClientState.Conditions;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
+/// <summary>The grab keys and the mouse: what they do now to whoever's near you - or to whoever's near the actor whose hands the mouse has.</summary>
+/// <param name="handsRunning">Hands can be posed: we're on the bone update, and their part of it isn't left out for now.</param>
+/// <param name="phoneHand">The hand the phone's in, while it's out.</param>
+internal sealed class Interaction(Settings config, Keys keys, HandModes handModes, Grabbing grabbing, HandPreview handPreview, KissControls kissControls,
+    Func<bool> handsRunning, Func<int?> phoneHand, Func<int> pickHandNow) {
+    /// <summary>The grab keys held: our see-through window over the screen is up, the mouse on it - "over a window", but not one over it.</summary>
+    internal bool OverlayUp => overlayUp;
+    private bool overlayUp;
+
     private int CapturingKey => keys.Capturing;
 
-    private int? GrabPhoneHand => phoneUp ? PhoneHandSide : null;
-
-    private (bool Left, bool RightClicked, bool Slide) UpdateHandButtons() {
+    internal (bool Left, bool RightClicked, bool Slide) HandButtons() {
         var slide = CapturingKey == 0 && keys.Down(config.SlideKey);
         var left = CapturingKey == 0 && keys.Down(config.LeftHandKey);
         var right = CapturingKey == 0 && keys.Down(config.RightHandKey);
@@ -18,19 +22,19 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Whether anyone's grabbed or slapped at all now, whatever's pressed.</summary>
-    private bool GrabAllowed() => config.Enabled && HandsRunning && Client.IsLoggedIn &&
-        !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] && !InPvPMatch &&   // never in combat / PvP
+    internal bool GrabAllowed() => config.Enabled && handsRunning() && Client.IsLoggedIn &&
+        !Conditions[ConditionFlag.InCombat] && !InPvPMatch &&   // never in combat / PvP
         (config.InGpose || !Client.IsGPosing) && (config.InDuty || !InDuty || InCutscene);
 
-    private void UpdateInteraction(Acting acting, Lips mouth) {
+    internal void Update(Acting acting, Lips mouth) {
         using var scope = acting.Begin();
         var now = clock.Elapsed.TotalSeconds;
         handModes.UpdateHandLock();
         handModes.UpdateUpDownMirror();
-        var buttons = UpdateHandButtons();
+        var buttons = HandButtons();
         grabbing.SlapsWaitingTick(now);
         handPreview.DropUnusedNativeGhost();
-        grabbing.UpdateGrabOverlay(acting, now, GrabKeys(acting, mouth, buttons), out grabOverlayUp);
+        grabbing.UpdateGrabOverlay(acting, now, GrabKeys(acting, mouth, buttons), out overlayUp);
     }
 
     private Grabbing.GrabInput? GrabKeys(Acting acting, Lips mouth, (bool Left, bool RightClicked, bool Slide) buttons) {
@@ -45,27 +49,9 @@ public sealed partial class Plugin {
             if(lips || !(grabOn || group)) held = false;
             kissControls.UpdateKissInput(acting, mouth, lips, handModes.Locked, buttons.RightClicked, buttons.Left, buttons.Slide);
         }
-        return held ? new Grabbing.GrabInput(group, grabOn, GrabPhoneHand, PickHandNow, handModes.Mirror) : null;
+        return held ? new Grabbing.GrabInput(group, grabOn, phoneHand(), pickHandNow(), handModes.Mirror) : null;
     }
 
-    private void SayGrabKeyUp() =>
-        Log.Trace("hands", $"let go: the grab key's off / not allowed now (enabled {config.Enabled}, hands running {HandsRunning}, combat {Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]}, duty {InDuty})");
-
-    private bool SkinHidesCircle(nint actor, ZoneKind kind) => SkinCovers(actor, kind) || SkinLacks(actor, kind);
-
-    private void AimAtSurface(Vector2 mouse, bool grabOn) {
-        // The group key alone can still put a prop down.
-        if(!RpPlaceByGrab(mouse) && grabOn) LeanHover(mouse);
-    }
-
-    private bool MayPickPlayer(nint actor) => pairRoster.IsPair(actor) || StrangersTest || ownActors.IsLocal(actor);   // (test: anyone; your test copy)
-
-    private void DropUnusedGrabBody(nint actor, Body body) {
-        // nothing touched it: don't keep it - unless it's still in use: Customize+ measured on it (your own, while
-        // your hands hold someone else - dropped, its measuring was lost every frame the key was held, and your
-        // profile's arm turns came back)
-        foreach(var spring in body.Springs) if(spring != null) return;
-        if(grabbing.PressedPart?.Actor != actor && hands[0]?.Actor != actor && hands[1]?.Actor != actor && !RemoteHolds(actor) &&
-            !Follows(actor) && body.Pre == null) bodies.Remove(actor);
-    }
+    internal void SayGrabKeyUp() =>
+        Log.Trace("hands", $"let go: the grab key's off / not allowed now (enabled {config.Enabled}, hands running {handsRunning()}, combat {Conditions[ConditionFlag.InCombat]}, duty {InDuty})");
 }
