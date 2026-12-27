@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Ape.Posing;
 using Dalamud.Game.ClientState.Objects.Enums;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Render;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
@@ -201,7 +202,7 @@ internal sealed partial class LeashArms(Settings config, Leashes leashes, Holds 
     /// <summary>(Bone update, after the leashes) everyone bending: eased down / held / back up, and posed.</summary>
     internal void UpdateLeashBends(LeashYanks leashYanks) {
         // (one bend per character a frame: the clip-on bend or a yank, whichever's further)
-        var bends = new Dictionary<nint, (Vector3 Toward, float Degrees)>();
+        using var lentBends = Spare.Map(out Dictionary<nint, (Vector3 Toward, float Degrees)> bends);
         List<nint>? gone = null;
         foreach(var (who, state) in leashBends) {
             if(!state.Following) {
@@ -250,7 +251,7 @@ internal sealed class LeashYanks(Settings config, Leashes leashes, Leading leadi
             var degrees = (yank.Degrees ?? config.LeashYankBend) * curve;
             if(!bends.TryGetValue(who, out var other) || other.Degrees < degrees) bends[who] = (yank.Toward, degrees);
         }
-        foreach(var key in new List<nint>(yanks.Keys)) if(yanks[key].T > 1.2f) yanks.TryRemove(key, out _);
+        foreach(var (who, yank) in yanks) if(yank.T > 1.2f) yanks.TryRemove(who, out _);
     }
 
     internal void AimYanks() {
@@ -456,16 +457,19 @@ internal sealed partial class LeashMouse(Settings config, Keys keys, MouseOwner 
 }
 
 internal sealed partial class LeashArms {
+    private static readonly float[] BendShares = [0.35f, 0.3f, 0.2f, 0.15f];   // (spread down the back: the lower back most, the neck least)
+    private MotionTransform[] bendModel = [];
+
     /// <summary>The back and neck bent toward a spot (world) - <paramref name="amount"/> of the furthest bend (never
     /// past pointing right at it); the head turned back up part of the way.</summary>
     private unsafe void BendBody(nint actor, Vector3 towardWorld, float degrees, bool done) {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
         var body = HandBody(actor);
-        int waist = BoneIndex(body, pose, "j_sebo_a"), neck = BoneIndex(body, pose, "j_kubi"), head = BoneIndex(body, pose, "j_kao");
-        if(waist < 0 || neck < 0) return;
-        var touched = new HashSet<int>();
-        var starts = new Dictionary<int, hkQsTransformf>();
+        var waist = BoneIndex(body, pose, "j_sebo_a");
+        if(waist < 0 || BoneIndex(body, pose, "j_kubi") < 0) return;
+        using var lentTouched = Spare.Set(out HashSet<int> touched);
+        using var lentStarts = Spare.Map(out Dictionary<int, hkQsTransformf> starts);
         foreach(var index in Subtree(body, pose, waist)) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
@@ -477,44 +481,17 @@ internal sealed partial class LeashArms {
             foreach(var index in starts.Keys) if(!scene.Posed.Has(actor, index) && !bones.Lowered(actor, index)) body.Last.Remove(index);
             return;
         }
-        if(!Read(pose, waist, out var waistAt, out _) || !Read(pose, neck, out var neckAt, out _)) return;
-        var toward = Vector3.Transform(towardWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
-        var up = neckAt - waistAt;
-        var to = toward - waistAt;
-        if(up.LengthSquared() < 1e-6f || to.LengthSquared() < 1e-6f) return;
-        var axis = Vector3.Cross(Vector3.Normalize(up), Vector3.Normalize(to));
-        if(axis.LengthSquared() < 1e-8f) return;
-        axis = Vector3.Normalize(axis);
-        var most = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(up), Vector3.Normalize(to)), -1, 1));
-        var angle = MathF.Min(most, MathF.Max(degrees, 0) * MathF.PI / 180);
-        // (spread down the back: the lower back most, the neck least)
-        var turns = new List<(Vector3 Pivot, Quaternion Turn)>();
-        foreach(var (name, share) in new[] { ("j_sebo_a", 0.35f), ("j_sebo_b", 0.3f), ("j_sebo_c", 0.2f), ("j_kubi", 0.15f) }) {
-            var index = BoneIndex(body, pose, name);
-            if(index < 0 || !Read(pose, index, out var at, out _)) continue;
-            var turn = Quaternion.CreateFromAxisAngle(axis, angle * share);
-            RotateSubtree(body, pose, index, at, turn, touched);
-            turns.Add((at, turn));
-        }
-        // (the head back up a little: looking at them, not at the floor)
-        if(head >= 0 && config.LeashBendHead > 0 && Read(pose, head, out var headAt, out _)) {
-            var turn = Quaternion.CreateFromAxisAngle(axis, -angle * Math.Clamp(config.LeashBendHead, 0, 1));
-            RotateSubtree(body, pose, head, headAt, turn, touched);
-            turns.Add((headAt, turn));
-        }
-        // the arms: still hanging the way they were (the shoulders go with the body, the arms don't swing up with it)
-        var hang = Math.Clamp(config.LeashBendArmsHang, 0, 1);
-        if(hang > 0)
-            for(var side = 0; side < 2; side++) {
-                var upper = BoneIndex(body, pose, $"j_ude_a_{SideName[side]}");
-                if(upper < 0 || !starts.TryGetValue(upper, out var wasArm)) continue;
-                var nowArm = BoneAt(pose, upper, hkaPose.PropagateOrNot.DontPropagate);
-                if(nowArm == null) continue;
-                var wasTurn = Quaternion.Normalize(new Quaternion(wasArm.Rotation.X, wasArm.Rotation.Y, wasArm.Rotation.Z, wasArm.Rotation.W));
-                var nowTurn = Quaternion.Normalize(new Quaternion(nowArm->Rotation.X, nowArm->Rotation.Y, nowArm->Rotation.Z, nowArm->Rotation.W));
-                var back = Quaternion.Slerp(Quaternion.Identity, Quaternion.Normalize(wasTurn * Quaternion.Inverse(nowTurn)), hang);
-                RotateSubtree(body, pose, upper, ToVector(nowArm->Translation), back, touched);
-            }
+        var count = pose->Skeleton->Bones.Length;
+        if(count > pose->ModelPose.Length) return;
+        if(bendModel.Length < count) bendModel = new MotionTransform[count];
+        for(var i = 0; i < count; i++) bendModel[i] = StanceReach.Transform(pose->ModelPose[i]);
+        // (the head back up a little: looking at them, not at the floor. The arms still hanging the way they were: the
+        // shoulders go with the body, the arms don't swing up with it)
+        Span<ReachMove> moves = stackalloc ReachMove[7];
+        var frame = new ReachFrame(body.Rig!.StanceRig, bendModel.AsSpan(0, count), new(rootAt, rootTurn, rootScale));
+        var bent = BodyReach.BendToward(frame, towardWorld, degrees * MathF.PI / 180, BendShares, config.LeashBendHead, config.LeashBendArmsHang, moves);
+        if(bent == 0) return;
+        foreach(ref readonly var move in moves[..bent]) PutMove(body, pose, move, touched);
         // the face's, hair's, hat's (bunny ears'...) own skeletons: moved with the body bones they hang on
         MoveHungSkeletons(actor, pose, starts);
         foreach(var (index, start) in starts) {
@@ -1977,11 +1954,11 @@ internal sealed partial class LeashArms {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0) return;
         var body = HandBody(actor);
-        var touched = new HashSet<int>();
-        var starts = new Dictionary<int, hkQsTransformf>();
-        var uppers = new int[2];
+        using var lentTouched = Spare.Set(out HashSet<int> touched);
+        using var lentStarts = Spare.Map(out Dictionary<int, hkQsTransformf> starts);
+        Span<int> uppers = stackalloc int[2];
         for(var side = 0; side < 2; side++) {
-            uppers[side] = BoneIndex(body, pose, $"j_ude_a_{SideName[side]}");
+            uppers[side] = BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[side]));
             if(uppers[side] < 0) return;
             foreach(var index in Subtree(body, pose, uppers[side])) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
@@ -2002,7 +1979,7 @@ internal sealed partial class LeashArms {
         for(var side = 0; side < 2; side++) {
             var s = SideName[side];
             var outward = side == 0 ? 1f : -1f;   // (model +X: their left)
-            int fore = BoneIndex(body, pose, $"j_ude_b_{s}"), hand = BoneIndex(body, pose, $"j_te_{s}");
+            int fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
             if(fore < 0 || hand < 0) continue;
             var goal = centre + new Vector3(outward * 0.07f * scale, 0, 0);
             var pole = front ? new Vector3(outward, -0.4f, -0.3f) : new Vector3(outward, -0.2f, -0.8f);
@@ -2045,14 +2022,14 @@ internal sealed partial class LeashArms {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0) return;
         var body = HandBody(actor);
-        var touched = new HashSet<int>();
-        var starts = new Dictionary<int, hkQsTransformf>();
-        var uppers = new int[2];
+        using var lentTouched = Spare.Set(out HashSet<int> touched);
+        using var lentStarts = Spare.Map(out Dictionary<int, hkQsTransformf> starts);
+        Span<int> uppers = stackalloc int[2];
         var clipSide = 1 - Leashes.HandleSide;
         var sides = onlyClipArm ? 1 : 2;
         for(var k = 0; k < sides; k++) {
             var side = onlyClipArm ? clipSide : k;
-            uppers[side] = BoneIndex(body, pose, $"j_ude_a_{SideName[side]}");
+            uppers[side] = BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[side]));
             if(uppers[side] < 0) return;
             foreach(var index in Subtree(body, pose, uppers[side])) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
@@ -2069,17 +2046,16 @@ internal sealed partial class LeashArms {
         for(var k = 0; k < sides; k++) {
             var side = onlyClipArm ? clipSide : k;
             var s = SideName[side];
-            int upper = uppers[side], fore = BoneIndex(body, pose, $"j_ude_b_{s}"), hand = BoneIndex(body, pose, $"j_te_{s}");
+            int upper = uppers[side], fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
             var outward = side == 0 ? 1f : -1f;   // (model +X: the character's left)
-            if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _)) continue;
+            if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wrist, out _)) continue;
             static float Tan(float degrees) => MathF.Tan(Math.Clamp(degrees, -85f, 85f) * MathF.PI / 180);
             var hand01 = side == Leashes.HandleSide ? 0 : 1;   // (the settings: [0] the handle hand, [1] the clip hand)
             float At(float[] values, float fallback) => values is { Length: 2 } ? values[hand01] : fallback;
             var upperWay = Vector3.Normalize(new Vector3(outward * Tan(config.CarryUpperOut), -1f, Tan(config.CarryUpperForward)));
-            RotateSubtree(body, pose, upper, shoulder, FromTo(elbow - shoulder, upperWay), touched);
-            if(!Read(pose, fore, out elbow, out _) || !Read(pose, hand, out var wrist, out _)) continue;
             var foreWay = Vector3.Normalize(new Vector3(-outward * Tan(config.CarryForeIn), Tan(config.CarryForeUp), 1f));   // (straight out: the hands a shoulder width apart)
-            RotateSubtree(body, pose, fore, elbow, FromTo(wrist - elbow, foreWay), touched);
+            // (the wrist where the two ways lead, the elbow out on the upper arm's)
+            ReachArm(body, pose, upper, fore, hand, shoulder + upperWay * Vector3.Distance(shoulder, elbow) + foreWay * Vector3.Distance(elbow, wrist), upperWay, touched);
             // clipping it on: this hand goes to their throat (stopping just short of it - the clip's in the fist)
             if(side == clipSide && reachTo != 0 && reach > 0 && leashes.PickedClip(leashPoints, reachTo, out var throatWorld) &&
                Root(actor, out var rootAt, out var rootTurn, out var rootScale) && Read(pose, upper, out shoulder, out _) && Read(pose, hand, out wrist, out _)) {
@@ -2112,6 +2088,10 @@ internal sealed partial class LeashArms {
         bones.NoteLowered(actor, touched);   // (the phone's turn takes them along - not puts them back)
     }
 
+    private static readonly (string Part, string Next, float Share)[] GripThumb = [("j_oya_a_", "j_oya_b_", 0.45f), ("j_oya_b_", "iv_oya_c_", 0.55f)];
+    private static readonly (string Part, float Share)[] GripFingers = [("j_hito_a_", 0.4f), ("j_hito_b_", 0.6f), ("j_naka_a_", 0.4f), ("j_naka_b_", 0.6f),
+        ("j_kusu_a_", 0.4f), ("j_kusu_b_", 0.6f), ("j_ko_a_", 0.4f), ("j_ko_b_", 0.6f)];
+
     /// <summary>A hand closed tight round a leash's strap: the fist round a handle, the fingers curled on in further
     /// (a strap's much thinner than what that grip was made for).</summary>
     internal unsafe void LeashGripFingers(Body body, hkaPose* pose, int side, HashSet<int> touched) {
@@ -2121,8 +2101,8 @@ internal sealed partial class LeashArms {
         // the thumb: each joint bent on toward the palm side (about its own crosswise axis)
         var thumbCurl = config.LeashThumbCurl * MathF.PI / 180;
         if(MathF.Abs(thumbCurl) > 0.001f)
-            foreach(var (part, next, share) in new[] { ("j_oya_a", "j_oya_b", 0.45f), ("j_oya_b", "iv_oya_c", 0.55f) }) {
-                int index = BoneIndex(body, pose, $"{part}_{s}"), nextIndex = BoneIndex(body, pose, $"{next}_{s}");
+            foreach(var (part, next, share) in GripThumb) {
+                int index = BoneIndex(body, pose, Sided.Bone(part, s)), nextIndex = BoneIndex(body, pose, Sided.Bone(next, s));
                 if(index < 0 || !Read(pose, index, out var at, out _)) continue;
                 var along = nextIndex >= 0 && Read(pose, nextIndex, out var nextAt, out _) ? SafeNormal(nextAt - at, f) : f;
                 var bendAxis = SafeNormal(Vector3.Cross(along, n), Vector3.UnitX);
@@ -2131,18 +2111,17 @@ internal sealed partial class LeashArms {
         var curl = config.LeashGripCurl * MathF.PI / 180;
         if(MathF.Abs(curl) < 0.001f) return;
         var axis = SafeNormal(Vector3.Cross(f, n), Vector3.UnitX);   // (turning the fingers toward the palm)
-        foreach(var finger in new[] { "j_hito", "j_naka", "j_kusu", "j_ko" })
-            foreach(var (part, share) in new[] { ("a", 0.4f), ("b", 0.6f) }) {
-                var index = BoneIndex(body, pose, $"{finger}_{part}_{s}");
-                if(index >= 0 && Read(pose, index, out var at, out _))
-                    RotateSubtree(body, pose, index, at, Quaternion.CreateFromAxisAngle(axis, curl * share), touched);
-            }
+        foreach(var (part, share) in GripFingers) {
+            var index = BoneIndex(body, pose, Sided.Bone(part, s));
+            if(index >= 0 && Read(pose, index, out var at, out _))
+                RotateSubtree(body, pose, index, at, Quaternion.CreateFromAxisAngle(axis, curl * share), touched);
+        }
     }
 
     /// <summary>Customize+ & co's turns on this arm (down to the fingers) undone, so it's drawn just as posed here.</summary>
     private unsafe void CancelLeashArm(nint actor, Body body, hkaPose* pose, int side, HashSet<int> touched) {
         var s = SideName[side];
-        int upper = BoneIndex(body, pose, $"j_ude_a_{s}"), hand = BoneIndex(body, pose, $"j_te_{s}");
+        int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
         if(upper < 0) return;
         // (where the fist is as posed - read now: once Customize+'s turns are undone the bones are set off the other way
         // (it turns them back into place after us), and the handle went where the hand isn't drawn)
@@ -2168,8 +2147,8 @@ internal sealed partial class LeashArms {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0) return;
         var body = HandBody(actor);
-        var touched = new HashSet<int>();
-        var starts = new Dictionary<int, hkQsTransformf>();
+        using var lentTouched = Spare.Set(out HashSet<int> touched);
+        using var lentStarts = Spare.Map(out Dictionary<int, hkQsTransformf> starts);
         // (Customize+'s own turns on the arm / hand undone - as for hands holding hands - else a profile turning the hand
         // swings the fist away from the handle after we've put it there)
         var cancel = !done && config.CancelArmChanges && BodyFor(actor).LocalDelta != null;
@@ -2178,7 +2157,7 @@ internal sealed partial class LeashArms {
         if(arms)
             for(var side = 0; side < 2; side++) {
                 if(side == 0 ? !left : !right) continue;
-                var upper = BoneIndex(body, pose, $"j_ude_a_{SideName[side]}");
+                var upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[side]));
                 if(upper < 0) continue;
                 foreach(var index in Subtree(body, pose, upper)) {
                     var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
@@ -2201,7 +2180,7 @@ internal sealed partial class LeashArms {
                 // the arm swung forward at the shoulder, the forearm on up a bit more (turned about the body's side to side);
                 // a yank: the arm jerked back, the elbow bending (the hand pulled up and back)
                 var s = SideName[side];
-                int upper = BoneIndex(body, pose, $"j_ude_a_{s}"), fore = BoneIndex(body, pose, $"j_ude_b_{s}");
+                int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s));
                 var upperAngle = -config.LeashFrontArm * forward + config.LeashYankArm * jerk;
                 var foreAngle = -config.LeashFrontForearm * forward - config.LeashYankArm * 1.4f * jerk;
                 if(upper >= 0 && Read(pose, upper, out var shoulder, out _))
