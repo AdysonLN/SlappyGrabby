@@ -14,7 +14,7 @@ internal sealed partial class PhonePoser {
 
     private readonly HashSet<nint> phoneHolders = new();
     private readonly List<nint> phonesLate = new();                                 // (their phone's held after the kisses)
-    private readonly Dictionary<nint, float> phoneLookShare = ByAddress.Map<float>(), phoneBackShare = ByAddress.Map<float>();   // (how much of the head, of the back is the phone's: less, something else moving them)
+    private readonly Dictionary<nint, float> phoneBackShare = ByAddress.Map<float>();
 
     /// <summary>A kiss, a mouth's DPS or a bob has their body: it moves them late in the frame.</summary>
     private bool PhoneBodyTaken(nint who) {
@@ -79,18 +79,22 @@ internal sealed partial class PhonePoser {
 
     /// <summary>How much of the head and the back the phone turns now, eased: neither while a kiss or a DPS has them, the
     /// head alone while they're carried or carrying.</summary>
-    private (float Head, float Back) PhoneLookShare(nint who) {
+    private (float Head, float Back) PhoneLookShare(nint who, PhoneHolder holder) {
         var taken = PhoneBodyTaken(who);
-        return (PhoneShare(phoneLookShare, who, taken ? 0f : 1f), PhoneShare(phoneBackShare, who, taken || InCarry(who) ? 0f : 1f));
+        var head = PhoneShare(holder.HeadShare, taken ? 0f : 1f);
+        holder.HeadShare = head;
+        var to = taken || InCarry(who) ? 0f : 1f;
+        if(!phoneBackShare.TryGetValue(who, out var back)) {
+            ByAddress.MakeRoom(phoneBackShare, 64, who);
+            back = to;
+        }
+        back = PhoneShare(back, to);
+        phoneBackShare[who] = back;
+        return (SmoothStep(head), SmoothStep(back));
     }
 
-    private float PhoneShare(Dictionary<nint, float> shares, nint who, float to) {
-        if(!shares.TryGetValue(who, out var share)) {
-            ByAddress.MakeRoom(shares, 64, who);
-            share = to;
-        }
-        share = Math.Clamp(share + Math.Clamp(to - share, -lastDt / .35f, lastDt / .35f), 0f, 1f);
-        shares[who] = share;
-        return SmoothStep(share);
+    private static float PhoneShare(float? previous, float to) {
+        var share = previous ?? to;
+        return Math.Clamp(share + Math.Clamp(to - share, -lastDt / .35f, lastDt / .35f), 0f, 1f);
     }
 }

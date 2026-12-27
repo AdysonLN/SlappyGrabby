@@ -759,7 +759,6 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
     private void ForgetPhone(nint who) {
         phoneBodies.Forget(who);
         // A kiss or a carry may have begun while the phone was away.
-        phoneLookShare.Remove(who);
         phoneBackShare.Remove(who);
     }
 
@@ -1046,7 +1045,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
         var lookShareNow = 1f;
         if(p.Look || filming) {
             phoneBodies.NotePhoneTurn(actor);
-            var (lookShare, backShare) = PhoneLookShare(actor);   // (none of it while a kiss or a DPS has the head and back)
+            var (lookShare, backShare) = PhoneLookShare(actor, rising);   // (none of it while a kiss or a DPS has the head and back)
             lookShareNow = lookShare;
             backShare *= 1 - tilted;
             var inverseRest = Quaternion.Inverse(RestTurn(pose, headIndex));

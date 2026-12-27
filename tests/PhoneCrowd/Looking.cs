@@ -148,10 +148,11 @@ internal static class Looking {
         her.Go(Dt);
         Check("kissed meanwhile: hers is the kiss's body", her.Weight == 0 && Off(her.Body.Faces("j_kao"), rest) < .1f, her.Weight);
 
-        H.Call("PhoneLookShare", Her.Address);
-        for(nint i = 1; i <= 65; i++) H.Call("PhoneLookShare", i);
+        (float, float) Turn(nint who) => ((float, float))H.Call("PhoneLookShare", who, H.Call("phoneBodies.Want", who))!;
+        Turn(Her.Address);
+        for(nint i = 1; i <= 65; i++) Turn(i);
         kissed.Remove(Her.Address);
-        var (head, back) = ((float, float))H.Call("PhoneLookShare", Her.Address)!;
+        var (head, back) = Turn(Her.Address);
         Check("after a kiss, the head and back still ease into the turn in a crowd", head is > 0 and < 1 && back == head, (head, back));
 
         // (what one of them leaves for the garbage collector, a frame: nothing here is made for each)

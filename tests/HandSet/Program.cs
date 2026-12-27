@@ -288,7 +288,7 @@ internal static unsafe class Program {
         var touched = new HashSet<int>();
         var upper = Array.FindIndex(rig, b => b.Name == "j_ude_a_l");
         void Arm(bool stick) => h.Call("EaseArmSwitch", Holder(me), h.Call("HandBody", me), Pointer.Box(ghost, typeof(hkaPose*)), upper, stick, touched);
-        (float Head, float Back) Turn(nint who) => ((float, float))h.Call("PhoneLookShare", who)!;
+        (float Head, float Back) Turn(nint who) => ((float, float))h.Call("PhoneLookShare", who, Holder(who))!;
         Stick(me, .2f);
         var theirs = Stick(other, .4f);
         Arm(true);
