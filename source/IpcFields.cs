@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using static GrabbySlappy.GposeLinks;
 using static GrabbySlappy.IpcFields;
 using static GrabbySlappy.StrokeSettings;
 
@@ -378,10 +379,4 @@ public sealed partial class Plugin {
         if(!balloon) list.Add(IpcNumber<GposeLink>(group, "clearance", "Keeps off the body, all of them (m)", 0f, 0.5f, 0.01f, l => l.Clearance, (l, v) => { l.Clearance = v; IpcSaveSoon(); }));
         return list.ToArray();
     }
-
-    private static string[] LeashLooks => leashLooks ??= Array.ConvertAll(LeashSkins, s => s.Name);
-    private static string[]? leashLooks;
-    private static int LeashLookOf(LeashLine line) => Math.Max(Array.FindIndex(LeashSkins, s => s.Id == SkinPart(line.Skin)), 0);
-    /// <summary>That look, on a leash of the type (and with the handle) it had.</summary>
-    private static string LeashLook(string had, int look) => KnownSkin(LookKey(TypePart(had), LeashSkins[look].Id, HandlePart(had)));
 }

@@ -150,6 +150,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PoseExport poseExport;
     private readonly GposeStyles actorStyles;
     private readonly GposeSession gposeSession;
+    private readonly GposeLinks gposeLinks;
     private readonly GposeHandPoser gposeHandPoser;
     private readonly GposeWindow gposeWindow;
     private readonly FacePoseExport facePose;
@@ -697,6 +698,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             grabbing, tailDrag, new(() => gposeWindow.GposeWindowsEnter(dpsWindow, hearts, actorsPanel), () => gposeWindow.GposeWindowsLeave(dpsWindow, hearts),
                 () => gposeWindow.IsOpen = false),
             new(() => handLock, on => handLock = on), NameOf);
+        gposeLinks = new GposeLinks(mainConfig, posedDps, carrying, holds, holdPoses, leashes);
         dpsFrame = new DpsFrame(scene, actorSettings, dps, posedDps, consents, dpsPick, dpsBender, openMouths, dpsRecording, shafts, breastShape,
             remotes, dpsPeople, dpsBody, dpsWindow, dpsProfiles, () => NoFollowHere, new(gposeSession.RememberDpsBeforeGpose,
                 () => { if(dpsLiveAsks.Count > 0) UpdateDpsLiveAsks(); }));
