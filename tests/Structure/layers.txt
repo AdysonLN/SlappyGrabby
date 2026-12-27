@@ -173,7 +173,6 @@
   LegsDrawn
   LineUpBones
   LipRest
-  MdlReader
   Measured
   MeasuredBodies
   MeasuredBone
@@ -183,7 +182,6 @@
   MeasuredRests
   MeasuredTie
   MeasuredTold
-  ModelShelf
   MouthPlace
   NativeGhostFrame
   NativeGhostGeometry
@@ -205,7 +203,6 @@
   PosePart
   PourFrame
   PoseView
-  RaceDeformer
   RestBone
   RestPrint
   ReverbSet
@@ -224,6 +221,7 @@
   SkinLibrary
   SkinMoves
   SkinNow
+  SkinRaces
   SkinVertex
   SkinWorld
   SmokeFrame
@@ -252,7 +250,6 @@
   TouchArea
   Unseen
   WornLooks
-  WornModel
   Written
   WrittenOn
 3 Body, not yet:
@@ -994,7 +991,6 @@ plain data, read once from a file or a model and then only asked:
   HoldPoseData.HoldHand
   HoldPoseData.HoldKind
   McdfLook
-  MdlReader.MeshData
   PoseFile
   PropRig
   SkinVertex

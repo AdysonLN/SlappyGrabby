@@ -118,7 +118,7 @@ internal sealed class ShotHits(SkinNow skinNow, Func<bool> measuredSpots, Func<I
         hit = default;
         var pose = Pose(actor, out _);
         if(pose != null && pose->ModelInSync != 0 && Skin(actor) is { } cloud && cloud.Vertices.Count > 0 &&
-           ShotBodyNow(actor) is { Posed: { } posed, Needs: { Hits: { } surface } needs } && Root(actor, out var rootAt, out var rootTurn, out var rootScale)) {
+           ShotBodyNow(actor) is { Posed: { } posed, Needs: { Hits: { } surface } needs } && needs.Draw == cloud.Draw && Root(actor, out var rootAt, out var rootTurn, out var rootScale)) {
             var size = MathF.Max(rootScale.Y, 0.01f);
             var undo = Quaternion.Inverse(rootTurn);
             var a = Vector3.Transform(from - rootAt, undo) / size;
@@ -152,12 +152,12 @@ internal sealed class ShotHits(SkinNow skinNow, Func<bool> measuredSpots, Func<I
         if(!shotBodies.TryGetValue(actor, out var one)) shotBodies[actor] = one = new();
         if(one.Frame == renderFrame) return one.Posed != null ? one : null;
         one.Frame = renderFrame;
-        if(MeasuredFor(actor, ask: false) is not { } m || m.Needs is not { Hits: { } surface } needs || MeasuredBones(actor, m, needs.ForHits, needs) is not { } bones) {
+        if(MeasuredFor(actor, ask: false) is not { } m || m.Needs is not { Hits: not null } needs || MeasuredBones(actor, m, needs.ForHits, needs) is not { } bones) {
             (one.Posed, one.Needs) = (null, null);
             return null;
         }
         // (false: fewer bones than that surface goes by - none this frame)
-        if(!(one.Posed ??= new()).Set(surface, bones)) {
+        if(!needs.PoseHits(bones, out one.Posed)) {
             (one.Posed, one.Needs) = (null, null);
             return null;
         }

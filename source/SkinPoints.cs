@@ -503,7 +503,6 @@ public sealed partial class Plugin {
             if(Skin(who) is not { } cloud || !Root(who, out var at, out var turn, out var scale)) continue;
             // (its surface once for this pick - built in the background, dropped on the UI side: either may happen meanwhile)
             var surface = wantSurface ? cloud.Surface : null;
-            if(surface == null) cloud.SurfacePickScratch = null;
             // (nowhere near the mouse: not looked at at all - every one of their skin points worked out and put on the
             // screen, for everyone in reach, was most of what a held grab key cost in a crowd. All of a body's within
             // this far of its hips, whatever its pose; hips or that edge off the screen - a close-up: looked at as ever)

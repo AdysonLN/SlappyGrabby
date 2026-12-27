@@ -851,6 +851,8 @@ public sealed partial class Plugin : IDalamudPlugin {
             Wanted = () => config.MeasuredSpots, On = () => config.Enabled, Ready = () => LibrariesReady, Tied = MeasuredTied,
             MayGrab = who => IsPair(who) || localOne(who) || StrangersTest, ShotAt = MeasuredShotAt, Who = Who,
         });
+        SkinPrepared += skinNow.Prepare;
+        SkinPrepared += ghostSkin.Prepare;
         SkinDropped += skinNow.Drop;
         SkinDropped += ghostSkin.Drop;
         SkinDropped += toysOnBodies.ForgetSkin;

@@ -48,7 +48,7 @@ internal sealed class BodyAims(Settings config, HoleSpots holeSpots, SpotShifts 
 // /slappy test body: a character's body as APE reads it, drawn over the game in colours (again, or its window closed:
 // off) - to see that the surface sits on the drawn body, and that its layers (skin, cloth, hair...) and regions are
 // labelled right - and where DPS aims on it, worked out by what bends a shaft there (HoleSpots.World). Yours or your
-// target's. Off, there's nothing of it: the reader and all it read are let go of.
+// target's. Closing the window lets go of its surface and pose.
 internal sealed class BodyView(BodyAims aims, DpsPick dpsPick, Func<bool> worldSteady) {
     private Display? display;
 
@@ -456,8 +456,7 @@ internal sealed unsafe class BodyProjection(Func<bool> worldSteady, int layers) 
     };
     private static readonly string[] RegionNames = MakeRegionNames();
 
-    private readonly CharacterCapture capture = new(Interface, Data, RawLog);
-    private LiveBody? live;   // (null: nobody looked at since the world last went)
+    private readonly SkinLibrary.Inspector inspector = new();
 
     // the body taken in, once for each read (Take)
     private CharacterBody? body;
@@ -497,14 +496,15 @@ internal sealed unsafe class BodyProjection(Func<bool> worldSteady, int layers) 
     internal Reading Read(bool ofTarget) {
         var who = Who(ofTarget, out var race, out var missing);
         var guarded = who != 0 && LalaGuard(who);   // (nothing of their breasts, butt, openings and shaft)
-        // (between areas, logged out: all of theirs let go of - an address could be someone else's after it)
-        if(!worldSteady()) { live = null; body = null; surface = null; }
-        else live ??= new LiveBody(capture);
-        var good = who != 0 && live != null && live.Update(who) && live.Body != null && live.Surface != null && live.Pose.Bones.Length >= live.Body.Bones.Length;
-        var taken = good && (live!.Surface != surface || live.Body != body);
-        if(taken) Take(live!.Body!, live.Surface!, !DrawnLalafell(who));
-        var theirs = who != 0 ? live : null;
-        return new(who, race, guarded, good, taken, theirs is { Reading: true }, theirs?.Failure, missing);
+        var good = inspector.Update(who);
+        var picture = inspector.Picture;
+        var taken = false;
+        if(picture == null) (body, surface, Hands, Shape, Parts) = (null, null, null, null, null);
+        else if(good && picture.Surface != surface) {
+            Take(picture.Body, picture.Surface, !DrawnLalafell(who));
+            taken = true;
+        }
+        return new(who, race, guarded, good, taken, inspector.Reading, inspector.Failure, missing);
     }
 
     /// <summary>Whose body: their address, 0 for nobody (and why).</summary>
@@ -526,7 +526,7 @@ internal sealed unsafe class BodyProjection(Func<bool> worldSteady, int layers) 
     }
 
     internal ReadOnlySpan<string> Problems => body!.Problems;
-    internal LiveTimes Times => live!.Times;
+    internal LiveTimes Times => inspector.Times;
     internal string BodyLine => $"Body: {body!.Rest.Length} vertices, {body.Corners.Length / 3} triangles, {body.Bones.Length} bones";
     internal string SurfaceLine => $"Surface: {surface!.Rest.Length} vertices, {surface.TriCount} triangles, {drawn} drawn";
     internal ReadOnlySpan<int> LayerCounts => layerCounts;
@@ -718,7 +718,7 @@ internal sealed unsafe class BodyProjection(Func<bool> worldSteady, int layers) 
     internal uint Colour(int vertex) => lit[vertex];
 
     internal void Project(float opacity, Vector2 viewport) {
-        Skin(live!.Pose, opacity, viewport);
+        Skin(inspector.Picture!.Pose, opacity, viewport);
         Sort();
     }
 

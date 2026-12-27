@@ -69,7 +69,7 @@ internal sealed class SkinSpotPicker(CreatureSkins creatures, SkinSpotPicker.Poi
             human.Grid.Near(view, mouse, radius, nearby);
             foreach(var (world, index, dot) in nearby) {
                 var vertex = cloud.Vertices[index];
-                Offer(actor, line, world, dot, vertex.Rest, cloud, vertex, order + index);
+                Offer(actor, line, world, dot, vertex.WireRest, cloud, vertex, order + index);
             }
         }
         return Best(dragging);
