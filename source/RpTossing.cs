@@ -109,6 +109,8 @@ public sealed partial class Plugin {
         if(all.Length is not (4 or 7)) return null;
         var to = new float[all.Length];
         for(var i = 0; i < all.Length; i++) if(!float.TryParse(all[i], NumberStyles.Float, CultureInfo.InvariantCulture, out to[i]) || !float.IsFinite(to[i]) || MathF.Abs(to[i]) > 99) return null;
+        // (no turn we can normalize: let it be put down as usual)
+        if(to.Length == 4 && !float.IsNormal(new Quaternion(to[0], to[1], to[2], to[3]).LengthSquared())) return null;
         return to;
     }
 

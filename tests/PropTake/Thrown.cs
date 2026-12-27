@@ -26,6 +26,10 @@ internal static unsafe class Thrown {
     private static object Of(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on)!;
 
     internal static void Look(Headless h, nint me, Action<bool, string> check) {
+        float[]? Toss(string text) => (float[]?)Of(h.Call("propWords.RpReadMore", text)!, "Toss");
+        check(Toss("j0:0:0:0") == null && Toss("j4e-23:0:0:0") == null, "a tossed cigarette: a turn too small to use is ignored");
+        check(Toss("j0:0.707:0:0.707") is [0, .707f, 0, .707f] && Toss("j0:0:0:0:0:0:6") is [0, 0, 0, 0, 0, 0, 6], "...a rounded turn and a toss without speed or spin are both read");
+
         h.Call("props.Clear");
         // (where the game keeps itself: a place that says where)
         var game = (Framework*)NativeMemory.AllocZeroed((nuint)sizeof(Framework));
