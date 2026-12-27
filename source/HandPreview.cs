@@ -89,6 +89,16 @@ internal sealed class HandPreviewMeshes {
         }
     }
 
+    internal bool AnyFree {
+        get {
+            lock(meshes) {
+                foreach(var mesh in meshes)
+                    if(mesh != latest?.Mesh && mesh != displayed?.Mesh && (mesh != worker.Mesh || worker.Work is { IsCompleted: true })) return true;
+                return false;
+            }
+        }
+    }
+
     internal void Publish(HandPreviewResult? result) {
         lock(meshes) latest = result;
     }
@@ -187,6 +197,10 @@ internal sealed partial class HandPreview(Settings config, Perf perf, GhostPictu
     private float handPreviewOpacity;
     private Vector3 handPreviewAnchor, handPreviewVelocity;
     private long handPreviewLastSeen;
+    // (ms: a ghost older than this isn't shown. Only for when nothing makes them any more - made late, at a low frame rate or
+    // with much else to do off the game's thread, it's still the one to show: cut off at 300 it was gone for as long as that went on)
+    private const long GhostKeptFor = 1000, GhostMissingFor = 1500;
+    private long ghostMissingSince, ghostMissingSaid;
 
     internal HandPreviewRequest? Request => Volatile.Read(ref handPreviewRequest);
     internal bool Showing => previewMeshes.Displayed != null && handPreviewOpacity > 0;
@@ -263,7 +277,7 @@ internal sealed partial class HandPreview(Settings config, Perf perf, GhostPictu
         var blend = 1f - MathF.Exp(-20f * dt);
         var displayed = previewMeshes.Displayed;
         var show = request == null && displayed != null && now - handPreviewLastSeen < 65;
-        if(request is { } aim && previewMeshes.Latest is { } result && aim.SameSubject(result.Request) && now - result.Request.At <= 300) {
+        if(request is { } aim && previewMeshes.Latest is { } result && aim.SameSubject(result.Request) && now - result.Request.At <= GhostKeptFor) {
             var newHand = displayed == null || !result.Request.SameSubject(displayed.Request) || displayed.Sides != result.Sides;
             // let the old ghost fade first if the cursor crosses to another actor or hand
             if((!newHand || handPreviewOpacity <= 0.12f) && previewMeshes.Display(result)) {
@@ -289,8 +303,22 @@ internal sealed partial class HandPreview(Settings config, Perf perf, GhostPictu
             }
         }
         handPreviewOpacity += ((show ? 1f : 0f) - handPreviewOpacity) * blend;
+        SayGhostMissing(request, now);
         if(displayed == null || handPreviewOpacity <= 0.02f) { ghostPicture.HideNativeGhost(); return; }
         DrawNativeGhost(displayed, now);
+    }
+
+    /// <summary>There's a spot under the mouse, and for a while now no ghost was drawn there: where it hangs, in the support log.</summary>
+    private void SayGhostMissing(HandPreviewRequest? request, long now) {
+        if(request == null || now - overlay.LastDraw < 200) { ghostMissingSince = 0; return; }
+        if(ghostMissingSince == 0) ghostMissingSince = now;
+        if(now - ghostMissingSince < GhostMissingFor || now - ghostMissingSaid < 30_000) return;
+        ghostMissingSaid = now;
+        var latest = previewMeshes.Latest;
+        Log.Warning($"[preview] none drawn for {now - ghostMissingSince} ms: zone {request.Target.Zone}, both {request.Partner != null}, solved {now - handPreviewSolvedAt} ms ago in {handPreviewSolveMs:0.0} ms, " +
+            $"pose {(latest == null ? -1 : now - latest.Request.At)} ms old with {latest?.Mesh.Count ?? -1} parts, sides {latest?.Sides ?? -1}, waits {arms.GhostNow.Waits}, opacity {handPreviewOpacity:0.00}, " +
+            $"readying {nativeGhostWork?.Status.ToString() ?? "none"}, mesh {(nativeGhostGeometry == null ? -1 : now - nativeGhostGeometry.At)} ms old, of now {nativeGhostGeometry?.Generation == nativeGhostGeneration}, " +
+            $"picture up {overlay.Up}, reached {now - overlay.LastReached} ms ago, rests {picture.Rests(now)}, off {picture.Off != null}, a free mesh {previewMeshes.AnyFree}");
     }
 
     // out of reach pulses, so it reads even with two colours alike
@@ -347,7 +375,7 @@ internal sealed partial class HandPreview(Settings config, Perf perf, GhostPictu
     private unsafe void SolveHandPreview() {
         var now = Environment.TickCount64;
         if(Request is not { } request) return;
-        if(!config.ShowHandPreview || !ghostPicture.PictureOn || now - request.At > 150) {
+        if(!config.ShowHandPreview || !ghostPicture.PictureOn || now - request.At > 500) {
             Expire(request);
             return;
         }
@@ -374,7 +402,7 @@ internal sealed partial class HandPreview(Settings config, Perf perf, GhostPictu
         var followed = previewFollowed;
         var sideMask = 0;
         var far = false;
-        if(previous == null || !request.SameSubject(previous.Request) || now - previous.Request.At > 350) {
+        if(previous == null || !request.SameSubject(previous.Request) || now - previous.Request.At > GhostKeptFor) {
             Array.Clear(previewHolds);
             arms.ForgetArmFound();
         }

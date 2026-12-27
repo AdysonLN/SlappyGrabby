@@ -128,7 +128,7 @@ internal sealed partial class HandPreview {
             nativeGhostWork = Background.Run("hand's ghost", _ => PrepareNativeGhost(pose, generation, current));
             previewMeshes.Preparing(pose.Mesh, nativeGhostWork);
         }
-        if(current == null || current.Generation != generation || now - current.At > 350) {
+        if(current == null || current.Generation != generation || now - current.At > GhostKeptFor) {
             ghostPicture.HideNativeGhost();
             return;
         }

@@ -462,6 +462,8 @@ internal sealed partial class SkinCloud {
         public readonly int[] Tris;               // (the triangles looked at for the surface nearest a spot, TriCount of them)
         public readonly sbyte[] Signs;            // (per vertex of the flood: which way it faces against the surface's outward)
         public int TriCount, Round, FloodRound;
+        public (int Tri, Vector3 Bary, int Sign, int OwnArm) Walked = (-1, default, 0, -1);   // (where Flood's last walk began: FloodMark and Signs are its)
+        public bool WalkedOutside;                // (...over the outside, not along one piece)
 
         public SurfaceLanding(SurfaceMesh mesh, SkinCloud cloud) {
             Mesh = mesh;
@@ -485,9 +487,11 @@ internal sealed partial class SkinCloud {
             TriCount = 0;
         }
 
+        /// <summary>Those with all their corners found this round (Now).</summary>
         public void AddTris(int[] tris) {
-            Array.Copy(tris, 0, Tris, TriCount, tris.Length);
-            TriCount += tris.Length;
+            var corners = Mesh.Tri;
+            foreach(var t in tris)
+                if(!float.IsNaN(Now[corners[t * 3]].X + Now[corners[t * 3 + 1]].X + Now[corners[t * 3 + 2]].X)) Tris[TriCount++] = t;
         }
 
         /// <summary>The vertices of Flood (as it is now) marked: InFlood says yes to them and the vertices welded to them.</summary>
@@ -604,10 +608,14 @@ internal sealed partial class SkinLanding {
         bool Takes(int v) => SurfaceTakes(mesh, kind, ownArm, v);
         // (under something with no way out, or on hair: along its own piece, all of it facing one way)
         bool Walk(int from, Vector3 at, int facing) {
-            if(built.Outside.Flood(from, at, facing, SurfaceFloodReach, offArm, scratch.Flood, scratch.Signs) && scratch.Flood.Count >= 8) return true;
-            mesh.Flood(from, at, SurfaceFloodReach, offArm, scratch.Flood);
-            foreach(var v in scratch.Flood) scratch.Signs[v] = (sbyte)facing;
-            return false;
+            var outer = built.Outside.Flood(from, at, facing, SurfaceFloodReach, offArm, scratch.Flood, scratch.Signs) && scratch.Flood.Count >= 8;
+            if(!outer) {
+                mesh.Flood(from, at, SurfaceFloodReach, offArm, scratch.Flood);
+                foreach(var v in scratch.Flood) scratch.Signs[v] = (sbyte)facing;
+            }
+            scratch.MarkFlood();
+            (scratch.Walked, scratch.WalkedOutside) = ((from, at, facing, ownArm), outer);
+            return outer;
         }
         var outside = false;
         int tri;
@@ -617,8 +625,9 @@ internal sealed partial class SkinLanding {
         var clicked = hold.Spot.ClickedCloud == cloud && hold.Spot.ClickedVertex >= 0 && hold.Spot.ClickedVertex < cloud.Vertices.Count ? hold.Spot.ClickedVertex : -1;
         if(slid) {
             using(perf.Time("landing: flood")) {
-                outside = Walk(hold.Spot.SurfTri, hold.Spot.SurfBary, hold.Spot.SurfSign);
-                scratch.MarkFlood();
+                // (just landed there: walked already)
+                outside = scratch.Walked == (hold.Spot.SurfTri, hold.Spot.SurfBary, hold.Spot.SurfSign, ownArm) ? scratch.WalkedOutside
+                    : Walk(hold.Spot.SurfTri, hold.Spot.SurfBary, hold.Spot.SurfSign);
             }
             bool InFloodTakes(int v) => scratch.InFlood(v) && Takes(v);
             using(perf.Time("landing: nearest"))
@@ -706,18 +715,16 @@ internal sealed partial class SkinLanding {
             foreach(var v in verts) {
                 if(scratch.VertexRound[v] == round) continue;
                 scratch.VertexRound[v] = round;
-                // (a vertex not found: NaN, so no triangle of it is ever the nearest)
-                scratch.Now[v] = SurfaceVertexNow(body, pose, cloud, mesh, v, out var at, out _) ? at : new Vector3(float.NaN);
+                // (a vertex not taken or not found: NaN, so no triangle of it is ever the nearest)
+                scratch.Now[v] = takes(v) && SurfaceVertexNow(body, pose, cloud, mesh, v, out var at, out _) ? at : new Vector3(float.NaN);
             }
             scratch.AddTris(tris);
         }
         var near = new ReadOnlySpan<int>(scratch.Tris, 0, scratch.TriCount);
         var now = scratch.Now;
         var corners = mesh.Tri;
-        bool Taken(int t) => takes(corners[t * 3]) && takes(corners[t * 3 + 1]) && takes(corners[t * 3 + 2]);
-        if(!mesh.Closest(spot, near, now, Taken, out tri, out bary, out var nearest)) return false;
+        if(!mesh.Closest(spot, near, now, null, out tri, out bary, out var nearest)) return false;
         bool Facing(int t) {
-            if(!Taken(t)) return false;
             var piece = mesh.PieceOf(t);
             if(piece >= 0 && piece < mesh.Sheet.Length && mesh.Sheet[piece]) return true;
             Vector3 a = now[corners[t * 3]], b = now[corners[t * 3 + 1]], c = now[corners[t * 3 + 2]];
@@ -730,8 +737,9 @@ internal sealed partial class SkinLanding {
 
     /// <summary>The counterpart of AnchorNow for a hand landed on the surface (AnchorSurface): the spot it landed on and its
     /// facing as drawn now (target's model space); and the surface round it into the hand's Contact, so the palm and fingers find it as they find the points. False when the
-    /// surface it landed on isn't the skin's any more (dropped, built again: it lands again).</summary>
-    internal unsafe bool SurfaceAnchorNow(HandSolve solve, out Vector3 spot, out Vector3 facing) {
+    /// surface it landed on isn't the skin's any more (dropped, built again: it lands again). <paramref name="spotOnly"/>:
+    /// the Contact's left as it is (while landing: it's filled once, after).</summary>
+    internal unsafe bool SurfaceAnchorNow(HandSolve solve, out Vector3 spot, out Vector3 facing, bool spotOnly = false) {
         using var timing = perf.Time("hands: skin under hand");
         var (hold, contact) = (solve.Hold, solve.Contact);
         spot = facing = default;
@@ -749,6 +757,7 @@ internal sealed partial class SkinLanding {
         hold.Spot.SurfFacingNow = facing;
         var hit = hold.Spot.ClickedHit;
         hold.Spot.SurfHitNow = hit.Mesh == mesh && SurfaceSpotNow(body, pose, cloud, mesh, hit.Tri, hit.Bary, 1, out var hitAt, out _) ? hitAt : new Vector3(float.NaN);
+        if(spotOnly) return true;
         contact.Clear();
         for(var i = 0; i < near.Length; i++) {
             if(!SurfaceVertexNow(body, pose, cloud, mesh, near[i], out var at, out var normal) || normal == Vector3.Zero) continue;
