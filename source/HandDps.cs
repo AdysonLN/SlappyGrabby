@@ -41,7 +41,7 @@ internal sealed partial class Holds {
 public sealed partial class Plugin {
     /// <summary>...or one of yours that this press would send: nothing to walk over for.</summary>
     private bool DpsHasHandFor(Press p) => (SelfActor()?.Address ?? 0) is var me and not 0 &&
-        (p.Pair != null ? holds.DpsHasHand(me, 0) || holds.DpsHasHand(me, 1) : holds.DpsHasHand(me, HandForTheirs(me, p.Target, SlapSide(p.Button))));
+        (p.Pair != null ? holds.DpsHasHand(me, 0) || holds.DpsHasHand(me, 1) : holds.DpsHasHand(me, HandForTheirs(me, p.Target, p.Side)));
     private readonly Dictionary<(nint On, int Side), double> handDpsPhase = ByAddress.Map<(nint On, int Side), double>(k => k.On);
     // (since when a hand's hold has been the wrong way for the body - fingering a shaft, stroking a pussy)
     private readonly Dictionary<(nint On, int Side), double> handDpsWrongSince = ByAddress.Map<(nint On, int Side), double>(k => k.On);
@@ -430,7 +430,7 @@ public sealed partial class Plugin {
                     if(TargetFor(from, PenisZone, out _)) shafts.PatHit(from, on, hold.Grip.StrokeAmount, hold.Grip.StrokeSpeed);
                     tally.Stroke(from, on);
                 }
-                if(SpringFor(BodyFor(from), PenisZone) is { } patSpring) patSpring.Held = false;
+                springs.Of(BodyFor(from), PenisZone).Unpin();
                 handStrokeSeen.Remove(key);
                 continue;
             }
@@ -446,8 +446,8 @@ public sealed partial class Plugin {
                 continue;
             }
             // (the shaft moves as animated - not stilled where the hand took it; fingering her: no shaft)
-            var spring = hold.Finger ? null : SpringFor(BodyFor(from), PenisZone);
-            if(spring != null) spring.Held = false;
+            var spring = hold.Finger ? null : springs.Of(BodyFor(from), PenisZone);
+            spring?.Unpin();
             if(hold.Finger) fingering.Add(key);
             if(hold.Finger && FingersInLately(hold)) fingersIn.Add(from);
             // (your toy: the hand down at the base - or the fingers deep - all the way in)
@@ -474,12 +474,10 @@ public sealed partial class Plugin {
                     var up = hold.Part.UpWorld - dir * Vector3.Dot(hold.Part.UpWorld, dir);
                     up = up.LengthSquared() > 1e-6f ? Vector3.Normalize(up) : Vector3.UnitY;
                     var pull = up * Math.Clamp(eased * 0.015f, -0.03f, 0.03f) * MathF.Max(hold.Grip.ShaftScale, 0.5f);
-                    var (offset, turn) = GrabRules.GrabTargets(spring.Zone, ToModel(pull, t), t.Outward, t.SpinAxis, t.Size, Strength * config.PullLimit);
-                    spring.BendDir = t.Outward;
-                    spring.BendUp = t.BodyUp;
+                    var (offset, turn) = GrabRules.GrabTargets(spring.Zone, GrabMath.ToModel(pull, t), t.Outward, t.SpinAxis, t.Size, GrabMath.Strength(config) * config.PullLimit);
+                    spring.BendFrom(t.Outward, t.BodyUp);
                     GrabRules.ClampBend(ref turn, t.Outward, t.BodyUp);
-                    spring.OffsetTarget = offset;
-                    spring.TurnTarget = turn;
+                    spring.Pull(offset, turn);
                 }
                 handStrokeSeen[key] = (grip, way, eased, movedAt);
             } else handStrokeSeen[key] = (grip, 0, 0f, -1);

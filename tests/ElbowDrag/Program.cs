@@ -247,7 +247,85 @@ internal static class Program {
         }
     }
 
+    private static void Mouse() {
+        var mouse = new MouseOwner();
+        var sign = new MouseOwner.Handle(MouseOwner.Kind.Elbow, 10, 0, "sign");
+        var toy = sign with { Of = "toy" };
+        Check("only the first handle takes the mouse", mouse.TryTake(sign) && !mouse.TryTake(sign) && !mouse.TryTake(toy));
+        mouse.End(toy);
+        mouse.Gone(20);
+        mouse.Buttons(true, false);
+        Check("another handle on the same arm can't let go for it", mouse.Owns(sign) && !mouse.Owns(toy));
+        Check("only that arm is being dragged", mouse.Owns(sign.Kind, sign.Who, 0) && !mouse.Owns(sign.Kind, sign.Who, 1));
+        mouse.End(sign);
+        var toyHand = new MouseOwner.Handle(MouseOwner.Kind.Toy, toy.Who, toy.Side);
+        Check("turning a toy hand blocks its elbow", mouse.TryTake(toyHand, right: true) && mouse.Right && !mouse.Allows(toy));
+        mouse.Buttons(false, true);
+        Check("the other button coming up leaves it held", mouse.Owns(toyHand));
+        mouse.Buttons(true, false);
+        Check("a handle no longer drawn lets go with its button", mouse.Dragging == null && mouse.TryTake(sign));
+        mouse.Buttons(false, true);
+        Check("the left button lets go even with the right still down", mouse.Dragging == null && mouse.TryTake(sign));
+        mouse.Gone(sign.Who);
+        Check("the drag ends when the actor goes away", mouse.Dragging == null);
+
+        var hand = new MouseOwner.Handle(MouseOwner.Kind.Sign, sign.Who, sign.Side);
+        var crowd = hand with { Who = 20 };
+        Check("turning a sign hand keeps its elbow free of edits", mouse.TryTake(hand, right: true) && !mouse.TryTake(sign) && mouse.Right);
+        Check("only that hand takes its starting pose, once", !mouse.TakeFirstMove(crowd) && mouse.TakeFirstMove(hand) && !mouse.TakeFirstMove(hand));
+        mouse.End(MouseOwner.Kind.Sign);
+        Check("changing signs starts the next hand afresh", mouse.TryTake(crowd) && !mouse.Right && mouse.TakeFirstMove(crowd));
+        mouse.End(MouseOwner.Kind.Sign);
+        mouse.TryTake(sign);
+        mouse.End(MouseOwner.Kind.Sign);
+        Check("closing the sign editor leaves an elbow drag alone", mouse.Owns(sign));
+
+        var wrist = new MouseOwner.Handle(MouseOwner.Kind.HandDps, sign.Who, sign.Side);
+        var elbow = wrist with { Of = "elbow" };
+        Check("a sign's elbow blocks the DPS handles", !mouse.Allows(wrist) && !mouse.Allows(elbow));
+        mouse.End(sign);
+        Check("dragging the DPS elbow keeps the wheel off its wrist", mouse.Allows(elbow) && mouse.TryTake(elbow) && mouse.Allows(elbow) && !mouse.Allows(wrist));
+        mouse.End(MouseOwner.Kind.HandDps);
+        Check("the wrist can take the mouse again", mouse.Allows(wrist) && mouse.TryTake(wrist) && !mouse.Allows(elbow));
+
+        mouse.End(MouseOwner.Kind.PropHand);
+        Check("closing the props window leaves a wrist drag alone", mouse.Owns(wrist));
+        mouse.End(wrist);
+        var prop = new MouseOwner.Handle(MouseOwner.Kind.PropHand, sign.Who, sign.Side);
+        Check("a busy prop can't start a drag", !mouse.Allows(prop, busy: true));
+        Check("a prop becoming busy keeps its drag", mouse.TryTake(prop) && mouse.Allows(prop, busy: true) && !mouse.Allows(prop with { Side = 1 }));
+
+        mouse.End(prop);
+        var foot = new MouseOwner.Handle(MouseOwner.Kind.Foot, sign.Who, sign.Side);
+        var knee = sign with { Of = "leg" };
+        Check("a foot keeps its knee and the other foot out", mouse.TryTake(foot) && !mouse.Allows(knee) && !mouse.Allows(foot with { Side = 1 }));
+        Check("only the held foot has a starting point", !mouse.HasMoved(foot) && mouse.TakeFirstMove(foot) && mouse.HasMoved(foot) && !mouse.HasMoved(knee));
+        mouse.Buttons(false, false);
+        Check("taking the same foot again needs a new starting point", !mouse.HasMoved(foot) && mouse.TryTake(foot) && !mouse.HasMoved(foot) && mouse.TakeFirstMove(foot));
+
+        var lean = new MouseOwner.Handle(MouseOwner.Kind.Lean, sign.Who, 1);
+        Check("a foot blocks a slide by the hand's button", !mouse.TryTakeByHand(lean, 1) && !mouse.ByHand && mouse.Side(lean.Kind) == -1);
+        mouse.Buttons(false, false);
+        Check("the right hand takes the slide", mouse.TryTakeByHand(lean, 1) && mouse.ByHand && mouse.Side(lean.Kind) == 1 && !mouse.TryTake(foot));
+        mouse.Buttons(false, false);
+        Check("the mapped hand can stay down with both mouse buttons up", mouse.HandButtons(false, true) == null && mouse.Owns(lean));
+        var copy = lean with { Who = 20 };
+        mouse.Follow(lean.Kind, lean.Who, copy.Who);
+        mouse.Gone(lean.Who);
+        Check("the hand lets go once, on the GPose copy", mouse.HandButtons(true, false) == copy && mouse.HandButtons(false, false) == null && mouse.Dragging == null);
+        Check("sliding by the handle ignores the hand buttons", mouse.TryTake(lean) && !mouse.ByHand && mouse.HandButtons(false, false) == null && mouse.Owns(lean));
+        mouse.Buttons(false, true);
+        Check("letting go of the handle frees the mouse", mouse.Dragging == null);
+
+        var holding = new MouseOwner.Handle(MouseOwner.Kind.HoldElbow, sign.Who, 0);
+        Check("the right button takes the left elbow and keeps the sign off it", mouse.TryTakeByHand(holding, 1) && mouse.Side(holding.Kind) == 0 && !mouse.Allows(sign));
+        Check("releasing the grab button leaves its elbow held", mouse.HandButtons(false, true) == null && mouse.Owns(holding));
+        Check("the button steering the elbow lets it go", mouse.HandButtons(true, false) == holding && mouse.Dragging == null);
+        Check("a free elbow uses its own hand's button", mouse.TryTakeByHand(holding, 0) && mouse.HandButtons(false, true) == holding);
+    }
+
     private static int Main() {
+        Mouse();
         Follows();
         Stops();
         Jumps();

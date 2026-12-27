@@ -329,7 +329,7 @@ public sealed partial class Plugin {
     private bool RpPlaceByGrab(Vector2 mouse) {
         if(props.Scene is not { } scene || rpPlacing != 0 || propDoings.RpOnWay || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
         RpItem? In(int side) => props.Has(me.Address, side) is { Lent: false, P: { Busy: false, Pack: null } } item && item.P.Rig.Kind is not ("rope" or "hose") ? item : null;
-        var clicked = handClicked[1] ? 1 : handClicked[0] ? 0 : -1;
+        var clicked = grabbing.HandClicked(1) ? 1 : grabbing.HandClicked(0) ? 0 : -1;
         var item = clicked >= 0 ? In(clicked) : In(1) ?? In(0);
         if(item == null) return false;
         leanLooks = Environment.TickCount64;

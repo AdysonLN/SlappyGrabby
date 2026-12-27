@@ -511,10 +511,10 @@ internal static unsafe partial class Program {
             Call("BoneUpdate");
             Call("Follow", there);
             Call("BoneUpdate");
-            Call("StepAndApply");
+            Call("springs.Step");
             var kept = bodies.Contains(there);
             Call("BoneUpdate");
-            Call("StepAndApply");
+            Call("springs.Step");
             return (kept && !bodies.Contains(there), kept);
         });
 

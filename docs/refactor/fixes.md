@@ -586,6 +586,9 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 37. **Stop All ends every "once" too,** also one not used yet: they have to ask again (`51f57b61`).
 38. **Squatting, kneeling and tiptoe are worked out anew.** Hips and knees end some centimetres from where they were. You stay on your knees through a kiss or a change of hands, and don't get up in the middle of a lick (`bf410647` to `06e1df3a`).
 39. **Two who hold back between somebody's breasts both come.** Before, the second one's press was lost while the first was building up (`8e844d13`).
+40. **An actor's elbow lights up, not yours,** when you point at it with their hands in use (`3af1834c`).
+41. **The preview is drawn again after the screen's size or mode changed,** also if nothing was grabbed since (`6b0f70d1`).
+42. **A hand round something measured is replaced or eased away** when it can't stay as it is, where it used to jump (`71763beb`, `a9898ff4`).
 
 What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
 

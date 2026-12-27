@@ -31,17 +31,16 @@ internal sealed class LeadInfo {
 // Any key or stick of yours takes over at once (and for a couple of seconds after).
 internal sealed partial class Following(Settings config, Walker walker, Holds holds, HoldHandsKey holdHandsKey,
     Leading leading, Leading.People people, Companions companions, Carrying carrying, Leashes leashes,
-    Dictionary<string, RemotePlayer> remotes, Following.Input input) {
-    internal delegate bool Approach(out Vector3 goal, out float facing);
+    Grabbing grabbing, Names names, Dictionary<string, RemotePlayer> remotes, Following.Input input) {
     internal delegate void CountStat(ref int stat);
     internal sealed record Input(Func<bool> IsDev, Func<bool> NoFollowHere, Func<RemotePlayer, bool> HandsAgreed,
-        Approach UpdateGrabApproach, CountStat Count, Action SaveStats);
+        CountStat Count, Action SaveStats);
 
     private Holds.Slots hands => holds.ActingNow.Hands;
     internal bool Active => followingPair;
     internal nint Owner => followingPair ? followedOwner : 0;
 
-    private bool walkSaid, leadWasJumping;
+    private bool walkSaid, leadWasJumping, approachSaid;
     private float? turnOffset;   // turning on the spot with them: how you faced against them when it started
     private bool catchingUp;
     private readonly CammyFreeCam cammyFreeCam = new(() => clock.Elapsed.TotalSeconds);
@@ -75,7 +74,7 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
             return;
         }
         if(walker.UpdateClickMove(config.ClickMoveTest && input.IsDev(), out var click, out var clickFace)) { Go(click, clickFace); walker.StuckJump(true); return; }
-        if(input.UpdateGrabApproach(out var goal, out var grabFace)) { Go(goal, grabFace); return; }
+        if(UpdateGrabApproach(out var goal, out var grabFace)) { Go(goal, grabFace); return; }
         if(!config.WalkWithPair || !walker.IsOn || Client.IsGPosing || SelfRiding() || Objects.LocalPlayer is not { } self) {
             var whyNot = !config.WalkWithPair ? "off in settings" : !walker.IsOn ? "no movement hook" : "gpose / riding / not logged in";
             if(followingPair) Finish(whyNot);
@@ -116,6 +115,31 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
         Finish(why);
         Go();
         WalkWhy(why);
+    }
+
+    /// <summary>A grab out of your hand's reach (the button still held): walking over to them - to just in front of
+    /// them, on your side. False: not now (any key / stick of yours stops it).</summary>
+    private unsafe bool UpdateGrabApproach(out Vector3 goal, out float facing) {
+        goal = default;
+        facing = float.NaN;
+        if(grabbing.WalkingForGrab is not { } p) { approachSaid = false; return false; }
+        if(!walker.IsOn || Objects.LocalPlayer is not { } me || SelfRiding() || !ObjectAlive(p.Target.Actor)) return false;
+        if(walker.MovedAt > p.ApproachAt.AddSeconds(0.15)) { p.Stop(); Log.Information("[hands] you moved yourself - not walking over any more"); return false; }
+        if(!approachSaid) { approachSaid = true; Log.Information($"[hands] walking over to {names.Who(p.Target.Actor)} ({FlatDistance(ActorAt(p.Target.Actor), me.Position):0.0} m)"); }
+        // where the part is now (moved on with them) - and the side of it your hand comes at it from: its outside (in
+        // front of a breast, behind a cheek); stood that far off it, facing it
+        var part = p.Target.Centre + (ActorAt(p.Target.Actor) - p.ActorAtPress);
+        var outward = Vector3.Transform(p.Target.Outward, p.Target.RootRotation);
+        outward.Y = 0;
+        if(outward.LengthSquared() < 0.04f) { outward = me.Position - part; outward.Y = 0; }   // (straight up / down: from your side)
+        var way = outward.LengthSquared() > 1e-4f ? Vector3.Normalize(outward) : Vector3.UnitZ;
+        goal = part + way * (p.Closer ? 0.12f : 0.28f);   // (close enough that the hand is well in reach before it gets there - it takes hold on the way)
+        goal.Y = me.Position.Y;
+        var left = FlatDistance(goal, me.Position);
+        if(left < 0.25f) p.Arrived();
+        // (close: turned to face the part - the hand on that side comes at it)
+        if(left < 0.9f) facing = MathF.Atan2(part.X - me.Position.X, part.Z - me.Position.Z);
+        return true;
     }
 
     private (bool OnTheirLeash, bool LeashLocked, bool CarryLocked) MovementLocks() {
@@ -517,33 +541,6 @@ public sealed partial class Plugin {
 
     private void StandardMovementTick() => walker.StandardMovementTick(StandardWhyNow);
     private bool LeashPlaceNowOn => config.LeashPlaceNow && IsDev();
-
-    /// <summary>A grab out of your hand's reach (the button still held): walking over to them - to just in front of
-    /// them, on your side. False: not now (any key / stick of yours stops it).</summary>
-    private bool approachSaid;
-
-    private unsafe bool UpdateGrabApproach(out Vector3 goal, out float facing) {
-        goal = default;
-        facing = float.NaN;
-        if(press is not { Grabbing: true, Approaching: true }) approachSaid = false;
-        if(press is not { Grabbing: true, Approaching: true } p || !walker.IsOn || Objects.LocalPlayer is not { } me || SelfRiding() || !ObjectAlive(p.Target.Actor)) return false;
-        if(walker.MovedAt > p.ApproachAt.AddSeconds(0.15)) { p.Approaching = false; Log.Information("[hands] you moved yourself - not walking over any more"); return false; }
-        if(!approachSaid) { approachSaid = true; Log.Information($"[hands] walking over to {Who(p.Target.Actor)} ({FlatDistance(ActorAt(p.Target.Actor), me.Position):0.0} m)"); }
-        // where the part is now (moved on with them) - and the side of it your hand comes at it from: its outside (in
-        // front of a breast, behind a cheek); stood that far off it, facing it
-        var part = p.Target.Centre + (ActorAt(p.Target.Actor) - p.ActorAtPress);
-        var outward = Vector3.Transform(p.Target.Outward, p.Target.RootRotation);
-        outward.Y = 0;
-        if(outward.LengthSquared() < 0.04f) { outward = me.Position - part; outward.Y = 0; }   // (straight up / down: from your side)
-        var way = outward.LengthSquared() > 1e-4f ? Vector3.Normalize(outward) : Vector3.UnitZ;
-        goal = part + way * (p.Closer ? 0.12f : 0.28f);   // (close enough that the hand is well in reach before it gets there - it takes hold on the way)
-        goal.Y = me.Position.Y;
-        var left = FlatDistance(goal, me.Position);
-        if(left < 0.25f) p.ArrivedAt ??= DateTime.UtcNow;
-        // (close: turned to face the part - the hand on that side comes at it)
-        if(left < 0.9f) facing = MathF.Atan2(part.X - me.Position.X, part.Z - me.Position.Z);
-        return true;
-    }
 }
 
 internal sealed partial class WalkSync(Following following, Leading leading, Leading.People people, LedAnimation ledAnimation,
