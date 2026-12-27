@@ -20,6 +20,10 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     private readonly SettingsStore store;
     private readonly Keys keys;
+    private readonly HandModes handModes;
+    private readonly HandDemo handDemo = new();
+    private readonly HandDemoWindow handDemoWindow;
+    private readonly StrokeFollow strokeFollow;
     private readonly KeyConditions keyConditions;
     private readonly KeyMode holdHandsMode = new();
     internal Settings config => store.Mine;
@@ -200,6 +204,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Grabbing grabbing;
     private readonly GrabCircles grabCircles;
     private readonly SlapImpacts slapImpacts;
+    private readonly SlapBack slapBack;
+    private readonly RestingHands restingHands;
     private readonly MouseOwner mouseOwner = new();
     private readonly DpsSpeeds dpsSpeeds;
     private readonly BreastShape breastShape;
@@ -275,6 +281,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         ledAnimation = new LedAnimation(note => companions!.CloneSay(note));
         holds = new Holds(RemoteFor, who => leading!.ForgetLed(who), hold => StartGrip(hold, hold.Part.SurfaceWorld),
             remotes.Values, who => companions!.PairOfCopy(who), who => leading!.FaceNow(who));
+        handModes = new HandModes(mainConfig, keys, holds, ForgetHandPress, LeansLetGo);
         holdPoses = new HoldPoses(holds, GposeOriginalOf, who => companions!.PairOfCopy(who), RemoteFor, IdentOf);
         carryPoser = new CarryPoser(scene, new(who => companions!.PairOfCopy(who), GposeCopyOf, who => companions!.CopyOf(who, swappedOnly: true)),
             new(CarryPhoneSide, who => phonePlaced.TryGetValue(who, out var placed) ? placed : null, PlacePhone, NoteLowered),
@@ -319,7 +326,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         expressionCapture = new ExpressionCapture(SelfActor, who => faces.Of(who) != null);
         var people = new WatchPeople(SelfActor, Who, NameOf);
         var poses = new WatchPoses(kissing.Weight, () => leashArms!, phoneWeight);
-        snapWatch = new SnapWatch(scene, people, poses, stances.BowToHands, () => kissControls!.Mine.Spot?.Actor ?? 0, () => hands, () => handLock);
+        snapWatch = new SnapWatch(scene, people, poses, stances.BowToHands, () => kissControls!.Mine.Spot?.Actor ?? 0, () => hands, () => handModes.Locked);
         jitterWatch = new JitterWatch(scene, crouching, people, poses, stances.BowingToHands, SideName);
         headWatch = new HeadWatch(scene, crouching, people, poses, new(traces => oral!.Traces(traces), who => dpsBender!.Metres(who, out var eased) ? eased : null, who => dpsBender!.MetresRaw(who, out var raw) ? raw : null, leaning.LipsNow, who => openMouths!.Now(who)), Seated);
         floorDebug = new FloorDebug(people, FloorUnder, CumFloor, () => UiScale);
@@ -468,8 +475,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         jiggleSync = new JiggleSync(bellies, dpsRates.OralMine);
         placedHands = new PlacedHands(this);
         freeArms = new FreeArms(crouching.PosedNow, Lowered, StartLowered, RememberLowered, NoteLowered);
-        handPoser = new HandPoser(this, holds, holdPoses, arms, skinNow, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts, null) { Elbows = freeArms };
-        ghostPoser = new HandPoser(this, holds, holdPoses, arms, ghostSkin, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts, new MeasuredGlance()) { Elbows = freeArms };
+        strokeFollow = new StrokeFollow(scene, cumAim, oral, shafts, skinNow, StrokeShaftNow);
+        handPoser = new HandPoser(this, holds, holdPoses, arms, skinNow, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts, handDemo, strokeFollow, null) { Elbows = freeArms };
+        ghostPoser = new HandPoser(this, holds, holdPoses, arms, ghostSkin, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts, handDemo, strokeFollow, new MeasuredGlance()) { Elbows = freeArms };
         handPreview = new HandPreview(config, perf, Ghosts, overlay, picture, arms, ghostSkin, ghostPoser, previewPlan,
             SkinTarget, TryPlanHands, NewPlannedHold, who => SelfActor() is { } self && self.Address == who ? self :
                 actorHandsObject is { } actor && actor.Address == who ? actor : null, () => previewLandingCloud = null);
@@ -558,6 +566,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         propHands = MakePropHands();
         heldThings = new HeldThings(props, propHands, RpUnder);
         propDoings = MakePropDoings();
+        slapBack = new SlapBack(holds, handModes, propDoings, consents.TouchRefused);
+        restingHands = new RestingHands(mainConfig, scene, holds, hugging, propDoings, arms, skinNow, names, LeanArms);
         propOwners = new PropOwners(consents, propKeys, props, propHands, propDoings, looseModels, remotes, RpStopPlacing);
         propSharing = new PropSharing(mainConfig, consents, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, remotes, byIdent, NameOf, RpHandsBy, RpSmokeOf);
         propWords = new PropWords(mainConfig, props, propPack, propHands, drinkColour, propOwners, propSharing, propMessages, remotes, pairRoster,
@@ -653,10 +663,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(idleFaceWindow);
         phonePoses = new PhonePoseBar(mainConfig, phoneFaces, wornFace, heldFaces, lists, droolSpots, idleFaceWindow, kind => ResetSignEdit(kind, phone: true), Save);
         statusNotes = new StatusNotes(mainConfig, Save, [
-            new(StatusNotes.LockNote, () => (handLock, config.HandLockKey, config.Enabled && !config.HideLockNote && !Client.IsGPosing),
-                () => { if(handLock) UnlockGrabs(); else handLock = true; }),
-            new(StatusNotes.MirrorNote, () => (upDownMirror, config.UpDownMirrorKey, config.Enabled && !config.HideMirrorNote),
-                () => upDownMirror = !upDownMirror),
+            new(StatusNotes.LockNote, () => (handModes.Locked, config.HandLockKey, config.Enabled && !config.HideLockNote && !Client.IsGPosing),
+                handModes.ToggleLock),
+            new(StatusNotes.MirrorNote, () => (handModes.Mirror, config.UpDownMirrorKey, config.Enabled && !config.HideMirrorNote),
+                handModes.ToggleMirror),
         ]);
         characterStatus = new CharacterStatus(mainConfig, remotes, RemoteFor, companions.HiddenForClone);
         hiddenNamePlates = new HiddenNamePlates(() => companions.AnyCopies, address => companions.PairHidden(address, false));
@@ -691,7 +701,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         QuickBarStart();
         faceCaptureWindow = new FaceCaptureWindow(capturedFaces, heldFaces, () => phoneUp);
         windows.AddWindow(faceCaptureWindow);
-        handDemoWindow = new HandDemoWindow(this);
+        handDemoWindow = new HandDemoWindow(handDemo, holds);
         windows.AddWindow(handDemoWindow);
         windows.AddWindow(leashCommands.MakePicker());
         introWindow = new IntroWindow(this);

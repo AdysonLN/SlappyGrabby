@@ -81,7 +81,7 @@ internal static class Program {
         h.Call("EndGrab");
         Check("a grab cut short: the same", Going(grab!) && Stays);
         Grabbing();
-        h.Call("ReleaseHands", false, true);
+        h.Call("handModes.ReleaseHands", false, true);
         Check("locked hands let go of too: the same", Going(grab!) && Stays);
         // (yours on the same shaft)
         Fresh();
@@ -95,10 +95,10 @@ internal static class Program {
         Fresh();
         var grab = Hold(Left);
         Hands(grab, stroking);
-        h["handLock"] = true;
-        h.Call("ReleaseHands", false, false);
+        h.Call("handModes.SetLock", true);
+        h.Call("handModes.ReleaseHands", false, false);
         Check("the hand lock on: both stay", !Going(grab) && Stays);
-        h.Call("UnlockGrabs");
+        h.Call("handModes.UnlockGrabs");
         Check("...off: the grab lets go, the stroking hand stays", Going(grab) && Stays);
     }
 
@@ -111,8 +111,8 @@ internal static class Program {
         bool Frame(bool down, bool combat = false) {
             Headless.Answer("IKeyState.Item", args => down && Convert.ToInt32(args[0]) == (int)VirtualKey.L);
             Headless.Answer("ICondition.Item", args => combat && args[0] is ConditionFlag.InCombat);
-            h.Call("UpdateHandLock");
-            return (bool)h.Get("handLock")!;
+            h.Call("handModes.UpdateHandLock");
+            return (bool)h.Get("handModes.handLock")!;
         }
         Check("the key locks the hands", Frame(true));
         Frame(false);
@@ -164,7 +164,7 @@ internal static class Program {
         Check("a click with the stroking hand's button: a slap at once, that hand stays", Slaps == 1 && Stays, Slaps);
         Click(Left, 3, On(nth: 1));
         Check("both cheeks: the same", Slaps == 2 && Stays && Hand(Left) == null, Slaps);
-        Check("it can't be sent to slap, one the mouse put there can", !(bool)h.Call("SlapMay", stroking)! && (bool)h.Call("SlapMay", Hold(Left))!);
+        Check("it can't be sent to slap, one the mouse put there can", !(bool)h.Call("slapBack.SlapMay", stroking)! && (bool)h.Call("slapBack.SlapMay", Hold(Left))!);
     }
 
     /// <summary>An actor of yours whose hands the mouse has: its right hand stroking, begun before the mouse took hold of anything with it.</summary>
@@ -190,13 +190,13 @@ internal static class Program {
     private static void Over() {
         Fresh();
         ((IDictionary)h.Get("handDps|holds.handDps")!).Clear();
-        h.Call("ReleaseHands", false, false);
+        h.Call("handModes.ReleaseHands", false, false);
         Check("the DPS over: a hand like any other", Going(stroking));
         Fresh();
         h.Call("LetGoOfEverything", "test");
         Check("everything let go of: the stroking hand too", Going(stroking));
         Fresh();
-        h["handLock"] = true;
+        h.Call("handModes.SetLock", true);
         h.Call("LetGoOfEverything", "test");
         Check("...with the hand lock on: too", Going(stroking));
     }

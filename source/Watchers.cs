@@ -157,7 +157,7 @@ public sealed partial class Plugin {
     private void LetGoOfEverything(string why) {
         SlapsForget();
         LeansLetGo();
-        if(handLock) Unlock();
+        if(handModes.Locked) handModes.Unlock();
         animationSync.AnimStop();   // (a partner animation - and the DPS it brought - AnimSync.cs)
         kissControls.End();   // (a kiss kept on - the hand lock, a kiss key set to toggle - ends too)
         dpsCommands.DpsStopAll();
@@ -165,7 +165,7 @@ public sealed partial class Plugin {
         carrying.CarryStopAll();
         TailDragStop(string.Empty);   // (dragging someone by the tail: over - TailDrag.cs)
         holds.ReleaseAllHands(hands);
-        handLock = false;
+        handModes.SetLock(false);
         grabbing.FreeElbowsLetGo();   // (elbows swung by hand: back to the animation's)
         leading.LetGoLed();
         holdHandsMode.On = false;
@@ -185,7 +185,7 @@ public sealed partial class Plugin {
         new("a kiss", _ => kissControls.End()),
         new("a grab", _ => EndGrab()),
         new("dragging by the tail", _ => TailDragStop(string.Empty)),
-        new("locked hands", _ => Unlock()),
+        new("locked hands", _ => handModes.Unlock()),
         new("hands on something", _ => holds.ReleaseAllHands(hands)),
         new("leading somebody", _ => leading.LetGoLed()),
         new("holding hands", _ => (holdHandsMode.On, holdHandsCommand, holdHandsWith) = (false, false, 0)),

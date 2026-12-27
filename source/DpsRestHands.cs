@@ -11,6 +11,7 @@ internal sealed partial class Holds {
     internal void ForgetRest(int side) => dpsRestHands[side] = null;
 
     internal void Rest(Slots hands, int side, HandHold hold) {
+        startGrip(hold);
         hands.Take(side, hold);
         dpsRestHands[side] = hold;
     }
@@ -24,7 +25,8 @@ internal sealed partial class Holds {
 // A hand taken off by anything else (a key, another hold) isn't put back till that DPS is over; a mouse grab's let go
 // leaves them be. Needs MeasuredSpots; never in GPose (put back after), in a hug, on a hand DPS, with a
 // titjob between your breasts, on a Lalafell or a child (not measured).
-public sealed partial class Plugin {
+internal sealed class RestingHands(Settings config, Scene scene, Holds holds, Hugging hugging, PropDoings propDoings,
+    Arms arms, SkinNow skinNow, Names names, Func<nint, int> LeanArms) {
     private const float DpsRestNear = 0.03f;   // (m, at rest: the skin point taken is this near the measured spot at most)
     private const double DpsRestGrace = 2, DpsRestRetry = 3;   // (s: a DPS gone this long is over - a redraw, a frame unresolved isn't; a hand Slappy took off rests again after this)
     private readonly bool[] dpsRestLeft = new bool[2];   // (taken off by something else, or nowhere to go: not again with them)
@@ -48,8 +50,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Every frame, UI) your free hands put on them, and taken off again when the DPS is over.</summary>
-    private unsafe void UpdateDpsRest() {
-        var me = SelfActor()?.Address ?? 0;
+    internal unsafe void UpdateDpsRest() {
+        var acting = holds.ActingNow;
+        var hands = acting.Hands;
+        var me = acting.Self?.Address ?? 0;
         var now = clock.Elapsed.TotalSeconds;
         var wanted = DpsRestWanted && !Client.IsGPosing && hugging.Target == 0;
         var partner = wanted ? DpsRestPartner(me) : 0;
@@ -112,7 +116,7 @@ public sealed partial class Plugin {
             var vertex = vertices[k];
             if(vertex < 0) {
                 dpsRestLeft[side] = true;
-                if(LoggingOn) Log.Warning($"[dps rest] the {new OurText(SideName[side])} hand: {(spots[k] == null ? "that part wasn't measured" : "no skin point near the measured spot")} on {Who(partner)}");
+                if(LoggingOn) Log.Warning($"[dps rest] the {new OurText(SideName[side])} hand: {(spots[k] == null ? "that part wasn't measured" : "no skin point near the measured spot")} on {names.Who(partner)}");
                 continue;
             }
             var v = cloud.Vertices[vertex];
@@ -121,9 +125,8 @@ public sealed partial class Plugin {
                 new(at, SafeNormal(Vector3.Transform(v.RestNormal, theirTurn), SafeNormal(at - myAt, Vector3.UnitZ)),
                     Vector3.Normalize(Vector3.Transform(Vector3.UnitY, theirTurn)), theirScale.Y),
                 cloud, vertex, dpsRest: true);
-            StartGrip(hold, at);
             holds.Rest(hands, side, hold);
-            if(LoggingOn) Log.Trace("dps rest", $"the {new OurText(SideName[side])} hand rests on {Who(partner)} (skin point {vertex})");
+            if(LoggingOn) Log.Trace("dps rest", $"the {new OurText(SideName[side])} hand rests on {names.Who(partner)} (skin point {vertex})");
         }
     }
 

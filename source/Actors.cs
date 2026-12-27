@@ -111,7 +111,7 @@ public sealed partial class Plugin {
         Dalamud.Game.ClientState.Objects.Types.IGameObject? obj = null;
         if(a != null) foreach(var o in Objects) if(o.Address == a.Address && o is Dalamud.Game.ClientState.Objects.Types.ICharacter) { obj = o; break; }
         if(obj == null) a = null;
-        if(actorHandsLast != null && actorHandsLast != a) { if(!handLock) ActorHandsDrop(actorHandsLast); actorHandsLast = null; }
+        if(actorHandsLast != null && actorHandsLast != a) { if(!handModes.Locked) ActorHandsDrop(actorHandsLast); actorHandsLast = null; }
         if(a == null || obj == null) {
             if(actorHandsShown != 0) { actorHandsShown = 0; actorHandsObject = null; }
             UpdateInteraction(new(holds.Own), kissControls.Mine);
@@ -535,7 +535,7 @@ public sealed partial class Plugin {
                     var theirHands = picked.HandsOn;
                     if(UiToggle("Actor Controls##actor", ref theirHands)) {
                         picked.HandsOn = theirHands;
-                        if(!theirHands && !handLock) ActorHandsDrop(picked);
+                        if(!theirHands && !handModes.Locked) ActorHandsDrop(picked);
                     }
                     if(ImGui.IsItemHovered()) PluginTip.Text("Grabs, slaps and kisses with the mouse are this actor's, not yours, while it's picked - and the\nclimax heart is its own: Cum, Aimed cum, Clean up, Push out.\nYour own hands stay as they are. On your screen only - your pairs never see it.");
                 }

@@ -146,9 +146,9 @@ internal static class Program {
         Fresh();
         Hands(Hold(Left, slap: false), Hold(Right, slap: true));
         h["press"] = Press(Left, On(other), grabbing: true, hands: true, at: 1);
-        h.Call("ReleaseHands", false, false);
+        h.Call("handModes.ReleaseHands", false, false);
         Check("the left let go of: the right's slap still lands", Going(Left) && !Going(Right));
-        h.Call("ReleaseHands", false, true);
+        h.Call("handModes.ReleaseHands", false, true);
         Check("everything let go of: that too", Going(Right));
         // (a slap lands on what the other hand has hold of, and that hand goes on to something else)
         Fresh();
@@ -244,8 +244,8 @@ internal static class Program {
     /// <summary>One hand's slap, the other hand there from <paramref name="from"/> to <paramref name="to"/> (s): the body's turn each frame (degrees), the
     /// last one the hit's. <paramref name="dropped"/>: as it was, the turn there only while the other hand isn't.</summary>
     private static float[] Turns(double from, double to, bool dropped = false) {
-        var of = Headless.Dll.GetType("GrabbySlappy.Plugin+SlapSwing", true)!;
-        var kind = Headless.Field(Headless.PluginType, "SlapNormal")!.GetValue(null)!;
+        var of = Headless.Dll.GetType("GrabbySlappy.SlapSwing", true)!;
+        var kind = Headless.Field(of, "SlapNormal")!.GetValue(null)!;
         var takes = (float)kind.GetType().GetProperty("Takes")!.GetValue(kind)!;
         var swing = Activator.CreateInstance(of)!;
         of.GetField("Kind")!.SetValue(swing, kind);

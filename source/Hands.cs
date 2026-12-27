@@ -507,44 +507,24 @@ internal sealed class HandHold {
     public bool Finger;                 // a hand DPS on a pussy (HandDps.cs): fingering her - her DPS spot, no shaft (Zone stays the penis's)
 }
 
-// "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm
-// just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
-// Everything is done on your own bones after the game has posed you, like the jiggles.
-public sealed partial class Plugin {
-    /// <summary>What a hand did last frame, for the debug overlay (world space).</summary>
-    internal struct HandDebug {
-        public bool Valid;
-        public Vector3 Shoulder, Elbow, Wrist, Target, Surface, PalmCentre, PalmNormal;
-        public float Reach, Distance;
-        public bool InReach;
-        public bool Tube;                           // the penis: the tube the fingers wrap
-        public Vector3 TubeAt, TubeDir;
-        public float TubeRadius;
-        public string TubeNote;
-        public string SkinInfo;
-        public Vector3[]? HandPoints, ContactPoints;
-        public Vector3[]? DrawnHand;                // the hand's skin points as posed by us and drawn (Customize+ too), world
-    }
-
-    private readonly Holds holds;
-    private Holds.Slots hands => holds.ActingNow.Hands;
-    private readonly HandDebug[] handDebug = new HandDebug[2];
+internal static unsafe partial class Skeletons {
     internal static readonly string[] Fingers = { "hito", "naka", "kusu", "ko" };
 
+    internal static float ActorRotation(nint actor) => ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->Rotation;
 
-    /// <summary>You, your GPose copy or target, or the actor whose hands are in use.</summary>
-    internal static IGameObject? SelfActor() => Acting.Current?.Actor ?? Presence.You(gposePuppet);
+    internal static bool ToSelfModel(nint actor, Vector3 world, out Vector3 local, Stance? stance = null) {
+        local = default;
+        if(!Root(actor, stance, out var at, out var turn, out var scale)) return false;
+        local = Vector3.Transform(world - at, Quaternion.Inverse(turn)) / scale;
+        return true;
+    }
 
-    // the hand distance: closer (-) or further (+) than the example pose, metres
-    internal const float HandCloser = -0.02f, HandFurther = 0.04f;   // 0 = just touching the skin
-    // (for now: the hand distance fixed at +0.1 cm - no wheel, no slider - to see how it does with just that)
-    internal const bool HandDistanceLocked = false;   // (a dev setting now: the slider in the dev / tuning windows - no wheel for it)
-    internal const float LockedHandDistance = 0.001f;
+    internal static bool SameBone(in hkQsTransformf a, in hkQsTransformf b) =>
+        a.Translation.X == b.Translation.X && a.Translation.Y == b.Translation.Y && a.Translation.Z == b.Translation.Z &&
+        a.Rotation.X == b.Rotation.X && a.Rotation.Y == b.Rotation.Y && a.Rotation.Z == b.Rotation.Z && a.Rotation.W == b.Rotation.W;
+}
 
-    private bool AnyHand => hands[0] != null || hands[1] != null;
-
-    // ---------------------------------------------------------------- starting / stopping (UI thread)
-
+internal static partial class SkinLibrary {
     /// <summary>The same spot on the other side: the skin point of the same part on the other side nearest the clicked
     /// one mirrored left / right (in the rest pose, where the body is symmetric). -1 if none.</summary>
     internal static int MirroredVertex(SkinCloud cloud, int clicked, bool upDown = false) {
@@ -581,6 +561,186 @@ public sealed partial class Plugin {
         }
         return best;
     }
+}
+
+internal sealed unsafe partial class HandPoser {
+    /// <summary>Where a fingering wrist is against the hips it's in (their frame), as set now - FingerFollow puts it back there.</summary>
+    private void FingerFollowNote(HandHold hold, Body body, hkaPose* pose, int side, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
+        var herPose = Pose(hold.Actor, out _);
+        if(herPose == null || !Read(pose, BoneIndex(body, pose, $"j_te_{SideName[side]}"), out var wrist, out var handTurn) || !Root(hold.Actor, out var hipsRootAt, out var hipsRootTurn, out var hipsRootScale) ||
+           !Read(herPose, BoneIndex(HandBody(hold.Actor), herPose, "j_kosi"), out var hipsModel, out var hipsModelTurn)) return;
+        var hipsBack = Quaternion.Inverse(Quaternion.Normalize(hipsRootTurn * hipsModelTurn));
+        var wristWorld = rootAt + Vector3.Transform(wrist * rootScale, rootTurn);
+        hold.Grip.FollowLocal = Vector3.Transform(wristWorld - (hipsRootAt + Vector3.Transform(hipsModel * hipsRootScale, hipsRootTurn)), hipsBack);
+        hold.Grip.FollowRel = Quaternion.Normalize(hipsBack * Quaternion.Normalize(rootTurn * handTurn));
+    }
+
+    /// <summary>Bends a finger: each joint turns toward the palm side by <paramref name="degrees"/>, carrying the rest.</summary>
+    private static void Curl(Body body, PoseView pose, string[] joints, Vector3 palmNormal, float degrees, HashSet<int> touched) {
+        if(MathF.Abs(degrees) < 0.01f) return;
+        var lastDir = Vector3.Zero;
+        for(var j = 0; j < joints.Length; j++) {
+            var index = BoneIndex(body, pose, joints[j]);
+            if(!Read(pose, index, out var at, out _)) break;
+            // which way this joint points: toward the next one (the last joint: the way the one before pointed)
+            var dir = j + 1 < joints.Length && Read(pose, BoneIndex(body, pose, joints[j + 1]), out var next, out _) ? next - at : lastDir;
+            if(dir.LengthSquared() < 1e-10f) break;
+            lastDir = dir;
+            var axis = Vector3.Cross(dir, palmNormal);
+            if(axis.LengthSquared() < 1e-10f) continue;
+            RotateSubtree(body, pose, index, at, Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), degrees * MathF.PI / 180), touched);
+        }
+    }
+}
+
+internal sealed partial class Keys {
+    internal static string KeyLabel(VirtualKey key) {
+        switch(key) {
+            case 0: return "not set";
+            case VirtualKey.MENU: return "Alt";
+            case VirtualKey.CONTROL: return "Ctrl";
+            case VirtualKey.SHIFT: return "Shift";
+            case VirtualKey.SPACE: return "Space";
+            case VirtualKey.RETURN: return "Enter";
+            case VirtualKey.BACK: return "Backspace";
+            case VirtualKey.TAB: return "Tab";
+            case VirtualKey.ESCAPE: return "Esc";
+            case VirtualKey.CAPITAL: return "Caps Lock";
+            case VirtualKey.PRIOR: return "Page Up";
+            case VirtualKey.NEXT: return "Page Down";
+            case VirtualKey.END: return "End";
+            case VirtualKey.HOME: return "Home";
+            case VirtualKey.INSERT: return "Insert";
+            case VirtualKey.DELETE: return "Delete";
+            case VirtualKey.LEFT: return "Left";
+            case VirtualKey.RIGHT: return "Right";
+            case VirtualKey.UP: return "Up";
+            case VirtualKey.DOWN: return "Down";
+            case VirtualKey.XBUTTON1: return "Mouse 4";
+            case VirtualKey.XBUTTON2: return "Mouse 5";
+            case VirtualKey.MBUTTON: return "Middle Click";
+            case VirtualKey.LBUTTON: return "Left Click";
+            case VirtualKey.RBUTTON: return "Right Click";
+            case VirtualKey.MULTIPLY: return "Numpad *";
+            case VirtualKey.ADD: return "Numpad +";
+            case VirtualKey.SUBTRACT: return "Numpad -";
+            case VirtualKey.DECIMAL: return "Numpad .";
+            case VirtualKey.DIVIDE: return "Numpad /";
+        }
+        var name = key.ToString();
+        if(name.StartsWith("KEY_", StringComparison.Ordinal)) return name[4..];
+        if(name.StartsWith("NUMPAD", StringComparison.Ordinal)) return "Numpad " + name[6..];
+        // the punctuation keys (OEM_PERIOD, OEM_7...): the character on that key, as your keyboard layout has it
+        if(name.StartsWith("OEM_", StringComparison.Ordinal)) {
+            try {
+                var character = MapVirtualKeyW((uint)key, 2) & 0x7FFFFFFF;   // (2: the key's unshifted character)
+                if(character is > 32 and < 0xFFFF) return ((char)character).ToString().ToUpperInvariant();
+            } catch { }
+        }
+        return name;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] internal static extern uint MapVirtualKeyW(uint code, uint mapType);
+}
+
+internal sealed class HandModes(Settings config, Keys keys, Holds holds, Action ForgetHandPress, Action LeansLetGo) {
+    // ---------------------------------------------------------------- up / down mirror (group grabs)
+
+    private bool upDownMirror;      // group grabs: the other part mirrored up / down too (one up, the other down)
+    private bool mirrorKeyWasDown;
+
+    internal bool Mirror => upDownMirror;
+    internal void ToggleMirror() => upDownMirror = !upDownMirror;
+
+    internal void UpdateUpDownMirror() {
+        var down = config.UpDownMirrorKey != 0 && keys.Capturing == 0 && keys.Down(config.UpDownMirrorKey);
+        var pressed = down && !mirrorKeyWasDown;
+        mirrorKeyWasDown = down;
+        if(pressed) ToggleMirror();
+    }
+
+    // ---------------------------------------------------------------- hand lock
+
+    private bool handLock;          // your hands stay where they hold, mouse or not, until the key is pressed again
+    private bool lockKeyWasDown;
+
+    internal bool Locked => handLock;
+    // GPose saves and restores the lock without letting go.
+    internal void SetLock(bool on) => handLock = on;
+
+    /// <summary>The hand lock key: on (the hands holding now stay), or off again (they let go, the parts spring back).</summary>
+    internal void UpdateHandLock() {
+        var down = config.HandLockKey != 0 && keys.Capturing == 0 && keys.Down(config.HandLockKey);
+        var pressed = down && !lockKeyWasDown;
+        lockKeyWasDown = down;
+        // A press in combat stays used up even if the key is still down when combat ends.
+        if((handLock || pressed) && (!config.Enabled || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat])) {
+            if(handLock) Unlock();
+            return;
+        }
+        if(pressed) ToggleLock();
+    }
+
+    internal void ToggleLock() {
+        // (switched off by its key: the locked grabs let go - hand holding and leashes stay (the let go key / /slappy stop
+        // ends those))
+        if(handLock) UnlockGrabs();
+        else handLock = true;
+    }
+
+    private void UnlockGrabs() {
+        handLock = false;
+        holds.UnlockGrabs(holds.ActingNow.Hands);
+        ForgetHandPress();
+        LeansLetGo();
+    }
+
+    internal void Unlock() {
+        handLock = false;
+        LeansLetGo();
+        foreach(var hold in holds.ActingNow.Hands) if(hold is { Test: false }) hold.LetPartGo();
+        ReleaseHands(locked: true);
+        ForgetHandPress();
+    }
+
+    internal void ReleaseHands(bool tests = false, bool locked = false) => holds.ReleaseHands(holds.ActingNow, handLock, tests, locked);
+}
+
+// "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm
+// just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
+// Everything is done on your own bones after the game has posed you, like the jiggles.
+public sealed partial class Plugin {
+    /// <summary>What a hand did last frame, for the debug overlay (world space).</summary>
+    internal struct HandDebug {
+        public bool Valid;
+        public Vector3 Shoulder, Elbow, Wrist, Target, Surface, PalmCentre, PalmNormal;
+        public float Reach, Distance;
+        public bool InReach;
+        public bool Tube;                           // the penis: the tube the fingers wrap
+        public Vector3 TubeAt, TubeDir;
+        public float TubeRadius;
+        public string TubeNote;
+        public string SkinInfo;
+        public Vector3[]? HandPoints, ContactPoints;
+        public Vector3[]? DrawnHand;                // the hand's skin points as posed by us and drawn (Customize+ too), world
+    }
+
+    private readonly Holds holds;
+    private Holds.Slots hands => holds.ActingNow.Hands;
+    private readonly HandDebug[] handDebug = new HandDebug[2];
+
+    /// <summary>You, your GPose copy or target, or the actor whose hands are in use.</summary>
+    internal static IGameObject? SelfActor() => Acting.Current?.Actor ?? Presence.You(gposePuppet);
+
+    // the hand distance: closer (-) or further (+) than the example pose, metres
+    internal const float HandCloser = -0.02f, HandFurther = 0.04f;   // 0 = just touching the skin
+    // (for now: the hand distance fixed at +0.1 cm - no wheel, no slider - to see how it does with just that)
+    internal const bool HandDistanceLocked = false;   // (a dev setting now: the slider in the dev / tuning windows - no wheel for it)
+    internal const float LockedHandDistance = 0.001f;
+
+    private bool AnyHand => hands[0] != null || hands[1] != null;
+
+    // ---------------------------------------------------------------- starting / stopping (UI thread)
 
     /// <summary>A grab in hand mode: your nearest hand (both with the group key) takes it, if they reach.
     /// False = out of reach: use the normal mouse grab.</summary>
@@ -772,17 +932,6 @@ public sealed partial class Plugin {
             if(remote.Owner != 0 && (remote.Hands[0] is { Finger: true } || remote.Hands[1] is { Finger: true }) && ObjectAlive(remote.Owner)) FingerFollow(remote.Owner, remote.Hands);
     }
 
-    /// <summary>Where a fingering wrist is against the hips it's in (their frame), as set now - FingerFollow puts it back there.</summary>
-    internal unsafe void FingerFollowNote(HandHold hold, Body body, hkaPose* pose, int side, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
-        var herPose = Pose(hold.Actor, out _);
-        if(herPose == null || !Read(pose, BoneIndex(body, pose, $"j_te_{SideName[side]}"), out var wrist, out var handTurn) || !Root(hold.Actor, out var hipsRootAt, out var hipsRootTurn, out var hipsRootScale) ||
-           !Read(herPose, BoneIndex(HandBody(hold.Actor), herPose, "j_kosi"), out var hipsModel, out var hipsModelTurn)) return;
-        var hipsBack = Quaternion.Inverse(Quaternion.Normalize(hipsRootTurn * hipsModelTurn));
-        var wristWorld = rootAt + Vector3.Transform(wrist * rootScale, rootTurn);
-        hold.Grip.FollowLocal = Vector3.Transform(wristWorld - (hipsRootAt + Vector3.Transform(hipsModel * hipsRootScale, hipsRootTurn)), hipsBack);
-        hold.Grip.FollowRel = Quaternion.Normalize(hipsBack * Quaternion.Normalize(rootTurn * handTurn));
-    }
-
     private unsafe void FingerFollow(nint actor, Holds.Slots set) {
         for(var side = 0; side < 2 && side < set.Length; side++) {
             if(set[side] is not { Finger: true, Releasing: false, Away: false } hold || hold.Grip.FollowFrame != renderFrame || hold.Weight < 0.99f) continue;
@@ -877,7 +1026,6 @@ public sealed partial class Plugin {
         spring.TurnTarget = turn;
     }
 
-    private void ReleaseHands(bool tests = false, bool locked = false) => holds.ReleaseHands(holds.ActingNow, handLock, tests, locked);
     private void ParkedHandsTick() => holds.ParkedHandsTick(hands);
 
     /// <summary>A hand put aside holding this one's (see ParkedHandsTick).</summary>
@@ -908,103 +1056,6 @@ public sealed partial class Plugin {
         // (a lock of hair: that one pulled again - the one this hand has)
         if(hold.Wrap.HairLock != null && hold.Zone == HairZone) PickHair(hold.Actor, hold.Wrap.HairLock, hold);
     }
-
-    // ---------------------------------------------------------------- up / down mirror (group grabs)
-
-    internal bool upDownMirror;      // group grabs: the other part mirrored up / down too (one up, the other down)
-    private bool mirrorKeyWasDown;
-
-    private void UpdateUpDownMirror() {
-        var down = config.UpDownMirrorKey != 0 && CapturingKey == 0 && keys.Down(config.UpDownMirrorKey);
-        var pressed = down && !mirrorKeyWasDown;
-        mirrorKeyWasDown = down;
-        if(pressed) upDownMirror = !upDownMirror;
-    }
-
-    // ---------------------------------------------------------------- hand lock
-
-    internal bool handLock;          // your hands stay where they hold, mouse or not, until the key is pressed again
-    private bool lockKeyWasDown;
-
-    /// <summary>The hand lock key: on (the hands holding now stay), or off again (they let go, the parts spring back).</summary>
-    private void UpdateHandLock() {
-        var down = config.HandLockKey != 0 && CapturingKey == 0 && keys.Down(config.HandLockKey);
-        var pressed = down && !lockKeyWasDown;
-        lockKeyWasDown = down;
-        // A press in combat stays used up even if the key is still down when combat ends.
-        if((handLock || pressed) && (!config.Enabled || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat])) {
-            if(handLock) Unlock();
-            return;
-        }
-        if(!pressed) return;
-        // (switched off by its key: the locked grabs let go - hand holding and leashes stay (the let go key / /slappy stop
-        // ends those))
-        if(handLock) UnlockGrabs();
-        else handLock = true;
-    }
-
-    private void UnlockGrabs() {
-        handLock = false;
-        holds.UnlockGrabs(hands);
-        ForgetHandPress();
-        LeansLetGo();
-    }
-
-    private void Unlock() {
-        handLock = false;
-        LeansLetGo();
-        foreach(var hold in hands) if(hold is { Test: false }) hold.LetPartGo();
-        ReleaseHands(locked: true);
-        ForgetHandPress();
-    }
-
-    internal static string KeyLabel(VirtualKey key) {
-        switch(key) {
-            case 0: return "not set";
-            case VirtualKey.MENU: return "Alt";
-            case VirtualKey.CONTROL: return "Ctrl";
-            case VirtualKey.SHIFT: return "Shift";
-            case VirtualKey.SPACE: return "Space";
-            case VirtualKey.RETURN: return "Enter";
-            case VirtualKey.BACK: return "Backspace";
-            case VirtualKey.TAB: return "Tab";
-            case VirtualKey.ESCAPE: return "Esc";
-            case VirtualKey.CAPITAL: return "Caps Lock";
-            case VirtualKey.PRIOR: return "Page Up";
-            case VirtualKey.NEXT: return "Page Down";
-            case VirtualKey.END: return "End";
-            case VirtualKey.HOME: return "Home";
-            case VirtualKey.INSERT: return "Insert";
-            case VirtualKey.DELETE: return "Delete";
-            case VirtualKey.LEFT: return "Left";
-            case VirtualKey.RIGHT: return "Right";
-            case VirtualKey.UP: return "Up";
-            case VirtualKey.DOWN: return "Down";
-            case VirtualKey.XBUTTON1: return "Mouse 4";
-            case VirtualKey.XBUTTON2: return "Mouse 5";
-            case VirtualKey.MBUTTON: return "Middle Click";
-            case VirtualKey.LBUTTON: return "Left Click";
-            case VirtualKey.RBUTTON: return "Right Click";
-            case VirtualKey.MULTIPLY: return "Numpad *";
-            case VirtualKey.ADD: return "Numpad +";
-            case VirtualKey.SUBTRACT: return "Numpad -";
-            case VirtualKey.DECIMAL: return "Numpad .";
-            case VirtualKey.DIVIDE: return "Numpad /";
-        }
-        var name = key.ToString();
-        if(name.StartsWith("KEY_", StringComparison.Ordinal)) return name[4..];
-        if(name.StartsWith("NUMPAD", StringComparison.Ordinal)) return "Numpad " + name[6..];
-        // the punctuation keys (OEM_PERIOD, OEM_7...): the character on that key, as your keyboard layout has it
-        if(name.StartsWith("OEM_", StringComparison.Ordinal)) {
-            try {
-                var character = MapVirtualKeyW((uint)key, 2) & 0x7FFFFFFF;   // (2: the key's unshifted character)
-                if(character is > 32 and < 0xFFFF) return ((char)character).ToString().ToUpperInvariant();
-            } catch { }
-        }
-        return name;
-    }
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")] internal static extern uint MapVirtualKeyW(uint code, uint mapType);
 
     /// <summary>The test hold from the Tuning window: a hand on one of your own parts, until let go.</summary>
     internal void TestHold(int zone, int hand) {
@@ -1108,8 +1159,6 @@ public sealed partial class Plugin {
             if(config.SnapToSkin) { RequestSkin(hold.Actor); RequestSurface(hold.Actor); }
         }
     }
-
-    internal static unsafe float ActorRotation(nint actor) => ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->Rotation;
 
     /// <summary>A slap on the penis: from the side - the palm flat against the shaft, coming from your side of it.</summary>
     private void SlapShaftSide(HandHold hold) {
@@ -1250,13 +1299,6 @@ public sealed partial class Plugin {
         return false;
     }
 
-    internal static bool ToSelfModel(nint actor, Vector3 world, out Vector3 local, Stance? stance = null) {
-        local = default;
-        if(!Root(actor, stance, out var at, out var turn, out var scale)) return false;
-        local = Vector3.Transform(world - at, Quaternion.Inverse(turn)) / scale;
-        return true;
-    }
-
     /// <summary>Can that hand get its wrist near <paramref name="world"/>? (shoulder to point, against arm length)</summary>
     private bool HandReaches(nint actor, int side, Vector3 world, out float reach, out float distance, Stance? stance = null) {
         reach = distance = 0;
@@ -1281,9 +1323,6 @@ public sealed partial class Plugin {
     private float GrabStretch => 1 + MathF.Max(0, config.LetGoPast / 100f - 0.05f);
     internal volatile bool selfTargeting;                           // (you have someone targeted - from the game's update)
 
-    internal static bool SameBone(in hkQsTransformf a, in hkQsTransformf b) =>
-        a.Translation.X == b.Translation.X && a.Translation.Y == b.Translation.Y && a.Translation.Z == b.Translation.Z &&
-        a.Rotation.X == b.Rotation.X && a.Rotation.Y == b.Rotation.Y && a.Rotation.Z == b.Rotation.Z && a.Rotation.W == b.Rotation.W;
     private const float HandsFullWithin = 8f;  // metres from the camera: nearer, hands are posed in full
     private const float HandsOffBeyond = 25f;   // ...and further than this, not at all
 
@@ -1355,7 +1394,7 @@ public sealed partial class Plugin {
     /// <summary>(Before the hands, a part of its own:) what they left for the parts after them the frame before. Those go on while
     /// the hands are left out after errors, and would take it for this frame's.</summary>
     private void ForgetHandsPosed() {
-        strokeLinks.Clear();
+        strokeFollow.Clear();
         handsAfterKiss.Clear();
         handsWithPhone.Clear();
         handsAfterPhones.Clear();
@@ -1415,7 +1454,7 @@ public sealed partial class Plugin {
         for(var side = 0; side < 2; side++) {
             if(set[side] is not { } hold) continue;
             hold.OwnerOut = PassedOut.Is(owner);
-            if(hold.Slap) { if(SlapStep(hold, lastDt)) hold.Strike.SlapImpact = null; }
+            if(hold.Slap) { if(HandPoser.SlapStep(hold, lastDt)) hold.Strike.SlapImpact = null; }
             else hold.Weight = Math.Clamp(hold.Weight + (hold.GoesBack ? -lastDt / ReleaseTime : lastDt / HandPoser.ReachTime), 0, 1);
             if(!hold.Releasing || hold.Weight > 0) continue;
             set.Drop(side);
@@ -1597,23 +1636,6 @@ public sealed partial class Plugin {
         var result = new List<Vector3>();
         for(var i = 0; i < points.Length; i += step) result.Add(toWorld(points[i]));
         return result.ToArray();
-    }
-
-    /// <summary>Bends a finger: each joint turns toward the palm side by <paramref name="degrees"/>, carrying the rest.</summary>
-    internal static unsafe void Curl(Body body, PoseView pose, string[] joints, Vector3 palmNormal, float degrees, HashSet<int> touched) {
-        if(MathF.Abs(degrees) < 0.01f) return;
-        var lastDir = Vector3.Zero;
-        for(var j = 0; j < joints.Length; j++) {
-            var index = BoneIndex(body, pose, joints[j]);
-            if(!Read(pose, index, out var at, out _)) break;
-            // which way this joint points: toward the next one (the last joint: the way the one before pointed)
-            var dir = j + 1 < joints.Length && Read(pose, BoneIndex(body, pose, joints[j + 1]), out var next, out _) ? next - at : lastDir;
-            if(dir.LengthSquared() < 1e-10f) break;
-            lastDir = dir;
-            var axis = Vector3.Cross(dir, palmNormal);
-            if(axis.LengthSquared() < 1e-10f) continue;
-            RotateSubtree(body, pose, index, at, Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), degrees * MathF.PI / 180), touched);
-        }
     }
 
     /// <summary>Test mode: the arm, the target and the palm's facing drawn over the game.</summary>

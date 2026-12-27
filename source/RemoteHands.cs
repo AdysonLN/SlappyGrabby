@@ -1060,7 +1060,7 @@ public sealed partial class Plugin {
                 if(w != null && hold is { Releasing: true, Arm.Told: not null, Weight: <= 0 }) { remote.Hands.Drop(side); hold = null; }
                 // (the one before is just about to land here - theirs has: that first. Far from it yet: it lands now)
                 if(newSlap && hold is { Slap: true, Strike.SlapHit: false } landing) {
-                    if((landing.Strike.Swing?.Kind.Takes ?? SlapNormal.Takes) - landing.Strike.SlapT < .16f) continue;
+                    if((landing.Strike.Swing?.Kind.Takes ?? SlapSwing.NormalTakes) - landing.Strike.SlapT < .16f) continue;
                     SlapImpacts.SlapLandsNow(landing);
                 }
                 if(hold is { Releasing: true } && !newSlap) continue;
@@ -1106,7 +1106,7 @@ public sealed partial class Plugin {
                         hold.Strike.SlapGroup = w.SlapGroup;
                         hold.Strike.Slapper = remote.Owner;
                         hold.Weight = 0;
-                        SlapAfter(hold, remote.Hands[side]);
+                        HandPoser.SlapAfter(hold, remote.Hands[side]);
                         var slapping = hold;
                         var by = remote;
                         hold.Strike.SlapImpact = () => slapImpacts.RemoteSlapHit(by, slapping);

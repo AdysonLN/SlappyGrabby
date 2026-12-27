@@ -926,7 +926,7 @@ internal static unsafe class Program {
             h.Call("BoneUpdate");
             h["lastDt"] = h["lastDtReal"] = 1 / 60f;
             h["inBoneUpdate"] = true;
-            string[] Now() => [.. new[] { "handPoser", "skinNow", "placedHands", "strokeLinks", "crouching", "grips", "dpsSounds", "openHoles", "measuredSpots", "testToy" }.Select(n => All(h.Get(n)!)), All(Statics("MeasuredBodies")), All(set), All(h.Call("HandBody", people[0].Address)!), Bytes()];
+            string[] Now() => [.. new[] { "handPoser", "skinNow", "placedHands", "strokeFollow.strokeLinks", "crouching", "grips", "dpsSounds", "openHoles", "measuredSpots", "testToy" }.Select(n => All(h.Get(n)!)), All(Statics("MeasuredBodies")), All(set), All(h.Call("HandBody", people[0].Address)!), Bytes()];
             h.Call("handPoser.ApplyHandSet", people[0].Address, set, true, new List<nint>(), false, false, false);
             var (before, ghosts) = (Now(), All(h.Get("ghostPoser")!));
             worked &= GhostBeside(true, frame);

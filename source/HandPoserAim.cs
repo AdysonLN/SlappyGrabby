@@ -664,7 +664,7 @@ internal sealed unsafe partial class HandPoser {
             var k = widthWorld / solve.PartGrip.Width / MathF.Max(rootScale.Y, 0.01f);
             solve.PalmFace = SafeNormal(InBody(solve.PartGrip.Palm), solve.PalmFace);
             solve.FingerWay = SafeNormal(InBody(hold.Actor == actor ? solve.PartGrip.Fingers : solve.PartGrip.OthersFingers), solve.FingerWay);
-            if(solve.CrossingPart && PartShapeFor(def.Kind, false, 0, true) is { } crossShape) {
+            if(solve.CrossingPart && TouchPresets.PartShapeFor(def.Kind, false, 0, true) is { } crossShape) {
                 // (the palm on the part's middle, facing it - flattened onto the skin below; the fingers as posed)
                 solve.PalmFace = SafeNormal(InBody(solve.PartGrip.Palm * new Vector3(-1, 1, 1)), solve.PalmFace);   // (from its inner side, not the outer)
                 solve.FingerWay = SafeNormal(InBody(crossShape.Dir), solve.FingerWay);
@@ -966,18 +966,18 @@ internal sealed unsafe partial class HandPoser {
         var reachOn = SafeNormal(onSkinAt - shoulderAt, fingers);
         // the area's hand shape (cheek, head, shoulder, back...): its fingers' way on that body
         // (someone else: from in front of them, behind or beside - each its own hand shapes)
-        var approach = hold.Actor != actor ? old.ApproachOf(actor, hold.Actor, set.Pose.Stance) : 0;
+        var approach = hold.Actor != actor ? TouchPresets.ApproachOf(actor, hold.Actor, set.Pose.Stance) : 0;
         var clickedHere = hold.Spot.ClickedVertex >= 0 && hold.Spot.ClickedCloud == skinCloud && hold.Spot.ClickedVertex < skinCloud.Vertices.Count;
         if(hold.Spot.PresetVertex != hold.Spot.ClickedVertex || hold.Spot.PresetApproach != approach) {
             hold.Spot.PresetVertex = hold.Spot.ClickedVertex;
             hold.Spot.PresetApproach = approach;
             hold.Spot.Preset = clickedHere
-                ? PresetFor(skinCloud, skinCloud.Vertices[hold.Spot.ClickedVertex], approach, out hold.Spot.PresetSide, hold.Actor != actor, side) : null;
+                ? TouchPresets.PresetFor(skinCloud, skinCloud.Vertices[hold.Spot.ClickedVertex], approach, out hold.Spot.PresetSide, hold.Actor != actor, side) : null;
         }
         var shape = hold.Spot.Preset;
         var shapeSide = hold.Spot.PresetSide;
         var (outwardSpot, reachSpot) = (outward, reachOn);
-        var bodyFrame = old.BodyFrameNow(hold.Actor, out var bodyLeft, out var areaUp, out var bodyForward);
+        var bodyFrame = BodyFrameNow(hold.Actor, out var bodyLeft, out var areaUp, out var bodyForward);
         // (a hand shape's way here, flat on the spot's skin; null: none. Where the shape's way is nearly along
         // the skin's facing - the tummy's on the side of the waist - its flat part pointed anywhere, 30 degrees a
         // frame along a slide: there the arm's way instead, smoothly - and where that's along the facing too,

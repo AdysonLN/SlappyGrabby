@@ -181,16 +181,16 @@ public sealed partial class Plugin {
                 if(config.GposeAutoOpen) dpsWindow.IsOpen = true;
                 gposeDrawerOpen = true;
                 actorDrawerOpen = true;   // (...and the actors' panel)
-                gposeLockWas = handLock;
+                gposeLockWas = handModes.Locked;
                 TailDragStop("GPose - you let go of their tail.");   // (not taken in: its hand lets go - TailDrag.cs)
-                handLock = true; GposeSaveHands(); GposeSceneEnter();
+                handModes.SetLock(true); GposeSaveHands(); GposeSceneEnter();
             } else {
                 if(gposeOpenedDps) dpsWindow.IsOpen = false;   // (up only for GPose: away with it)
                 gposeOpenedDps = false;
                 hearts.Force(gposeHeartWas);
                 carrying.ClearScene();
                 holdPoses.ClearScene();
-                gposeWindow.IsOpen = false; GposeClear(); handLock = gposeLockWas; GposeGiveHandsBack(); GposeSceneLeave();
+                gposeWindow.IsOpen = false; GposeClear(); handModes.SetLock(gposeLockWas); GposeGiveHandsBack(); GposeSceneLeave();
             }
         }
         if(!gposing) return;
@@ -534,9 +534,9 @@ public sealed partial class Plugin {
 
         internal void GrabKiss() {
             var me = SelfActor();
-            var locked = plugin.handLock;
+            var locked = plugin.handModes.Locked;
             if(UiToggle("Hand lock##gposelock", ref locked)) {
-                if(locked) plugin.handLock = true; else plugin.UnlockGrabs();
+                plugin.handModes.ToggleLock();
             }
             if(plugin.config.HandLockKey != 0) { ImGui.SameLine(); ImGui.TextDisabled($"({ComboLabel(plugin.config.HandLockKey)})"); }
             // (GPose only: the legs take them down to a grab or a kiss - off, anyone down gets back up)

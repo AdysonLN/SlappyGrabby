@@ -181,8 +181,8 @@ public sealed partial class Plugin {
     private void UpdateInteraction(Acting acting, Lips mouth) {
         using var scope = acting.Begin();
         var now = clock.Elapsed.TotalSeconds;
-        UpdateHandLock();
-        UpdateUpDownMirror();
+        handModes.UpdateHandLock();
+        handModes.UpdateUpDownMirror();
         var buttons = UpdateHandButtons();
         SlapsWaitingTick(now);
         handPreview.DropUnusedNativeGhost();
@@ -246,9 +246,9 @@ public sealed partial class Plugin {
         {
             var lips = held && (kissKey || (kissControls.KissMode && group));
             if(lips || !(grabOn || group)) held = false;
-            kissControls.UpdateKissInput(acting, mouth, lips, handLock, buttons.RightClicked, buttons.Left, buttons.Slide);
+            kissControls.UpdateKissInput(acting, mouth, lips, handModes.Locked, buttons.RightClicked, buttons.Left, buttons.Slide);
         }
-        return held ? new GrabInput(group, grabOn, GrabPhoneHand, PickHandNow, upDownMirror) : null;
+        return held ? new GrabInput(group, grabOn, GrabPhoneHand, PickHandNow, handModes.Mirror) : null;
     }
 
     private void GrabKeyUp(double now) {
@@ -935,10 +935,10 @@ public sealed partial class Plugin {
         var t = press.Target;
         var spring = SpringFor(BodyFor(t.Actor), t.Zone);
         if(press.Hands) {
-            holds.ReleaseHands(holds.ActingNow, handLock);
+            handModes.ReleaseHands();
             Save();   // keeps a hand distance changed with the wheel
         }
-        if(press.Grabbing && press.Hands && handLock) {
+        if(press.Grabbing && press.Hands && handModes.Locked) {
             // hand lock: it stays where it's held (and pulled) - only the lock key lets go
             press = null;
             return;
@@ -1286,10 +1286,10 @@ public sealed partial class Plugin {
         if(ZoneDef.All[click.Target.Zone].Kind is not (ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Penis or ZoneKind.Skin or ZoneKind.Balls)) return false;
         int? side = click.Pair == null ? click.Side : null;
         // (a hand that's holding on to something: off that for it, and back after - SlapBack.cs. Not a leash, a tail, what isn't by the mouse)
-        if(side is { } one ? !SlapMay(hands[one]) : !SlapMay(hands[0]) || !SlapMay(hands[1])) return false;
+        if(side is { } one ? !slapBack.SlapMay(hands[one]) : !slapBack.SlapMay(hands[0]) || !slapBack.SlapMay(hands[1])) return false;
         var (left, right) = (hands[0], hands[1]);
-        SlapKeeps(left);
-        SlapKeeps(right);
+        SlapBack.SlapKeeps(left);
+        SlapBack.SlapKeeps(right);
         if(!TryStartHands(click.Target, click.Pair, side, click.Vertex, clickedHit: click.Hit)) return false;
         var first = true;
         for(var s = 0; s < 2; s++) {
@@ -1298,8 +1298,8 @@ public sealed partial class Plugin {
             swung.Slap = true;
             swung.Strike.SlapId = ++slapCounter;   // (pairs see it too: RemoteHands.cs)
             swung.Strike.SlapGroup = click.Pair != null;
-            SlapAfter(swung, before);
-            SlapLeaves(s, before);
+            HandPoser.SlapAfter(swung, before);
+            slapBack.SlapLeaves(s, before);
             if(first) { swung.Strike.SlapImpact = hit; first = false; }
             SlapShaftSide(swung);
         }
@@ -1423,7 +1423,7 @@ public sealed partial class Plugin {
     private void EndGrab() {
         mouseOwner.End(MouseOwner.Kind.HoldElbow);
         if(press == null) return;
-        if(press.Hands) holds.ReleaseHands(holds.ActingNow, handLock);
+        if(press.Hands) handModes.ReleaseHands();
         // (ending a grab on someone who's gone: don't make a body for them)
         ReleaseSpring(bodies.GetValueOrDefault(press.Target.Actor)?.Springs[press.Target.Zone]);
         if(press.Pair is { } both) ReleaseSpring(bodies.GetValueOrDefault(both.Actor)?.Springs[both.Zone]);

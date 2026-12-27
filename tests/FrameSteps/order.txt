@@ -70,9 +70,9 @@ Bones | jiggle | () => { var strokesPossible = scene.Dps.Count != 0 || testToy.A
 Bones | remote clamps | () => { using var read = toyRemote.ReadRuns(buzzingOnly : true); toysOnBodies.PoseClamps(read.Runs, clock.Elapsed.TotalSeconds); }
 Bones | pat kicks | shafts.ApplyPatKicks
 Bones | trace: jiggle | () => headWatch.Trace("jiggle")
-Bones | climax pose | () => { climaxes.ApplyReceiverClimax(); LiftHeldShafts(); climaxes.PoseClimaxShafts(); }
+Bones | climax pose | () => { climaxes.ApplyReceiverClimax(); strokeFollow.LiftHeldShafts(climaxes); climaxes.PoseClimaxShafts(); }
 Bones | finger follow | ApplyFingerFollow
-Bones | stroke grips | FollowStrokeGrips
+Bones | stroke grips | () => strokeFollow.FollowStrokeGrips(climaxes)
 Bones | leash: tied | leashRopes.TieLeashes
 Bones | trace: finger-follow | () => headWatch.Trace("finger-follow")
 Bones | expression capture | expressionCapture.Capture
@@ -175,7 +175,7 @@ UiOn | carry | UpdateCarry
 UiOn | tail drag | UpdateTailDrag
 UiOn | kiss | () => kissControls.UpdateKiss(actorsShown)
 UiOn | hug | hugging.Update
-UiOn | dps rest hands | UpdateDpsRest
+UiOn | dps rest hands | restingHands.UpdateDpsRest
 UiOn | crouch | UpdateCrouch
 UiOn | tits crouch | tits.UpdateTitsCrouch
 UiOn | command keys | UpdateCommandKeys
@@ -184,7 +184,7 @@ UiOn | hold hands key | UpdateHoldHandsKey
 UiOn | hold pose | holdPoses.Tick
 UiOn | hold hands window | HoldHandsWindowTick
 UiOn | parked hands | ParkedHandsTick
-UiOn | slap back | SlapBackTick
+UiOn | slap back | slapBack.SlapBackTick
 UiOn | gpose | GposeTick
 UiOn | late hands | LateHandsTick
 UiOn | walk with pair | UpdateWalkWithPair | walker.Stop
@@ -216,7 +216,7 @@ UiOn | rp props | () => { propWords.UpdateRpPairs(); propDoings.RpLetUp(); props
 UiOn | rp tumble | UpdateRpTumble | RpTumbleClear
 UiOn | leans and tipsy | () => { UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); } | () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }
 UiOn | passed out | passedOut.Update | passedOut.Clear
-UiOn | sign handles | () => { handleGhost.BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }
+UiOn | sign handles | () => { handleGhost.BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); handDemoWindow.DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }
 UiOn | prop bubbles | DrawPropBubbles | () => bubbles.Clear()
 UiOn | prop offers | propOffers.DrawRpOffers
 UiOn | passed out bubble | passedOutBubble.Draw

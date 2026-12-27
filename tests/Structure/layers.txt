@@ -159,6 +159,7 @@
   GhostVertex
   GrabMath
   GrabRules
+  HandDemo
   HandleLens
   HandleScreen
   HandPoint
@@ -415,6 +416,7 @@
   HandHold
   HandleGhost
   HandLife
+  HandModes
   HandPlace
   HandPlaceArm
   HandPoser
@@ -619,6 +621,7 @@
   RemoteToyModels
   RemoteToySide
   Request
+  RestingHands
   RpCaffeine
   RpEditSeen
   RpFlow
@@ -664,9 +667,13 @@
   SignTables
   SignText
   SkeletonFinder
+  SlapArm
+  SlapBack
   SlapImpacts
+  SlapKind
   SlapQueue
   SlapRun
+  SlapSwing
   Slosh
   SmokeAir
   SmokeFit
@@ -686,6 +693,7 @@
   StrapWay
   StringPhysics
   Strings
+  StrokeFollow
   SurfaceLook
   SurfaceSpots
   Sweeps
@@ -705,6 +713,8 @@
   TopHold
   TorsoShape
   Tossed
+  TouchPreset
+  TouchPresets
   TowelCloth
   TowelHold
   TowelOn
@@ -751,7 +761,6 @@
   Actors.cs
   ArmAnswers.cs
   Doings.cs
-  DpsRestHands.cs
   FaceFacts.cs
   FollowNatural.cs
   Forward/Names.cs
@@ -761,7 +770,6 @@
   GposeActions.cs
   GposeScene.cs
   GposeStance.cs
-  HandDemo.cs
   HandDps.cs
   HandDpsEdit.cs
   HandHolding.cs
@@ -811,12 +819,8 @@
   RpTumble.cs
   SelfieStick.cs
   SignEdit.cs
-  SlapBack.cs
-  SlapSwing.cs
-  StrokeFollow.cs
   SurfaceHands.cs
   TailDrag.cs
-  TouchPresets.cs
   Undress.cs
   WalkWithPair.cs
   Watchers.cs
@@ -846,6 +850,7 @@
   DpsWindow
   FaceCaptureWindow
   FightWindow
+  HandDemoWindow
   HiddenNamePlates
   HolePresets
   HoleSeeThrough
