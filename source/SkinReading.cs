@@ -226,6 +226,8 @@ internal static unsafe partial class SkinLibrary {
         }
     }
 
+    internal static bool OnDisk(string file) => Path.IsPathRooted(file) && File.Exists(file);
+
     internal static WornLooks.Files FilesOf(Ape.OutfitInput input) {
         var files = new WornLooks.Files();
         foreach(var slot in input.Slots) files.Add(slot.Model.File);
@@ -243,7 +245,7 @@ internal static unsafe partial class SkinLibrary {
         private Ape.OutfitInput? input = ghost?.Skin.Input ?? draw.Look.Copy?.Input;
         private WornLooks.Files revisions = null!;
         private Ape.OutfitAnswer answer;
-        private bool unchanged;
+        private bool unchanged, incomplete;
         private Task? work;
         private ushort[] races = [];
         private string[] hands = [];
@@ -347,6 +349,7 @@ internal static unsafe partial class SkinLibrary {
                 }
             }
             if(!draw.Look.Accept(revisions, answer.Version)) { Discard(); return true; }
+            if(incomplete) draw.Look.Incomplete(Environment.TickCount64);
             var ready = back ?? target;
             ready.Draw = draw.Look;
             ready.ReadTimes = target.ReadTimes;
@@ -377,6 +380,7 @@ internal static unsafe partial class SkinLibrary {
                 target.ReadTimes = new(copyMs, 0, Stopwatch.GetElapsedTime(start).TotalMilliseconds, 0);
                 answer = Ape.OutfitAnswer.Ready(version, target.Outfit);
                 target.Signature = answer.Version.Content.ToString("x16");
+                foreach(var worn in target.Outfit.Slots.Span) incomplete |= !worn.Input.Hidden && worn.Model == null && OnDisk(worn.Input.File);
             }
             unchanged = revisions.Still();
         }

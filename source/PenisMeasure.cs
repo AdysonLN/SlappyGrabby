@@ -16,7 +16,9 @@ internal static class PenisMeasure {
     private static Reading? reading;
     internal static string measureNote = string.Empty;
 
-    private readonly record struct Size(float Radius, bool Shown, string Note);
+    private readonly record struct Size(float Radius, bool Shown, string Note) {
+        internal bool Incomplete { get; init; }   // (a model's file is there but couldn't be opened)
+    }
     private sealed class Reading(SkinDraw draw, ModPaths.Source collection, Task<Size?> work) {
         private bool checkedCollection;
 
@@ -34,6 +36,7 @@ internal static class PenisMeasure {
                 if(work.Result is not { } size) { draw.Look.Invalidate(); return true; }
                 measuredFrom[draw.Actor] = (draw.Look, size.Radius, size.Shown);
                 measureNote = size.Note;
+                if(size.Incomplete) draw.Look.Incomplete(Environment.TickCount64);
             }
             measuring.Remove(draw.Actor);
             return true;
@@ -141,6 +144,7 @@ internal static class PenisMeasure {
                     shaft[names[i]] = (points[i], to);
                 }
             var files = 0;
+            var incomplete = false;
             for(var s = 0; s < input.Slots.Length; s++) {
                 var worn = input.Slots[s].Model;
                 if(worn.Hidden) continue;
@@ -150,12 +154,14 @@ internal static class PenisMeasure {
                 Ape.DecodedModel mdl;
                 try {
                     if((outfit == null ? reader.OpenModel(file) : bound.Model) is not { } read) {
+                        incomplete |= OnDisk(file);
                         Log.Warning($"[measure] couldn't find {file}");
                         if(firstProblem.Length == 0) firstProblem = $"not found: {file}";
                         continue;
                     }
                     mdl = read;
                 } catch(Exception ex) {
+                    incomplete |= OnDisk(file);
                     Log.Warning($"[measure] couldn't read {file}: {new OurText(ex.GetType().Name)}: {ex}");
                     if(firstProblem.Length == 0) firstProblem = $"{Path.GetFileName(file)}: {ex.GetType().Name}: {ex.Message}";
                     continue;
@@ -216,17 +222,17 @@ internal static class PenisMeasure {
             var visible = onShaft >= 20 || files > 0 && loaded == 0;
             Log.Information($"[measure] files {files}, loaded {loaded}, with shaft bones {withBones} ({string.Join(",", seenShaftNames)}), meshes using them {meshesUsing}, their vertices {vertexCount}, on the shaft bones {onShaft}, on the shaft {distances.Count} - penis shown: {visible}");
             if(distances.Count < 20) {
-                return new(0, visible, $"No penis found: {files} models, {loaded} read, {withBones} with shaft bones, {meshesUsing} meshes on them, {distances.Count} points - using the thickness setting." + (firstProblem.Length > 0 ? $"\nFirst problem: {firstProblem}" : string.Empty));
+                return new(0, visible, $"No penis found: {files} models, {loaded} read, {withBones} with shaft bones, {meshesUsing} meshes on them, {distances.Count} points - using the thickness setting." + (firstProblem.Length > 0 ? $"\nFirst problem: {firstProblem}" : string.Empty)) { Incomplete = incomplete };
             }
             distances.Sort();
             // the shaft's surface: most of its points sit about this far out (the middle of them; the head flares wider)
             var radius = distances[distances.Count / 2];
             if(radius < 0.004f || radius > 0.05f) {
                 Log.Information($"[measure] unlikely radius {radius:0.000}");
-                return new(0, visible, $"Measured {radius * 200:0.0} cm thick, which can't be right - using the thickness setting.");
+                return new(0, visible, $"Measured {radius * 200:0.0} cm thick, which can't be right - using the thickness setting.") { Incomplete = incomplete };
             }
             Log.Information($"[measure] radius {radius:0.000} from {distances.Count} vertices.");
-            return new(radius, visible, $"Measured from the model: {radius * 200:0.0} cm thick ({distances.Count} points).");
+            return new(radius, visible, $"Measured from the model: {radius * 200:0.0} cm thick ({distances.Count} points).") { Incomplete = incomplete };
         } catch(Exception ex) {
             Log.Warning(ex, "Measuring the penis failed.");
             return new(0, true, "Couldn't read the model - using the thickness setting.");
