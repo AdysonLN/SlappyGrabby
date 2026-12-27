@@ -613,6 +613,7 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 64. **Coming up from the knees with the wheel** the soles go down first and the hips rise after (`33ae75ef`). Hips and feet went over 40 mm in a frame at 60 fps.
 65. **Out of GPose you are still down on your knees** (`c9b149b8`). You were drawn standing and knelt down again over 1.3 seconds. The same for pairs.
 66. **An actor's hand on a table or a wall can be slid** with the mouse (`f69ef1fb`). The drag ended a frame after it began. Your own hand and foot handles are hidden meanwhile.
+67. **A hand put on something while you kneel or crouch by the wheel** no longer stands you up in one frame (`cbfcbdfc`). Head and knees went up to 775 mm, and the hips tilted 10 degrees at once. You now come up, step to it and go down again there, 40 mm a frame at most. Knees by a table are level and side by side as anywhere else.
 
 What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
 
