@@ -48,13 +48,15 @@ internal static partial class Program {
         foreach(var (ask, seen) in errors) {
             write?.Write(seen.Jump);
             write?.Write(seen.Where);
-            seen.Report(ask, read == null ? null : $"{read.ReadSingle():F2} mm {read.ReadString()}");
+            seen.Report(ask, read?.ReadSingle(), read?.ReadString());
         }
         if(read != null && read.BaseStream.Position != read.BaseStream.Length) throw new InvalidDataException("unused reference frames");
         if(!before) {
             AtSurface(false);
             AtSurface(true);
             RiseAtWall();
+            TapHeel(false);
+            TapHeel(true);
         }
         return failed == 0 ? 0 : 1;
     }
@@ -76,13 +78,13 @@ internal static partial class Program {
             return $"{(mm[(mm.Count - 1) / 2] + mm[mm.Count / 2]) / 2:F2} / {mm[^1]:F2}";
         }
 
-        internal void Report(Request ask, string? oldStep) {
+        internal void Report(Request ask, float? oldJump, string? oldWhere) {
             var pin = $"{Slip:F2} mm {Slipped}";
             var step = $"{Jump:F2} mm {Where}";
             Console.WriteLine($"{ask}, foot slip {pin}");
-            var steps = oldStep == null ? $"old {step}" : $"new {step}, old {oldStep}";
+            var steps = oldJump == null ? $"old {step}" : $"new {step}, old {oldJump:F2} mm {oldWhere}";
             Console.WriteLine($"    largest step beyond the animation, {steps}");
-            if(oldStep == null) return;
+            if(oldJump == null) return;
             Console.WriteLine($"    all frames, median / worst mm, hips {Range(Hips.All)}, knees {Range(Knees.All)}");
             if(Hips.Held.Count > 0) {
                 Console.WriteLine($"    settled ({Hips.Held.Count} frames), median / worst mm, hips {Range(Hips.Held)}, knees {Range(Knees.Held)}");
@@ -90,6 +92,8 @@ internal static partial class Program {
             }
             foreach(var line in Apart) Console.WriteLine($"    {line}");
             Check($"{ask}, step beyond the animation", Jump <= 40, $"{step}, limit 40 mm");
+            if(ask is Request.Caffeine or Request.Seated)
+                Check($"{ask}, no larger step than before", Jump <= oldJump.Value, steps);
             Check($"{ask}, planted foot slip", Slip <= 1, $"{pin}, limit 1 mm");
         }
     }
@@ -245,6 +249,35 @@ internal static partial class Program {
         if(!moved) throw new InvalidDataException($"{key} left the animation untouched");
         if(read != null && held == seen.Hips.Held.Count) seen.Apart.Add($"no shared settled frames ({key})");
         foreach(var peak in worst) if(peak.Distance > 50) seen.Apart.Add($"settled over 50 mm, {peak.Detail}");
+    }
+
+    // Straighten the tapping leg. Even the last fraction of the heel's turn moves the knee.
+    private static unsafe void TapHeel(bool seated) {
+        Start();
+        var one = new Figure(Me, Here, 1.2f, whole: true);
+        In(Me, 0, wired: .9f);
+        Sit(seated);
+        var knee = Enumerable.Range(0, one.Pose->Skeleton->Bones.Length).Single(i => one.Pose->Skeleton->Bones[i].Name.String == "j_asi_b_l");
+        var toe = one.At("j_asi_e_l");
+        var ankle = one.At("j_asi_d_l").Y;
+        var last = one.At("j_asi_b_l");
+        last.Z = (one.At("j_asi_a_l").Z + one.At("j_asi_d_l").Z) * .5f;
+        var straight = last.Z - Here.Z;
+        float jump = 0, slip = 0, lift = 0;
+        for(var i = 0; i < 240; i++) {
+            one.Stand();
+            one.Pose->ModelPose.Data[knee].Translation.Z = straight;
+            Step(null);
+            After();
+            var at = one.At("j_asi_b_l");
+            jump = MathF.Max(jump, Vector3.Distance(last, at));
+            last = at;
+            slip = MathF.Max(slip, Vector3.Distance(toe, one.At("j_asi_e_l")));
+            lift = MathF.Max(lift, one.At("j_asi_d_l").Y - ankle);
+        }
+        var how = seated ? "seated" : "standing";
+        Check($"heel taps over a planted toe, {how}", lift > .04f && slip <= .001f, $"lift {lift * 1000:F2} mm, slip {slip * 1000:F2} mm");
+        Check($"no knee jump with a tapping heel, {how}", jump <= .04f, $"{jump * 1000:F2} mm");
     }
 
     // Hold the animation still. Compare the shoulder with the preview once the last step has settled.

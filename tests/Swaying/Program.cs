@@ -61,6 +61,8 @@ internal static partial class Program {
         StrideAndKneel();
         RiseAtWall();
         KneesBack();
+        TapHeel(false);
+        TapHeel(true);
         LegHandles(10, .13f);
         LegHandles(-20, .05f);
         Who();

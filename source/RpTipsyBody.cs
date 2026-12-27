@@ -355,8 +355,9 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         }
         if(t.Has.Wired > 0) {
             // Caffeine raises just one heel. The ball stays where the animation has it, seated too.
+            leg.Stood = at + off;
             var much = (side == 0 ? wired.Heels.X : wired.Heels.Y) * MathF.Max(b.W, SmoothStep(t.Sat)) * t.Stands;
-            leg.Heel = Jittery.HeelUp(b.Body, b.Pose, side, leg.KneeAt, at, b.Unit, much, out var up);
+            leg.Heel = Jittery.HeelUp(b.Body, b.Pose, side, leg.HipAt, leg.KneeAt, at, b.Unit, much, out var up);
             at += up;
             turn = leg.Heel * turn;
         }
@@ -376,7 +377,9 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         for(var side = 0; side < 2; side++) {
             ref var leg = ref b.Legs[side];
             var hip = hips + Vector3.Transform(leg.HipAt - b.Hips, turn);
-            var line = leg.Pin.At - hip;
+            // Leave room for the heel to come down. Otherwise the sway can use up
+            // the first part of the tap with the knee still locked straight.
+            var line = (leg.Heel == Quaternion.Identity ? leg.Pin.At : leg.Stood) - hip;
             var length = leg.Length;
             var most = b.Leant != null ? length : MathF.Max(length * .995f, Vector3.Distance(leg.HipAt, leg.FootAt));
             var flat = line.X * line.X + line.Z * line.Z;
