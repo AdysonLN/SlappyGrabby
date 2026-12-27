@@ -6,6 +6,15 @@ namespace GrabbySlappy;
 internal static class SpotDefaults {
     internal static readonly DpsHole DpsHandSpot = new() { Set = true };
 
+    internal const int DpsTits = DpsLink.Tits;
+    // (the point between the spot and the inside one almost at the inside one: the shaft only bunches up past that - 30 cm and
+    // more up the cleavage, never reached - so the tip goes on out the top as it is)
+    internal static readonly DpsHole DpsTitsSpot = new() { Set = true, At = TitsData.SpotAt, Way = TitsData.SpotWay, MidAlong = 0.95f };
+
+    // (each breast's front from its bone, in the bone's own axes - with its size: m at scale 1, as the pose's body has it)
+    internal static readonly Vector3 TitsFrontL = new(0.991f, 0.055f, -0.121f), TitsFrontR = new(0.991f, 0.055f, 0.121f);
+    internal const float TitsBreastLength = 0.1193f;
+
     internal static string DpsBone(int which) => which == 2 ? "j_kao" : which == DpsLink.Tits ? "j_sebo_c" : "j_kosi";
     /// <summary>The bone inside the body a spot's way in heads for: the mid spine's (as the animations' rigs have the
     /// shaft's end follow), the neck's for the mouth.</summary>

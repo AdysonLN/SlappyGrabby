@@ -13,7 +13,7 @@ public sealed partial class Plugin {
         var me = Client.IsGPosing ? 0 : Objects.LocalPlayer?.Address ?? 0;
         armBodiesWanted.Clear();
         if(me != 0) WantArmBodies(me);
-        arms.UpdateArmBodies(me, armBodiesWanted, lastPick is { } pick && (DateTime.UtcNow - lastPickAt).TotalMilliseconds < ArmPointIdle ? pick.Actor : 0);
+        arms.UpdateArmBodies(me, armBodiesWanted, PickedWithin(ArmPointIdle)?.Actor ?? 0);
         for(var side = 0; side < 2; side++) arms.PrepareGrasp(side, me != 0 && config.MeasuredSpots ? hands[side] : null);
     }
 
@@ -21,7 +21,7 @@ public sealed partial class Plugin {
     private void PreparePlacedArms() {
         if(SelfActor() is { } self) Ready(self.Address, hands, true);
         if(actorHandsShown != 0) PrepareArmContact(actorHandsShown);
-        if(handPreviewRequest is { } preview) {
+        if(handPreview.Request is { } preview) {
             PrepareArmContact(preview.Actor);
             PrepareArmContact(preview.Target.Actor);
             if(preview.Partner is { } beside) PrepareArmContact(beside.Actor);
@@ -104,7 +104,7 @@ public sealed partial class Plugin {
     private bool ArmFree(nint actor, int side) {
         if(Client.IsGPosing || phoneWeight.ContainsKey(actor) || kissing.InPose(actor) || scene.InCarryPose(actor) || balloons.Dangles(actor) ||
            signs.InSign(actor, side) || holds.Partners.TryGetValue(actor, out var held) && held[side] != null ||
-           cuffs.ContainsKey(actor) || carryWeight.ContainsKey(actor) || leashFistPosed.ContainsKey((actor, side)) || frontArmWeight.GetValueOrDefault(actor) > 0) return false;
+           leashArms.ArmBusy(actor, side)) return false;
         if(SelfActor()?.Address == actor ? this.fight.Active || hands[side] != null : RemoteFor(actor)?.Fight is { } fight && (fight.In || fight.Down)) return false;
         if(scene.Dps.Has(actor)) return false;
         foreach(var t in toybox.Now) if(t.Actor == actor && t.Toy.Side == side) return false;

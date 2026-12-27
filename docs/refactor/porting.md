@@ -179,6 +179,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | How fingers lie round a thing | No new files: `RpGrip.cs` and `RpTopHold.cs` are the static class `GripWork`, with the fingers' part of six other `Rp...` files, and `RpGripsKept.cs` is the class `Grips` |
 | The faces' tables | No new files: `FacePoses.cs`, `ExpressionPreviews.cs`, `IdleExpressions.cs`, `IdleFacePoses.cs` (`IdlePose`) and `TongueRig.cs` are static classes now, and `FaceMotion` is a class beside `Plugin` |
 | Crouching | No new file: `Crouch.cs` is the class `Crouching`. What it asks of other features went to `Frame.cs`, what it does to the legs to `Stances` (`KissLegs.cs`) |
+| Legs, down to a spot or by the wheel | `Stances` (`KissLegs.cs`) as before, but APE works them out: `StanceReach.cs`, `Ape.Posing.BodyReach`. A change to how somebody squats or kneels upstream has to be said in what is asked of APE |
 | Mouths and holes | `MouthSounds`, `PosedBones` (bones posed over the game's). `MouthFace.cs` is the class `OpenMouths`, `HoleOpen.cs` is `OpenHoles`, `HoleFit.cs` is `HoleFits` |
 | Hands on something | No new file: `Hands.cs` has `Holds`, `Acting` and `HandHold` with its parts |
 | Actors' own settings | No new file: `GposeProfiles.cs` is the class `ActorSettings` |
@@ -222,9 +223,12 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Props with pairs | `PropOwners`, `PropWords`, `PropMessages` (`RpSync.cs`, `RpTold.cs`), `PropSharing`, `PropOffers`, `FlameDrag` (`RpSharing.cs`, `RpFeed.cs`); held and worn: `HeldThings` |
 | DPS | `DpsSession`, `PosedDps`, `DpsCommands`, `DpsFrame` (`Dps.cs`); `DpsPick`, `DpsSync`, `DpsRates`; the windows: `DpsWindow`, `DpsConfigWindow` (`DpsWindows.cs`), `BodyView` |
 | Shafts | `Shafts` (`PenisSoft.cs`), `PenisModes`, `ShaftTips`, `ShaftTipPick`, `MeasuredTips`, `PatHands` |
+| Climaxes | `Climaxes` (`Climax.cs`, `ReceiverClimax.cs`, `SoloClimax.cs`), `ClimaxHearts` (`ClimaxHeart.cs`; `GposeHeart.cs` is gone into it), `ShaftOpening`; `Sequence` (`TimelineSequence.cs`), `TimelineRecorder` (`TimelineRec.cs`), `ClimaxCapture`, `FaceCapture` |
+| Breasts | `Tits`, `BreastShape` (`Tits.cs`), `GrabTits`, `GrabbedBreasts` (`GrabTits.cs`), `MilkKey`. The spot's numbers: `SpotDefaults.cs` |
 | Notes of modes, count of pairs | `StatusNotes`, `ServerInfoBar` |
 | Signs | `Signs` (`HandSigns.cs`, `CharacterSigns.cs`, `SocialSigns.cs`, `SignFaces.cs`), `SignSelection`, `SignsWindow` |
 | Leading, leashes, balloons | `Leading` (`LeadWalk.cs`, `HandHolding.cs`, `LeadSwap.cs`, `Watchers.cs`, `MountRelease.cs`, `PairBreak.cs`), `LedAnimation`, `PairHolds`; `Leashes`, `LeashCommands`, `LeashYanks`, `LeashReach`, `Balloons` (`Leash.cs`, `LeashGPose.cs`, `LeashWindow.cs`, `Balloon.cs`) |
+| Ropes, and arms with a leash | `LeashRopes`, `LeashArms` (`Leash.cs`, `PhoneCarry.cs`) |
 | Honorific's page | `HonorificPage` |
 
 What each does is in [architecture.md](architecture.md).
@@ -424,10 +428,12 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `myDps`, `DpsHoleWorld(...)`, `DpsHoleFor(...)` | `dps`: `With`, `Has`, `Count`; `holeSpots`: `World`, `For` | `ae43bfa8`, `633dd928` |
 | `PenisModeOf(who)`, `softStates` | `penisModes.PenisModeOf(who)`; `shafts` is asked for what was drawn | `3a904b3f`, `07002b6e` |
 | `Plugin.inBoneUpdate` | `Skeletons.inBoneUpdate` | `3a904b3f` |
+| `PenisTipWorld(...)`, `climaxMoved` | `shaftOpening.PenisTipWorld(...)`; `climaxes.Of(who)`, `Touched()` | `1bc399eb`, `8f5f531e` |
 | `characterSign`, `mySign` | `signSelection`: `Mine`, `Raise`, `PickSign`, `PhoneSign` | `40e65e71`, `16778cb8` |
 | `signWeight.ContainsKey(who)`, `signArms` | `signs.InSign(who, side)`, `HasSignArm(who, side)` | `40e65e71`, `16778cb8` |
 | `led.ContainsKey(who)`, `led[who]` | `leading.IsLed(who)`, `Leads(who)`, `SpotOf(who)`; to change: `YankStep`, `TurnLedTo`, `ForgetLed` | `f0222efa`, `45ba26fa` |
 | `leashLines`, `leashCarry` | `leashes`: `Snapshot()`, `Count`, `Carrying`, `PutAway`, `TakeOff` | `3ad82ee0`, `7615ed6b` |
+| `cuffs`, `carryWeight`, `leashFistPosed`, `frontArmWeight` | `leashArms`: `Cuffed`, `Carrying`, `Fist`, or `ArmBusy` for all of them | `3f548819` |
 | `KeptFluid.Needs`' five functions, `RemotePlayer.Liquids.KeptIn` | `KeptFluid`'s events; inside `KeptFluidSync` | `922e06fc`, `a9e9055f` |
 | `PassedOut(who)`, `outCold.Contains(who)`; `OutNow`, `outColdMe` | `PassedOut.Is(who)`; `PassedOut.Me` | `43943868` |
 | `OutLetsGo()`: a line in it for what ends as you pass out | A row in `EndsPassedOut` (`Watchers.cs`) | `43943868` |

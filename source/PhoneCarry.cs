@@ -48,15 +48,42 @@ public sealed partial class Plugin {
         }
         return grip;
     }
+}
 
+internal sealed partial class LeashRopes {
     // ---- what's tied to a hand
 
     private readonly List<(LeashRope Rope, nint Holder, int Side, nint Leashed, nint Minion, int Slot)> ropesNow = new();   // (this frame's leashes, their ends still to be tied)
     private readonly Dictionary<(nint, int), (int Frame, Vector3 At)> fistsDrawn = ByAddress.Map<(nint, int), (int Frame, Vector3 At)>(k => k.Item1);   // (each leash hand as it was drawn, off where its owner stands)
 
     /// <summary>(Once every body's where it's going to be) the leashes put between the hands and whoever's on them.</summary>
-    private unsafe void TieLeashes() {
+    internal void TieLeashes() {
         if(ropesNow.Count == 0) return;
+        leashArms.MoveFists();
+        ByAddress.MakeRoom(fistsDrawn, 64);
+        foreach(var (rope, holder, side, leashed, minion, slot) in ropesNow) {
+            if(!ObjectAlive(holder) || leashed != 0 && !ObjectAlive(leashed)) continue;
+            if(leashed != 0) skinNow.Forget(leashed);   // (a spot on their skin: as they are now)
+            PoseLeash(rope, holder, side, leashed, minion, slot);
+            if(leashArms.FistPoint(holder, side, out var fist, out _) && Root(holder, out var at, out var turn, out _))
+                fistsDrawn[(holder, side)] = (renderFrame, Vector3.Transform(fist - at, Quaternion.Inverse(turn)));
+        }
+        ropesNow.Clear();
+    }
+
+    /// <summary>(Before anything's posed) a leash hand where it was drawn last frame, if a phone or a carry has it
+    /// somewhere the game doesn't.</summary>
+    internal bool FistDrawn(nint holder, int side, bool moved, out Vector3 fist) {
+        fist = default;
+        if(!moved) return false;
+        if(!fistsDrawn.TryGetValue((holder, side), out var was) || was.Frame < renderFrame - 2 || !Root(holder, out var at, out var turn, out _)) return false;
+        fist = at + Vector3.Transform(was.At, turn);
+        return true;
+    }
+}
+
+internal sealed partial class LeashArms {
+    internal void MoveFists() {
         // (a fist noted before Customize+ was undone on its arm: gone along with the hand since)
         foreach(var key in new List<(nint, int)>(leashFistPosed.Keys)) {
             var (actor, side) = key;
@@ -71,15 +98,6 @@ public sealed partial class Plugin {
             var turned = Quaternion.Normalize(handTurn * Quaternion.Inverse(was.HandTurn));
             leashFistPosed[key] = was with { At = handAt + Vector3.Transform(was.At - was.HandAt, turned), Strap = Vector3.Transform(was.Strap, turned), HandAt = handAt, HandTurn = handTurn };
         }
-        ByAddress.MakeRoom(fistsDrawn, 64);
-        foreach(var (rope, holder, side, leashed, minion, slot) in ropesNow) {
-            if(!ObjectAlive(holder) || leashed != 0 && !ObjectAlive(leashed)) continue;
-            if(leashed != 0) skinNow.Forget(leashed);   // (a spot on their skin: as they are now)
-            PoseLeash(rope, holder, side, leashed, minion, slot);
-            if(FistPoint(holder, side, out var fist, out _) && Root(holder, out var at, out var turn, out _))
-                fistsDrawn[(holder, side)] = (renderFrame, Vector3.Transform(fist - at, Quaternion.Inverse(turn)));
-        }
-        ropesNow.Clear();
     }
 
     /// <summary>The hand's own joint (world).</summary>
@@ -90,16 +108,6 @@ public sealed partial class Plugin {
         if(!Read(pose, BoneIndex(HandBody(actor), pose, "j_te_" + SideName[side]), out var model, out var modelTurn)) return false;
         at = rootAt + Vector3.Transform(model * rootScale, rootTurn);
         turn = Quaternion.Normalize(rootTurn * modelTurn);
-        return true;
-    }
-
-    /// <summary>(Before anything's posed) a leash hand where it was drawn last frame, if a phone or a carry has it
-    /// somewhere the game doesn't.</summary>
-    private bool FistDrawn(nint holder, int side, out Vector3 fist) {
-        fist = default;
-        if(!PhoneTurned(holder) && !InCarry(holder)) return false;
-        if(!fistsDrawn.TryGetValue((holder, side), out var was) || was.Frame < renderFrame - 2 || !Root(holder, out var at, out var turn, out _)) return false;
-        fist = at + Vector3.Transform(was.At, turn);
         return true;
     }
 }

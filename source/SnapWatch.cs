@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 internal sealed record WatchPeople(Func<IGameObject?> SelfActor, Func<nint, Someone> Who, Func<nint, string> NameOf);
 
 // (what actually posed somebody, including the easing out after a kiss or a carry has ended)
-internal sealed record WatchPoses(Func<nint, float?> KissWeight, IReadOnlyDictionary<nint, float> Carry,
+internal sealed record WatchPoses(Func<nint, float?> KissWeight, Func<LeashArms> Leash,
     IReadOnlyDictionary<nint, float> Phone);
 
 // Debug only (logging on): your head and hands watched as the bone update leaves them - a jump in a single frame,

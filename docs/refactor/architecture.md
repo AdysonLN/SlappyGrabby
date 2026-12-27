@@ -940,7 +940,7 @@ Suite `tests/Crouching`. Commits `504611f2`, `9c150f2b` (asked, not looked up in
 | `Over()`, `State()`, `Read(json)` | The row `crouch wheel` in `Stops`; what a pair is told and what one says, unchanged |
 
 - **What asks other features is still `Plugin`'s**, in `Frame.cs`: `UpdateCrouch` (key, wheel, leaning, walked off), `CrouchBeforeHands`, `CrouchAfterKisses`. The wheel is counted by `PhoneMouse`, for the crouch and for the phone each by itself (5.42).
-- **What it does to the legs** is in the class `Stances` (`KissLegs.cs`): `LegsByHand`, `LegsShifted`, `LegsPosed`, `HeelsLiftModel`, `CrouchLog`. `Seated` is in `Leaning`. A lean's legs come from there too: 5.33.
+- **What it does to the legs** is in the class `Stances` (`KissLegs.cs`): `LegsByHand`, `LegsShifted`, `LegsPosed`, `HeelsLiftModel`, `CrouchLog`. `Seated` is in `Leaning`. A lean's legs come from there too: 5.33. How they are worked out: 5.87.
 - An actor's level outside GPose is still kept in `ActorOne.Crouch`. Set it through `Set`.
 
 ### 5.28 Mouths, holes, and what goes by a measured body
@@ -1053,7 +1053,7 @@ Suite `tests/Leaning`. Commits `157ef818` (the test, before), `d47ecf54` (move),
 - **Asked**: `To(who, lean)`, `Mouth(who, out world)`, `LipsOf`, `LipsBase`, `LipsMeasured`, `LipsNow` (only this frame's), `Miss` (what was wrong with the last one). Told: `Forget(who)` when somebody has a new body.
 - **It has its own scratch.** Which bones a lean turns goes by a set that is handed on: to the legs, to a hand put back on its place, to what is noted of the kiss.
 - **Handed in**, in the constructor of `Plugin`: who is leant (`Leaning.People`: the lips you clicked, their hands, whether they are carried) and what is done with the rest of them (`Leaning.Limbs`: legs, a hand put back, what is noted after). Planned: 6.6b, 6.6c, 6.6f.
-- **The legs are put down by `Stances`** (`KissLegs.cs`, `e4501f60`), which alone keeps and changes how somebody's legs are held, the bow to what the hands hold, and the arms put back after it. `KissLegsApply` goes through its steps: walked off, measured, which stance (`StanceFor`), hips, legs, height as drawn (`53b254a0`). It's asked by one `LegAim` and hands back how much the arms hang. `NewLegsForSpot` is the one place where a new posture is worked out. `LeanLegs` is a lean's only way to the legs, `HandsLegs` the hands'. How far a lick reaches eases in `Stances.EaseLick`. Planned: APE's body solver in place of `LegSolver`.
+- **The legs are put down by `Stances`** (`KissLegs.cs`, `e4501f60`), which alone keeps and changes how somebody's legs are held, the bow to what the hands hold, and the arms put back after it. `KissLegsApply` goes through its steps: walked off, measured, which stance (`StanceFor`), hips, legs, height as drawn (`53b254a0`). It's asked by one `LegAim` and hands back how much the arms hang. A new posture is worked out by APE: 5.87. `LeanLegs` is a lean's only way to the legs, `HandsLegs` the hands'. How far a lick reaches eases in `Stances.EaseLick`.
 - The palm it puts back is `Arms.PalmOf`: the middle only, so `FlipPalm` has no say in it.
 
 ### 5.34 Voices, a DPS's sounds, and what is counted
@@ -1078,7 +1078,7 @@ Suites `tests/Fluids` (`VoiceCases.cs`, on the built plugin) and `tests/Sound` (
 - **`Tally` counts, others write.** `WriteCounts` in `Interaction.cs` takes all that waits. While a DPS goes on that is every half minute, and the half minute starts anew with every writing, whatever caused it.
 - What sounds are in is still in `Sounds` (5.15): whose are heard, how loud, from where.
 - `Voices` and `Plaps` ask `ActorSettings` (5.63), and read what a pair sent from `RemotePlayer`, which is in their own layer since `842d23c3`.
-- Still in `Plugin`: the strokes a minute (`moanStrokeRates`) and whose fingers are really in (`HandDps.cs`; planned: 6.5o), who is coming (planned: 6.5p).
+- Still in `Plugin`: the strokes a minute (`moanStrokeRates`) and whose fingers are really in (`HandDps.cs`; planned: 6.5o). Who is coming is `Climaxes`' (5.86).
 
 ### 5.35 IpcGates: what other plugins can call
 
@@ -1544,7 +1544,7 @@ Steps 6.2e, 6.2g, 6.2f and 6.2b. Commits `f569f96f` to `92a60d49`, and `e3870ddf
 | `Drool` (`drool`) | `Drool.cs`, `DroolPick.cs` | The thread off lip or tongue, and picking where it starts |
 | `DroolMesh`, static | `DroolMesh.cs` | Tongue and lip out of a face's skin |
 
-- **`Plugin` still decides when.** Who comes and in what rhythm (`Climax.cs`), the heart's button (`ClimaxHeart.cs`) and the key for milk by hand are planned: 6.5m and 6.5p. They call `shots`, `jets` and the others.
+- **When, isn't theirs to say.** Who comes and in what rhythm is `Climaxes`' (5.86), the heart's button `ClimaxHearts`', the key for milk by hand still `Plugin`'s (planned: 6.5m). They call `shots`, `jets` and the others.
 - **Key 0 is you,** in `Jets`, `Strings` and `Drips`. In GPose whoever is targeted counts as you too, under their own address. Yours and theirs on the same body share one stand-in, so then only yours runs.
 - **Up to four people have a string and a drip at once,** you first, then the nearest (`Strings.MostRuns`, `MakeRoom`). There is still one flood and one rope.
 - **What is picked goes where its button stands.** `FluidPick.FluidYours(settings)`: these are yours, shown while an actor's are edited. `FluidPickWho(yours)` gives the body. Hand both pickers the settings the page is drawn with.
@@ -1854,7 +1854,7 @@ Steps 6.3i and 6.3k. Commits `f0222efa` to `383ca8fd`. Suites: `Contracts`, `Fra
 - **To change how one walks:** `YankStep`, `TurnLedTo`, `ForgetLed`, `LetGoLed`, `SetCopyLift`. Nothing else writes to it.
 - **`UpdateLead` calls its parts one after another:** ground, your own movement, who is gone, who is held, then for each a spot by tail, leash or hand, spacing, and who ends. Something new that leads people is an entry of the walking list (`AddWalkHolds` and its like), not a list more to read in there.
 - **All leashes for drawing come from `Leashes.LeashesOf`,** yours, pairs' and GPose's, once a frame. The look, the length and the bend of one are asked with `LookOf`.
-- **Still in `Plugin`:** the ropes and what draws them (planned: 6.3l), clicking a spot for a clip (6.3m), GPose's own actions (6.7e), following a pair (6.3j).
+- The ropes: [5.85](#585-leashropes-and-leasharms). **Still in `Plugin`:** clicking a spot for a clip (6.3m), GPose's own actions (6.7e), following a pair (6.3j).
 
 ### 5.84 Signs
 
@@ -1870,6 +1870,77 @@ Step 6.8d. Commits `1126f9df` to `f03ad5b1`. Suites: `Signs`, `SettingsStore`, `
 - **Is somebody making one?** `signs.InSign(who, side)`. To put one up: `signSelection.PickSign(kind)`; to end yours: `signs.LowerSign()`.
 - **Your saved place for a sign at the phone is a copy** (`MySignPlace`); it is changed with `SetMySignPlace` only. Reading one no longer writes a default into the settings.
 - **Still handed in from `Plugin`:** the phone's side and camera (planned: 6.6k), what a sign was edited to (6.8e).
+
+### 5.85 LeashRopes and LeashArms
+
+Step 6.3l. Commits `cdce4cfe` and `3f548819`. Suites: `Gone`, `StopAll`, `FrameSteps`. Nothing tests the rope's sums; they were compared by reading. Not tried in the game.
+
+- `LeashRopes` (`leashRopes`; `Leash.cs`, `PhoneCarry.cs`) lays each leash and balloon string out, lets it hang, keeps it off bodies and the ground and writes its bones. Its steps are `ApplyLeashes` in the bone update and `TieLeashes` after the phones, for a hand the phone has moved.
+- `LeashArms` (`leashArms`; same files) has the arms that go with one: fists, bends towards a pull, cuffs, arms carrying one. **Does a leash have that arm?** `ArmBusy(who, side)`; closer: `Fist(who, side)`, `Cuffed(who)`, `Carrying(who)`.
+- `PoseLeash` calls its parts one after another: ends, laid out anew, relaxed, kept off, turned, written. An end that can't be found leaves the whole method.
+- **Left as it was on purpose:** how often a rope is relaxed when nothing moves, and the lock round the grounds. Both wait for a measurement in the game with three leashes.
+
+### 5.86 Climaxes, their sequence and the recorders
+
+Steps 6.5p, 6.7g, 6.1k and 6.2i. Commits `7e117066` to `99fbfc04`. Suites: `OwnClimax`, `LineUps`, `AnimPace`, `Fluids`, `StopAll`, `Gone`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Climaxes` (`climaxes`) | `Climax.cs`, `ReceiverClimax.cs`, `SoloClimax.cs` | Who is coming and how far along: yours, the other one's, somebody's on their own; the body moved with it; what pairs are told |
+| `ClimaxHearts` (`hearts`) | `ClimaxHeart.cs` | The big heart and the small button, the commands, the same for an actor in GPose |
+| `ShaftOpening` (`shaftOpening`) | `Climax.cs` | Where it leaves a shaft, and which way |
+| `Sequence` (`sequence`) | `TimelineSequence.cs` | The build-up played before one, out of a recording |
+| `TimelineRecorder` (`timeline`), `TimelineWindow` | `TimelineRec.cs` | An animation paused, moved along, recorded |
+| `ClimaxCapture` (`climaxCapture`), `FaceCapture` (`capturedFaces`) | `ClimaxCapture.cs`, `FaceCapture.cs` | Dev: what a climax and a face did, written to a file |
+
+- **Is somebody coming?** `climaxes.Of(who)` answers with a `Timing`, for you as for anybody. Whose climax a heart starts is still said by `SharedClimax`, not here.
+- **The sequence is one value that is swapped whole** (`sequence.Now`): its part, who is in it, its pace, the frame held. The UI and the bone update never see half of a change.
+- **A speed changed by the recorder or the sequence is given back to the very animation it was changed on** (`SavedSpeed`). Another animation in its place is left alone.
+- **No liquid goes through `Plugin` any more.** What flies is `Shots`, `Jets`, `Drool`, `Flood`, `Drips`, `Strings` and `PullOutRope`; what stays is `KeptFluid`, `Puddles` and `Sweeps`. A new one is a class of its own, made in `Plugin`'s constructor, with a step in `Frame.cs`, a row in `Unload.cs`, and its state for pairs if they are to see it.
+
+### 5.87 The legs, on APE
+
+Steps L9c, L10 and L11. Commits `9e9e95a7` to `06e1df3a`. Suites: `Leaning` (with `legs`, on recorded idles), `Crouching`, `LegsDrawn`, `Swaying`. Not tried in the game.
+
+APE works out how somebody squats, kneels or goes up on their toes. `Stances` (`KissLegs.cs`) says what is wanted, keeps it, and draws it.
+
+| What | Where |
+|---|---|
+| A pose lent to APE, and its moves written back | `StanceReach` (`StanceReach.cs`): `Read`, `Frame`, `Put`. A trial gets a copy of the pose and changes nothing |
+| Down to a spot (a kiss, a lick, a hand) | `BodyReach.Solve` picks how; `SolvePosture` tries the one that is kept; `Glide` draws the way there and back |
+| As far down as the wheel says | `BodyReach.Squat`, `Kneel`, `Rise` |
+| What is kept of it for each | `KissStance`: `Choice` (the posture and which way the knees bend), `Glide`, `Contact`, `Knelt` |
+
+- **Feet stay where the animation has them, to the bit.** What bends is above them. Kneeling, the knees rest on the floor and the feet lie behind.
+- **A posture is kept as long as it nearly reaches.** Contact is lost at a wider distance than it is gained at, so an idle's sway changes nothing. A new one goes over standing only when the old one can't get there.
+- **Start from the bones as the game posed them**: `StanceReach.StartBone`. A paused pose still has our last frame in it; read from there, a body sinks a little more each frame.
+- **Between two ways of being down** (a kiss to the wheel, the wheel to tiptoe) it eases from what was shown. No joint may go more than 40 mm in a frame at 60 fps beyond what the animation does; `legs` checks it.
+- **Known:** upright on the knees they are up to 37 cm apart on an idle with the weight on one leg (19 before). APE is getting an input for it.
+- What is left of `LegSolver` is asked by a kiss that is shared between two. Planned: L12 to L15.
+
+To compare two builds on recorded idles, one recording a run:
+
+```
+Leaning.Tests.exe legs-before <old GrabbySlappy.dll> <recording> <new file>
+Leaning.Tests.exe legs <recording> <the same file>
+```
+
+### 5.88 Breasts: between them, held, milked
+
+Step 6.5m. Commits `8e844d13` to `55184ace`. Suites: `DpsBend`, `Contracts`, `FrameSteps`, `StopAll`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Tits` (`tits`) | `Tits.cs` | A shaft between somebody's breasts: the pace, the bob, their own hands, how low they get, the wait before a climax |
+| `GrabTits` (`grabTits`) | `GrabTits.cs` | Both your hands on somebody's: how they move, the heart, what is told to pairs |
+| `MilkKey` (`milkKey`) | `MilkKey.cs` | The key that squeezes while held |
+| `BreastShape` (`breastShape`) | `Tits.cs`, `GrabTits.cs` | Where they are and how big, on measured skin or by the bones; whose settings count on a shared shaft. The shaft's bender and the hands ask the same one, whichever is posed first |
+| `GrabbedBreasts` (`grabbedBreasts`) | `GrabTits.cs` | Who holds whose now. Written by the UI, read by the bone update |
+
+- **Each frame** `UpdateBreastHands` (`Frame.cs`) runs the three one after another: the key adds its squeeze to what the hands have done.
+- **A delayed climax is kept for each one it is for.** Two at once both come, and a second press adds nothing.
+- `BreastGrips` is what they still ask of `Plugin`'s hands. It goes once grabbing (4.6) is a class.
+- `Climaxes` asks `Tits`; `Tits` asks whether somebody is coming through a function, `GrabTits` is asked for its state by one. As classes they would need each other.
 
 ## 6. The arms now
 
@@ -2321,9 +2392,12 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `RpSync.cs`, `RpTold.cs`, `RpSharing.cs`, `RpFeed.cs`, `RpPlaced.cs` in `Plugin` | `PropOwners`, `PropWords`, `PropMessages`, `PropSharing`, `PropOffers`, `FlameDrag`: 5.80 |
 | `RpBaking.cs`, `RpPropTest.cs`, `RpPropCount.cs` in `Plugin` | `PlainModels`, `PlainLooks`, `PropBench`: 5.80 |
 | `Dps.cs` in `Plugin`: `myDps`, `dpsHeld`; `DpsHoleWorld`, `DpsHoleFor` | `DpsSession`, `PosedDps`, `DpsCommands`, `DpsFrame`: 5.81; `holeSpots.World`, `holeSpots.For` |
+| `Climax.cs`, `ReceiverClimax.cs`, `SoloClimax.cs`, `ClimaxHeart.cs`, `GposeHeart.cs` in `Plugin`: `climaxMoved`, `soloPace`, `PenisTipWorld` | `Climaxes`, `ClimaxHearts`, `ShaftOpening`: 5.86 |
+| `TimelineRec.cs`, `TimelineSequence.cs`, `ClimaxCapture.cs`, `FaceCapture.cs` in `Plugin` | `TimelineRecorder`, `Sequence`, `ClimaxCapture`, `FaceCapture`: 5.86 |
 | `HandSigns.cs`, `CharacterSigns.cs`, `SocialSigns.cs`, `SignFaces.cs` in `Plugin`: `characterSign`, `mySign`, `signArms`, `signWeight` | `SignSelection`, `Signs`, `SignsWindow`: 5.84 |
 | `LeadWalk.cs`, `LeadSwap.cs`, `MountRelease.cs`, `PairBreak.cs`, `Watchers.cs` in `Plugin`: `led`, `idled`, `selfVelocity`, `tailLedNow` | `Leading`, `LedAnimation`, `DrawOffset`: 5.83 |
 | `Leash.cs`, `LeashGPose.cs`, `Balloon.cs` in `Plugin`: `leashLines`, `leashCarry`, `poseLeashes` | `Leashes`, `Balloons`, `LeashCommands`, `LeashYanks`, `LeashReach`: 5.83 |
+| `Leash.cs`, `PhoneCarry.cs` in `Plugin`: `ApplyLeashes`, `PoseLeash`, `ropeGrounds`, `cuffs`, `carryWeight`, `leashFistPosed` | `LeashRopes`, `LeashArms`: 5.85 |
 | `PenisSoft.cs`, `PenisMode.cs`, `PenisPat.cs`, `TipDrawn.cs` in `Plugin`: `softStates`, `PenisModeOf`, `inBoneUpdate` | `Shafts`, `PenisModes`, `PatHands`, `ShaftTips`, `Skeletons.inBoneUpdate`: 5.81 |
 | `DpsWindows.cs`, `HolePresets.cs`, `BodyView.cs` in `Plugin` | `DpsWindow`, `DpsConfigWindow`, `DpsProfiles`, `HolePresets`, `HoleSeeThrough`, `BodyView`: 5.81 |
 | `StatusNotes.cs`, `ServerInfoBar.cs` in `Plugin` | The classes of those names, and `NoteStyle`: 5.82 |

@@ -166,7 +166,7 @@ public sealed partial class Plugin {
         TailDragStop(string.Empty);   // (dragging someone by the tail: over - TailDrag.cs)
         holds.ReleaseAllHands(hands);
         handLock = false;
-        FreeElbowsLetGo();   // (elbows swung by hand: back to the animation's)
+        grabbing.FreeElbowsLetGo();   // (elbows swung by hand: back to the animation's)
         leading.LetGoLed();
         holdHandsMode.On = false;
         holdHandsCommand = false;

@@ -20,7 +20,7 @@ internal static class LegSolver {
         public float Yaw;                                         // (which way the body's turned for it)
     }
 
-    internal const float KissKneeUp = 0.055f, KissAnkleUp = 0.045f;   // (a knee / an ankle joint above the floor it rests on)
+    internal const float KissKneeUp = 0.055f;   // (a knee joint above the floor it rests on)
     private static readonly float[] KissStandMost = { 38f, 26f, 26f, 34f, 30f }, KissKneelMost = { 95f, 30f, 30f, 38f, 34f }, KissBackMost = { 12f, 6f, 6f, 20f, 25f };
     private static readonly float[] KissSits = { -12f, 0f, 12f, 24f, 36f, 48f, 58f, 68f };
     private static readonly float[] KissLickSits = { 50f, 52f, 54f, 56f };   // (licking: tried too - sat low on the heels, finer: the knees at their furthest, a sit or two either way of the right one left the lips short)

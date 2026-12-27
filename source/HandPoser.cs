@@ -135,7 +135,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
                     continue;
                 }
                 // (its elbow swung by hand while it was doing nothing: from there - FreeElbow.cs)
-                if(old.SwungFree(actor, side, index)) {
+                if(Elbows.SwungFree(actor, side, index)) {
                     starts[index] = *bone;
                     (set.CrouchBases ??= new())[index] = old.GameUnder(body, actor, index, *bone);
                     continue;
@@ -341,7 +341,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             if(pose.Stance == null && arms.NewArmCould(hold, actor, pose, afterKiss)) {
                 using(old.Time("preview: rebuilt arm"))
                     if(arms.PreviewNewArm(hold, side, holds.ActingNow.Hands[1 - side], actor, body, pose, solve.LandedAt ?? solve.Surface, solve.OnSkin ? -solve.FacePosed : Vector3.Zero, solve.FingerWay, rootAt, rootTurn, rootScale, set.BlendFrom, out var posed)) {
-                        if(posed) old.CaptureGhostHand(previewMesh!, body, pose, side, rootAt, rootTurn, rootScale, Matrix4x4.Identity, true);
+                        if(posed) CaptureGhostHand(previewMesh!, body, pose, side, rootAt, rootTurn, rootScale, Matrix4x4.Identity, true);
                         (hold.Arm.SmoothFace, hold.Arm.SmoothFingers) = (solve.PalmFace, solve.FingerWay);
                         return false;
                     }
@@ -699,7 +699,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         if(preview) {
             if(touched.Contains(hand)) {
                 using var capture = old.Time("preview: mesh capture");
-                old.CaptureGhostHand(previewMesh!, body, pose, side, rootAt, rootTurn, rootScale, solve.HandDelta, solve.Cancelling);
+                CaptureGhostHand(previewMesh!, body, pose, side, rootAt, rootTurn, rootScale, solve.HandDelta, solve.Cancelling);
             }
             return;
         }

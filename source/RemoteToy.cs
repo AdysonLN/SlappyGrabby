@@ -72,7 +72,7 @@ internal sealed class ToyRun {
 // Asked first, as a DPS is (the same tick: DpsOk). The patterns run on each screen from what's sent - pattern, speed,
 // levels, the button - not the level itself every frame.
 internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTests, Companions companions, Holds holds, TestToy testToy,
-    HoleSpots holeSpots, MeasuredSpots measuredSpots, Names names, WornFace wornFace, Dictionary<string, RemotePlayer> remotes,
+    HoleSpots holeSpots, MeasuredSpots measuredSpots, BreastShape breastShape, Names names, WornFace wornFace, Dictionary<string, RemotePlayer> remotes,
     Dictionary<string, nint> byIdent, ToyRemote.People people, ToyRemote.Permissions consent, ToyRemote.Phone phone,
     ToyRemote.Hands grab, Func<bool> noFollowHere, Action save) {
     internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, string> NameOf, CarryPairUid PairUidHere);
@@ -80,8 +80,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         Func<string, Dictionary<string, RemoteToySide>, string> Request);
     internal sealed record Phone(Func<bool> Up, Func<bool> TakeOut, Action PutAway, Func<nint, int> SideOf);
     internal delegate bool FindTarget(nint actor, int index, out Target target);
-    internal delegate bool BreastFront(nint actor, int breast, out SkinCloud? cloud, out int vertex);
-    internal sealed record Hands(FindTarget TargetFor, FindTarget SkinTarget, BreastFront FrontVertex, Func<Target, int, int, bool> Start);
+    internal sealed record Hands(FindTarget TargetFor, FindTarget SkinTarget, Func<Target, int, int, bool> Start);
 
     internal static readonly string[] RemotePatternNames = { "Steady", "Pulse", "Wave", "Escalate", "Tease", "Heartbeat" };
     private const double RemoteAskSeconds = 40, RemoteGraceSeconds = 6;
@@ -468,7 +467,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         target = default;
         vertex = -1;
         int Zone(ZoneKind wanted) {
-            for(var i = 0; i < ZoneDef.All.Length; i++) if(ZoneDef.All[i].Kind == wanted && SideOf(i) == side) return i;
+            for(var i = 0; i < ZoneDef.All.Length; i++) if(ZoneDef.All[i].Kind == wanted && GrabMath.SideOf(i) == side) return i;
             return -1;
         }
         switch(kind) {
@@ -478,8 +477,8 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
             case RemoteRing when PenisZone >= 0:
                 if(grab.TargetFor(me, PenisZone, out target)) return true;
                 break;
-            case RemoteClamps when GrabTitsZone(side) is var breast and >= 0:
-                if(grab.FrontVertex(me, 0, out var cloud, out var front)) vertex = side == 1 && cloud != null ? MirroredVertex(cloud, front) : front;
+            case RemoteClamps when BreastShape.GrabTitsZone(side) is var breast and >= 0:
+                if(breastShape.GrabTitsFrontVertex(me, 0, out var cloud, out var front)) vertex = side == 1 && cloud != null ? MirroredVertex(cloud, front) : front;
                 return grab.TargetFor(me, breast, out target);
         }
         vertex = -1;

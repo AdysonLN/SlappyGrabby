@@ -177,7 +177,7 @@ public sealed partial class Plugin {
                 // (the DPS window and the heart: as they were going in, when you come out - up before: still up; brought
                 // up in here: away again)
                 gposeOpenedDps = !dpsWindow.IsOpen;
-                gposeHeartWas = heartForced;
+                gposeHeartWas = hearts.HeartForced;
                 if(config.GposeAutoOpen) dpsWindow.IsOpen = true;
                 gposeDrawerOpen = true;
                 actorDrawerOpen = true;   // (...and the actors' panel)
@@ -187,7 +187,7 @@ public sealed partial class Plugin {
             } else {
                 if(gposeOpenedDps) dpsWindow.IsOpen = false;   // (up only for GPose: away with it)
                 gposeOpenedDps = false;
-                heartForced = gposeHeartWas;
+                hearts.Force(gposeHeartWas);
                 carrying.ClearScene();
                 holdPoses.ClearScene();
                 gposeWindow.IsOpen = false; GposeClear(); handLock = gposeLockWas; GposeGiveHandsBack(); GposeSceneLeave();
@@ -213,7 +213,7 @@ public sealed partial class Plugin {
         gposePuppet = want;
         var now = SelfActor()?.Address ?? 0;
         holds.TakeTarget(now, hands);
-        press = null;
+        ForgetGrabPress();
         if(now != was) kissControls.Mine.End();   // (the same one still - your own actor, named as the target: its kiss stays)
         Log.Trace("gpose", $"your hands are {(now == 0 ? "nobody's" : NameOf(now))} now");
     }
@@ -242,7 +242,7 @@ public sealed partial class Plugin {
         holds.GposeSaveHands(hands, gposeHandTaken);
         preGposeLips.CopyFrom(kissControls.Mine);
         gposeKissTaken = false;
-        preGposeSwing = (freeSwing[0], freeSwing[1]);
+        grabbing.GposeSaveElbows();
         gposeOthersTaken.Clear();
         gposeRetargeted.Clear();
         // (every grab, hand held and kiss going - yours, your pairs', your actors': taken in, tried for a while)
@@ -374,7 +374,7 @@ public sealed partial class Plugin {
         holds.GposeGiveHandsBack(hands);
         foreach(var (hold, was) in gposeRetargeted) if(ObjectAlive(was)) hold.Actor = was;
         gposeRetargeted.Clear();
-        (freeSwing[0], freeSwing[1]) = preGposeSwing;
+        grabbing.GposeGiveElbowsBack();
         // (the kiss you were in: back in it)
         if(preGposeLips.Spot is { } kiss && ObjectAlive(kiss.Actor)) kissControls.Mine.CopyFrom(preGposeLips);
         preGposeLips.ForgetSpot();
@@ -385,7 +385,7 @@ public sealed partial class Plugin {
         holds.ClearOthers();
         exportAsked.Clear();
         hands.Clear();
-        press = null;
+        ForgetGrabPress();
     }
 
     /// <summary>The other actors' kept grabs, posed.</summary>

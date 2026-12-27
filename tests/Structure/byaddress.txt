@@ -21,15 +21,14 @@ filled anew each frame, or each time it's worked out:
   Crouching.early
   Unseen.offScreenNow
   Plugin.deltaAlive
-  Plugin.freeSwung
   Plugin.gposeOthersTaken
   Plugin.handsPosedNow
   Plugin.jointLimitActors
   Kissing.kissSeen
   KissBones.kissDone
   Stances.legMeasure
-  Plugin.leashCancelled
-  Plugin.leashFistPosed
+  LeashArms.leashCancelled
+  LeashArms.leashFistPosed
   HeldStandIns.held
   MeasuredBodies.measuredUsed
   Oral.oralPosedOn
@@ -41,15 +40,15 @@ filled anew each frame, or each time it's worked out:
   Plugin.pairHasPart
   LooseModels.loosePosed
   StandIns.wants
-  Plugin.climaxMoved
+  Climaxes.climaxMoved
   Plugin.strokeLifted
   Plugin.strokeAdjusted
-  Plugin.titsBent
-  Plugin.titsOthers
+  BreastShape.titsBent
+  Tits.titsOthers
   Wand.wandFelt
   Leading.watchedNow
   PairEmotes.duoSigns
-  Plugin.soloPace
+  Climaxes.soloPace
   Plugin.moanStrokeRates
   FirstTouch.touched
   PropSight.were
@@ -96,8 +95,8 @@ by a weapon's model, and forgotten when it wasn't there in a frame:
 
 by an animation's own control: whoever stopped it plays it on, those still there:
   LineUps.frozen
-  Plugin.timelinePaused
-  Plugin.seqSpeeds
+  TimelineRecorder.timelinePaused
+  Sequence.seqSpeeds
   DpsSpeeds.ownSpeeds
   DpsSpeeds.whose
 
@@ -109,7 +108,7 @@ handed on by the one who had it, who's gone by then: out of GPose, or a copy tha
   Plugin.gposeStanceMoved
   Crouching.gposeLevels
   Plugin.leans
-  Plugin.ropes
+  LeashRopes.ropes
   Balloons.balloons
   Balloons.balloonAway
 

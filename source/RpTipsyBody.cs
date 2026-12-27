@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
+using ApeReach = Ape.Posing.BodyReach;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -65,6 +67,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
     private readonly Dictionary<nint, Swaying> swaying = ByAddress.Map<Swaying>();
     private readonly Dictionary<int, hkQsTransformf> before = new();   // (one body's, while it's posed)
     private readonly HashSet<int> touched = new();
+    private MotionTransform[] legModel = [];
 
     /// <summary>What's seen of the sway of somebody: how heavy the lids are, how much of the sway is theirs now, how much of it up the back.</summary>
     internal (float Lids, float Much, float Top) SwayOf(nint who) => swaying.TryGetValue(who, out var t) ? (t.Lids, MathF.Max(t.Weight, t.Top), t.Top) : default;
@@ -229,7 +232,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         if(legs) MoveSubtree(b.Body, b.Pose, b.Hara, by, touched);
         BackUp(b, t, sway);
         // the legs, to where the feet are
-        if(legs) for(var side = 0; side < 2; side++) LegTo(b, side, t.Walk.Yaw);
+        if(legs) LegsToPins(b, t.Walk.Yaw);
         // (the toes flat again under it)
         for(var side = 0; side < 2; side++) if(both[side].Heel != Quaternion.Identity && BoneIndex(b.Body, b.Pose, Jittery.BallOfFoot[side]) is >= 0 and var ball) TurnBone(b, ball, Quaternion.Inverse(both[side].Heel));
         // (not over a kiss or a carry: the arms are where those want them by now)
@@ -370,15 +373,28 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         TurnBone(b, back[4], Faced(up * Turned(sway.Head, nod)));
     }
 
-    /// <summary>A leg to where its foot goes.</summary>
-    /// <param name="yaw">How far round a drunk's step has the hips.</param>
-    private unsafe void LegTo(in OneBody b, int side, float yaw) {
-        ref var leg = ref b.Legs[side];
-        var body = b.Body; var pose = b.Pose; var put = b.Put(side);
-        if(!Read(pose, leg.Thigh, out var hip, out _) || !Read(pose, leg.Knee, out var bent, out _)) return;
-        float upper = leg.Upper, lower = leg.Lower;
+    // The sway, the step and LetDown have moved the hips together. Keep them there, even when
+    // somebody has dragged a foot farther than their leg goes.
+    private unsafe void LegsToPins(in OneBody b, float yaw) {
+        var reach = StanceReach.Read(b.Body, b.Pose, ref legModel);
+        var frame = reach.Frame(MotionTransform.Identity, b.Unit);
+        if(!frame.Valid) return;
+        var left = Pin(b, 0, yaw, frame.Model[b.Legs[0].Thigh].Position);
+        var right = Pin(b, 1, yaw, frame.Model[b.Legs[1].Thigh].Position);
+        if(left == null && right == null) return;
+        frame = reach.Frame(MotionTransform.Identity, b.Unit, left, right);
+        Span<ReachMove> moves = stackalloc ReachMove[ApeReach.LegMoves];
+        var result = ApeReach.Squat(frame, 0, false, moves);
+        if(result.Found) reach.Put(moves[..result.MoveCount], touched);
+    }
+
+    private static FootTarget? Pin(in OneBody b, int side, float yaw, Vector3 hip) {
+        ref readonly var leg = ref b.Legs[side];
+        // Sat down, only one heel taps. Giving the resting leg a pole turns its knee too.
+        if(b.W == 0 && hip == leg.HipAt && leg.Heel == Quaternion.Identity) return null;
+        var put = b.Put(side);
         var line = leg.To - hip;
-        var far = Math.Clamp(line.Length(), MathF.Abs(upper - lower) + .004f, (upper + lower) * .9995f);
+        var far = Math.Clamp(line.Length(), MathF.Abs(leg.Upper - leg.Lower) + .004f, (leg.Upper + leg.Lower) * .9995f);
         var along = SafeNormal(line, -Vector3.UnitY);
         // (the knee the way it's bent already; a straight one ahead)
         var wasLine = SafeNormal(leg.FootAt - leg.HipAt, -Vector3.UnitY);
@@ -389,13 +405,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         // (straight down that's no way at all: out over the toes)
         if(leg.KneeWay != Vector3.Zero) out_ = Vector3.Lerp(SafeNormal(out_, leg.KneeWay), leg.KneeWay, SmoothStep(Math.Clamp(MathF.Max(b.Lean.Down / .12f, b.Lean.Kneel), 0, 1)));
         out_ = SafeNormal(out_ - along * Vector3.Dot(out_, along), Vector3.Transform(Vector3.UnitZ, b.Faces));
-        if(put.Knee != 0) out_ = ElbowSwung(out_, along, put.Knee * b.W, side == 0 ? 1 : -1);
-        var angle = MathF.Acos(Math.Clamp((upper * upper + far * far - lower * lower) / (2 * upper * far), -1, 1));
-        var kneeTo = hip + (along * MathF.Cos(angle) + out_ * MathF.Sin(angle)) * upper;
-        RotateSubtree(body, pose, leg.Thigh, hip, FromTo(bent - hip, kneeTo - hip), touched);
-        if(!Read(pose, leg.Knee, out bent, out _) || !Read(pose, leg.Ankle, out var foot, out _)) return;
-        RotateSubtree(body, pose, leg.Knee, bent, FromTo(foot - bent, hip + along * far - bent), touched);
-        // (the foot as flat on the floor as it was)
-        if(Read(pose, leg.Ankle, out foot, out var turned)) RotateSubtree(body, pose, leg.Ankle, foot, Quaternion.Normalize(leg.Heel * b.Heads(side) * Quaternion.Slerp(Quaternion.Identity, put.Turns, b.W) * LeanX(leg.Toes) * leg.FootTurn * Quaternion.Inverse(turned)), touched);
+        var turn = Quaternion.Normalize(leg.Heel * b.Heads(side) * Quaternion.Slerp(Quaternion.Identity, put.Turns, b.W) * LeanX(leg.Toes) * leg.FootTurn);
+        return new(hip + along * far, turn, out_, put.Knee * b.W);
     }
 }

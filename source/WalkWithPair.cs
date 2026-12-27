@@ -483,9 +483,9 @@ public sealed partial class Plugin {
     private unsafe bool UpdateGrabApproach(out Vector3 goal, out float facing) {
         goal = default;
         facing = float.NaN;
-        if(press is not { Grabbing: true, Approaching: true }) approachSaid = false;
-        if(press is not { Grabbing: true, Approaching: true } p || !walker.IsOn || Objects.LocalPlayer is not { } me || SelfRiding() || !ObjectAlive(p.Target.Actor)) return false;
-        if(walker.MovedAt > p.ApproachAt.AddSeconds(0.15)) { p.Approaching = false; Log.Information("[hands] you moved yourself - not walking over any more"); return false; }
+        if(WalkingForGrab is not { } p) { approachSaid = false; return false; }
+        if(!walker.IsOn || Objects.LocalPlayer is not { } me || SelfRiding() || !ObjectAlive(p.Target.Actor)) return false;
+        if(walker.MovedAt > p.ApproachAt.AddSeconds(0.15)) { p.Stop(); Log.Information("[hands] you moved yourself - not walking over any more"); return false; }
         if(!approachSaid) { approachSaid = true; Log.Information($"[hands] walking over to {Who(p.Target.Actor)} ({FlatDistance(ActorAt(p.Target.Actor), me.Position):0.0} m)"); }
         // where the part is now (moved on with them) - and the side of it your hand comes at it from: its outside (in
         // front of a breast, behind a cheek); stood that far off it, facing it
@@ -497,7 +497,7 @@ public sealed partial class Plugin {
         goal = part + way * (p.Closer ? 0.12f : 0.28f);   // (close enough that the hand is well in reach before it gets there - it takes hold on the way)
         goal.Y = me.Position.Y;
         var left = FlatDistance(goal, me.Position);
-        if(left < 0.25f) p.ArrivedAt ??= DateTime.UtcNow;
+        if(left < 0.25f) p.Arrived();
         // (close: turned to face the part - the hand on that side comes at it)
         if(left < 0.9f) facing = MathF.Atan2(part.X - me.Position.X, part.Z - me.Position.Z);
         return true;

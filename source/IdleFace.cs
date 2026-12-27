@@ -65,7 +65,7 @@ public sealed partial class Plugin {
     private static readonly Vector4 TonguePink = new(1f, 0.55f, 0.72f, 1f);
     private static readonly Vector4 DroolBlue = new(0.6f, 0.72f, 0.86f, 1f);   // (greyish blue)
 
-    internal sealed class IdleFaceWindow(Plugin plugin) : CharacterListWindow("Face###GrabbySlappyIdleFace") {
+    internal sealed class IdleFaceWindow(Plugin plugin, Drool drool, FluidPick fluidPick) : CharacterListWindow("Face###GrabbySlappyIdleFace") {
         private string search = string.Empty;
         private string favoriteName = string.Empty;
         private bool blendOpen, tongueOpen;   // (the two sections below the list: folded to start with)
@@ -291,7 +291,7 @@ public sealed partial class Plugin {
             var now = TongueStyleOn(config);
             if(now && !was) config.IdleFaceTongue = true;
             else if(was && !now) config.IdleFaceTongue = false;
-            if(IdleLookFor(config.IdleFace) == null && !(config.IdleFaceCombine && IdleLookFor(config.IdleFaceMouth) != null)) plugin.drool.StopPicking();
+            if(IdleLookFor(config.IdleFace) == null && !(config.IdleFaceCombine && IdleLookFor(config.IdleFaceMouth) != null)) drool.StopPicking();
         }
 
         /// <summary>How strongly it's worn: one bar for the whole face, or each part its own.</summary>
@@ -361,7 +361,7 @@ public sealed partial class Plugin {
                 if(RoundToggle("##headdrool", new Vector2(room.X + 3 * r + gap, y), config.IdleFaceDrool, DroolBlue,
                     config.IdleFaceDrool ? "Drool: on" : "Drool: off", (d, c, col) => Look.IconText(d, c, FontAwesomeIcon.Tint, col, .7f))) {
                     config.IdleFaceDrool = !config.IdleFaceDrool;
-                    if(!config.IdleFaceDrool) plugin.drool.StopPicking();
+                    if(!config.IdleFaceDrool) drool.StopPicking();
                     changed = true;
                 }
             })) return;
@@ -384,28 +384,28 @@ public sealed partial class Plugin {
         /// <summary>The drool, its spot picked from the button's right end.</summary>
         private void Drool(Vector2 big) {
             var droolOn = config.IdleFaceDrool;
-            var yours = plugin.fluidPick.FluidYours(config);
-            var who = plugin.fluidPick.FluidPickWho(yours);
+            var yours = fluidPick.FluidYours(config);
+            var who = fluidPick.FluidPickWho(yours);
             var pickTongue = config.IdleFaceTongue;   // (the tongue out: its tip - else the lip)
-            var picking = plugin.drool.PickingOn(who);
+            var picking = drool.PickingOn(who);
             var pickSize = new Vector2(big.Y, big.Y);
             var droolFill = Vector4.Lerp(Look.ActionBackground, DroolBlue, 0.42f);
             if(Look.ActionButton("##idlefacedrool", FontAwesomeIcon.Tint, "Drool", droolOn ? big - new Vector2(pickSize.X, 0) : big, droolOn, DroolBlue, droolFill)) {
                 config.IdleFaceDrool = !droolOn;
-                if(!config.IdleFaceDrool) plugin.drool.StopPicking();
+                if(!config.IdleFaceDrool) drool.StopPicking();
                 changed = true;
             }
             if(ImGui.IsItemHovered()) PluginTip.Text("Drips from the lips or the tip of the extended tongue.");
             if(droolOn) {
-                plugin.drool.Shown();
+                drool.Shown();
                 ImGui.SameLine(0, 0);
                 ImGui.BeginDisabled(who == 0);
                 if(Look.ActionButton("##idledroolpick", picking ? FontAwesomeIcon.Times : FontAwesomeIcon.Crosshairs, null, pickSize, picking, DroolBlue, droolFill))
-                    plugin.drool.PickIdleDrool(who, pickTongue, yours);
+                    drool.PickIdleDrool(who, pickTongue, yours);
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) {
                     // (the spot back to as it comes)
                     if(pickTongue) config.FaceTongueRest = SettingsDefaults.FaceTongueRest; else config.FaceLipRest = SettingsDefaults.FaceLipRest;
-                    plugin.drool.StopPicking();
+                    drool.StopPicking();
                     changed = true;
                 }
                 ImGui.EndDisabled();
@@ -478,7 +478,7 @@ public sealed partial class Plugin {
             config.IdleFaceTongueSide = SettingsDefaults.IdleFaceTongueSide;
             config.IdleFaceTongue = SettingsDefaults.IdleFaceTongue;
             config.IdleFaceDrool = SettingsDefaults.IdleFaceDrool;
-            plugin.drool.StopPicking();
+            drool.StopPicking();
             changed = true;
         }
 

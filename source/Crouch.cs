@@ -165,7 +165,7 @@ internal sealed class Crouching(Crouching.People people, Action<nint, float, boo
     internal static KissLegs Legs(float level) {
         level = Math.Clamp(level, 0f, Top);
         // (risen on the knees: as high as the squat that far above the deepest - worked out on the body, KissLegs.cs)
-        if(level > Most) return new KissLegs { Ok = true, Kneel = true, KneeZ = 0.12f, Straight = true, Rise = Math.Clamp(Squat - (level - Risen), Squat - KneelUp, Squat) };
+        if(level > Most) return new KissLegs { Ok = true, Kneel = true, Straight = true, Rise = Math.Clamp(Squat - (level - Risen), Squat - KneelUp, Squat) };
         if(level <= Squat + 0.001f) {
             level = MathF.Min(level, Squat);
             var squat = level / Squat;
@@ -174,7 +174,7 @@ internal sealed class Crouching(Crouching.People people, Action<nint, float, boo
         // (past sat on the heels: folded forward over the knees, little by little - right down, the face by the floor)
         var sat = MathF.Min(level, Sat);
         var along = (sat - Squat) / (Sat - Squat);
-        return new KissLegs { Ok = true, Kneel = true, KneeZ = 0.12f, Straight = true, KneelT = along, Sit = (50f + along * (KneelSitMost - 50f)) * MathF.PI / 180f, Bow = MathF.Max(level - Sat, 0f) / (Most - Sat) * BowMost };
+        return new KissLegs { Ok = true, Kneel = true, Straight = true, KneelT = along, Bow = MathF.Max(level - Sat, 0f) / (Most - Sat) * BowMost };
     }
 
     // ---- the bone update: everyone who's down by hand - you, your pairs - unless a kiss or a grab has their legs this

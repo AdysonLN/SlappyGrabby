@@ -69,10 +69,12 @@ public sealed partial class Plugin {
 
     internal sealed class DevWindow : Window {
         private readonly Plugin plugin;
+        private readonly Puddles puddles;
         private string yankFind = "landing";
 
-        public DevWindow(Plugin plugin) : base("Slappy & Grabby - Dev###GrabbySlappyDev") {
+        public DevWindow(Plugin plugin, Puddles puddles) : base("Slappy & Grabby - Dev###GrabbySlappyDev") {
             this.plugin = plugin;
+            this.puddles = puddles;
             Size = new Vector2(460, 560);
             SizeCondition = ImGuiCond.FirstUseEver;
         }
@@ -108,7 +110,7 @@ public sealed partial class Plugin {
             ImGui.SliderFloat("Distance##devring", ref plugin.devRing, 0f, 60f, "%.1f m");
             ImGui.TextDisabled("For reference: posing 16 m from the camera (5 m round you), fluid on pairs 4 m, jiggle 18 m.");
             ImGui.Spacing();
-            if(ImGui.Button("Full-size puddle under me##devpuddle")) plugin.puddles.DevPuddle();
+            if(ImGui.Button("Full-size puddle under me##devpuddle")) puddles.DevPuddle();
         }
 
         private int signEdit = 1, signEditFollows = -1;

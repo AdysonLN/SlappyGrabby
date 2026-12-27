@@ -18,6 +18,7 @@ namespace GrabbySlappy.Tests;
 internal sealed unsafe class Figure {
     internal readonly nint Address;
     private readonly hkaPose* body, face;
+    internal hkaPose* Pose => body;
     private readonly hkQsTransformf[] stands, faceStands;
     private readonly string[] names;
     private readonly Skeleton* skeleton;
@@ -49,7 +50,7 @@ internal sealed unsafe class Figure {
     private static readonly (string Name, Vector3 Off)[] EyesOff = [("j_f_eye_l", new(.031f, .034f, .062f)), ("j_f_eye_r", new(-.031f, .034f, .062f))];
 
     private static T* Room<T>(int count) where T : unmanaged { var at = (T*)NativeMemory.AlignedAlloc((nuint)(sizeof(T) * count), 16); NativeMemory.Clear(at, (nuint)(sizeof(T) * count)); return at; }   // (never freed: the plugin may still look)
-    private static hkQsTransformf Bone(Vector3 at, Quaternion turn) {
+    internal static hkQsTransformf Bone(Vector3 at, Quaternion turn) {
         hkQsTransformf t = default;
         (t.Translation.X, t.Translation.Y, t.Translation.Z) = (at.X, at.Y, at.Z);
         (t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W) = (turn.X, turn.Y, turn.Z, turn.W);
@@ -57,7 +58,7 @@ internal sealed unsafe class Figure {
         return t;
     }
 
-    private static (nint Pose, hkQsTransformf[] Stands) Make(IReadOnlyList<(string Name, int On, Vector3 At, Quaternion Turn)> bones) {
+    internal static (nint Pose, hkQsTransformf[] Stands) Make(IReadOnlyList<(string Name, int On, Vector3 At, Quaternion Turn)> bones) {
         var n = bones.Count;
         var rig = Room<hkaSkeleton>(1);
         var pose = Room<hkaPose>(1);

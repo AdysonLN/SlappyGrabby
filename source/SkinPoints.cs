@@ -101,7 +101,7 @@ public sealed partial class Plugin {
         var focus = new List<(nint Actor, ZoneKind Kind, Vector3 World)>();
         foreach(var hold in hands)
             if(hold is { Releasing: false } && ZoneDef.All[hold.Zone].Kind != ZoneKind.Hand) focus.Add((hold.Actor, ZoneDef.All[hold.Zone].Kind, hold.Part.SurfaceWorld));
-        if(lastPick is { } pick && (DateTime.UtcNow - lastPickAt).TotalSeconds < 0.3 && Skin(pick.Actor) is { } pickCloud &&
+        if(PickedWithin(300) is { } pick && Skin(pick.Actor) is { } pickCloud &&
             pick.Vertex >= 0 && pick.Vertex < pickCloud.Vertices.Count) {
             var pickPose = Pose(pick.Actor, out _);
             if(pickPose != null && Root(pick.Actor, out var pickRoot, out var pickTurn, out var pickScale) &&
@@ -463,7 +463,7 @@ public sealed partial class Plugin {
     private long pickPointsSeen, pickBodiesSeen, pickCalls;   // (for the timing log: how much a pick looks at)
 
     /// <summary>The hand whose button is pressed now (0 left, 1 right - as a press takes it, Interaction.cs); none: -1.</summary>
-    private int PickHandNow => handClicked[1] || (handDown[1] && !handDown[0]) ? 1 : handClicked[0] || handDown[0] ? 0 : -1;
+    private int PickHandNow => HandClicked(1) || (HandDown(1) && !HandDown(0)) ? 1 : HandClicked(0) || HandDown(0) ? 0 : -1;
 
     /// <param name="hit">Where on a surface it was picked (SkinSurfaceGame.cs): default when not on one - the points' pick,
     /// a hand, or a spot beside what's under the cursor.</param>
@@ -554,7 +554,7 @@ public sealed partial class Plugin {
             using var onScreen = Time("pick: on screen");
             // (your own arm and hand that's reaching or resting somewhere, or slapping: Interaction.cs, ArmsNotThere)
             var ownBody = who == pickSelf;
-            var resting = ownBody && press is not { Grabbing: true, Touch.Releasing: false } ? LeanArms(who) : 0;
+            var resting = ownBody && !GrabOnSkin ? LeanArms(who) : 0;
             // (/slappy hand demo: an upright wall through the hips, turned to the camera - only the skin on the camera's side)
             var wallOn = false;
             Vector3 wallAt = default, wallWay = default;

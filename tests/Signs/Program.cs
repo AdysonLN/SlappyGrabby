@@ -49,6 +49,7 @@ internal static class Program {
         Tables();
         Places();
         Raised();
+        Steps();
         Phones();
         Edits();
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
@@ -141,6 +142,44 @@ internal static class Program {
         Check("a point aimed at is said and understood", Ask("SignText", "ReadPoint", Said((string)Ask("SignText", "PointText", at)!)) is Vector3 seen && seen == at);
         Check("one that's nowhere isn't said", (string)Ask("SignText", "PointText", new Vector3(float.NaN, 0, 0))! == "");
         None("...nor understood", new[] { "[1,2]", "[1,2,\"3\"]", "[1,2,1e39]", "[1e6,0,0]", "7" }.Where(w => Ask("SignText", "ReadPoint", Said(",\"hspa\":" + w)) != null));
+    }
+
+    /// <summary>A sign's arm from frame to frame: up, down, down for another one, and both arms of a paired one.</summary>
+    private static void Steps() {
+        object Arm(int side, object choice) => Activator.CreateInstance(Of("SignArm"), side, choice)!;
+        var step = Of("SignArm").GetMethod("Step", Headless.Any)!;
+        // (the frames until it's there, never turning back on the way)
+        (int Frames, bool Steady) Go(object arm, bool lowering, object? request) {
+            var (frames, steady, was) = (0, true, Num(arm, "Weight"));
+            while(frames < 200 && Num(arm, "Weight") != (lowering ? 0 : 1)) {
+                step.Invoke(arm, [1 / 60f, lowering, request, true]);
+                var now = Num(arm, "Weight");
+                steady &= lowering ? now <= was + .02f : now >= was;
+                (was, frames) = (now, frames + 1);
+            }
+            return (frames, steady);
+        }
+        var (wave, other) = (Choice(1), Choice(2));
+        var arm = Arm(0, wave);
+        var up = Go(arm, false, wave);
+        Check("a sign comes up within a second and stays", up is { Frames: > 20 and < 60, Steady: true } && Its(arm, "Choice")!.Equals(wave), up);
+        Check("its face comes with it, never ahead of the arm", Num(arm, "FaceWeight") is > 0 and <= 1);
+        var down = Go(arm, true, null);
+        Check("let go of, it goes down and its face with it", down is { Frames: > 20 and < 60, Steady: true } && Num(arm, "FaceWeight") == 0, down);
+        arm = Arm(0, wave);
+        Go(arm, false, wave);
+        var quick = Go(arm, true, other);
+        Check("down for another sign it's quicker, and still the old one until it's down", quick.Frames < down.Frames && quick.Steady && Its(arm, "Choice")!.Equals(wave), (quick, down));
+
+        var paired = Enumerable.Range(1, ((string[])Table("GestureNames")).Length - 1).First(n => n != Retired && (bool)Ask("SignTables", "PairedSign", Kind(n))!);
+        var both = Choice(paired);
+        object left = Arm(0, both), right = Arm(1, both);
+        var together = true;
+        for(var frame = 0; frame < 90; frame++) {
+            foreach(var one in new[] { left, right }) step.Invoke(one, [1 / 60f, frame >= 50, frame >= 50 ? null : both, true]);
+            together &= Num(left, "Weight") == Num(right, "Weight") && Num(left, "Time") == Num(right, "Time");
+        }
+        Check("both arms of a two-handed sign come and go together", together && Num(left, "Weight") == 0, (Num(left, "Weight"), Num(right, "Weight")));
     }
 
     private static readonly string[] Held = ["Dist", "Side", "Up", "Turn", "Tilt", "Bulge", "UpperTwist", "ForeTwist"];

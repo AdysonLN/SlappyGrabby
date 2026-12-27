@@ -45,7 +45,7 @@ internal static class Program {
             var file = Path.Combine(Headless.Meta("Here"), name);
             if(args is ["write"]) { File.WriteAllLines(file, now); continue; }
             var was = File.ReadAllLines(file);
-            foreach(var (before, said) in was.Zip(now)) Check(said.Split(" | ")[0], Near(before, said), $"{said}, and was {before}");
+            foreach(var (before, said) in was.Zip(now)) Check(said.Split(" | ")[0], Near(Compare(before), Compare(said)), $"{said}, and was {before}");
             Check("as many as are written down", was.Length == now.Count, $"{now.Count}, {was.Length} in {name}");
         }
         if(args is ["write"]) return 0;
@@ -60,6 +60,20 @@ internal static class Program {
     private static void Check(string what, bool ok, string saw = "") {
         Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}{(ok || saw == "" ? "" : $": {saw}")}");
         if(!ok) failed++;
+    }
+
+    // The feet now stay on their pins all the way down. Compare the same height and sway
+    // above the hips, wherever the shins put them along the floor.
+    private static string Compare(string line) {
+        if(!line.StartsWith("drunk, crouched by hand, ", StringComparison.Ordinal)) return line;
+        var parts = line.Split(' ');
+        var at = parts.Length - Bones.Length;
+        var depth = float.Parse(parts[at].Split(',')[2], CultureInfo.InvariantCulture);
+        for(var i = at; i < at + 4; i++) {
+            var xyz = parts[i].Split(',');
+            parts[i] = $"{xyz[0]},{xyz[1]},{N(float.Parse(xyz[2], CultureInfo.InvariantCulture) - depth)}";
+        }
+        return string.Join(" ", parts[..(at + 4)]);
     }
 
     /// <summary>The same words, and no number off by more than the last place: another processor may round otherwise.</summary>
@@ -236,19 +250,34 @@ internal static class Program {
         Start();
         var one = new Figure(Me, Here, 1.04f);
         using var bits = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var pins = Bones[5..].Select(b => (Bone: b, At: one.At(b))).ToArray();
+        var slip = 0f;
         var said = new List<string>();
         for(var i = 0; i < 160; i++) {
             does(i, one);
             Step(one);
             var posed = Posed(Me.Address);
+            if(!show && what == "caffeine, sat" && i == 20) OneHeel(one);
             After();
+            if(what == "drunk, crouched by hand")
+                foreach(var (bone, at) in pins) slip = MathF.Max(slip, Vector3.Distance(at, one.At(bone)));
             one.Into(bits);
             if(i is 20 or 59 or 75 or 159) said.Add($"{what}, {i} | posed {posed} {string.Join(" ", Bones.Select(b => N(one.At(b) - Here)))}" + (show ? $" bits {Convert.ToHexString(bits.GetCurrentHash())[..16]}" : ""));
         }
+        if(!show && what == "drunk, crouched by hand") Check("feet stay planted under the sway", slip <= .001f, $"{slip * 1000} mm");
         return said;
     }
 
     // ---------------------------------------------------------------- who's posed
+
+    private static unsafe void OneHeel(Figure one) {
+        var posed = h.Call("crouching.PosedNow", Me.Address) as HashSet<int>;
+        var legs = posed?.Select(i => one.Pose->Skeleton->Bones[i].Name.String ?? string.Empty)
+            .Where(name => name.StartsWith("j_asi_", StringComparison.Ordinal)).ToArray() ?? [];
+        Check("sat down with caffeine, only the tapping leg is posed",
+            one.At("j_asi_d_l").Y > one.At("j_asi_d_r").Y + .01f && legs.Length > 0 && legs.All(name => name.EndsWith("_l", StringComparison.Ordinal)),
+            string.Join(", ", legs));
+    }
 
     private static void Who() {
         Start();
