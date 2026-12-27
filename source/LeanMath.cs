@@ -180,7 +180,7 @@ internal static class LeanMath {
         } else {
             // The wheel sets the height, also on the knees. Only the back is free to reach farther.
             result = crouch.Kneel > 0
-                ? ApeReach.Kneel(frame, new(from.Floor, 0, Drop: Crouching.SquatDrop, HipY: from.Hips.Y - crouch.Down * from.Unit), moves)
+                ? ApeReach.Kneel(frame, new(from.Floor, 0, Drop: Crouching.SquatDrop, HipY: from.Hips.Y - crouch.Down * from.Unit, LevelHips: Stances.LevelHips), moves)
                 : ApeReach.Squat(frame, crouch.Down, true, moves);
             turns = 0;
         }

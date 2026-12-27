@@ -346,6 +346,46 @@ internal static partial class Program {
         Check("no jump through the stride, kneel and return", worst.Step <= .04f, $"{worst.Bone} {worst.Step * 1000:F2} mm at tick {worst.Tick}");
     }
 
+    // Down by the wheel, a hand put on a table, let go of again, and the wheel back up. The idle has the hips tilted.
+    private static void HandOnWhileDown() {
+        string[] watch = ["n_hara", "j_sebo_c", "j_kao", "j_asi_b_l", "j_asi_b_r", "j_asi_d_l", "j_asi_d_r", "j_asi_e_l", "j_asi_e_r"];
+        foreach(var uneven in new[] { 0f, .015f })
+            foreach(var down in new[] { .5f, 1f, 1.2f, 1.4f, 2.26f }) {
+                Start();
+                var one = new Figure(Me, Here, 1.04f) { Uneven = uneven };
+                void Frame() { Step(one); h.Call("CrouchAfterKisses"); h.Call("stances.KissStancesHold"); After(); }
+                // (risen on the knees: there by way of them)
+                foreach(var level in new[] { MathF.Min(down, 1.2f), down }) {
+                    h["crouching.yours"] = level;
+                    for(var tick = 0; tick < 160; tick++) Frame();
+                }
+                var standing = Here.Y + .95f * 1.04f;
+                var last = watch.Select(one.At).ToArray();
+                var facing = one.TurnOf("n_hara");
+                foreach(var part in new[] { "a hand put on something", "let go of", "the wheel up" }) {
+                    if(part == "a hand put on something") { OnTable(); h.Call("standing.FromCrouch|LeanFromCrouch"); }
+                    if(part == "let go of") LetGo();
+                    var (step, where, turn) = (0f, "", 0f);
+                    for(var tick = 0; tick < 300; tick++) {
+                        if(part == "the wheel up" && tick % 4 == 0) h.Call("standing.Wheel", Me.Address, 1f);
+                        Frame();
+                        for(var i = 0; i < watch.Length; i++) {
+                            var now = one.At(watch[i]);
+                            var by = Vector3.Distance(last[i], now);
+                            if(by > step || !float.IsFinite(by)) (step, where) = (by, $"{watch[i]} at tick {tick}");
+                            last[i] = now;
+                        }
+                        turn = MathF.Max(turn, 2 * MathF.Acos(MathF.Min(1, MathF.Abs(Quaternion.Dot(facing, one.TurnOf("n_hara"))))) * 180 / MathF.PI);
+                        facing = one.TurnOf("n_hara");
+                    }
+                    var up = last[0].Y - standing;
+                    var ends = part == "the wheel up" ? MathF.Abs(up) < .06f : up < -.05f;
+                    Check($"down to {N(down)}, hips uneven by {uneven * 1000:F0} mm: {part}", step <= .04f && turn <= 2 && ends,
+                        $"{step * 1000:F1} mm at most, {where}, turned {turn:F2} degrees at most, hips {up * 1000:F0} mm from standing");
+                }
+            }
+    }
+
     // As the knees come up the wall allows another step forward.
     private static void RiseAtWall() {
         Start();

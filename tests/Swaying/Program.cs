@@ -59,6 +59,7 @@ internal static partial class Program {
         AtSurface(false, swayAfter: false, both: true);
         AtSurface(true);
         StrideAndKneel();
+        HandOnWhileDown();
         RiseAtWall();
         KneesBack();
         TapHeel(false);

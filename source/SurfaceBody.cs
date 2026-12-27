@@ -312,7 +312,7 @@ internal sealed partial class StandingBody {
         var yaw = MathF.Atan2(ahead.X, ahead.Z) * 180 / MathF.PI;
         if(body.On) {
             // (somewhere else altogether: nothing of it there)
-            if(Vector3.Distance(rootAt, body.RootAt) > 2.5f) { body.Clear(); }
+            if(body.RootAt != Vector3.Zero && Vector3.Distance(rootAt, body.RootAt) > 2.5f) { body.Clear(); }
             // (turned where they are: they go round with it on their spot - and the feet, on the floor, after them)
             var by = MathF.IEEERemainder(yaw - body.RootYaw, 360);
             if(MathF.Abs(by) > .01f) {
@@ -508,12 +508,15 @@ internal sealed partial class StandingBody {
         var goal = default(LeanBend).Toward(trial.Bend, near) with { Down = trial.Bend.Down * (.45f + .55f * near) };
         // Get down to the squat before putting weight on the knees. On the way up wait for
         // the feet to take it back. APE eases both halves of the transfer from the same pins.
+        // (the deep one, whatever height they're to have on the knees: on the way over they're let down less, and
+        // from higher or lower than that the kneel would start somewhere else than they are)
         var transfer = body.Bend.Kneel;
-        var squat = MathF.Min(Crouching.SquatDrop, goal.Down);
-        var to = goal.Kneel > 0 && (transfer > 0 || body.Bend.Down >= squat - .02f) ? goal.Kneel : 0;
-        // As on the wheel, allow .85 seconds after the squat for the knees and toes to roll over.
-        var pace = dt / (.85f * MathF.Max(1, s.Scale * body.Base.Unit));
+        var to = goal.Kneel > 0 && (transfer > 0 || body.Bend.Down >= Crouching.SquatDrop - .02f) ? goal.Kneel : 0;
+        // As on the wheel, allow .85 seconds after the squat for the knees and toes to roll over. On the way up the
+        // feet have farther to come back under the hips, till the soles are down.
+        var pace = dt / ((to < transfer && transfer > .5f ? 1.35f : .85f) * MathF.Max(1, s.Scale * body.Base.Unit));
         transfer = Math.Clamp(to, transfer - pace, transfer + pace);
+        if(transfer < goal.Kneel) goal = goal with { Down = Crouching.SquatDrop * (.45f + .55f * near) };
         if(transfer > 0 && goal.Kneel == 0)
             goal = goal with { Down = MathF.Max(goal.Down, MathF.Min(body.Bend.Down, Crouching.SquatDrop)), Shift = body.Bend.Shift };
         // (setting off gently: a straight leg's knee goes a long way for a little of it)

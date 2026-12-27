@@ -318,14 +318,21 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         var drop = MathF.Max(0, b.Lean.Down);
         var root = new MotionTransform(hips + Vector3.UnitY * (drop * b.Unit) - Vector3.Transform(b.Hips, turn), turn, Vector3.One);
         var frame = reach.Frame(root, b.Unit, b.Legs[0].Target(b.W), b.Legs[1].Target(b.W));
-        Span<ReachMove> moves = stackalloc ReachMove[ApeReach.LegMoves];
-        var result = b.Lean.Kneel > 0
-            ? ApeReach.Kneel(frame, new(-around.HeelsLift(b.Who), 0, Drop: MathF.Min(Crouching.SquatDrop, drop), Transfer: b.Lean.Kneel, HipY: hips.Y), moves, t.Pins)
-            : ApeReach.PlaceHips(frame, hips, moves, t.Pins);
+        Span<ReachMove> moves = stackalloc ReachMove[ApeReach.MaxMoves];
+        ReachResult result;
+        if(b.Lean.Kneel > 0) {
+            // As the wheel has them: as wide as they sit low, the hips level over both knees.
+            var floor = -around.HeelsLift(b.Who);
+            var sit = Stances.SitAt(hips.Y - b.Hips.Y + (b.Legs[0].HipAt.Y + b.Legs[1].HipAt.Y) / 2, floor, b.Unit,
+                Vector3.Distance(b.Legs[0].HipAt, b.Legs[0].KneeAt), Vector3.Distance(b.Legs[1].HipAt, b.Legs[1].KneeAt));
+            result = ApeReach.Kneel(frame, new(floor, sit, Drop: MathF.Min(Crouching.SquatDrop, drop), Transfer: b.Lean.Kneel, HipY: hips.Y,
+                KneeWidth: Stances.KneeWidth(sit, 0), LevelHips: Stances.LevelHips), moves, t.Pins);
+        } else result = ApeReach.PlaceHips(frame, hips, moves, t.Pins);
         if(!result.Found) return;
 
-        // The moves are in the axes before the root turn. Hips includes the first move.
-        reach.Put(moves[1..result.MoveCount], touched);
+        // The moves are in the axes before the root turn. Hips includes the first move's way, not its turn.
+        moves[0] = moves[0] with { Translation = default };
+        reach.Put(moves[(moves[0].Rotation == Quaternion.Identity ? 1 : 0)..result.MoveCount], touched);
         TurnBone(b, b.Hara, turn);
         MoveSubtree(b.Body, b.Pose, b.Hara, result.Hips - b.Hips, touched);
         for(var side = 0; side < 2; side++) {
