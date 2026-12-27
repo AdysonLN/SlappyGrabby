@@ -155,7 +155,7 @@ internal sealed class Headless {
     /// <summary>Whose it is by now: Plugin's or a class taken out of it (source/Globals.cs).
     /// Null: nobody's.</summary>
     private static Type? Has(string name) => Homes.FirstOrDefault(t => name.Split('|').Any(n => Field(t, n) != null));
-    private static IEnumerable<Type> Homes => new[] { "Plugin", "Ipc", "Services", "Logging", "ChatLines", "PresenceGame", "Skeletons", "SkinLibrary", "SkinPoints", "SkinPicker", "SkinLanding", "SkinDots", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "GrabMath", "Unseen", "FrameTime", "DpsReset", "DpsSpots", "StandInBones", "KeptSyncBytes", "HiddenHead", "SpotDefaults", "LegSolver", "KissShape", "BoneShape", "FingerShape", "LeanMath", "DuoRules", "Consents", "PairRoster", "PairList", "ServerLink", "AutoPairs", "KnownCodes", "SyncCodes", "OnlineCount", "PairPermissionsWindow", "PairListView", "SyncToolbar", "Fight", "ToyRemote", "Shafts", "Climaxes", "ClimaxHearts", "ShaftOpening", "HeartArt", "ClimaxTimes", "Sequence", "TimelineRecorder", "ClimaxCapture", "FaceCapture", "SignTables", "SignSelection", "Signs", "HandFrame", "Undressing", "UndressControls", "Actors", "GposeSession", "LegHandles", "LeanPlans", "LeanPicker" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
+    private static IEnumerable<Type> Homes => new[] { "Plugin", "Ipc", "Services", "Logging", "ChatLines", "PresenceGame", "Skeletons", "SkinLibrary", "SkinPoints", "SkinPicker", "SkinLanding", "SkinDots", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "GrabMath", "Unseen", "FrameTime", "DpsReset", "DpsSpots", "StandInBones", "KeptSyncBytes", "HiddenHead", "SpotDefaults", "LegSolver", "KissShape", "BoneShape", "FingerShape", "LeanMath", "DuoRules", "Consents", "PairRoster", "PairList", "ServerLink", "AutoPairs", "KnownCodes", "SyncCodes", "OnlineCount", "PairPermissionsWindow", "PairListView", "SyncToolbar", "Fight", "ToyRemote", "Shafts", "Climaxes", "ClimaxHearts", "ShaftOpening", "HeartArt", "ClimaxTimes", "Sequence", "TimelineRecorder", "ClimaxCapture", "FaceCapture", "SignTables", "SignSelection", "Signs", "HandFrame", "Undressing", "UndressControls", "Actors", "GposeSession", "LegHandles", "LeanPlans", "LeanPicker", "DpsButtons" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
     private object Owner(Type? type) => type?.Name switch {
         "Ipc" => Its("ipc"),
         "SkinPicker" => Its("skinPicker"),
@@ -217,6 +217,12 @@ internal sealed class Headless {
     private (object? On, FieldInfo Field) Found(string name) => Find(name) ?? throw new MissingFieldException(PluginType.Name, name);
 
     public object? Get(string field) => Missing(field) ? null : Found(field) is var (on, its) && (on != null || its.IsStatic) ? its.GetValue(on) : null;
+
+    public Dictionary<string, string> TileCommands() {
+        var tiles = (Array)Get("quickTiles.tiles")!;
+        return tiles.Cast<object>().ToDictionary(t => (string)Known(t.GetType(), "Id").GetValue(t)!,
+            t => (string)t.GetType().GetProperty("Command", Any)!.GetValue(t)!);
+    }
 
     /// <summary>The class that has a feature's state by now, by Plugin's field for it. A build from before that: the plugin itself.</summary>
     public object Its(string part) => Field(PluginType, part)?.GetValue(Plugin) ?? Plugin;
@@ -318,6 +324,7 @@ internal sealed class Headless {
         }
     }
 
+    public const string StopAll = "interactionStop.StopAll";
     public const string OwnHands = "handsOwn|holds.handsOwn.items|holds.handsOwn|hands";
 
     /// <summary>A pair's or an actor's two hands, kept in slots or directly on older builds.</summary>
