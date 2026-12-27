@@ -63,6 +63,7 @@ internal static partial class Program {
         HandDrag();
         LickSway();
         Wheel();
+        SquatWidth();
         WheelFromReach();
         PausedLegs();
         var was = File.ReadAllLines(file);
@@ -274,6 +275,31 @@ internal static partial class Program {
         Check("letting go one notch off the knees keeps the hips rising smoothly",
             notch is > 0 and < 1 && transfer is > 0 and < 1 && worst <= .04f && MathF.Abs(last - .95f) < .001f,
             $"level {notch}, transfer {transfer}, worst rise {worst * 1000:F1} mm, ended at {last}");
+    }
+
+    private static unsafe void SquatWidth() {
+        var two = new Two();
+        var pose = two.Mine.Pose;
+        int Bone(string name) => Enumerable.Range(0, pose->ModelPose.Length).First(i => pose->Skeleton->Bones[i].Name.String == name);
+        var left = Bone("j_asi_e_l");
+        var right = Bone("j_asi_e_r");
+        var slip = 0f;
+        Crouch(1f);
+        two.Go(160, t => {
+            // Both toes point in, as in the standing idle.
+            pose->ModelPose.Data[left].Translation.X = .07f;
+            pose->ModelPose.Data[right].Translation.X = -.07f;
+            var l = t.Mine.At("j_asi_e_l");
+            var r = t.Mine.At("j_asi_e_r");
+            h.Call("stances.LegsByHand", t.Mine.Address, 1f, false);
+            slip = MathF.Max(slip, Vector3.Distance(l, t.Mine.At("j_asi_e_l")));
+            slip = MathF.Max(slip, Vector3.Distance(r, t.Mine.At("j_asi_e_r")));
+        });
+        var width = two.Mine.At("j_asi_b_l").X - two.Mine.At("j_asi_b_r").X;
+        var height = two.Mine.At("n_hara").Y - Here.Y;
+        Check("squatting with toes turned in keeps the knees hip width apart",
+            MathF.Abs(height - .4f) < .001f && MathF.Abs(width - .17f) < .01f && slip < .001f,
+            $"hips at {height}, knees {width * 1000:F1} mm apart, toes moved {slip * 1000:F1} mm");
     }
 
     private static unsafe void WheelFromReach() {
