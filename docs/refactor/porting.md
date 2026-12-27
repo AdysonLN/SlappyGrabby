@@ -179,6 +179,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | How fingers lie round a thing | No new files: `RpGrip.cs` and `RpTopHold.cs` are the static class `GripWork`, with the fingers' part of six other `Rp...` files, and `RpGripsKept.cs` is the class `Grips` |
 | The faces' tables | No new files: `FacePoses.cs`, `ExpressionPreviews.cs`, `IdleExpressions.cs`, `IdleFacePoses.cs` (`IdlePose`) and `TongueRig.cs` are static classes now, and `FaceMotion` is a class beside `Plugin` |
 | Crouching | No new file: `Crouch.cs` is the class `Crouching`. What it asks of other features went to `Frame.cs`, what it does to the legs to `Stances` (`KissLegs.cs`) |
+| Legs, down to a spot or by the wheel | `Stances` (`KissLegs.cs`) as before, but APE works them out: `StanceReach.cs`, `Ape.Posing.BodyReach`. A change to how somebody squats or kneels upstream has to be said in what is asked of APE |
 | Mouths and holes | `MouthSounds`, `PosedBones` (bones posed over the game's). `MouthFace.cs` is the class `OpenMouths`, `HoleOpen.cs` is `OpenHoles`, `HoleFit.cs` is `HoleFits` |
 | Hands on something | No new file: `Hands.cs` has `Holds`, `Acting` and `HandHold` with its parts |
 | Actors' own settings | No new file: `GposeProfiles.cs` is the class `ActorSettings` |
@@ -223,6 +224,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | DPS | `DpsSession`, `PosedDps`, `DpsCommands`, `DpsFrame` (`Dps.cs`); `DpsPick`, `DpsSync`, `DpsRates`; the windows: `DpsWindow`, `DpsConfigWindow` (`DpsWindows.cs`), `BodyView` |
 | Shafts | `Shafts` (`PenisSoft.cs`), `PenisModes`, `ShaftTips`, `ShaftTipPick`, `MeasuredTips`, `PatHands` |
 | Climaxes | `Climaxes` (`Climax.cs`, `ReceiverClimax.cs`, `SoloClimax.cs`), `ClimaxHearts` (`ClimaxHeart.cs`; `GposeHeart.cs` is gone into it), `ShaftOpening`; `Sequence` (`TimelineSequence.cs`), `TimelineRecorder` (`TimelineRec.cs`), `ClimaxCapture`, `FaceCapture` |
+| Breasts | `Tits`, `BreastShape` (`Tits.cs`), `GrabTits`, `GrabbedBreasts` (`GrabTits.cs`), `MilkKey`. The spot's numbers: `SpotDefaults.cs` |
 | Notes of modes, count of pairs | `StatusNotes`, `ServerInfoBar` |
 | Signs | `Signs` (`HandSigns.cs`, `CharacterSigns.cs`, `SocialSigns.cs`, `SignFaces.cs`), `SignSelection`, `SignsWindow` |
 | Leading, leashes, balloons | `Leading` (`LeadWalk.cs`, `HandHolding.cs`, `LeadSwap.cs`, `Watchers.cs`, `MountRelease.cs`, `PairBreak.cs`), `LedAnimation`, `PairHolds`; `Leashes`, `LeashCommands`, `LeashYanks`, `LeashReach`, `Balloons` (`Leash.cs`, `LeashGPose.cs`, `LeashWindow.cs`, `Balloon.cs`) |

@@ -180,7 +180,7 @@ internal static class Program {
         Check("turned off: a crouch by the wheel is over", Level() == 0 && posed.Count == 0, $"{Level()} {posed.Count}");
         Bones();
         Check("turned off: not held down any more, and still there to be let up", told.Count == 0 && kept.Count == 1 && !Held() && Kissed() < 0, $"{kept.Count} {Held()} {Kissed()} {string.Join(" / ", told)}");
-        h["offAt"] = DateTime.UtcNow.AddSeconds(-1);
+        h["offAt"] = DateTime.UtcNow.AddSeconds(-2);
         Bones();
         Check("...the bones not posed any more: nobody's left to be down when it's on again", kept.Count == 0, kept.Count);
         h["Enabled"] = true;

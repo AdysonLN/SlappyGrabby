@@ -840,7 +840,7 @@ internal static unsafe class Program {
         var second = Pose(copy);
         var missed = Pose(hold, broken: true);
         var next = High();
-        h.Call("EaseGhostFrom", next, hold);
+        h.Call("handPreview.EaseGhostFrom", next, hold);
         Check("a fresh ghost and a GPose copy each ease from the last collar shown", first != second && Pose(next) == second && Pose(hold) == second);
         h.Setting("ShoulderHelp", 0f);
         var rest = rig[BoneAt("j_sako_l")].Model.Rotation;

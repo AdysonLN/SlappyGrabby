@@ -48,9 +48,9 @@ internal static class HeartArt {
 internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings, Scene scene, Climaxes climaxes, Sequence sequence, SharedClimax sharedClimax,
     Shafts shafts, ShaftTips shaftTips, ShaftOpening opening, ShaftTipPick shaftTipPick, StandIns standIns, FloorDebug floorDebug, BodyView bodyView,
     DpsSpeeds dpsSpeeds, DpsCommands dpsCommands, Names names, PenisModes penisModes, HoleSpots holeSpots, ToyPosing toyPosing,
-    KeptFluid keptFluid, Shots shots, Drips drips, Jets jets, Flood flood, CumAim cumAim, CumGroup cumGroup, ClimaxHearts.Controls controls) {
+    KeptFluid keptFluid, Shots shots, Drips drips, Jets jets, Flood flood, CumAim cumAim, CumGroup cumGroup, GrabTits grabTits, GrabbedBreasts grabbedBreasts,
+    ClimaxHearts.Controls controls) {
     internal sealed record Controls(Func<nint> HandsActor, Func<bool> ActorControlOn, Func<nint, bool> FingeredInWords,
-        Func<bool> GrabbingTits, Func<nint> GrabTitsOf, Func<double> GrabTitsHeartT, Func<bool> GrabTitsClimax, Func<nint, bool> GrabbedTitsNow,
         Action Save, Action<float> SetSpeed, Action<string, int> HeartBindPopup, Action CountClimax);
 
     private bool heartDragged;
@@ -199,7 +199,7 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
             if(hovered && inDps && ImGui.GetIO().MouseWheel != 0) {
                 controls.SetSpeed(MathF.Round((config.DpsSpeed + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f);
             }
-            var titsT = controls.GrabTitsHeartT();   // (your hands on someone else's breasts, the heart pressed: theirs - shown as your own would be)
+            var titsT = grabTits.GrabTitsHeartT;   // (your hands on someone else's breasts, the heart pressed: theirs - shown as your own would be)
             var beating = climaxes.ClimaxOn || sequence.SequenceYours || climaxes.SoloSeqOn || titsT >= 0;
             var beat = beating ? 1f + 0.09f * MathF.Max(0f, MathF.Sin((float)climaxes.SinceShot(now) * 12f)) : 1f;
             Image(draw, "heart_base", centre, heart, 1f);
@@ -401,7 +401,7 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
         if(inDps) { if(HeartInDpsCan(now)) HeartInDps(); }
         // (fingering or stroking yourself: built up to - SoloClimax.cs)
         // (your hands on someone else's breasts: they come - GrabTits.cs; theirs already coming: nothing - never yours instead)
-        else if(controls.GrabbingTits() && controls.GrabTitsOf() != (SelfActor()?.Address ?? 0)) controls.GrabTitsClimax();
+        else if(grabTits.GrabbingAnother) grabTits.GrabTitsClimax();
         else if(climaxes.SoloSeqOn || climaxes.OnYourself()) climaxes.StartSolo(sequence.SequenceOn);
         else if(!climaxes.ClimaxOn) { climaxes.Start(); if(climaxes.ClimaxOn) controls.CountClimax(); }   // (the big heart: a climax for the stats)
     }
@@ -410,7 +410,7 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
     private bool HeartClimaxCan(bool inDps, double now) {
         if(!Client.IsGPosing && HeartGposeActor() != 0) return true;
         if(inDps) return HeartInDpsCan(now);
-        if(controls.GrabbingTits() && controls.GrabTitsOf() != (SelfActor()?.Address ?? 0)) return !DrawnLalafell(controls.GrabTitsOf()) && climaxes.Of(controls.GrabTitsOf()).SoloT < 0 && controls.GrabTitsHeartT() < 0;
+        if(grabTits.GrabbingAnother) return grabTits.GrabTitsCanClimax;
         if(climaxes.SoloSeqOn || climaxes.OnYourself()) return !climaxes.SoloSeqOn && !climaxes.ClimaxOn && !climaxes.ReceiverClimaxOn && !sequence.SequenceOn;
         return !climaxes.ClimaxOn && penisModes.MeHasPenis;
     }
@@ -442,7 +442,7 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
     // (a sequence of a DPS near you that you're not in - played here, watched: not yours, no heart for it)
     // (fingering yourself: the heart too - its climax is your own, built up to)
     private bool HeartGoing(bool inDps) =>
-        climaxes.StrokingYourself() || climaxes.FingeringYourself() || toyPosing.ToyOnMe() || controls.GrabbingTits() || controls.GrabbedTitsNow(SelfActor()?.Address ?? 0) || climaxes.SoloSeqOn || inDps || cumGroup.Around.Length > 0 || climaxes.ClimaxOn || sequence.SequenceYours;
+        climaxes.StrokingYourself() || climaxes.FingeringYourself() || toyPosing.ToyOnMe() || grabTits.GrabbingTits || grabbedBreasts.GrabbedTitsNow(SelfActor()?.Address ?? 0) || climaxes.SoloSeqOn || inDps || cumGroup.Around.Length > 0 || climaxes.ClimaxOn || sequence.SequenceYours;
 
     /// <summary>Something for Clean up (GPose: any fluid at all - all of it cleaned up).</summary>
     private bool HeartDirty(nint me) => Client.IsGPosing ? GposeFluid : keptFluid.Count > 0 && CumOnMe(me);

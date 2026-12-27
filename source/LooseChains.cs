@@ -330,7 +330,7 @@ public sealed partial class Plugin {
         // more, or yours has it: yours wins)
         var pairHold = zone >= 0 ? PairHandOn(actor, zone) : null;
         if(looseDrag.TryGetValue(key, out var was) && (was.Pair ? pairHold == null || hold != null
-               : hold == null && !(press is { } p && p.Target.Actor == actor && p.Target.Zone == zone))) looseDrag.Remove(key);
+               : hold == null && !(PressedPart is { } p && p.Actor == actor && p.Zone == zone))) looseDrag.Remove(key);
         var dragged = looseDrag.TryGetValue(key, out var drag);
         if((hold == null && !dragged) || !Root(actor, out var tAt, out var tTurn, out var tScale)) {
             sim.Reach *= MathF.Exp(-dt * 6);

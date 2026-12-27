@@ -49,7 +49,7 @@ public sealed partial class Plugin {
 
     /// <summary>A kiss, a mouth's DPS or a bob has their body: it moves them late in the frame.</summary>
     private bool PhoneBodyTaken(nint who) {
-        if(kissing.InPose(who) || titsRuns.ContainsKey(who)) return true;
+        if(kissing.InPose(who) || tits.TitsRunning(who)) return true;
         if(scene.Kisses.By(who) || scene.Mouths.By(who)) return true;
         if(oral.By(who)) return true;
         if(scene.Dps.Takes(who, DpsTits)) return true;

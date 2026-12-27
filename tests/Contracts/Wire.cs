@@ -107,7 +107,7 @@ internal static class Wire {
         // ---- signs, faces, the body's own
         yield return ("sign", h => {
             h["characterSign"] = Headless.New("SignChoice", ("Kind", 2), ("Sides", 3), ("Animate", false), ("Height", 1.5f), ("Width", -2f), ("Reach", 3.25f), ("Tilt", 10f), ("Face", true), ("Tongue", true));
-            h.Put("freeSwing", .5f, -.25f);
+            h.Put("grabbing.freeSwing|freeSwing", .5f, -.25f);
         });
         yield return ("sign.point", h => h["characterSign"] = Headless.New("SignChoice", ("Kind", Enum.Parse(Headless.Kind("Gesture")!, "Point")), ("Sides", 1)));
         yield return ("duo", h => h["duoState|pairEmotes.duoState"] = Headless.New("DuoState", ("Peer", PalUid), ("Token", 4711), ("Kind", 2), ("Stage", 2), ("At", 1700000000123L), ("Play", 1), ("Face", true)));
@@ -148,8 +148,8 @@ internal static class Wire {
             (h["climaxAimSentAt|cumAim.climaxAimSentAt"], h["climaxAimSentLocal|cumAim.climaxAimSentLocal"], h["climaxAimSentOn|cumAim.climaxAimSentOn"]) = (new Vector3(101.5f, 6.25f, 79), new Vector3(.1f, .2222f, .3f), 0x1002u);
             (h["floodSentCount|flood.floodSentCount"], h["floodSentHole|flood.floodSentHole"], h["floodSentExtreme|flood.floodSentExtreme"], h["holeDripCount|drips.holeDripCount"], h["holeDripHole|drips.holeDripHole"], h["holeDripStringy|drips.holeDripStringy"]) = (2, 1, true, 3, 1, true);
             (h["squirtSent|jets.squirtSent"], h["milkSent|jets.milkSent"], h["puddleState|puddles.puddleState"], h["soloSeqCount"]) = (4, 6, ",\"pdl\":[1,2]", 2);
-            h["milkHands"] = new object[] { new object[] { Pal.Address, 3 } };
-            (h["grabTitsOf"], h["grabTitsClimaxCount"]) = (Pal.Address, 2);
+            h["milkHands|milkKey.milkHands"] = new object[] { new object[] { Pal.Address, 3 } };
+            (h["grabTitsOf|grabTits.grabTitsOf"], h["grabTitsClimaxCount|grabTits.grabTitsClimaxCount"]) = (Pal.Address, 2);
             h.Put("cumGroup.added", Ident(Pal));
             Headless.Set(h.Get("soloMine")!, "At", ((System.Diagnostics.Stopwatch)h.Get("clock")!).Elapsed.TotalSeconds);
         });

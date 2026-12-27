@@ -40,7 +40,7 @@ internal sealed partial class Climaxes {
     }
 
     /// <summary>Your own hand on you now - fingering or stroking: your climax is built up to.</summary>
-    internal bool OnYourself() => FingeringYourself() || StrokingYourself() || others.GrabbedTitsNow(SelfActor()?.Address ?? 0) || toyPosing.ToyOnMe();
+    internal bool OnYourself() => FingeringYourself() || StrokingYourself() || grabbedBreasts.GrabbedTitsNow(SelfActor()?.Address ?? 0) || toyPosing.ToyOnMe();
 
     internal bool StartSolo(bool sequenceOn) {
         if(SelfLalafell || SelfActor() == null || SoloSeqOn || ClimaxOn || ReceiverClimaxOn || sequenceOn || Client.IsGPosing) return false;

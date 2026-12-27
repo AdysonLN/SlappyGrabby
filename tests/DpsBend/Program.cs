@@ -242,7 +242,7 @@ internal static unsafe class Program {
         for(var i = 0; i < frames; i++) {
             NextFrame();
             if(!still || i == 0) theirs.Animate();
-            ((HashSet<nint>)h.Get("titsBent")!).Clear();
+            h.Call("breastShape.BeginBends");
             Apply();
             if(after == null) continue;
             var left = Shaft(soft).Select(n => theirs[theirs.Index(n)]).ToArray();
@@ -336,6 +336,21 @@ internal static unsafe class Program {
         Bent("the soft one", 0, Default(0), new(0, -.02f, .06f), soft: true);
         Bent("a mouth, thinner in it", 2, Default(2), new(0, -.01f, .09f));
         Bent("between breasts", 5, Tits, new(0, -.08f, .02f));
+        {
+            var runs = (IDictionary)Its("tits.titsRuns");
+            runs[Me] = Headless.New("Tits+TitsRun", ("From", Pal), ("Weight", 1f));
+            runs[Pal] = Headless.New("Tits+TitsRun", ("From", Me), ("Weight", 1f));
+            var mine = 0;
+            var theirs = 0;
+            h.Call("tits.TitsComeLater", Me, (Action)(() => mine++));
+            h.Call("tits.TitsComeLater", Pal, (Action)(() => theirs++));
+            h.Call("tits.TitsComeLater", Me, (Action)(() => mine += 10));
+            var due = (Dictionary<nint, (double At, Action Fire)>)Its("tits.titsComeDue");
+            foreach(var who in due.Keys) due[who] = (0, due[who].Fire);
+            h.Call("tits.UpdateTitsCome");
+            h.Call("tits.UpdateTitsCome");
+            Check("two building up together: each comes once, even with a second press", mine == 1 && theirs == 1);
+        }
         Bent("bigger, and bent over", 1, Default(1), new(0, .02f, -.12f), mine: Body(withShaft: false).Lean(1, Round(Vector3.UnitX, 80)), size: 1.3f, turn: Round(Vector3.UnitY, 25));
         Bent("not posed again by the game", 0, Default(0), new(0, -.02f, .13f), still: true);
         Bent("with a knot", 0, Default(0), new(0, -.02f, .1f), before: () => {

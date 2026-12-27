@@ -4,7 +4,6 @@ using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Text.Json;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -122,11 +121,9 @@ internal sealed class ShaftOpening(Cages cages, PenisModes penisModes, ShaftTips
 internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy copyForTests, Holds holds, Faces faces, ToyPosing toyPosing,
     PenisModes penisModes, Cages cages, Shafts shafts, ShaftOpening opening, DpsSpeeds dpsSpeeds, DpsBender dpsBender, DpsSounds dpsSounds,
     Oral oral, OpenHoles openHoles, Bellies bellies, SkinNow skinNow, Shots shots, ShotHits shotHits, CumAim cumAim, CumGroup cumGroup,
-    KeptFluid keptFluid, Flood flood, Drips drips, Jets jets, Strings strings, Climaxes.Others others) {
+    KeptFluid keptFluid, Flood flood, Drips drips, Jets jets, Strings strings, Tits tits, GrabbedBreasts grabbedBreasts, MilkKey milkKey, Climaxes.Others others) {
     internal sealed record Others(Func<nint, RemotePlayer?> RemoteFor, Func<nint, nint, int, bool> HandFingers,
-        CountStat Count, Action CountClimax, Action ClearCaptureTargets, Action<string, Vector3> CaptureThis,
-        Func<nint, bool> GrabbedTitsNow, Func<nint, Action, bool> TitsComeLater, double TitsBuildFor,
-        Func<string> GrabTitsState, Func<string> MilkKeyState, Action<RemotePlayer, JsonElement> ReceiveGrabTits, Action<RemotePlayer, JsonElement> ReceiveMilkKey);
+        CountStat Count, Action CountClimax, Action ClearCaptureTargets, Action<string, Vector3> CaptureThis, Func<string> GrabTitsState);
 
     private double climaxAt = -100;
     private int climaxPulseNext;
@@ -139,7 +136,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
     private double heartNoMilkUntil = -1;   // (...and a moment after: between the breasts, the climax comes a little later)
     private bool fromHeartButton {
         get => fromHeartButtonNow || clock.Elapsed.TotalSeconds < heartNoMilkUntil;
-        set { fromHeartButtonNow = value; if(value) heartNoMilkUntil = clock.Elapsed.TotalSeconds + others.TitsBuildFor + 0.5; }
+        set { fromHeartButtonNow = value; if(value) heartNoMilkUntil = clock.Elapsed.TotalSeconds + Tits.TitsBuildFor + 0.5; }
     }
 
     private readonly double[] soloBeats = new double[6];
@@ -195,7 +192,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
     internal void ClimaxSyncState(StringBuilder text) {
         text.Append(flood.FloodSyncState()).Append(drips.HoleDripState());
         jets.FluidSyncState(text);
-        text.Append(others.GrabTitsState()).Append(others.MilkKeyState());
+        text.Append(others.GrabTitsState()).Append(milkKey.MilkKeyState());
         if(climaxSyncCount != 0) text.Append(",\"cx\":").Append(climaxSyncCount);
         if(climaxStartCount != 0 && !SelfLalafell) text.Append(",\"cl\":[").Append(climaxStartCount).Append(climaxStartInside ? ",1]" : ",0]");
         if(!SelfLalafell) text.Append(cumAim.CumAimState(climaxStartCount));
@@ -206,8 +203,8 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         flood.ReceiveFloodSync(remote, d);
         drips.ReceiveHoleDrip(remote, d);
         jets.ReceiveFluidSync(remote, d);
-        others.ReceiveGrabTits(remote, d);
-        others.ReceiveMilkKey(remote, d);
+        GrabTits.ReceiveGrabTits(remote, d);
+        MilkKey.ReceiveMilkKey(remote, d);
         CumAim.ReceiveCumAim(remote, d);
         CumGroup.Receive(remote, d);
         ReceiveSoloSeq(remote, d);
@@ -359,7 +356,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
 
     internal void AimOther(nint shooter) {
         fromHeartButton = true;
-        try { if(GposeActorHasPenis(shooter) && !others.TitsComeLater(shooter, () => StartOther(shooter, false))) StartOther(shooter, false); } finally { fromHeartButton = false; }
+        try { if(GposeActorHasPenis(shooter) && !tits.TitsComeLater(shooter, () => StartOther(shooter, false))) StartOther(shooter, false); } finally { fromHeartButton = false; }
     }
 
     internal void AimSolo(nint me, double now) => HeartCumFor(me, me, now);
@@ -377,7 +374,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
     private void SoloClimax(nint me, double now) {
         if(ClimaxOn || SoloSeqOn) return;   // (your own climax building already: it comes when it's built)
         // (between someone's breasts: they go quicker first - then this, again)
-        if(others.TitsComeLater(me, () => SoloClimax(me, clock.Elapsed.TotalSeconds))) return;
+        if(tits.TitsComeLater(me, () => SoloClimax(me, clock.Elapsed.TotalSeconds))) return;
         var givingInHole = false; var giving = false; var taking = false;
         foreach(var (from, on, which, _) in scene.Dps) {
             if(OralLicked(from, on, which)) { if(from == me) taking = true; continue; }   // (licked: you take it; licking: nothing of yours in anything)
@@ -428,7 +425,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         var shoots = giving || GposeActorHasPenis(actor);
         if(taking || !shoots) StartOtherReceiver(actor);
         if(!shoots) return;
-        if(!inside && others.TitsComeLater(actor, () => StartOther(actor, false))) return;
+        if(!inside && tits.TitsComeLater(actor, () => StartOther(actor, false))) return;
         StartOther(actor, inside);
     }
 

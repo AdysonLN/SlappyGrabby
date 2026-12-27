@@ -59,6 +59,10 @@ internal static partial class Program {
         RecordingHeaders();
         KeepKneeling();
         RunFromKneel();
+        LetGoOnTheWayOut();
+        WheelWhileRunning();
+        StrideWhileKnelt();
+        KneesFromAReach();
         KissWhileHolding();
         HandDrag();
         LickSway();
@@ -492,6 +496,90 @@ internal static partial class Program {
                 Vector3.Distance(last, two.Standing[(two.Mine, "n_hara")]) < .001f && h.Call("scene.Stances.Of", Me.Address) == null,
                 $"worst step {worst * 1000:F1} mm, toe {N(lowest)}, left {N(left)}, ended at {N(last)}");
         }
+    }
+
+    private static void LetGoOnTheWayOut() {
+        var two = new Two();
+        two.Go(100, t => t.Lean(new(At(0, .55f, .45f), -Vector3.UnitZ)));
+        var knelt = GlideOf(two.Mine).Posture.Sit.HasValue;
+        // Up to a spot a squat reaches, let go while the knees are still on their way.
+        ReachPosture? Asked() => ((ReachState)Headless.Field(h.Call("scene.Stances.Of", Me.Address)!.GetType(), "Choice")!.GetValue(h.Call("scene.Stances.Of", Me.Address))!).Posture;
+        for(var y = .6f; y < 1.4f && Asked() is { Sit: not null }; y += .01f) two.Go(1, t => t.Lean(new(At(0, y, .3f), -Vector3.UnitZ)));
+        var between = Asked() is { Sit: null } && GlideOf(two.Mine).Posture.Sit.HasValue && StanceValue(Me.Address, "W") > .5f;
+        two.Go(2 * KneelFrames, _ => h.Call("stances.KissStancesHold"));
+        Check("let go on the way from the knees to a squat: up again, nothing held", knelt && between && h.Call("scene.Stances.Of", Me.Address) == null,
+            $"knelt {knelt}, between {between}, ended {GlideOf(two.Mine).Posture}");
+    }
+
+    // Lift a foot too far for the shin to reach the floor.
+    private static unsafe void Stride(Figure f) {
+        var pose = f.Pose;
+        int Bone(string name) => Enumerable.Range(0, pose->ModelPose.Length).First(i => pose->Skeleton->Bones[i].Name.String == name);
+        var lift = Quaternion.CreateFromAxisAngle(Vector3.UnitX, 2f);
+        var pivot = Position(pose->ModelPose.Data[Bone("j_asi_b_l")]);
+        foreach(var name in new[] { "j_asi_b_l", "j_asi_d_l", "j_asi_e_l" }) {
+            ref var bone = ref pose->ModelPose.Data[Bone(name)];
+            bone = Figure.Bone(pivot + Vector3.Transform(Position(bone) - pivot, lift), lift * Turn(bone));
+        }
+    }
+
+    private static unsafe void WheelWhileRunning() {
+        var two = new Two();
+        two.Go(100, t => t.Lean(new(At(0, .55f, .45f), -Vector3.UnitZ)));
+        var actor = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)Me.Address;
+        Vector3 start = actor->Position;
+        actor->Position = start + .05f * Vector3.UnitZ;
+        two.Go(8, t => { Stride(t.Mine); h.Call("stances.KissStancesHold"); });
+        var running = (bool)Headless.Field(h.Call("scene.Stances.Of", Me.Address)!.GetType(), "Running")!.GetValue(h.Call("scene.Stances.Of", Me.Address))!;
+        Crouch(.3f);
+        var last = two.Mine.At("n_hara");
+        var worst = 0f;
+        two.Go(3 * KneelFrames, t => {
+            h.Call("stances.LegsByHand", t.Mine.Address, .3f, false);
+            worst = MathF.Max(worst, Vector3.Distance(last, t.Mine.At("n_hara")));
+            last = t.Mine.At("n_hara");
+        });
+        actor->Position = start;
+        var height = last.Y - Here.Y;
+        Check("the wheel while running out of a kneel", running && worst <= .04f && MathF.Abs(height - (.95f - .3f * .55f)) < .002f,
+            $"running {running}, worst step {worst * 1000:F1} mm, hips at {height}");
+    }
+
+    private static void StrideWhileKnelt() {
+        foreach(var wheel in new[] { false, true }) {
+            var two = new Two();
+            // (halfway onto the knees: the shin still has to get to the floor)
+            var ask = new Ask(At(0, .8f, .5f), -Vector3.UnitZ, Lick: true, Paced: true);
+            if(wheel) Crouch(1.4f);
+            void Down(Two t) { if(wheel) h.Call("stances.LegsByHand", t.Mine.Address, 1.4f, false); else t.Lean(ask); }
+            for(var n = 0; n < 200 && StanceWay(two) < .6f; n++) two.Go(1, Down);
+            var last = two.Mine.At("n_hara");
+            var worst = 0f;
+            two.Go(30, t => {
+                if(t.Frame % 10 < 5) Stride(t.Mine);
+                Down(t);
+                worst = MathF.Max(worst, Vector3.Distance(last, t.Mine.At("n_hara")));
+                last = t.Mine.At("n_hara");
+            });
+            Check($"a stride halfway onto the knees, {(wheel ? "wheel" : "lick")}: never back up for a frame", worst <= .04f, $"worst step {worst * 1000:F1} mm");
+        }
+        static float StanceWay(Two two) => h.Call("scene.Stances.Of", Me.Address) == null ? 0f : MathF.Max(GlideOf(two.Mine).Progress, StanceValue(Me.Address, "Transfer"));
+    }
+
+    private static void KneesFromAReach() {
+        var two = new Two();
+        // A squat to a spot just begun, then the wheel straight past it onto the knees.
+        two.Go(12, t => t.Lean(new(At(0, 1.15f, .3f), -Vector3.UnitZ)));
+        var squat = !GlideOf(two.Mine).Posture.Sit.HasValue && GlideOf(two.Mine).Progress is > 0 and < 1;
+        Crouch(1.4f);
+        var last = two.Mine.At("n_hara");
+        var worst = 0f;
+        two.Go(200, t => {
+            h.Call("stances.LegsByHand", t.Mine.Address, 1.4f, false);
+            worst = MathF.Max(worst, Vector3.Distance(last, t.Mine.At("n_hara")));
+            last = t.Mine.At("n_hara");
+        });
+        Check("a reach just begun, then the wheel down to the knees", squat && worst <= .04f && StanceValue(Me.Address, "Transfer") == 1f, $"squat {squat}, worst step {worst * 1000:F1} mm");
     }
 
     private static unsafe void KissWhileHolding() {
