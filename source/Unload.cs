@@ -185,11 +185,6 @@ public sealed partial class Plugin {
         if(Background.Left(TimeSpan.FromSeconds(5)) is { Length: > 0 } left) Log.Warning($"[background] unloading, and still at work: {new OurText(string.Join(", ", left))}");
     }
 
-    private void LowerSign() {
-        pairEmotes.Stop();
-        characterSign = characterSign with { Kind = Gesture.None, Height = 0, Width = 0, Reach = 0, Tilt = 0 };
-    }
-
     private void ResetCharacterEffects(bool sessionEnding) {
         var oldFace = mainConfig.IdleFace;
         ClearCharacterSelections(sessionEnding);
@@ -200,7 +195,7 @@ public sealed partial class Plugin {
     private void ClearCharacterSelections(bool sessionEnding) {
         signGizmoBusy = false;
         signGizmoDrag = -1;
-        if(sessionEnding || !mainConfig.PreserveSign) LowerSign();
+        if(sessionEnding || !mainConfig.PreserveSign) signs.LowerSign();
         if(!mainConfig.PreserveEmotion) mainConfig.IdleFace = mainConfig.IdleFaceMouth = 0;
     }
 }

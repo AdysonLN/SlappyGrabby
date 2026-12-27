@@ -48,10 +48,11 @@ internal static unsafe class Program {
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static int Run(bool write) {
         var file = Path.Combine(Headless.Meta("Here"), "hands.txt");
+        var startFrames = new Dictionary<string, int>();
         Around();
-        var now = Cases().Select(c => (c.Name, Lines: Posed(c.Name, c.Hands))).ToList();
+        var now = Cases().Select(c => (c.Name, Lines: Posed(c.Name, c.Hands, startFrames))).ToList();
         Around(fingers: true);
-        now.AddRange(SeenCases().Select(c => (Seen + c.Name, Lines: Posed(Seen + c.Name, c.Hands))));
+        now.AddRange(SeenCases().Select(c => (Seen + c.Name, Lines: Posed(Seen + c.Name, c.Hands, startFrames))));
         for(var side = 0; side < 2; side++)
             foreach(var (patch, away, round) in new[] { ("flat", 0.02f, 0f), ("round", 0.015f, 0.06f), ("too near", -0.005f, 0f), ("out of reach", 0.2f, 0f) }) {
                 now.Add(($"{Seen}the {(side == 0 ? "left" : "right")} hand's fingers on skin, {patch}", Wrapped(side, away, round)));
@@ -77,14 +78,23 @@ internal static unsafe class Program {
         OwnSkin();
         CopiedFingers();
         CopiedDepths();
+        CopiedCollar();
+        PalmContact();
+        Taps();
+        ShoulderRelease();
+        LooseGrips();
+        DirectedGrips();
+        PhoneArm();
+        ArmObstacles();
         NothingShared();
         GhostKeepsOff();
+        ArmRedrawn();
         Around();
         foreach(var (name, hands) in Cases().Where(c => !c.Name.StartsWith(Ghost))) WithGhost(name, hands);
         Around(fingers: true);
         foreach(var (name, hands) in SeenCases()) WithGhost(Seen + name, hands);
         void WithGhost(string name, Func<object?[]> hands) {
-            var (alone, beside) = (now.First(n => n.Name == name).Lines, Posed(name, hands, beside: true));
+            var (alone, beside) = (now.First(n => n.Name == name).Lines, Posed(name, hands, startFrames, beside: true));
             var wrong = beside.Count != alone.Count ? $"{beside.Count} lines, {alone.Count} without" : beside.Zip(alone).Where(l => l.First != l.Second).Select(l => $"{l.First}   without: {l.Second}").FirstOrDefault();
             Check($"a ghost worked out before the hands in every frame, and they're as without it: {name}", wrong == null, wrong);
         }
@@ -213,6 +223,469 @@ internal static unsafe class Program {
         Headless.Around(people);
         h.Setting("Enabled", true);
         h.Errors.Clear();   // (what it doesn't find without a game)
+        h.Call("PreparePlacedArms");
+        h.Call("PrepareArmContact", people[1].Address);   // (these holds are given straight to the poser)
+    }
+
+    private static void PhoneArm() {
+        Begin(false);
+        Rest();
+        // Lying down, up along Z. A low phone takes the shoulder down a quarter as far before the turn.
+        var chest = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2);
+        float Turn(Vector3 goal, bool onStick) {
+            var delta = (Quaternion)h.Call("arms.PhoneCollar", chest, Vector3.UnitX, goal, .4f, 31f, true, onStick)!;
+            var way = Vector3.Transform(Vector3.UnitX, delta);
+            return MathF.Atan2(way.Z, way.X);
+        }
+        var low = Turn(Vector3.UnitX - Vector3.UnitZ, false);
+        var high = Turn(Vector3.UnitZ, false);
+        var stick = Turn(Vector3.UnitZ, true);
+        Check("the phone follows the chest's drop, caps the lift and takes a quarter on the stick",
+            MathF.Abs(low + .4f * MathF.Atan(.25f)) < .0001f && MathF.Abs(high - 31 * MathF.PI / 180) < .0001f &&
+            MathF.Abs(stick - .4f * 1.15f * .25f * MathF.PI / 2) < .0001f, (low, high, stick));
+
+        int BoneAt(string name) => Array.FindIndex(rig, b => b.Name == name);
+        var hips = model[0][BoneAt("j_kosi")].Translation;
+        var grip = new Vector3(hips.X, hips.Y + .1f, hips.Z);
+        var own = (Vector3)h.Call("arms.StickGrip", h.Call("HandBody", people[0].Address), Pointer.Box(ghost, typeof(hkaPose*)), grip, .9f, -Vector3.UnitX)!;
+        Check("on the hip line the fist goes out to its own side, even without knees", Vector3.Distance(own, grip - .22f * .9f * Vector3.UnitX) < .0001f, own);
+
+        // The other faces us. The torso pushes the fist up past the end of the head, which pushes it up again.
+        foreach(var (name, y) in new[] { ("j_kosi", 1f), ("j_kubi", 1.3f), ("j_kao", 1.4f) }) {
+            ref var at = ref model[1][BoneAt(name)].Translation;
+            (at.X, at.Y, at.Z) = (.1f, y, .1f);
+        }
+        h.Going("Carries", "", [new object?[] { people[1].Address, people[0].Address, 0, 1f, 1f, 1f, false, Vector3.Zero, Quaternion.Identity, false, null }]);
+        var carried = (Vector3)h.Call("StickGripInCarry", people[0].Address, new Vector3(-.05f, 1.4f, .8f), 1f, MyPlace, MyTurn, new Vector3(2, 1, .5f), Vector3.UnitX)!;
+        Check("the fist clears the carrier's torso before the head in the holder's space", Vector3.Distance(carried, new(-.05f, 1.65f, .8f)) < .0001f, carried);
+        Rest();
+    }
+
+    /// <summary>The hand turns faster than 180 degrees a second while the wrist hardly moves.</summary>
+    private static void Taps() {
+        Vector3 Point(string name) {
+            var p = model[0][Array.FindIndex(rig, b => b.Name == name)].Translation;
+            return new(p.X, p.Y, p.Z);
+        }
+        var wrist = new Vector3(.2f, .89f, .15f);
+        foreach(var local in new[] { true, false }) foreach(var speed in new[] { 60f, 200f }) {
+            Begin(false);
+            h.Setting("ShoulderHelp", 0f);
+            var hold = Hold(0, "Penis", ("Pat", true), ("Stroking", true), ("Weight", 1f), ("SurfaceWorld", World(wrist)),
+                ("OutwardWorld", Way(Vector3.UnitZ)), ("StrokeRunHere", !local), ("StrokeSpeed", speed), ("StrokeAmount", .5f));
+            var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
+            set.SetValue(hold, 0);
+            var landed = false;
+            for(var frame = 0; frame < 60 && !landed; frame++) {
+                Rest();
+                Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+                h.Call("BoneUpdate");
+                h["lastDt"] = h["lastDtReal"] = 1 / 60f;
+                var phase = frame * speed * Math.Tau / 3600;
+                Headless.Set(hold, "StrokePhase", phase);
+                landed = (bool)h.Call("PatLanded", (people[1].Address, people[0].Address, 0), phase)!;
+                h["inBoneUpdate"] = true;
+                h.Call("handPoser.ApplyHandSet", people[0].Address, set, local, new List<nint>(), false, false, false);
+                h["inBoneUpdate"] = false;
+            }
+            object?[] goal = [hold, wrist, Vector3.UnitZ, Vector3.UnitY, Point("j_ude_a_l"), 1f, null, null, null];
+            h.Call("PatHandPose", goal);
+            var (hand, middle) = (Point("j_te_l"), Point("j_naka_a_l"));
+            var miss = Vector3.Distance(Vector3.Lerp(hand, middle, .6f), (Vector3)goal[6]!);
+            var aim = Vector3.Dot(Vector3.Normalize(middle - hand), (Vector3)goal[8]!);
+            Check($"{(local ? "your" : "a pair's")} tap at {speed} a minute lands on the beat", landed && miss < .001f && aim > .9999f, (landed, miss, aim));
+        }
+    }
+
+    /// <summary>Across the body at shoulder height, one way round bends the wrist back on itself.</summary>
+    private static void LooseGrips() {
+        Begin(false);
+        h.Setting("ShoulderHelp", 0f);
+        var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
+        foreach(var side in new[] { 0, 1 }) foreach(var kind in new[] { "Ears", "Tail", "Hair" }) {
+            Vector3 Joint(string name) {
+                var p = model[0][Array.FindIndex(rig, b => b.Name == name + (side == 0 ? "_l" : "_r"))].Translation;
+                return new(p.X, p.Y, p.Z);
+            }
+            int Wrap(int start, bool local, bool stretched = false) {
+                // The rig has no loose chains. Keep the point supplied here as if just read from one.
+                var hold = Shaft(side, kind, Vector3.UnitX, ("Loose", true), ("LooseAt", DateTime.MaxValue),
+                    ("LooseFingers", start), ("Weight", 1f), ("Test", true));
+                set.SetValue(hold, side);
+                var kept = 0;
+                foreach(var rise in new[] { 0f, .002f, -.002f, 0f }) {
+                    Rest();
+                    Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+                    h.Call("BoneUpdate");
+                    h["lastDt"] = h["lastDtReal"] = 1 / 60f;
+                    Headless.Set(hold, "GripPointWorld", World(new(side == 0 ? .22f : -.22f, 1.28f + rise, stretched ? .53f : .27f)));
+                    h["inBoneUpdate"] = true;
+                    h.Call("handPoser.ApplyHandSet", people[0].Address, set, local, new List<nint>(), false, false, false);
+                    h["inBoneUpdate"] = false;
+                    if(stretched) {
+                        var (shoulder, elbow, wrist) = (Joint("j_ude_a"), Joint("j_ude_b"), Joint("j_te"));
+                        var length = Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, wrist);
+                        if(!(Vector3.Distance(shoulder, wrist) >= .999f * length)) return 0;
+                    }
+                    var sign = (int)Headless.HandValue(hold, "LooseFingers")!;
+                    var fingers = (Vector3)Headless.HandValue(hold, "SmoothFingers")!;
+                    if((kept != 0 && kept != sign) || !(fingers.Y * sign >= .99f)) return 0;
+                    kept = sign;
+                }
+                return kept;
+            }
+            var (one, other) = (Wrap(1, true), Wrap(-1, true));
+            Check($"{kind}, hand {side}: both starts settle the same way through a sway", one != 0 && one == other, (one, other));
+            // A few millimetres nearer an unreachable point aren't worth turning the hand over.
+            Check($"{kind}, hand {side}: a straight arm keeps the fingers down through a sway", Wrap(-1, true, stretched: true) == -1);
+            Check($"{kind}, hand {side}: a pair starts down and keeps either way", Wrap(0, false) == -1 && Wrap(1, false) == 1);
+            set.SetValue(null, side);
+        }
+    }
+
+    /// <summary>Placed strokes, even when the measured hand would still be waiting for its body.</summary>
+    private static void DirectedGrips() {
+        Begin(false);
+        var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
+        var otherHand = Array.FindIndex(rig, b => b.Name == "j_te_l");
+        Vector3 Pose(object hold, int side, bool local = true, float otherRise = 0) {
+            Rest();
+            model[1][otherHand].Translation.Y += otherRise;
+            Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+            h.Call("BoneUpdate");
+            h["lastDt"] = h["lastDtReal"] = 1 / 60f;
+            set.SetValue(hold, side);
+            h["inBoneUpdate"] = true;
+            h.Call("handPoser.ApplyHandSet", people[0].Address, set, local, new List<nint>(), false, false, false);
+            h["inBoneUpdate"] = false;
+            set.SetValue(null, side);
+            return (Vector3)Headless.HandValue(hold, "GripLastPalm")!;
+        }
+        object Grip(int side, Vector3 dir, int from, Vector3 point, bool flip = false) =>
+            Shaft(side, "Penis", dir, ("Test", true), ("Stroking", true), ("Weight", 1f), ("GripFrom", from),
+                ("ThumbToBase", flip), ("GripPointWorld", World(point)));
+
+        var (full, part, rightWay) = (0, 0, true);
+        var atLimit = 0;
+        var keptFull = true;
+        foreach(var (dir, up) in new[] { (-Vector3.UnitZ, Vector3.UnitY), (Vector3.UnitY, Vector3.UnitZ) })
+        foreach(var side in new[] { 0, 1 }) foreach(var from in new[] { 1, 2 }) foreach(var flip in new[] { false, true })
+        foreach(var at in new Vector3[] { new(.12f, 1.04f, .22f), new(.26f, 1.22f, .3f), new(-.07f, 1.26f, .25f), new(.06f, 1.37f, .3f) }) {
+            var hold = Grip(side, dir, from, side == 0 ? at : at with { X = -at.X }, flip);
+            var face = Pose(hold, side);
+            var turned = (float)Headless.HandValue(hold, "GripTurn")!;
+            var wanted = from == 1 ? -up : up;
+            var left = MathF.Atan2(Vector3.Dot(dir, Vector3.Cross(face, wanted)), Vector3.Dot(face, wanted));
+            rightWay &= turned * left >= -.0001f && MathF.Abs(turned + left) <= MathF.PI + .0001f;
+            var fingers = (Vector3)Headless.HandValue(hold, "GripLastFingers")!;
+            rightWay &= Vector3.Dot(Vector3.Cross(fingers, face), dir) * (side == 1 ? 1 : -1) * (flip ? -1 : 1) > .85f;
+            if(MathF.Abs(left) < .001f && MathF.Abs(turned) > MathF.PI / 4) full++;
+            if(MathF.Abs(left) > .05f && MathF.Abs(turned) > .01f) part++;
+
+            // A full turn the arm can keep but couldn't take on the first reach.
+            if(MathF.Abs(left) < .05f) continue;
+            var toward = turned + left;
+            bool StaysFull(float sway) {
+                Headless.Set(hold, "GripTurn", toward + sway * MathF.PI / 180);
+                Pose(hold, side);
+                return (int)h.Get("handPoser.obstacles.placements")! == 2 &&
+                    MathF.Abs((float)Headless.HandValue(hold, "GripTurn")! - toward) < .0001f;
+            }
+            if(!StaysFull(0)) continue;
+            atLimit++;
+            keptFull &= StaysFull(-1.5f) && StaysFull(1.5f) && !StaysFull(2.5f);
+        }
+        Check("upright and horizontal, either thumb: all the way past 45 degrees where there's room, partway elsewhere",
+            rightWay && full > 0 && part > 0, (rightWay, full, part));
+        Check("a full grip near the limit keeps its room through a sway under two degrees", atLimit > 0 && keptFull, atLimit);
+        var point = new Vector3(.12f, 1.03f, .22f);
+        var one = Grip(0, -Vector3.UnitZ, 1, point);
+        var start = Pose(one, 0);
+        Headless.Set(one, "ThumbToBase", true);
+        Check("the thumb turns over from the grip just shown", Vector3.Dot(start, Pose(one, 0)) > .9999f && (bool)Headless.HandValue(one, "GripFlipping")!);
+        var pair = Pose(Grip(0, -Vector3.UnitZ, 1, point), 0, false);
+        var plain = Pose(Grip(0, -Vector3.UnitZ, 0, point), 0, false);
+        Check("a pair's placed grip still turns 45 degrees from the side", pair.Y < plain.Y && MathF.Abs(Vector3.Dot(pair, plain) - MathF.Sqrt(.5f)) < .001f);
+        float Turn(float sign) => (float)h.Call("handPoser.TurnToGrip", sign * (MathF.PI - .01f), 1f, sign * 2)!;
+        Check("a sway across half a turn keeps going the same way", Turn(1) > MathF.PI && Turn(-1) < -MathF.PI);
+
+        h.Setting("ShoulderHelp", 0f);
+        var edge = new Vector3(.26f, 1.16f, .45f);
+        var stretched = Grip(0, -Vector3.UnitZ, 1, edge);
+        h.Call("holds.handsOwn.Take", 0, stretched);
+        h.Call("PreparePlacedArms");
+        float Kept() => (float)Headless.HandValue(stretched, "GripTurn")!;
+        int Places(float rise, float otherRise = 0) {
+            Headless.Set(stretched, "GripPointWorld", World(edge + Vector3.UnitY * rise));
+            Pose(stretched, 0, otherRise: otherRise);
+            return (int)h.Get("handPoser.obstacles.placements")!;
+        }
+        var (first, again, still) = (Places(0), Places(0), Places(0));
+        var picked = Kept();
+        Check("at full stretch, standing still costs just the arm shown", first > 2 && again == 1 && still == 1, (first, again, still));
+        Check("a sway keeps the turn, a slow drift adds up from the last search",
+            Places(-.002f) == 1 && Kept() == picked && Places(.002f) == 1 && Kept() == picked &&
+            Places(.004f) == 1 && Places(.006f) > 1);
+        // A previous turn between the steps of the search. Moving their far hand asks again without freeing the reach.
+        var between = Kept() > .001f ? Kept() - .001f : Kept() + .001f;
+        Headless.Set(stretched, "GripTurn", between);
+        Check("when no turn fits, a fresh search keeps a turn just as good", Places(.006f, .01f) > 1 && Kept() == between, (between, Kept()));
+        Headless.Set(stretched, "ShaftDirWorld", Way(new(.1f, 0, -1)));
+        Check("the shaft turned on the spot, one search again", Places(.006f, .01f) > 1 && Places(.006f, .01f) == 1);
+        var copy = stretched.GetType().GetMethod("Copy", Headless.Any)!.Invoke(stretched, null)!;
+        h.Call("handPoser.PrepareGrip", copy);
+        Pose(copy, 0);
+        Check("a copy in GPose leaves the original search alone", Places(.006f, .01f) == 1);
+    }
+
+    /// <summary>Only the shoulder takes the grip out of reach. The collar has turned with it.</summary>
+    private static void ShoulderRelease() {
+        Begin(false);
+        Rest();
+        var solve = Solve();
+        var set = Headless.Field(solve.GetType(), "Set")!.GetValue(solve)!;
+        var body = h.Call("HandBody", people[0].Address);
+        var pose = Headless.View(Pointer.Box(ghost, typeof(hkaPose*)));
+        Headless.Set(set, "Body", body);
+        Headless.Set(set, "Pose", pose);
+        Headless.Set(set, "Actor", people[0].Address);
+        Headless.Set(set, "Dt", .1f);
+        var chest = model[0][Array.FindIndex(rig, b => b.Name == "j_sebo_c")].Translation;
+        Headless.Set(solve, "PalmTarget", new Vector3(chest.X, chest.Y, chest.Z));
+        Headless.Set(solve, "Reach", 1f);
+        var zones = (Array)Headless.Field(Headless.Kind("ZoneDef")!, "All")!.GetValue(null)!;
+        Headless.Set(solve, "Def", zones.GetValue(Zone("Penis")));
+        static void Turn(int bone, Quaternion q) {
+            ref var r = ref model[0][bone].Rotation;
+            (r.X, r.Y, r.Z, r.W) = (q.X, q.Y, q.Z, q.W);
+        }
+        foreach(var (side, axis, edge, kind) in new[] {
+            (0, Vector3.UnitX, 96.7f, "grip"), (1, -Vector3.UnitY, 70.1f, "pat"), (0, Vector3.UnitZ, 67.2f, "fingering")
+        }) {
+            h.Call("arms.ArmBonesOf", body, pose, side);
+            var upper = Array.FindIndex(rig, b => b.Name == (side == 0 ? "j_ude_a_l" : "j_ude_a_r"));
+            var hold = Hold(side, "Penis", ("Finger", kind == "fingering"), ("Pat", kind == "pat"));
+            Headless.Set(solve, "Hold", hold);
+            Headless.Set(solve, "Side", side);
+            Headless.Set(solve, "Upper", upper);
+            Headless.Set(solve, "Grip", kind == "grip");
+            Headless.Set(solve, "Fingering", kind == "fingering");
+            var collar = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .4f);
+            Turn(rig[upper].Parent, collar);
+            var r = rig[upper].Local.Rotation;
+            var rest = collar * new Quaternion(r.X, r.Y, r.Z, r.W);
+            bool Away(float past, int frames = 1) {
+                Turn(upper, rest * Quaternion.CreateFromAxisAngle(axis, (edge + past) * MathF.PI / 180));
+                for(var i = 0; i < frames; i++) h.Call("KeepOrLetGo", solve);
+                return (bool)Headless.HandValue(hold, "Away")!;
+            }
+            Check($"{kind}, shoulder {side} about {axis}: let go past 15° for over .3 s, back inside 5°",
+                !Away(14, 4) && !Away(16, 3) && Away(16) && Away(6) && !Away(4));
+            if(kind == "grip") Headless.Set(solve, "Grip", false);
+            if(kind == "pat") Headless.Set(hold, "ElbowTwist", 5f);
+            if(kind == "fingering") Headless.Set(hold, "Actor", people[0].Address);
+            Check($"{kind}: a plain hold, a swung elbow or your own body stays in reach", !Away(16, 4));
+        }
+    }
+
+    private static void PreviewBesideWaitingArm(int theirHand, int expectedLinks) {
+        // Stop where the preview runs. Calling the marker ourselves would hide a late mark.
+        static string Name(object step) => (string)Headless.Field(step.GetType(), "Name")!.GetValue(step)!;
+        var steps = ((Array)h.Get("frameLists.Bones.steps")!).Cast<object>();
+        foreach(var step in steps.SkipWhile(s => Name(s) != "holds gone").TakeWhile(s => Name(s) != "hand preview"))
+            ((Action)Headless.Field(step.GetType(), "Run")!.GetValue(step)!)();
+
+        (Vector3 Elbow, Vector3 Wrist, int Links) Reach(bool preview) {
+            Rest();
+            // Their animated hand across the reach, until their turn to pose it.
+            ref var hand = ref model[1][theirHand].Translation;
+            (hand.X, hand.Y, hand.Z) = (-.15f, 1.08f, .36f);
+            var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
+            set.SetValue(Hold(0, "Belly", ("Test", true), ("Weight", 1f)), 0);
+            if(preview) h.Call("ghostPoser.PoseGhost", Headless.View(Pointer.Box(ghost, typeof(hkaPose*)), copy: true), people[0].Address, set, new List<nint>(), Headless.New("GhostMesh"), 1 / 60f);
+            else h.Call("handPoser.ApplyHandSet", people[0].Address, set, true, new List<nint>(), false, false, false);
+            Vector3 Point(string name) { var p = model[0][Array.FindIndex(rig, b => b.Name == name)].Translation; return new(p.X, p.Y, p.Z); }
+            return (Point("j_ude_b_l"), Point("j_te_l"), (int)h.Get(preview ? "ghostPoser.obstacles.count" : "handPoser.obstacles.count")!);
+        }
+        var shown = Reach(true);
+        var real = Reach(false);
+        Check("the ghost and the real arm reach the same way beside a waiting arm",
+            shown == real && shown.Links == expectedLinks && shown.Wrist.Z > .1f, (shown, real));
+        Rest();
+    }
+
+    private static void ArmObstacles() {
+        Begin(false);
+        Rest();
+        var solve = Solve();
+        var set = Headless.Field(solve.GetType(), "Set")!.GetValue(solve)!;
+        var left = Hold(0, "Belly");
+        var hands = Array.CreateInstance(left.GetType(), 2);
+        hands.SetValue(left, 0);
+        hands.SetValue(Hold(1, "Belly"), 1);
+        var zones = (Array)Headless.Field(Headless.Kind("ZoneDef")!, "All")!.GetValue(null)!;
+        Headless.Set(solve, "Def", zones.GetValue(Zone("Belly")));
+        Headless.Set(solve, "Hold", left);
+        Headless.Set(solve, "HandUndo", Matrix4x4.Identity);
+        Headless.Set(solve, "Hand", Array.FindIndex(rig, b => b.Name == "j_te_l"));
+        Headless.Set(set, "Hands", hands);
+        Headless.Set(set, "Actor", people[0].Address);
+        Headless.Set(set, "Body", h.Call("HandBody", people[0].Address));
+        Headless.Set(set, "Pose", Headless.View(Pointer.Box(ghost, typeof(hkaPose*)), copy: true));
+        Headless.Set(set, "RootAt", MyPlace);
+        Headless.Set(set, "RootTurn", MyTurn);
+        Headless.Set(set, "RootScale", new Vector3(2, 1, .5f));
+        const string path = "handPoser.obstacles.";
+        int Gather() {
+            h.Call(path + "Gather", solve, true);
+            return (int)h.Get(path + "count")!;
+        }
+        static object Get(object on, string name) => on.GetType().GetProperty(name)!.GetValue(on)!;
+        object? Link(int who, Vector3 at) => ((Array)h.Get(path + "links")!).Cast<object>().Take((int)h.Get(path + "count")!).FirstOrDefault(link =>
+            (int)Get(Get(link, "Part"), "Actor") == who && Vector3.Distance((Vector3)Get(Get(link, "Shape"), "B"), at) < 1e-5f);
+        bool End(int who, Vector3 at) => Link(who, at) != null;
+        float Radius(Vector3 at) => Link(2, at) is { } link ? (float)Get(Get(link, "Shape"), "RadiusB") : float.NaN;
+        Vector3 Wrist(int index) {
+            var p = model[1][index].Translation;
+            return new(-p.X / 2, p.Y, (.5f - p.Z) * 2);
+        }
+        var hand = Array.FindIndex(rig, b => b.Name == "j_te_r");
+        var free = Array.FindIndex(rig, b => b.Name == "j_te_l");
+        var before = Wrist(hand);
+        // Their forearm ends 25 cm from our wrist. Only the shift at the palm goes with it.
+        var wrist = before - .25f * Vector3.UnitX;
+        ref var joint = ref model[0][free].Translation;
+        (joint.X, joint.Y, joint.Z) = (wrist.X, wrist.Y, wrist.Z);
+        var both = Gather();
+        Check("the other person's wrist through both roots, even while our second arm waits",
+            (bool)h.Get(path + "pending")! && End(2, before));
+        var palm = wrist + .06f * Vector3.UnitY;
+        var radius = Radius(before);
+        foreach(var (change, undo, shift) in new[] {
+            ("shifted", Matrix4x4.CreateTranslation(-.05f * Vector3.UnitX), -.05f * Vector3.UnitX),
+            ("scaled to 1.2", Matrix4x4.CreateScale(1 / 1.2f, wrist), -.01f * Vector3.UnitY),
+            ("turned", Matrix4x4.CreateRotationZ(-MathF.PI / 2, wrist), .06f * (Vector3.UnitX - Vector3.UnitY))
+        }) {
+            Headless.Set(solve, "HandUndo", undo);
+            var count = Gather();
+            Vector3 Aim(Vector3 at) => (Vector3)h.Call("handPoser.PalmLater", at, Vector3.UnitZ, null, undo)!;
+            Aim(wrist + .04f * Vector3.UnitX);   // (a different turn tried first)
+            var posed = Aim(palm);
+            Check($"hand {change}: their forearm keeps its size and clearance through both roots",
+                count == both && End(1, wrist) && Vector3.Distance(posed, palm + shift) < 1e-5f && Radius(before + shift) == radius);
+        }
+        Rest();
+        Headless.Set(solve, "HandUndo", Matrix4x4.Identity);
+        Headless.Set(solve, "Nth", 1);
+        model[0][hand].Translation.X += .1f;
+        var moved = model[0][hand].Translation;
+        Headless.Around(people[0]);
+        var own = Gather();
+        Check("the first arm as just posed, nothing left of a body gone", own > 0 && both == 2 * own &&
+            !(bool)h.Get(path + "pending")! && End(1, new(moved.X, moved.Y, moved.Z)));
+        Headless.Around(people);
+        Check("the body is back in the same hold", Gather() == both);
+
+        Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+        h.Call("BoneUpdate");
+        h["lastDt"] = h["lastDtReal"] = 1 / 60f;
+        var pair = Headless.New("RemotePlayer", ("Owner", people[1].Address));
+        ((IDictionary)h.Get("remotes")!)["pair"] = pair;
+        var other = Headless.HandValue(pair, "Hands")!;
+        var right = Hold(1, "Belly", ("Actor", people[0].Address), ("Test", true), ("Weight", 1f));
+        other.GetType().GetMethod("Take", Headless.Any)!.Invoke(other, [1, right]);
+        h["inBoneUpdate"] = true;
+        PreviewBesideWaitingArm(hand, both - 3);
+        Check("only the pair's right arm waits", Gather() == both - 3 && !End(2, before) && End(2, Wrist(free)));
+        h.Call("handPoser.ApplyHandSet", people[1].Address, other, false, new List<nint>(), false, false, false);
+        Check("the pair's arm comes back where it was posed", Gather() == both && Wrist(hand) != before && End(2, Wrist(hand)));
+        h["inBoneUpdate"] = false;
+
+        Rest();
+        Headless.Set(right, "Away", true);
+        foreach(var weight in new[] { .25f, 0f }) {
+            h.Call("BoneUpdate");
+            Headless.Set(right, "Weight", weight);
+            h.Call("MarkWaitingArms");
+            Check($"out of reach at weight {weight}: the arm waits only while easing back",
+                Gather() == (weight > 0 ? both - 3 : both) && End(2, before) == (weight == 0));
+        }
+
+        h.Call("BoneUpdate");
+        Headless.Set(right, "Away", false);
+        Headless.Set(right, "Weight", 1f);
+        Headless.Set(right, "Leash", true);
+        h.Call("holds.handsOwn.Take", 0, Hold(0, "Hand"));
+        h.Call("MarkWaitingArms");
+        Check("the hand coming to meet yours waits from the first frame, the leash arm stays",
+            Gather() == both - 3 && !End(2, Wrist(free)) && End(2, Wrist(hand)));
+        h.Call("BoneUpdate");
+        Check("nothing stays marked into the next frame", Gather() == both);
+
+        h.Call("holdPoses.SceneHoldPickSet", people[0].Address, people[1].Address, 3);   // (by the neck)
+        model[1][free].Translation.Y -= .05f;
+        h.Call("MarkWaitingArms");
+        Check("their longer arm leads the neck hold even though you started it", Gather() == both - 3 && !End(2, Wrist(free)));
+        Rest();
+        h.Call("BoneUpdate");
+        h.Call("MarkWaitingArms");
+        Check("held by the neck, their hand hangs free from the first frame", Gather() == both && End(2, Wrist(free)));
+        h.Call("holds.UpdatePartners", h.Call("holds.get_ActingNow"), h.Get("remotes"));
+        h.Call("BoneUpdate");
+        h.Call("MarkWaitingArms");
+        Check("their hand still hangs free once it has its own hold",
+            ((IDictionary)h.Get("holds.partners")!).Contains(people[1].Address) && Gather() == both && End(2, Wrist(free)));
+
+        Headless.Set(left, "Zone", Zone("Hand"));
+        Headless.Set(solve, "Def", zones.GetValue(Zone("Hand")));
+        Check("holding hands leaves the chosen elbow alone", Gather() == 0);
+
+        // Customize+ lifts the body after the hands. On the next reach only the difference between the two lifts counts.
+        foreach(var (mine, theirs) in new[] { (.05f, 0f), (0f, .05f), (.05f, .05f) }) {
+            Begin(false);
+            Rest();
+            h.Setting("CancelArmChanges", false);
+            Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+            h.Call("BoneUpdate");
+            void Lift(int who, float by) {
+                if(by == 0) return;
+                h.Call("RecordPre", people[who].Address);
+                for(var i = 0; i < rig.Length; i++) model[who][i].Translation.Y += by;
+                h.Call("UpdateDelta", people[who].Address);
+            }
+            Lift(0, mine);
+            Lift(1, theirs);
+            Rest();
+            h.Call("BoneUpdate");
+            h["lastDt"] = h["lastDtReal"] = 1 / 60f;
+            hands.SetValue(Hold(0, "Belly", ("Test", true)), 0);
+            hands.SetValue(null, 1);
+            h["inBoneUpdate"] = true;
+            h.Call("handPoser.ApplyHandSet", people[0].Address, hands, true, new List<nint>(), false, false, false);
+            h["inBoneUpdate"] = false;
+            var p = rig[hand].Model.Translation;
+            Check($"Customize+ lifts you {mine * 100} cm and them {theirs * 100} cm",
+                End(1, new(p.X, p.Y, p.Z)) && End(2, new(-p.X, p.Y + theirs - mine, .5f - p.Z)));
+        }
+    }
+
+    private static void ArmRedrawn() {
+        Begin(false);
+        var body = h.Call("HandBody", people[0].Address);
+        object? Arm(int side, bool copy = false) => h.Call("arms.ArmBonesOf", body, Headless.View(Pointer.Box(ghost, typeof(hkaPose*)), copy), side);
+        var left = Arm(0);
+        Check("both arms ready, the ghost reads the same bones", left != null && Arm(1) is { } right && left != right && Arm(0, true) == left);
+
+        // Same address, another rest. No longer your actor: only the request in the bone update can get it ready.
+        ghost->Skeleton->ReferencePose.Data[0].Translation.X += .01f;
+        Headless.Around(people[1], people[0]);
+        Check("a redraw waits for the UI", Arm(0) == null);
+        Headless.Around(people[1]);
+        h.Call("PreparePlacedArms");
+        Headless.Around(people[1], people[0]);
+        Check("nothing made for a body gone meanwhile", Arm(0) == null);
+        h.Call("PreparePlacedArms");
+        Check("the next request gets the new arms", Arm(0) is { } fresh && fresh != left && Arm(0, true) == fresh);
     }
 
     private static void Bones(List<string> said, int frame) {
@@ -342,6 +815,74 @@ internal static unsafe class Program {
         Check("a hand taken into GPose has its own copy of the five palm depths", there != null && there != kept && there.SequenceEqual(kept));
     }
 
+    private static void CopiedCollar() {
+        Begin(false);
+        var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
+        int BoneAt(string name) => Array.FindIndex(rig, b => b.Name == name);
+        Quaternion Pose(object hand, bool broken = false) {
+            Rest();
+            Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+            h.Call("BoneUpdate");
+            h["lastDt"] = h["lastDtReal"] = .05f;
+            h["inBoneUpdate"] = true;
+            // Without a palm the arm stays as animated, even though its collar was tried.
+            if(broken) model[0][BoneAt("j_hito_a_l")] = model[0][BoneAt("j_ko_a_l")];
+            set.SetValue(hand, 0);
+            h.Call("ghostPoser.PoseGhost", Headless.View(Pointer.Box(ghost, typeof(hkaPose*)), copy: true), people[0].Address, set, new List<nint>(), Headless.New("GhostMesh"), .05f);
+            h["inBoneUpdate"] = false;
+            var q = model[0][BoneAt("j_sako_l")].Rotation;
+            return new(q.X, q.Y, q.Z, q.W);
+        }
+        object High() => Hold(0, "Belly", ("SurfaceWorld", World(new(.12f, 1.6f, .32f))));
+        var hold = High();
+        var first = Pose(hold);
+        var copy = hold.GetType().GetMethod("Copy", Headless.Any)!.Invoke(hold, null)!;
+        var second = Pose(copy);
+        var missed = Pose(hold, broken: true);
+        var next = High();
+        h.Call("EaseGhostFrom", next, hold);
+        Check("a fresh ghost and a GPose copy each ease from the last collar shown", first != second && Pose(next) == second && Pose(hold) == second);
+        h.Setting("ShoulderHelp", 0f);
+        var rest = rig[BoneAt("j_sako_l")].Model.Rotation;
+        Check("a failed placement or no shoulder help leaves the collar alone", first != missed && missed == new Quaternion(rest.X, rest.Y, rest.Z, rest.W) && Pose(hold) == missed);
+    }
+
+    /// <summary>The hand as drawn is longer than at rest. The wrist can't turn far enough, but it can move.</summary>
+    private static void PalmContact() {
+        Begin(false);
+        h.Setting("ElbowBack", 0f);
+        int BoneAt(string name) => Array.FindIndex(rig, b => b.Name == name);
+        Vector3 Point(int i) { var p = model[0][i].Translation; return new(p.X, p.Y, p.Z); }
+        var (upper, fore, hand, middle) = (BoneAt("j_ude_a_l"), BoneAt("j_ude_b_l"), BoneAt("j_te_l"), BoneAt("j_naka_a_l"));
+        foreach(var finger in new[] { false, true }) {
+            Rest();
+            var along = (Point(middle) - Point(hand)) * 1.2f;
+            var end = Point(hand) + along;
+            ref var knuckle = ref model[0][middle].Translation;
+            (knuckle.X, knuckle.Y, knuckle.Z) = (end.X, end.Y, end.Z);
+            var palm = Vector3.Normalize(Vector3.Cross(along, Point(BoneAt("j_hito_a_l")) - Point(BoneAt("j_ko_a_l"))));
+            var q = model[0][hand].Rotation;
+            var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 75 * MathF.PI / 180) * Quaternion.Inverse(new Quaternion(q.X, q.Y, q.Z, q.W));
+            var way = Vector3.Transform(along, turn);
+            var goal = Point(upper) + .32f * Vector3.UnitX + way * (finger ? 1 : .6f);
+            var solve = Solve();
+            var set = Headless.Field(solve.GetType(), "Set")!.GetValue(solve)!;
+            Headless.Set(set, "Actor", people[0].Address);
+            Headless.Set(set, "Body", h.Call("HandBody", people[0].Address));
+            Headless.Set(set, "Pose", Pointer.Box(ghost, typeof(hkaPose*)));
+            Headless.Set(set, "Touched", new HashSet<int>());
+            Headless.Set(set, "BlendFrom", new Dictionary<int, hkQsTransformf>());
+            foreach(var (field, value) in new (string, object)[] { ("Hold", Hold(0, "Hand")), ("Upper", upper), ("Fore", fore), ("Hand", hand),
+                ("Asked", true), ("Grip", !finger), ("Fingering", finger), ("ChestTurn", new Quaternion(1, 0, 0, 0)),
+                ("PalmTarget", goal), ("PalmFace", Vector3.Transform(palm, turn)), ("FingerWay", Vector3.Normalize(way)) }) Headless.Set(solve, field, value);
+            var placed = (bool)h.Call("handPoser.SolveArm", solve)!;
+            var asked = (float)Headless.Field(solve.GetType(), "Distance")!.GetValue(solve)!;
+            var miss = Vector3.Distance(goal, finger ? Point(middle) : Vector3.Lerp(Point(hand), Point(middle), .6f));
+            Check($"the {(finger ? "knuckle" : "palm")} reaches its spot, letting go still goes by the first wrist",
+                placed && miss < .002f && MathF.Abs(asked - .32f) < 1e-4f && MathF.Abs(Vector3.Distance(Point(upper), Point(hand)) - asked) > .01f, (miss, asked));
+        }
+    }
+
     /// <summary>Nothing of a hand being posed lies about in Plugin, or anywhere for everybody.</summary>
     private static void NothingShared() {
         var names = new[] { "tubeOn", "tubeAt", "tubeDir", "tubeRadius", "tubeSlope", "tubeBelow", "tubeAbove", "fingerThickness", "fingerDelta", "wrapHold", "contactOn", "contactAt", "contactNormal", "contact" };
@@ -423,8 +964,11 @@ internal static unsafe class Program {
     }
 
     /// <summary>A second of it, frame by frame: where the arms are, and what the hands keep of it.</summary>
-    private static List<string> Posed(string name, Func<object?[]> hands, bool beside = false) {
+    private static List<string> Posed(string name, Func<object?[]> hands, Dictionary<string, int> startFrames, bool beside = false) {
         Begin(name.StartsWith(Seen));
+        // The hands take turns checking finger contact. Start the replay on the same hand.
+        if(beside) h["renderFrame"] = startFrames[name];
+        else startFrames.Add(name, (int)h.Get("renderFrame")!);
         var said = new List<string>();
         var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
         var two = hands();

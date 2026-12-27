@@ -161,6 +161,7 @@ public sealed partial class Plugin {
                 // (before the hands: a hand on a soft shaft holds it where it hangs)
                 new("soft", () => { shafts.ApplyPenisSoft(toyPosing.Taken(), toysOnBodies); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }),
                 new("holds gone", DropGoneHolds),
+                new("waiting arms", PrepareHands),
                 new("hand preview", DrawHandPreviewRender),
                 new("lean ghost", LeanGhost),
                 new("hands before", () => { held.Begin(); ForgetHandsPosed(); }),   // (each frame, also while the hands themselves are left out)
@@ -171,7 +172,7 @@ public sealed partial class Plugin {
                 new("phones", () => ApplyPhones(held)),
                 new("crowd", () => crowdLooks.Apply(phoneUp)),
                 new("hands after phones", HandsAfterPhones),
-                new("signs", ApplySigns),                    // (after the phones: face contacts need the final head turn toward the lens)
+                new("signs", signs.ApplySigns),                    // (after the phones: face contacts need the final head turn toward the lens)
                 new("stand-ins unheld", () => standIns.HideUnheld(held)),
                 new("fight: pose", fight.ApplyFight),
                 new("trace: leash+fight", () => { jitterWatch.LegTrace("leash+fight"); headWatch.Trace("leash+fight"); }),

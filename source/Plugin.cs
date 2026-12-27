@@ -42,6 +42,9 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly TargetCircle targetCircle;
     private readonly HonorificTitle honorificTitle;
     private readonly PairEmotes pairEmotes;
+    private readonly SignSelection signSelection;
+    private readonly Signs signs;
+    private readonly SignsWindow signsWindow;
     private readonly AnimationSync animationSync;
     private readonly Fight fight;
     private readonly FightWindow fightWindow;
@@ -351,8 +354,9 @@ public sealed partial class Plugin : IDalamudPlugin {
             (who, yours) => { if(!yours && EditingAnActor) RebuildStyle(who); else Save(); });
         var (lists, droolSpots) = (new PickList(), drool.ForPhone());
         wornFace = new WornFace(mainConfig, Save, droolSpots.Drop);
-        phoneFaces = new PhoneFaces(mainConfig, wornFace, heldFaces, SignShown, Save, () => { EndSignDrag(); mySign = 0; });
-        crowdList = new CrowdList(mainConfig, phoneCrowd, wornFace, lists, droolSpots, SignShown, Save, EndSignDrag);
+        signSelection = new SignSelection(IsDev);
+        phoneFaces = new PhoneFaces(mainConfig, wornFace, heldFaces, signSelection.SignShown, Save, () => { EndSignDrag(); signSelection.LowerPhoneSign(); });
+        crowdList = new CrowdList(mainConfig, phoneCrowd, wornFace, lists, droolSpots, signSelection.SignShown, Save, EndSignDrag);
         cumAim = new CumAim(scene, keptOwners, new() {
             ClimaxOn = () => ClimaxOn, ShotTargets = () => shots!.ShotTargets(), PoseActors = () => dpsActors!.DpsPoseActors(),
             SkinPoints = (actor, cloud, points) => SkinPointsNow(actor, cloud, points), LocalOrPair = who => LocalOne(who) || RemoteFor(who) != null,
@@ -583,8 +587,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         idleFaceWindow = new IdleFaceWindow(this);
         windows.AddWindow(idleFaceWindow);
         phonePoses = new PhonePoseBar(mainConfig, phoneFaces, wornFace, heldFaces, lists, droolSpots, idleFaceWindow, kind => ResetSignEdit(kind, phone: true), Save);
-        signsWindow = new SignsWindow(this);
-        windows.AddWindow(signsWindow);
         statusNotes = new StatusNotes(mainConfig, Save, [
             new(StatusNotes.LockNote, () => (handLock, config.HandLockKey, config.Enabled && !config.HideLockNote && !Client.IsGPosing),
                 () => { if(handLock) UnlockGrabs(); else handLock = true; }),
@@ -595,11 +597,20 @@ public sealed partial class Plugin : IDalamudPlugin {
         hiddenNamePlates = new HiddenNamePlates(() => companions.AnyCopies, address => companions.PairHidden(address, false));
         targetCircle = new TargetCircle(address => companions.PairHidden(address, true));
         pairEmotes = new PairEmotes(leaning, remotes, () => config, new() {
-            Uid = () => pairRoster.Uid, Sign = () => characterSign, Busy = DuoBusy, HandsBusy = DuoHandsBusy, NameOf = NameOf,
+            Uid = () => pairRoster.Uid, Sign = () => signSelection.Mine, Busy = DuoBusy, HandsBusy = DuoHandsBusy, NameOf = NameOf,
             Shown = () => actorsShown, OfMine = ActorOfMine, Picked = ActorPicked, ActorHeld = DuoActorHeld
         }, new() {
             Authorized = DuoAuthorized, AutoPref = pairList.AutoPrefForUid, MakeAutoPref = pairList.AutoPrefMakeForUid, Ask = consents.ConsentPrompt, Save = Save
         });
+        signs = new Signs(mainConfig, signSelection, pairEmotes, fight, holds, scene, handPoser, placedHands, leaning, faces,
+            phoneFaces, phoneCrowd, phoneCamera, phoneShape, remotes, RemoteFor,
+            new(() => phoneUp, PhoneSideOf, phoneWeight.ContainsKey, who => CrowdBusy(who),
+                () => new(phoneCam, myArmKnown, myLiveOffset, phoneOffset, myPhoneUp, phoneFovNow)),
+            new(StartAfterHands, RememberAfterHands, Lowered), new(SignEditOf, SignEditState),
+            (who, side) => leashArms.Fist(who, side) || leashArms.Carrying(who), balloons.Dangles, HandsOffBeyond, selfieSignArms);
+        signsWindow = new SignsWindow(signs, signSelection, pairEmotes, mainConfig, optionsWindow, IsDev, Save,
+            new(() => quickDrag != null, QuickDragSource), new(HasSignEdit, kind => ResetSignEdit(kind)));
+        windows.AddWindow(signsWindow);
         stateOut = MakeStateOut();
         stateIn = MakeStateIn();
         serverLink = new ServerLink(mainConfig, pairRoster, autoPairs, knownCodes, pairList, pairSounds, consents, byIdent,
@@ -731,7 +742,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var self = SelfActor()?.Address ?? 0;
         var remote = actor == self ? null : RemoteFor(actor);
         var handBusy = new bool[2];
-        for(var side = 0; side < 2; side++) handBusy[side] = signArms.ContainsKey((actor, side)) ||
+        for(var side = 0; side < 2; side++) handBusy[side] = signs.HasSignArm(actor, side) ||
             (actor == self ? hands[side] != null : remote?.Hands[side] != null);
         return handBusy;
     }

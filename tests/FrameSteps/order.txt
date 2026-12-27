@@ -34,6 +34,7 @@ Bones | free elbows | SwingFreeElbows
 Bones | dps prop in hand | () => { if(testToy.InHands) testToy.Apply(); }
 Bones | soft | () => { shafts.ApplyPenisSoft(toyPosing.Taken(), toysOnBodies); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }
 Bones | holds gone | DropGoneHolds
+Bones | waiting arms | PrepareHands
 Bones | hand preview | DrawHandPreviewRender
 Bones | lean ghost | LeanGhost
 Bones | hands before | () => { held.Begin(); ForgetHandsPosed(); }
@@ -44,7 +45,7 @@ Bones | leash | () => leashRopes.ApplyLeashes(held, crotchPicked)
 Bones | phones | () => ApplyPhones(held)
 Bones | crowd | () => crowdLooks.Apply(phoneUp)
 Bones | hands after phones | HandsAfterPhones
-Bones | signs | ApplySigns
+Bones | signs | signs.ApplySigns
 Bones | stand-ins unheld | () => standIns.HideUnheld(held)
 Bones | fight: pose | fight.ApplyFight
 Bones | trace: leash+fight | () => { jitterWatch.LegTrace("leash+fight"); headWatch.Trace("leash+fight"); }

@@ -39,9 +39,8 @@ public sealed partial class Plugin {
         if(SelfActor() is { } me && me.Address == actor)
             return SignEditRead(MySignEdit(arm.Choice.Kind, arm.Side, phoneUp));
         if(phoneCrowd.Of(actor) is { } one && one.Sign.Kind == arm.Choice.Kind) {
-            arm.EditSeen = null;
-            arm.EditFrame = renderFrame;   // (someone in your shot: as you've moved it - eased out of as it's lowered, below)
-            return arm.EditShown = CrowdEdit(one, arm.Choice.Kind, arm.Side);
+            arm.BeginEdit(inShot: true);   // (someone in your shot: as you've moved it - eased out of as it's lowered, below)
+            return arm.ShowEdit(CrowdEdit(one, arm.Choice.Kind, arm.Side));
         }
         // (a pair's: eased toward what they last sent - it comes a few times a second while they drag a handle, and
         // taken as it came the hand jumped from one to the next)
@@ -50,16 +49,16 @@ public sealed partial class Plugin {
             ? new SignEditData(t.Move, t.Turn, remote.Signs.SignSwing[arm.Side] != 0 ? UsualSignEdit(arm.Placed, arm.Choice.Kind, arm.Side, remote.Phone.PhoneUp).Elbow : t.Elbow, remote.Signs.SignSwing[arm.Side]) : null;
         if(arm.EditFrame == renderFrame) return arm.EditShown;
         var first = arm.EditFrame < 0;
-        arm.EditFrame = renderFrame;
-        if(first || (said == null && arm.EditShown == null)) return arm.EditShown = said;
+        arm.BeginEdit();
+        if(first || (said == null && arm.EditShown == null)) return arm.ShowEdit(said);
         // (followed twice over: it neither jumps nor sets off with a jerk each time they say something - RpSync.cs)
-        var seen = arm.EditSeen ??= new RpEditSeen(arm.EditShown ?? SignEditData.None);
+        var seen = arm.EditMotion();
         seen.AimAt(said ?? SignEditData.None);
         seen.Step(lastDt);
         var shown = seen.Shown;
         // (there, and nothing said any more: none again)
-        if(said == null && shown.Swing == 0 && shown.Move.LengthSquared() < 1e-8f && shown.Elbow.LengthSquared() < 1e-8f && MathF.Abs(shown.Turn.W) > .99999f) return arm.EditShown = null;
-        return arm.EditShown = shown;
+        if(said == null && shown.Swing == 0 && shown.Move.LengthSquared() < 1e-8f && shown.Elbow.LengthSquared() < 1e-8f && MathF.Abs(shown.Turn.W) > .99999f) return arm.ShowEdit(null);
+        return arm.ShowEdit(shown);
     }
 
     /// <summary>An edit set on one hand - and, Ctrl held, on the other, mirrored (a two-handed sign's: DragPair).</summary>
@@ -106,7 +105,7 @@ public sealed partial class Plugin {
         SignEditData? Said(int side) {
             if((sign.ActiveSides & (1 << side)) == 0 || SignEditRead(MySignEdit(sign.Kind, side, phoneUp)) is not { } e) return null;
             // (where it really is: a pair with an older plugin puts it there as said)
-            if(SelfActor() is { } me && signArms.TryGetValue((me.Address, side), out var arm) && arm.Choice.Kind == sign.Kind) {
+            if(SelfActor() is { } me && signs.ArmForEdit(me.Address, side, sign.Kind) is { } arm) {
                 e = e with { Move = arm.Placed.Taken(e.Move) };
                 if(e.Swing != 0) e = e with { Elbow = ElbowPull(arm.Joints.Way) };
             }
@@ -124,7 +123,7 @@ public sealed partial class Plugin {
     /// <summary>(Each frame, before the clicks are looked at) the handles on your raised sign hands - and the drags on them.</summary>
     private void DrawSignGizmos() {
         signGizmoBusy = false;
-        var choice = phoneUp ? phoneFaces.Sign : characterSign;
+        var choice = phoneUp ? phoneFaces.Sign : signSelection.Mine;
         var editing = phoneUp ? !GameGui.GameUiHidden : signsWindow.IsOpen && !pairEmotes.DuoOn;
         if(!editing || SelfActor() is not { } me) { EndSignDrag(); return; }
         // (yours - and those of whoever's sign is open in the list of people around)
@@ -143,7 +142,7 @@ public sealed partial class Plugin {
         var scale = UiScale;
         var anyHeld = false;
         for(var side = 0; side < 2; side++) {
-            if((choice.ActiveSides & (1 << side)) == 0 || !signArms.TryGetValue((who, side), out var arm) || arm.Choice.Kind != choice.Kind || renderFrame - arm.GizmoFrame > 3) continue;
+            if((choice.ActiveSides & (1 << side)) == 0 || signs.ArmForEdit(who, side, choice.Kind) is not { } arm || renderFrame - arm.GizmoFrame > 3) continue;
             var frame = Quaternion.Normalize(rootTurn * arm.GizmoHeading);
             var edit = SignEditOf(who, arm) ?? SignEditData.None;
             var hand = rootAt + Vector3.Transform(arm.GizmoAt * rootScale, rootTurn);
@@ -210,13 +209,13 @@ public sealed partial class Plugin {
         }
         // (the elbows: once no hand's under the mouse)
         for(var side = 0; side < 2; side++) {
-            if((choice.ActiveSides & (1 << side)) == 0 || !signArms.TryGetValue((who, side), out var arm) || arm.Choice.Kind != choice.Kind) continue;
+            if((choice.ActiveSides & (1 << side)) == 0 || signs.ArmForEdit(who, side, choice.Kind) is not { } arm) continue;
             var edit = SignEditOf(who, arm) ?? SignEditData.None;
-            var both = choice.ActiveSides == 3 && signArms.TryGetValue((who, 1 - side), out var other) && other.Choice.Kind == choice.Kind;
-            if(ElbowHandle(signGizmoOf == null ? "sign" : "crowd", who, side, arm.Joints, edit.Swing, both, out var swing)) {
+            var other = choice.ActiveSides == 3 ? signs.ArmForEdit(who, 1 - side, choice.Kind) : null;
+            if(ElbowHandle(signGizmoOf == null ? "sign" : "crowd", who, side, arm.Joints, edit.Swing, other != null, out var swing)) {
                 SetSignEdit(choice.Kind, side, edit with { Swing = swing, Elbow = arm.Placed.Usual.Elbow }, false);
-                if(both && io.KeyCtrl && signArms.TryGetValue((who, 1 - side), out var too))
-                    SetSignEdit(choice.Kind, 1 - side, (SignEditOf(who, too) ?? SignEditData.None) with { Swing = swing, Elbow = too.Placed.Usual.Elbow }, false);
+                if(other != null && io.KeyCtrl)
+                    SetSignEdit(choice.Kind, 1 - side, (SignEditOf(who, other) ?? SignEditData.None) with { Swing = swing, Elbow = other.Placed.Usual.Elbow }, false);
             }
             anyHeld |= elbowDrag is { } drag && drag.Who == who && drag.Side == side;
         }

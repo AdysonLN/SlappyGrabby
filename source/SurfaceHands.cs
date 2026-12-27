@@ -1260,7 +1260,7 @@ public sealed partial class Plugin {
                 var shape = plan.Shape;
                 if(plan.Thick > 0 && arm is { } held) shape = grips.For(LeanRoundHow(plan.Thick), held.Form ?? form, held.HandLength * held.WorldScale, 1, 0).Shape ?? shape;
                 else LeanShape(shape, form, plan.Bends);
-                PoseSignFingers(body, copy, side, shape, touched);
+                handPoser.PoseSignFingers(body, copy, side, shape, touched);
             }
             if(!leanGhosts[side].Capture(cloud.GhostHand[side], cloud, body, copy, rootAt, rootTurn, rootScale)) return;
         }

@@ -39,7 +39,7 @@ internal static class Program {
     private static object? Its(object of, string name) =>
         of.GetType().GetProperty(name, Headless.Any) is { } p ? p.GetValue(of) : Headless.Field(of.GetType(), name)!.GetValue(of);
     private static float Num(object of, string name) => (float)Its(of, name)!;
-    private static object Kind(int number) => Enum.ToObject(Of("Plugin+Gesture"), number);
+    private static object Kind(int number) => Enum.ToObject(Headless.Kind("Gesture")!, number);
     private static object Choice(int kind, bool animate = true, float height = 0) => Headless.New("SignChoice", ("Kind", kind), ("Animate", animate), ("Height", height));
     private static JsonElement Said(string words) => JsonDocument.Parse("{\"v\":1" + words + "}").RootElement;
     private static object?[] Both(object pair) => [((ITuple)pair)[0], ((ITuple)pair)[1]];
@@ -57,7 +57,7 @@ internal static class Program {
 
     private static void Tables() {
         var names = (string[])Table("GestureNames");
-        var numbers = Enum.GetValues(Of("Plugin+Gesture")).Cast<object>().Select(Convert.ToInt32).ToArray();
+        var numbers = Enum.GetValues(Headless.Kind("Gesture")!).Cast<object>().Select(Convert.ToInt32).ToArray();
         var chosen = numbers.Where(n => n > 0 && n < names.Length).ToArray();   // (the ones after them are only fingers on their way)
         Check("the names end with the last gesture that can be chosen", Kind(names.Length - 1).ToString() == "CheekHook", Kind(names.Length - 1));
         None("every gesture has a name, and 13 has none", Enumerable.Range(1, names.Length - 1).Where(n => (names[n].Length == 0) != (n == Retired)).Select(n => $"{n}"));

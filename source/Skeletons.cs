@@ -24,11 +24,14 @@ internal static unsafe partial class Skeletons {
 
     internal static Rig Of(PoseView pose) => Of(pose.Skeleton);
 
-    internal static Rig Of(hkaSkeleton* skeleton) {
+    internal static Rig Of(hkaSkeleton* skeleton) => FindRig(skeleton, make: true)!;
+
+    internal static Rig? FindRig(hkaSkeleton* skeleton, bool make) {
         var had = known.TryGetValue((nint)skeleton, out var rig);
         if(had && rig!.IsNow(skeleton)) return rig;
         var now = RestPrint.Of(skeleton);
         if(had && rig!.Print == now) { rig.AskedIn = Presence.AsOf; return rig; }
+        if(!make) return null;
         if(!had) MakeRoom();
         return known[(nint)skeleton] = new Rig(skeleton, now) { AskedIn = Presence.AsOf };
     }

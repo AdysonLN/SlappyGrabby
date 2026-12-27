@@ -325,6 +325,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
     }
 
     private unsafe void RpStartArm(nint who, int side, RpArm arm, Body body, hkaPose* pose, int upper, int fore, int hand, Quaternion heading) {
+        if(ArmBonesOf(body, pose, side) == null) return;
         arm.Starts.Clear();
         arm.Touched.Clear();
         foreach(var index in Subtree(body, pose, handPoser.ArmTop(body, pose, side, upper))) {
