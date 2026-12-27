@@ -151,7 +151,7 @@ UiOn | lead | () => { using(heldPlayers.Placing()) leading.UpdateLead(Dalamud.Bi
 UiOn | tidy held | heldPlayers.TidyHeld
 UiOn | floor to copies | companions.CopyFloorToCopies
 UiOn | being led | following.UpdateBeingLed
-UiOn | let go key | UpdateLetGoKey
+UiOn | let go key | letGo.UpdateKey
 UiOn | undress | () => { undressControls.UpdateUndressKey(); UpdatePartialUndress(); undressControls.UpdateUndressConsent(); }
 UiOn | fight | fightWindow.UpdateFight
 UiOn | lineup | () => lineUps.Update(config, sequence.SequencedActors(), WorldSteady(), ! NoFollowHere)

@@ -146,13 +146,12 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
         return started;
     }
 
-    private bool lipKissKeyWas, lipKissOn;   // (the target lip kiss key set to toggle: pressed once on, once off)
+    private bool lipKissOn;   // (the target lip kiss key set to toggle: pressed once on, once off)
 
     /// <summary>The target lip kiss key: held - or, set to toggle, pressed once on and once off.</summary>
     private bool LipKissKeyHeld() {
         var down = keys.Capturing == 0 && config.LipKissKey != 0 && config.Enabled && keys.Down(config.LipKissKey);
-        var pressed = down && !lipKissKeyWas;
-        lipKissKeyWas = down;
+        var pressed = keys.Pressed(KeyList.LipKiss);
         if(!config.LipKissToggle || !config.Enabled) { lipKissOn = false; return down; }
         if(pressed) lipKissOn = !lipKissOn;
         // (the kiss ended some other way - they're gone, GPose's let go: the toggle's off too)
@@ -161,11 +160,8 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
     }
 
     // (the kiss key set to toggle: a kiss stays after the mouse lets go - the key pressed again ends it)
-    private bool kissKeyWas;
-
-    internal void KissKeyPress(Lips lips, bool down) {
-        if(down && !kissKeyWas && config.KissToggle && lips.Locked) lips.End();
-        kissKeyWas = down;
+    internal void KissKeyPress(Lips lips, bool pressed) {
+        if(pressed && config.KissToggle && lips.Locked) lips.End();
     }
 
     // (/slappy kiss target: a short kiss on your target - from when it lands (a pair saying yes first, unless they always

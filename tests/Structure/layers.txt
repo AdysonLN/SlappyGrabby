@@ -513,6 +513,7 @@
   LedOne
   LegHandles
   LegPose
+  LetGoOfAll
   LineUps
   Lips
   LiveHands

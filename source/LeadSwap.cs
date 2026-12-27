@@ -24,7 +24,7 @@ internal sealed partial class Leading {
         var copy = companions.PairCopyOf(real);
         foreach(var h in hands)
             if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && (h.Actor == real || (copy != 0 && h.Actor == copy))) return true;
-        return grip.ParkedOn(actor);
+        return holds.ParkedOn(actor);
     }
 
     /// <summary>Your hand dragging this one (or their copy) by the tail (TailDrag.cs - a plain hold on a tail drags nobody),

@@ -181,7 +181,7 @@ internal static class Program {
         Pull();
         h.Call("springs.Step");
         Check("a titjob keeps its pull", Held());
-        h.Call("LetGoOfEverything", "test");
+        h.Call("LetGoOfEverything|letGo.Now", "test");
         Check("let go of everything: the breast is free at once", Free());
         Hands(Hand("Titjob"), null);
         Pull();
@@ -223,7 +223,7 @@ internal static class Program {
         Pull();
         h.Call("springs.Step");
         Check("the other half of a mouse grab stays pulled without a hand", Held());
-        h.Call("LetGoOfEverything", "test");
+        h.Call("LetGoOfEverything|letGo.Now", "test");
         Check("let go of everything ends the mouse grab too", Free() && h.Get("grabbing.press") == null);
     }
 
@@ -388,7 +388,7 @@ internal static class Program {
         Case("GPose, not wanted there", () => { h.Setting("InGpose", false); Headless.Answer("IClientState.IsGPosing", _ => true); });
         Headless.Answer("IClientState.IsGPosing", _ => false);
         Case("the plugin's off", () => h.Setting("Enabled", false));
-        Case("everything's let go of", () => h.Call("LetGoOfEverything", "test"));
+        Case("everything's let go of", () => h.Call("LetGoOfEverything|letGo.Now", "test"));
         Case("that hand's grabbing", () => h["grabbing.press"] = Press(Left, On(other), grabbing: true));
         Case("the other hand's grabbing", () => h["grabbing.press"] = Press(Right, On(other), grabbing: true), goes: true);
         Case("that hand has taken hold of something", () => Hands(Hold(Left, slap: false), null));

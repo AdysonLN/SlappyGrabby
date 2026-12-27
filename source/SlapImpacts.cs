@@ -7,8 +7,7 @@ using static GrabbySlappy.GrabMath;
 namespace GrabbySlappy;
 
 internal sealed class SlapImpacts(Settings config, Holds holds, Jiggles jiggles, System.Collections.Concurrent.ConcurrentQueue<Action> slapsFelt,
-    OwnToys ownToys, SoundClips clips, Sounds soundPlayer, Springs springs, SlapImpacts.FindTarget TargetFor, SlapImpacts.CountStat Count) {
-    internal delegate bool FindTarget(nint actor, int zone, out Target target);
+    OwnToys ownToys, SoundClips clips, Sounds soundPlayer, Springs springs, HandGrips handGrips, SlapImpacts.CountStat Count) {
     internal delegate void CountStat(ref int stat);
 
     private readonly List<(Vector2 At, float Pixels, double Time)> slapRings = new();
@@ -69,7 +68,7 @@ internal sealed class SlapImpacts(Settings config, Holds holds, Jiggles jiggles,
         var zone = Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Butt && z.Bone.EndsWith(side == 0 ? "_l" : "_r", StringComparison.Ordinal));
         if(zone < 0) return;
         // (not to be found on the screen just now: about as it'd be)
-        var there = TargetFor(actor, zone, out var cheek);
+        var there = handGrips.TargetFor(actor, zone, out var cheek);
         var back = there ? cheek.Outward : -Vector3.UnitZ;
         GrabRules.Slap(springs.Of(BodyFor(actor), zone), Vector3.Transform(push, Quaternion.Inverse(turn)), back, there ? cheek.SpinAxis : back, there ? cheek.Size : 1, MathF.Min(Strength(config) * boost, HipMost) * HipToCheekShare, random);
     }
@@ -101,7 +100,7 @@ internal sealed class SlapImpacts(Settings config, Holds holds, Jiggles jiggles,
         if(Objects.LocalPlayer is { } slapped && slapped.Address == hold.Actor) Count(ref config.StatSlapsTaken);
         ownToys.ToyHitNote(ToyHit.Slap, hold.Strike.Slapper, hold.Actor, config.Strength * HandSlapBoost);   // (your toy: if it's you slapped)
         // (anywhere on the skin, or a part that isn't to be found just now: no part to jolt - but it's heard, where the hand is)
-        if(!TargetFor(hold.Actor, hold.Zone, out var t)) {
+        if(!handGrips.TargetFor(hold.Actor, hold.Zone, out var t)) {
             var there = hold.Arm.IntendedPalm != Vector3.Zero ? hold.Arm.IntendedPalm : hold.Part.SurfaceWorld;
             SlapFlesh(hold.Actor, ZoneDef.All[hold.Zone].Kind, hold.Spot.ClickedCloud, hold.Spot.ClickedVertex, there, SlapCameFrom(hold, there), hold.Part.OutwardWorld);
             RemoteSlapHeard(remote, hold, there);

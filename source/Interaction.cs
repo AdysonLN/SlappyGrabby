@@ -66,7 +66,7 @@ public sealed partial class Plugin {
         var group = CapturingKey == 0 && keys.Down(config.GroupKey);
         var grabOn = keys.Down(config.Key);
         var kissKey = CapturingKey == 0 && config.KissKey != 0 && keys.Down(config.KissKey);
-        kissControls.KissKeyPress(mouth, kissKey);
+        kissControls.KissKeyPress(mouth, keys.Pressed(KeyList.Kiss));
         var held = GrabAllowed() && CapturingKey == 0 && (grabOn || group || kissKey) && !(SelfLalafell && kissKey);
         // (the kiss key held - or, kissing on, the group key: the mouse is the lips'; the grab key still grabs)
         {

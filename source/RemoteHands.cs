@@ -539,7 +539,7 @@ public sealed partial class Plugin {
         new("claims", walkSync.Claims),
         new("hands' consent", HandConsentState),
         new("leashes' consent", consents.LeashConsentState),
-        new("letting go", text => text.Append(",\"lg\":").Append(letGoCount)),
+        new("letting go", text => text.Append(",\"lg\":").Append(letGo.Count)),
         new("leash carried", text => { if(leashes.Carrying) text.Append(",\"lo\":1,\"lks\":\"").Append(leashes.CarrySkin).Append('"'); }),
         new("own spot", walkSync.SelfSpotState),
         new("phone", PhoneState),
