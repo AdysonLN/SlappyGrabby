@@ -713,7 +713,7 @@ All but `SkinNow` are static and named without a prefix. What they need of the p
 How it goes:
 
 - **Two skins are read at once.** You and whoever your hands hold or a hug waits for come first (`HeldBy`), then the one asked for last. Whoever waits and isn't asked for again within 10 s is forgotten. Somebody whom you ask for **once** and then wait for has to count as held meanwhile, as `HugWaitsFor` does, or a crowd that is asked for in every frame goes first. Surfaces, minions and the bodies' measuring don't count among the two.
-- **How long one is there:** until nobody has asked for it in two minutes and its person has gone or is over 15 m off. In other clothes, or gone by `Presence`, it isn't given out from that moment and is kept 10 s more, 16 of them at most, under who it was and what was worn: back within that time, they have it without a reading. While `Presence.Acts` is off, nobody counts as gone: then it's other clothes that do that, or somebody else at the address, which is seen when their skin is asked for (`be1f2b0`). That goes by `Presence.Number`; the same person with another number, after a change of zone, keeps theirs, and the number 0 counts as no other. A minion's skin doesn't go by the number: another minion at the address can have the last one's for about a second. What is known of somebody's tail (`tailKnown`) goes when their skin is let go of (`65404e9`).
+- **How long one is there:** until nobody has asked for it in two minutes and its person has gone or is over 15 m off. Over 256 MB together, those nobody has asked for in 30 s go too, near or not, the longest first; yours and whoever's your hands are on stay (`40e5f0a0`). One is 5 to 30 MB in a mod's clothes, 2 to 4 in the game's own. In other clothes, or gone by `Presence`, it isn't given out from that moment and is kept 10 s more, 16 of them at most, under who it was and what was worn: back within that time, they have it without a reading. While `Presence.Acts` is off, nobody counts as gone: then it's other clothes that do that, or somebody else at the address, which is seen when their skin is asked for (`be1f2b0`). That goes by `Presence.Number`; the same person with another number, after a change of zone, keeps theirs, and the number 0 counts as no other. A minion's skin doesn't go by the number: another minion at the address can have the last one's for about a second. What is known of somebody's tail (`tailKnown`) goes when their skin is let go of (`65404e9`).
 - **What was read of a skin never changes once it is `Done`**: its points, bones, rest pose and patches. Whoever still reads one that was let go of, a ghost made beside the frame, may go on to its end. Some things are still added to it, each worked out from the reading when first asked for (`RestUndo`, `Slots`, `GenitalBone`, `TailFit`, `PalmDepth`, `WristPoint`), and some come and go: its surface with all that belongs to it (`Built`), the ghost's meshes (`Ghosts`), both swapped in whole, the mouse's own arrays (`PickScratch`), and when it was asked for and by which one at the address (`CheckedAt`, `Number`).
 - **Where a skin is now isn't on it.** `SkinNow` (`SkinNow.cs`, `skinNow` in `Plugin`) keeps that by who has it: each bone is read once a frame, by whoever asks first (`SkinPointNow`, `SkinBoneNow`). Whoever poses a body after that calls `skinNow.Forget(actor)`, or `Forget(actor, side)` for one arm; without it, whatever asks later in the frame gets the place from before. The ghost puts back what it read with `Keep` and `PutBack`. A climax that moves somebody after a kiss notes it on the body (`Body.ClimaxPosedFrame`). Commits `4c3d484` to `9c25944`, the move is `c7c3eb3`. Not tried in the game.
   - `Forget` covers every skin kept for somebody, up to four, so also the one from before they changed clothes that a hand is still on. Until then only the skin they have now was read again.
@@ -2104,6 +2104,8 @@ What somebody wears is opened once, by APE's reader. Points, surface, ghost, mou
 4. A worker opens the outfit, another piece of work makes the points.
 5. The next `tidy skins` gives it out, if the person, the draw, the collection and the files are still the same. If not, it is thrown away and read again.
 
+**When it goes wrong:** a draw whose reading threw isn't read again for 15 s, nor measured; a ghost's hands have a rest of their own, the skin stays (`aab04d2e`). If a model couldn't be opened though its file is there, the skin is in use without it and the same draw is read again after 4 s, three times at most (`bdfab530`). `WornLooks.Generation` keeps both, so a redraw starts anew.
+
 **Threads:**
 
 - **`Skin(actor)` can be asked on any thread.** It is null while there is none, while it is being read, and from the moment their draw is seen to have changed.
@@ -2120,6 +2122,7 @@ What somebody wears is opened once, by APE's reader. Points, surface, ghost, mou
 - **Compare `Worn(actor)` only with another `Worn(actor)`.** Once the outfit has been read it tells what is in it, so the same clothes after a redraw get the same skin back without a reading.
 - **Which collection draws somebody** is asked with `SkinDraw.Collection()`. `GetCollectionForObject` names the one assigned, also while a temporary one draws them. Only partial undressing needs both.
 - **A model file can supply several pieces.** Go by the slot, not by the file's name: each slot has its own hidden parts.
+- **A hold keeps the skin it was clicked on** (`Spot.ClickedCloud`), also once there's another. For the spot on today's skin take the nearest point to the clicked one's `Rest` and `RestNormal` (`Arms.SkinNearest`), as `ArmTold` and `PointUnder` (`PartialUndress.cs`) do.
 
 How far each kept point moved with the new shaping, measured on 36 recorded outfits (`tests/Contracts`, `skin <folder>`): on 31 no point by more than 1 mm, on the other five at most 3.1 mm.
 
@@ -2227,6 +2230,53 @@ Step 7.2b. Commits `7eadae92` to `1b410163`. Suites: `Contracts` (names, signatu
 
 - **A new gate** is a line in `Ipc` and a method on the owner. The owner knows nothing of JSON, names or versions, and what it does is what the windows do.
 - **A change is told by `IpcSettingsChanges.Touch`,** which is all that others know of the IPC.
+
+### 5.105 Picking on the skin, and landing on it
+
+Step 4.7, and the solvers' lane S4. Commits `4bbc07be` to `211bc1b6`. Suites: `SkinSurface` (APE's own checks, run from here too), `SkinKeeper`, `HandSet`, `HandDps`, `Skeleton`, `Replay`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `SkinPicker` (`skinPicker`) | `SkinPoints.cs`, `SkinSurfaceGame.cs` | What part of whom is under the mouse, on the points or on the surface |
+| `SkinLanding`, one for the real hands, one for the ghost | `SkinTrack.cs`, `SkinSurfaceGame.cs` | Where on the skin a hand comes down, slides to and how deep the palm sits |
+| `SkinPoints`, static | `SkinPoints.cs` | Where a skin's points are in this frame |
+| `SkinDots` (`skinDots`) | `SkinPoints.cs` | The debug drawing |
+
+- **The surface itself is APE's:** `Ape.SurfaceMesh` and what goes with it. The copies `SkinSurface.cs` and `HandWay.cs` are gone (992 and 142 lines). Something the surface can't do yet is added in APE.
+- **A palm's measured depth** is kept by skin and by the setting `FlipPalm`.
+- `tests/run.ps1` runs APE's offline checks beside ours, by the names `Ape.<group>`.
+
+### 5.106 The main window
+
+Step 7.3j. Commits up to `47324a1f`. Suites: `Contracts` (the tiles against the keys and commands, DPS settings that can be reset), `StopAll`, `PluginStarts`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `SettingsWindow` | `SettingsWindow.cs` | The window itself: its size, position and title |
+| `MainPanel` | same | The sections and their layout. Draws, decides nothing about a feature |
+| `MainTiles` (`mainTiles`) | same | One table of every tile: its icon, text, key, command and what it does. The Quick Bar reads the same one |
+| `RightNow` | same | What goes on right now, a row for each, and how each is ended |
+| `InteractionStop` (`interactionStop`) | same | STOP ALL, for the button, the key and the command |
+| `KeyBindings` | same | A key shown, set and cleared in a window |
+| `DpsPanel`, `DpsButtons` | `DpsPanel.cs` | The DPS row and panel. The buttons are shared with the toy window, the hearts and the intro |
+
+- **A new tile** is one row in `MainTiles`. The Quick Bar has it at once.
+- **A new thing that can go on** gets a row in `RightNow` and an entry in `LetGoOfAll` (5.103), so STOP ALL ends it.
+
+### 5.107 Chains that swing: simulation here, geometry in APE
+
+Solvers' lane S24. Commits `38793814`, `4953e591`. Suites: `Skeleton` (`Chains.cs`: old sums against new), `SoftSpacing`, `ShaftsDrawn`. Not tried in the game.
+
+`Bodies`, `Physics`, `LooseChains`, `Dangle`, `TailFit`, `TailDrag` and `PenisSoft` keep their springs: weight, damping, what drives them, what they remember. Everything about where a joint may go is asked of APE:
+
+| Asked | APE |
+|---|---|
+| A joint within its ranges, a dangling knee's side | `JointLimits.ClampRotationVector`, `KneeDirection`, `Clamp` |
+| A line bent so that a spot on it comes to the hand, a spot along a line | `PinSolver.BendAt`, `PathPoint` |
+| A soft arc that clears what lies under it | `PinSolver.ClearArc` |
+| Pushed out of balls, legs and skin | `Clearance.Separate` with `Sweep`s |
+
+`TailFit` keeps its own weighting of the rings round a tail: APE's `Ring` needs six samples and weights them by their square, a tail often has fewer.
 
 ## 6. The arms now
 

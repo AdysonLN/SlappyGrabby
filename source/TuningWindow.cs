@@ -162,16 +162,17 @@ public sealed partial class Plugin {
             }
             if(ImGui.IsItemHovered()) PluginTip.Text("Puts a hand on that part of your own character until you let go.");
 
-            UiToggle("Show skin points (test)", ref plugin.ShowSkin);
+            var showSkin = plugin.skinDots.ShowSkin;
+            if(UiToggle("Show skin points (test)", ref showSkin)) plugin.skinDots.Show(showSkin);
             if(ImGui.IsItemHovered()) PluginTip.Text("Dots where the plugin thinks your butt (pink), breasts (blue) and penis (gold) skin is,\n" +
                 "read from every model you wear. They should sit on the skin and move with it.");
-            if(plugin.ShowSkin) {
+            if(plugin.skinDots.ShowSkin) {
                 ImGui.SameLine();
-                if(ImGui.Button("Read again")) { ForgetSkins(); plugin.SkinNote = string.Empty; }
-                if(!string.IsNullOrEmpty(plugin.SkinNote)) {
+                if(ImGui.Button("Read again")) { ForgetSkins(); plugin.skinDots.ClearNote(); }
+                if(!string.IsNullOrEmpty(plugin.skinDots.SkinNote)) {
                     ImGui.SameLine();
-                    if(ImGui.Button("Copy skin note")) ImGui.SetClipboardText(plugin.SkinNote);
-                    ImGui.TextWrapped(plugin.SkinNote);
+                    if(ImGui.Button("Copy skin note")) ImGui.SetClipboardText(plugin.skinDots.SkinNote);
+                    ImGui.TextWrapped(plugin.skinDots.SkinNote);
                 }
             }
             changed |= GripTune("Breast grip", config.TuneFor(ZoneKind.Breasts));

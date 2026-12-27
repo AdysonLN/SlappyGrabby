@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Numerics;
 using FFXIVClientStructs.Havok.Animation.Rig;
@@ -41,15 +40,8 @@ internal readonly record struct Tube(Vector3 At, Vector3 Dir, float Radius) {
     public float Below { get; init; }
     public float Above { get; init; }
 
-    /// <summary>How far a point is from its middle line.</summary>
-    public float Distance(Vector3 point) {
-        var off = point - At;
-        return (off - Dir * Vector3.Dot(off, Dir)).Length();
-    }
-
-    /// <summary>How thick it is level with a point: Radius at At, tapering as measured either way along it.</summary>
-    public float RadiusAt(Vector3 point) => Slope == 0 ? Radius
-        : MathF.Max(0.002f, Math.Clamp(Radius + Slope * Vector3.Dot(point - At, Dir), Radius - Below, Radius + Above));
+    // The fingers can reach past the measured rings. The taper stops there, the surface goes on.
+    public Ape.Posing.AxialSurface Surface => new(At, Dir, Radius, Slope, Below, Above, float.NegativeInfinity, float.PositiveInfinity) { MinimumRadius = 0.002f };
 }
 
 /// <summary>One hand of a set on its way onto what it holds: what one part of the work finds out and a later one needs. All in its owner's

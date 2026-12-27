@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
+using HandPatch = Ape.Posing.HandPatch;
 
 namespace GrabbySlappy;
 
@@ -332,11 +333,14 @@ internal sealed unsafe partial class HandPoser {
         if(!HandFrame(body, pose, side, out var f, out var n, out _)) return;
         var hinge = SafeNormal(Vector3.Cross(f, n), Vector3.UnitX);   // turning round it takes the fingers toward the palm side
         var s = SideName[side];
-        var useSkin = old.HasHandSkin(body.Actor, side);
+        var useSkin = HasHandSkin(body.Actor, side);
         var dt = Math.Clamp(hold.Ghost.PreviewStep > 0f ? hold.Ghost.PreviewStep : lastDt, 0, 0.1f);
         // the camera far from the hand (or the hand off screen): nobody can see the fingers touch - no working out
         // where they would (each keeps its last curl; the plain grip if it never had one)
         var seen = FingersSeen(body, pose, side);
+        var needPatch = onSkin;
+        HandPatch patch = default;
+        var surface = tube.Surface;
         var points = wrapPoints;
         var onB = wrapOnTip;
         // the four fingers, then the thumb (it bends across the palm: round its own line, toward the palm side)
@@ -424,13 +428,13 @@ internal sealed unsafe partial class HandPoser {
                 // (posed once, sorted by which joint each hangs off - not twice over)
                 singleBone.Clear();
                 foreach(var k in Subtree(body, pose, a)) singleBone.Add(k);
-                old.fingerSkinBones.Clear();
-                old.HandSkinOn(body, pose, body.Actor, side, singleBone, handPoints, old.fingerSkinBones);
+                fingerSkinBones.Clear();
+                HandSkinOn(body, pose, body.Actor, side, singleBone, handPoints, fingerSkinBones);
                 var setB = wrapTipBones;
                 setB.Clear();
                 foreach(var k in subB) setB.Add(k);
                 var step = Math.Max(1, handPoints.Count / 16);
-                for(var k = 0; k < handPoints.Count; k += step) { points.Add(handPoints[k]); onB.Add(setB.Contains(old.fingerSkinBones[k])); }
+                for(var k = 0; k < handPoints.Count; k += step) { points.Add(handPoints[k]); onB.Add(setB.Contains(fingerSkinBones[k])); }
             }
             if(points.Count == 0 && fresh) {
                 thickness = solve.FingerThick;
@@ -444,6 +448,7 @@ internal sealed unsafe partial class HandPoser {
             if(!fresh) target = float.IsNaN(hold.Arm.CurlGoal[i]) ? 0 : hold.Arm.CurlGoal[i];
             else {
             using var search = old.Time("wrap: touch search");
+            if(needPatch) { patch = contact.Patch(); needPatch = false; }
             // only the part of the digit that curling moves counts: the skin right at its knuckle sits where the palm is
             // (on the skin) whatever the curl - counting it, every curl looks "in" and the finger flew wide open
             var digitLength = 0f;
@@ -451,12 +456,12 @@ internal sealed unsafe partial class HandPoser {
             for(var k = points.Count - 1; k >= 0 && points.Count > 2; k--)
                 if(Vector3.Distance(points[k], pivotA) < digitLength * 0.35f) { points.RemoveAt(k); onB.RemoveAt(k); }
             var drawn = solve.HandDelta;   // (the drawn hand vs ours: Customize+ & co)
-            float Gap(Vector3 q) {
+            float Gap(Vector3 q, in HandPatch skin) {
                 q = Vector3.Transform(q, drawn);   // where that point of the finger is drawn
-                return onSkin ? contact.Gap(q) - thickness : tube.Distance(q) - tube.RadiusAt(q) - thickness;
+                return (onSkin ? contact.FingerGap(skin, q) : surface.Gap(q)) - thickness;
             }
             // how far the digit is off the skin (its nearest point; negative: in it) at a curl
-            float Closest(float t, bool stopOnContact = false) {
+            float Closest(float t, in HandPatch skin, bool stopOnContact = false) {
                 var ra = Quaternion.CreateFromAxisAngle(digitHinge, t * bendA * MathF.PI / 180);
                 var rb = Quaternion.CreateFromAxisAngle(SafeNormal(Vector3.Transform(tipHinge, ra), tipHinge), TipCurl(t) * bendB * MathF.PI / 180);
                 var pivotBNow = pivotA + Vector3.Transform(pivotB - pivotA, ra);
@@ -464,7 +469,7 @@ internal sealed unsafe partial class HandPoser {
                 for(var k = 0; k < points.Count; k++) {
                     var q = pivotA + Vector3.Transform(points[k] - pivotA, ra);
                     if(onB[k]) q = pivotBNow + Vector3.Transform(q - pivotBNow, rb);
-                    closest = MathF.Min(closest, Gap(q));
+                    closest = MathF.Min(closest, Gap(q, skin));
                     if(stopOnContact && closest < 0f) break;
                 }
                 return closest;
@@ -476,16 +481,16 @@ internal sealed unsafe partial class HandPoser {
             // test outward from zero only in the direction that can bring the finger to the skin
             var startAt = Math.Clamp((int)MathF.Round(Samples * (0 - CurlMin) / (CurlMax - CurlMin)), 0, Samples);
             var zero = At(startAt);
-            var zeroGap = Closest(zero);
+            var zeroGap = Closest(zero, patch);
             var previous = zero;
             target = zero;
             var bestGap = zeroGap;
             if(zeroGap >= 0f) {
                 for(var k = startAt + 1; k <= Samples; k++) {
                     var next = At(k);
-                    var gap = Closest(next, stopOnContact: true);
+                    var gap = Closest(next, patch, stopOnContact: true);
                     if(!(gap >= 0f)) {
-                        target = RefineTouch(previous, next);
+                        target = RefineTouch(previous, next, patch);
                         break;
                     }
                     if(gap < bestGap) { target = next; bestGap = gap; }
@@ -494,9 +499,9 @@ internal sealed unsafe partial class HandPoser {
             } else {
                 for(var k = startAt - 1; k >= 0; k--) {
                     var next = At(k);
-                    var gap = Closest(next);
+                    var gap = Closest(next, patch);
                     if(gap >= 0f) {
-                        target = RefineTouch(next, previous);
+                        target = RefineTouch(next, previous, patch);
                         break;
                     }
                     if(gap > bestGap + 0.001f) { target = next; bestGap = gap; }
@@ -504,10 +509,10 @@ internal sealed unsafe partial class HandPoser {
                 }
             }
 
-            float RefineTouch(float clear, float blocked) {
+            float RefineTouch(float clear, float blocked, in HandPatch skin) {
                 for(var r = 0; r < Refine; r++) {
                     var mid = (clear + blocked) / 2;
-                    if(Closest(mid, stopOnContact: true) >= 0f) clear = mid;
+                    if(Closest(mid, skin, stopOnContact: true) >= 0f) clear = mid;
                     else blocked = mid;
                 }
                 return clear;

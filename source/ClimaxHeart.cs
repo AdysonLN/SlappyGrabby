@@ -51,7 +51,7 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
     KeptFluid keptFluid, Shots shots, Drips drips, Jets jets, Flood flood, CumAim cumAim, CumGroup cumGroup, GrabTits grabTits, GrabbedBreasts grabbedBreasts,
     ClimaxHearts.Controls controls) {
     internal sealed record Controls(Func<nint> HandsActor, Func<bool> ActorControlOn, Func<nint, bool> FingeredInWords,
-        Action Save, Action<float> SetSpeed, Action<string, int> HeartBindPopup, Action CountClimax);
+        Action Save, Action<float> SetSpeed, Action<int> HeartBindPopup, Action CountClimax);
 
     private bool heartDragged;
 
@@ -130,7 +130,6 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
     private int heartBindAsked, heartBindShown = 19, heartBindDrawnFrame = -10;   // (right-clicked: the heart 19, Cum 20, Aimed cum 21; the popup last drawn: the UI's frame number)
     private int cleanSyncCount;              // (you cleaned yourself: counted - the others' plugins clean you too)
 
-    internal void BindingDrawn() => heartBindDrawnFrame = ImGui.GetFrameCount();
     internal bool BindingOpen => ImGui.GetFrameCount() - heartBindDrawnFrame <= 1;
 
     /// <summary>(UI) the heart and its buttons - drawn while you stroke yourself, are in a DPS, or it's going.</summary>
@@ -381,7 +380,11 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
             // (right-clicked: its keybind and command - as the main window's buttons do)
             if(heartBindAsked != 0) { heartBindShown = heartBindAsked; heartBindAsked = 0; ImGui.OpenPopup("##heartbind"); }
             ImGui.PopStyleVar(3);
-            controls.HeartBindPopup("##heartbind", heartBindShown);
+            if(PluginTip.BeginPopup("##heartbind")) {
+                heartBindDrawnFrame = ImGui.GetFrameCount();
+                controls.HeartBindPopup(heartBindShown);
+                PluginTip.EndPopup();
+            }
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
             ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
             ImGui.PushStyleVar(ImGuiStyleVar.Alpha, Math.Clamp(config.HeartOpacity, 0.1f, 1f));

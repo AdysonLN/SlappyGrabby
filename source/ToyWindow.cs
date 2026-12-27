@@ -57,6 +57,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
     private readonly MouseOwner mouseOwner;
     private readonly Handles handles;
     private readonly Keys keys;
+    private readonly KeyBindings bindings;
     private int toyPicked;                          // (the Toybox: the toy whose colours and size are shown)
 
     private static readonly string[] SideNames = { "Left", "Right" };
@@ -71,7 +72,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
     private int hand = 1;             // (the one a picked toy goes in)
     private bool colourDirty;
 
-    internal ToyboxWindow(Plugin plugin, Toybox box, ToyPosing posing, HandleScreen handleScreen, MouseOwner mouseOwner, Handles handles, Keys keys)
+    internal ToyboxWindow(Plugin plugin, Toybox box, ToyPosing posing, HandleScreen handleScreen, MouseOwner mouseOwner, Handles handles, Keys keys, KeyBindings bindings)
         : base("Toys (Experimental)###GrabbySlappyToybox", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.AlwaysAutoResize) {
         this.plugin = plugin;
         this.box = box;
@@ -80,6 +81,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
         this.mouseOwner = mouseOwner;
         this.handles = handles;
         this.keys = keys;
+        this.bindings = bindings;
     }
 
     protected override void DrawBody() {
@@ -187,7 +189,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
         Look.PanelOutline(false);
         if(ImGui.IsItemHovered()) PluginTip.Text("Hold: on while the key's held.\nToggle: press once on, once off.");
         PanelLabel("Shortcut");
-        plugin.settingsWindow.BindingButton(24, config.ToyMotionKey, width - PanelLabelWidth - ImGui.GetFrameHeight() - gap);
+        bindings.BindingButton(24, config.ToyMotionKey, width - PanelLabelWidth - ImGui.GetFrameHeight() - gap);
         ImGui.SameLine();
         ImGui.BeginDisabled(config.ToyMotionKey == 0);
         if(Look.ToolButton("Clear shortcut", FontAwesomeIcon.Times, ImGui.GetFrameHeight(), Look.PanelAccent, true)) {
@@ -197,7 +199,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
             save = true;
         }
         ImGui.EndDisabled();
-        if(keys.Capturing == 24 || keys.CaptureMouseGuard > 0) plugin.settingsWindow.UpdateKeyCapture(config);
+        if((keys.Capturing == 24 || keys.CaptureMouseGuard > 0) && keys.UpdateKeyCapture(config)) plugin.Save();
         if(!wand || strokes) {
             PanelLabel("Pattern");
             ImGui.SetNextItemWidth(width - PanelLabelWidth - ImGui.GetFrameHeight() - gap);
