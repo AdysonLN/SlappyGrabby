@@ -159,6 +159,7 @@
   GhostVertex
   GrabMath
   GrabRules
+  HandDemo
   HandleLens
   HandleScreen
   HandPoint
@@ -172,7 +173,6 @@
   LegsDrawn
   LineUpBones
   LipRest
-  MdlReader
   Measured
   MeasuredBodies
   MeasuredBone
@@ -182,7 +182,6 @@
   MeasuredRests
   MeasuredTie
   MeasuredTold
-  ModelShelf
   MouthPlace
   NativeGhostFrame
   NativeGhostGeometry
@@ -204,7 +203,6 @@
   PosePart
   PourFrame
   PoseView
-  RaceDeformer
   RestBone
   RestPrint
   ReverbSet
@@ -223,6 +221,7 @@
   SkinLibrary
   SkinMoves
   SkinNow
+  SkinRaces
   SkinVertex
   SkinWorld
   SmokeFrame
@@ -251,7 +250,6 @@
   TouchArea
   Unseen
   WornLooks
-  WornModel
   Written
   WrittenOn
 3 Body, not yet:
@@ -299,7 +297,6 @@
   BodyProjection
   BodyRoom
   BoxedGlass
-  BreastGrips
   BreastShape
   Cages
   CameraHold
@@ -419,15 +416,22 @@
   HairStrands
   Hand
   HandDps
+  HandFrame
+  HandGrabs
+  HandGrips
   HandHold
   HandInHand
   HandleGhost
   HandLife
+  HandModes
+  HandOverlay
   HandPlace
   HandPlaceArm
+  HandPlans
   HandPoser
   HandPreview
   HandPreviewPlan
+  HandReach
   HandRelease
   HandSet
   HandSolve
@@ -495,6 +499,7 @@
   LedOne
   LineUps
   Lips
+  LiveHands
   LiveLook
   LookMaterials
   LooseChains
@@ -562,6 +567,7 @@
   PlainModels
   Plaps
   Playing
+  PluginLinks
   Posable
   Pose
   PosedDps
@@ -632,6 +638,7 @@
   RemoteToyModels
   RemoteToySide
   Request
+  RestingHands
   RpCaffeine
   RpEditSeen
   RpFlow
@@ -681,9 +688,13 @@
   SignText
   SkeletonFinder
   SkinSpotPicker
+  SlapArm
+  SlapBack
   SlapImpacts
+  SlapKind
   SlapQueue
   SlapRun
+  SlapSwing
   Slosh
   SmokeAir
   SmokeFit
@@ -704,6 +715,7 @@
   StrapWay
   StringPhysics
   Strings
+  StrokeFollow
   StrokeSettings
   SurfaceLook
   SurfaceSpots
@@ -725,6 +737,8 @@
   TopHold
   TorsoShape
   Tossed
+  TouchPreset
+  TouchPresets
   TowelCloth
   TowelHold
   TowelOn
@@ -766,18 +780,16 @@
   WatchPeople
   WatchPoses
   WeaponFollow
+  Wearables
   WornFace
   WornIdle
 4 Features, not yet:
   ArmAnswers.cs
   Doings.cs
-  DpsRestHands.cs
   FaceFacts.cs
   Forward/Names.cs
   Forward/Perf.cs
   Forward/PropModels.cs
-  HandDemo.cs
-  Hands.cs
   IdleFace.cs
   Interaction.cs
   LeadSwap.cs
@@ -816,11 +828,7 @@
   RpTossing.cs
   RpTumble.cs
   SelfieStick.cs
-  SlapBack.cs
-  SlapSwing.cs
-  StrokeFollow.cs
   SurfaceHands.cs
-  TouchPresets.cs
   WalkWithPair.cs
   Watchers.cs
 5 Edges:
@@ -840,18 +848,25 @@
   DpsConfigWindow
   DpsDevFluids
   DpsDevWindow
+  DpsDropdowns
   DpsFrame
+  DpsPages
   DpsPick
+  DpsPosePage
   DpsPresets
   DpsProfiles
   DpsReset
+  DpsShaftPage
   DpsSoundRows
+  DpsSpotPage
   DpsSync
   DpsWindow
   FaceCaptureWindow
+  FaceRows
   FightWindow
   GposeStyles
   GposeWindow
+  HandDemoWindow
   HandDpsEdit
   HiddenNamePlates
   HoldHandsWindow
@@ -865,6 +880,7 @@
   NearbyPairs
   NoteStyle
   OnlineCount
+  OptionsWindow
   PairAudioUi
   PairList
   PairListView
@@ -887,6 +903,7 @@
   RemoteToyWindow
   ServerInfoBar
   ServerLink
+  SettingsConnection
   ShaftTipPick
   SharpFonts
   SignHandles
@@ -913,6 +930,7 @@
   Toggles
   UiTidy
   UndressControls
+  UndressPage
   WalkSync
   WindowScale
   Zoom
@@ -921,16 +939,13 @@
 5 Edges, not yet:
   Commands.cs
   DevWindow.cs
-  DpsSearch.cs
   IntroWindow.cs
   Ipc.cs
   IpcAlign.cs
   IpcFields.cs
   IpcGpose.cs
   IpcLive.cs
-  OptionsWindow.cs
   PhoneBarParts.cs
-  PluginLinks.cs
   QuickBar.cs
   QuickBarCatalog.cs
   QuickBarTypes.cs
@@ -938,10 +953,6 @@
   RemoteHands.cs
   RpMake.cs
   RpWindow.cs
-  SettingsBrowser.cs
-  SettingsCatalog.cs
-  SettingsControls.cs
-  SettingsOverview.cs
   SettingsWindow.cs
   StatsWindow.cs
   TuningWindow.cs
@@ -983,7 +994,6 @@ plain data, read once from a file or a model and then only asked:
   HoldPoseData.HoldHand
   HoldPoseData.HoldKind
   McdfLook
-  MdlReader.MeshData
   PoseFile
   PropRig
   SkinVertex

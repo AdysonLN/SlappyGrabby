@@ -681,7 +681,7 @@ public sealed partial class Plugin {
 
         private static float DpsControls => ActionLead + 38 * Scale + 2 * RoleWidth + 10 * Scale;
         // (the buttons at the DPS row's right: its settings - and Plappy's library, only while it runs)
-        private float DpsRight => (plugin.PluginHere(Plappy).Opens ? 76 : 42) * Scale;
+        private float DpsRight => (plugin.pluginLinks.PlappyOpens ? 76 : 42) * Scale;
         private float DpsRowWidth(bool names) {
             var cell = 24 * Scale;
             if(names) foreach(var spot in DpsShortSpots) cell = MathF.Max(cell, ImGui.CalcTextSize(spot).X + 6 * Scale);
@@ -717,9 +717,9 @@ public sealed partial class Plugin {
                 }
                 DpsPartPicker();
             }
-            if(plugin.PluginHere(Plappy).Opens) {
+            if(plugin.pluginLinks.PlappyOpens) {
                 ImGui.SetCursorScreenPos(new Vector2(rowAt.X + width - 70 * Scale, top));
-                if(ActionTile("plappy", FontAwesomeIcon.Film, null, new Vector2(height), plugin.animationSync.AnimOn || plugin.animationSync.AnimAsks().Count > 0, Amber, AmberLit)) OpenPlugin(Plappy);
+                if(ActionTile("plappy", FontAwesomeIcon.Film, null, new Vector2(height), plugin.animationSync.AnimOn || plugin.animationSync.AnimAsks().Count > 0, Amber, AmberLit)) PluginLinks.OpenPlappy();
                 if(ImGui.IsItemHovered()) PluginTip.Show("Plappy", "Plappy's library: pick a partner animation and play it with your pairs - again: away.  (/plappy)", ("Plappy", "LMB"), ("Command", "RMB"));
                 BindPopup("plappy", "Plappy", null, TileCommand("plappy"));
             }
@@ -959,7 +959,7 @@ public sealed partial class Plugin {
                 var part = h.Finger ? (h.Grip.FingerWhich == 1 ? "butthole" : "vagina") : zone.Name.ToLowerInvariant();
                 var what = h.Leash ? $"on {who}'s leash" : zone.Kind == ZoneKind.Hand ? $"holding {who}'s hand" : $"on {who}'s {part}";
                 if(NowRow(zone.Kind == ZoneKind.Hand ? FontAwesomeIcon.HandHoldingHeart : FontAwesomeIcon.HandPaper, h.Side == 0 ? "Left hand" : "Right hand", what, null, $"hand{h.Side}"))
-                    plugin.EndHandFromUi(h.Side);
+                    plugin.handGrabs.EndHandFromUi(h.Side);
             }
             return any;
         }
@@ -1718,7 +1718,7 @@ public sealed partial class Plugin {
                 changed |= DpsSpeedSlider(width, "How fast you and your partner go");
                 ImGui.SetCursorScreenPos(new Vector2(left, ImGui.GetCursorScreenPos().Y + 3 * Scale));
             } else {
-                plugin.optionsWindow.DpsPose();
+                plugin.dpsPosePage.DpsPose();
                 ImGui.Dummy(new Vector2(1, 8 * Scale));
             }
 

@@ -393,8 +393,7 @@ internal sealed class GposeStyles(JiggleSync jiggleSync, DpsSpeeds dpsSpeeds, Sh
     }
 }
 
-internal sealed class GposeHandPoser(Holds holds, Actors ownActors, HandPoser handPoser, Func<nint, Holds.Slots, bool> afterKissFor,
-    Action<(nint Who, Holds.Slots Set, bool Local)> afterKiss, Action<HandHold?> refreshHold) {
+internal sealed class GposeHandPoser(Holds holds, Actors ownActors, HandPoser handPoser, LiveHands liveHands, HandGrips handGrips) {
     /// <summary>The other actors' kept grabs, posed.</summary>
     internal void ApplyGposeHands(List<nint> followed) {
         if(holds.Others.Count == 0) return;
@@ -403,7 +402,7 @@ internal sealed class GposeHandPoser(Holds holds, Actors ownActors, HandPoser ha
             if(!ObjectAlive(who) || (set[0] == null && set[1] == null)) { (done ??= new()).Add(who); continue; }
             // (the actor whose hands the mouse has - Actor Hands: posed as yours are, as its own)
             if(who == ownActors.HandsShown && ownActors.HandsObject is { } asActor && asActor.Address == who) {
-                if(afterKissFor(who, set)) { afterKiss((who, set, true)); continue; }
+                if(liveHands.WaitForKiss(who, set, true)) continue;
                 handPoser.ApplyActorHands(who, new(set, asActor), followed, afterKiss: false);
                 continue;
             }
@@ -414,7 +413,7 @@ internal sealed class GposeHandPoser(Holds holds, Actors ownActors, HandPoser ha
     }
 
     internal void RefreshGposeHands() {
-        foreach(var set in holds.Others.Values) foreach(var hold in set) refreshHold(hold);
+        foreach(var set in holds.Others.Values) foreach(var hold in set) handGrips.RefreshHold(hold);
     }
 }
 

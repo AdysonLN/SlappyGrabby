@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // them - told where, like being led), and the hands join as soon as they're there. Let go of the key: the hands part.
 internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Leading leading, Leading.People people,
     Leashes leashes, LeashReach leashReach, Companions companions, Names names, Func<RemotePlayer, bool> handsAgreed,
-    Action<nint> releaseHandsOn, Action<HandHold, Vector3> startGrip) {
+    Action<nint> releaseHandsOn, HandGrips handGrips) {
     private Holds.Slots hands => holds.ActingNow.Hands;
     private const float HoldHandsRange = 5f, HoldHandsGrab = 1.0f, HoldHandsBeside = 0.7f;
     private readonly KeyMode holdHandsMode = new();
@@ -156,7 +156,7 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
         if(hands[mySide] is { Releasing: false } busy && busy.Actor != holdHandsWith) return;
         var hold = HandHold.TakeHand(mySide, holdHandsWith, theirAt);
         hands.Take(mySide, hold);
-        startGrip(hold, hold.Part.SurfaceWorld);
+        handGrips.StartGrip(hold, hold.Part.SurfaceWorld);
         Log.Trace("hold hands", "holding hands");
     }
 

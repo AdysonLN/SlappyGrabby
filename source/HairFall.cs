@@ -145,7 +145,7 @@ internal sealed class HairFalls(LooseChains looseChains) {
             var files = new HairFile?[paths.Length];
             for(var i = 0; i < paths.Length; i++) {
                 if(paths[i] is not { } path) continue;
-                try { files[i] = ReadModelBytes(path) is { } data ? HairFile.Read(data) : null; }
+                try { files[i] = ReadFileBytes(path) is { } data ? HairFile.Read(data) : null; }
                 catch(Exception ex) { Log.Warning($"[hair] physics not read ({ex})"); }
             }
             return files;

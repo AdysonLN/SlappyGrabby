@@ -42,14 +42,13 @@ internal sealed partial class Holds {
 internal sealed partial class HandDps(ActorSettings settings, Scene scene, Holds holds, HandPoser handPoser, DpsSession dps, DpsRates dpsRates,
     DpsFingers dpsFingers, HoleSpots holeSpots, TestToy testToy, PatHands patHands, Shafts shafts, Springs springs, Climaxes climaxes, Oral oral, OpenMouths openMouths,
     Voices voices, Tally tally, OwnToys ownToys, Names names, Dictionary<string, RemotePlayer>.ValueCollection pairs, DpsSession.People people,
-    Func<nint, Target, int, int> HandForTheirs, HandDps.FindTarget TargetFor) {
-    internal delegate bool FindTarget(nint actor, int zone, out Target target);
+    HandPlans handPlans, HandGrips handGrips) {
     private Settings config => settings.Yours();
     private Holds.Slots hands => holds.ActingNow.Hands;
 
     /// <summary>...or one of yours that this press would send: nothing to walk over for.</summary>
     internal bool DpsHasHandFor(Press p) => (SelfActor()?.Address ?? 0) is var me and not 0 &&
-        (p.Pair != null ? holds.DpsHasHand(me, 0) || holds.DpsHasHand(me, 1) : holds.DpsHasHand(me, HandForTheirs(me, p.Target, p.Side)));
+        (p.Pair != null ? holds.DpsHasHand(me, 0) || holds.DpsHasHand(me, 1) : holds.DpsHasHand(me, handPlans.HandForTheirs(me, p.Target, p.Side)));
     private readonly Dictionary<(nint On, int Side), double> handDpsPhase = ByAddress.Map<(nint On, int Side), double>(k => k.On);
     // (since when a hand's hold has been the wrong way for the body - fingering a shaft, stroking a pussy)
     private readonly Dictionary<(nint On, int Side), double> handDpsWrongSince = ByAddress.Map<(nint On, int Side), double>(k => k.On);
@@ -335,7 +334,7 @@ internal sealed partial class HandDps {
             }
             outward = -inward;
             size = 1;
-        } else if(TargetFor(from, PenisZone, out var t)) {
+        } else if(handGrips.TargetFor(from, PenisZone, out var t)) {
             centre = t.Centre;
             outward = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation));
             up = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation));
@@ -489,7 +488,7 @@ internal sealed partial class HandDps {
             hold.Pat = !hold.Finger && from != toyActor && patHands.PatsFor(from, hold.Grip.PatMode);
             if(hold.Pat) {
                 if(patHands.PatLanded(key, hold.Grip.StrokePhase)) {
-                    if(TargetFor(from, PenisZone, out _)) shafts.PatHit(from, on, hold.Grip.StrokeAmount, hold.Grip.StrokeSpeed);
+                    if(handGrips.TargetFor(from, PenisZone, out _)) shafts.PatHit(from, on, hold.Grip.StrokeAmount, hold.Grip.StrokeSpeed);
                     tally.Stroke(from, on);
                 }
                 springs.Of(BodyFor(from), PenisZone).Unpin();
@@ -525,7 +524,7 @@ internal sealed partial class HandDps {
                 var moving = dt > 0 ? (grip - last.Grip) / dt : 0f;
                 var eased = last.Speed + (moving - last.Speed) * (1f - MathF.Exp(-dt * 4f));
                 // (as a grab pulls it: its spring chases the pull - up as the hand goes to the tip, down as it comes back)
-                if(spring != null && TargetFor(from, PenisZone, out var t)) {
+                if(spring != null && handGrips.TargetFor(from, PenisZone, out var t)) {
                     var dir = hold.Grip.ShaftDirWorld.LengthSquared() > 1e-6f ? Vector3.Normalize(hold.Grip.ShaftDirWorld) : Vector3.UnitZ;
                     var up = hold.Part.UpWorld - dir * Vector3.Dot(hold.Part.UpWorld, dir);
                     up = up.LengthSquared() > 1e-6f ? Vector3.Normalize(up) : Vector3.UnitY;

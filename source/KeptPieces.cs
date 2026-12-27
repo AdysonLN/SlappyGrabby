@@ -79,4 +79,6 @@ internal sealed class KeptGroup {
 /// no such point. Sent: a pair's, as they sent it - any worn piece of theirs (the pieces' numbers are each screen's own),
 /// and what was worn in front of it known only as nothing (WornThen empty) or as something (null: shown as they show it) -
 /// CumKeepSync.cs.</summary>
-internal readonly record struct KeptAnchor(bool Known, Vector3 Rest, Vector3 Normal, bool OwnSkin, int Model, int[]? WornThen, bool Sent = false);
+internal readonly record struct KeptAnchor(bool Known, Vector3 Rest, Vector3 Normal, bool OwnSkin, int Model, int[]? WornThen, bool Sent = false, Vector3? OldRest = null) {
+    internal Vector3 WireRest => OldRest ?? Rest;
+}
