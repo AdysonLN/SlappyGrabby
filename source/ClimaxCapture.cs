@@ -96,10 +96,13 @@ public sealed partial class Plugin {
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return;
         var skeleton = ((CharacterBase*)draw)->Skeleton;
         if(skeleton == null || skeleton->PartialSkeletons == null || skeleton->PartialSkeletonCount > 64) return;
-        if(TimelineBase(actor, out var time, out _) != null) sb.Append(string.Create(inv, $"\"anim\":{time * TimelineFps:0.00},"));
+        // A custom skeleton may have none of the body bones below.
+        var start = sb.Length;
+        string Comma() => sb.Length == start ? "" : ",";
+        if(TimelineBase(actor, out var time, out _) != null) sb.Append(string.Create(inv, $"\"anim\":{time * TimelineFps:0.00}"));
         // (the face as we drive it: how far gone, as shown, how much it's ours, the reaction now and the one fading)
         if(faces.Of(actor) is { } mood)
-            sb.Append(string.Create(inv, $"\"mood\":[{mood.Arousal:0.###},{mood.ArousalShown:0.###},{mood.Show:0.###},{(mood.Flash != null ? mood.FlashEnvelope(clock.Elapsed.TotalSeconds) * mood.FlashPeak : 0f):0.###},{(mood.Prev != null ? mood.PrevWeight * mood.PrevFade(clock.Elapsed.TotalSeconds) : 0f):0.###},{(mood.Giver ? 1 : 0)}],"));
+            sb.Append(Comma()).Append(string.Create(inv, $"\"mood\":[{mood.Arousal:0.###},{mood.ArousalShown:0.###},{mood.Show:0.###},{(mood.Flash != null ? mood.FlashEnvelope(clock.Elapsed.TotalSeconds) * mood.FlashPeak : 0f):0.###},{(mood.Prev != null ? mood.PrevWeight * mood.PrevFade(clock.Elapsed.TotalSeconds) : 0f):0.###},{(mood.Giver ? 1 : 0)}]"));
         // (every face bone where it is - from the skeleton with the face in it)
         for(var p = 1; p < skeleton->PartialSkeletonCount; p++) {
             var facePose = skeleton->PartialSkeletons[p].GetHavokPose(0);
@@ -109,21 +112,19 @@ public sealed partial class Plugin {
             var isFace = false;
             for(var i = 0; i < fc && !isFace; i++) if((fb[i].Name.String ?? string.Empty).StartsWith("j_f_", StringComparison.Ordinal)) isFace = true;
             if(!isFace) continue;
-            sb.Append("\"face\":[");
+            sb.Append(Comma()).Append("\"face\":[");
             for(var i = 0; i < fc; i++) {
                 var t = facePose->ModelPose[i];
                 sb.Append(i == 0 ? "" : ",").Append(string.Create(inv, $"{t.Translation.X:0.#####},{t.Translation.Y:0.#####},{t.Translation.Z:0.#####}"));
             }
-            sb.Append("],");
-            if(!captureFaceNamed.Contains(actor)) {
-                captureFaceNamed.Add(actor);
-                sb.Append("\"faceNames\":[");
-                for(var i = 0; i < fc; i++) sb.Append(i == 0 ? "" : ",").Append('"').Append(fb[i].Name.String ?? "").Append('"');
-                sb.Append("],");
+            sb.Append(']');
+            if(captureFaceNamed.Add(actor)) {
+                sb.Append(",\"faceNames\":[");
+                for(var i = 0; i < fc; i++) sb.Append(i == 0 ? "" : ",").Append(System.Text.Json.JsonSerializer.Serialize(fb[i].Name.String ?? ""));
+                sb.Append(']');
             }
             break;
         }
-        var first = true;
         for(var p = 0; p < skeleton->PartialSkeletonCount; p++) {
             var pose = skeleton->PartialSkeletons[p].GetHavokPose(0);
             if(pose == null || pose->Skeleton == null || pose->Skeleton->Bones.Length > 4096) continue;
@@ -134,9 +135,8 @@ public sealed partial class Plugin {
                 if(Array.IndexOf(CaptureBones, name) < 0) continue;
                 var t = pose->ModelPose[i];
                 var q = new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W);
-                sb.Append(first ? "" : ",").Append(string.Create(inv,
+                sb.Append(Comma()).Append(string.Create(inv,
                     $"\"{name}@{p}\":[{t.Translation.X:0.#####},{t.Translation.Y:0.#####},{t.Translation.Z:0.#####},{q.X:0.####},{q.Y:0.####},{q.Z:0.####},{q.W:0.####}]"));
-                first = false;
             }
         }
     }

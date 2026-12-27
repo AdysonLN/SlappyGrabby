@@ -8,6 +8,7 @@ using System.Numerics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Render;
@@ -228,6 +229,7 @@ internal static unsafe class Program {
     private static int All() {
         Headless.Asked(typeof(GameObject), "SetPosition", (nint)(delegate* unmanaged<GameObject*, float, float, float, void>)&SetPosition);
         Headless.Asked(typeof(GameObject), "SetRotation", (nint)(delegate* unmanaged<GameObject*, float, void>)&SetRotation);
+        Captures();
         Speed();
         LineUp();
         Restarts();
@@ -235,6 +237,28 @@ internal static unsafe class Program {
         Scenes();
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
+    }
+
+    private static void Captures() {
+        Case("an animation with none of the tracked body bones still gives a complete capture line", (h, wrong) => {
+            h.Call("CaptureStart", 60d);
+            try { Step(h, "Bones", "climax capture"); }
+            finally { Stop(h, "Unloaded", "capture"); }
+            using var line = JsonDocument.Parse(File.ReadLines(Path.Combine(h.Folder, "climax_capture.jsonl")).Single());
+            Near(wrong, "animation frame", line.RootElement.GetProperty("me").GetProperty("anim").GetSingle(), 9);
+        });
+        Case("a custom bone keeps its name in the peak of an expression", (h, wrong) => {
+            const string bone = "j_f_\"left\\right";
+            using var bytes = new MemoryStream();
+            using var writer = new StreamWriter(bytes);
+            h["faceCapture"] = writer;
+            h["faceCaptureTimeline"] = (ushort)1;
+            h["faceCaptureBones"] = new[] { bone };
+            h.Put("faceCaptureFrames", (0d, new float[] { 1, 0, 0, 0, 0, 0, 1, 1, 1, 1 }));
+            h.Call("FaceCaptureEnd");
+            using var line = JsonDocument.Parse(bytes.ToArray());
+            Is(wrong, "bone", line.RootElement.GetProperty("peak").GetProperty("bones")[0].GetProperty("bone").GetString(), bone);
+        });
     }
 
     // ---- how fast

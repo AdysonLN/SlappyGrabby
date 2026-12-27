@@ -89,12 +89,8 @@ public sealed partial class Plugin {
             // (a new face skeleton: its bones and what each hangs on - once)
             faceCaptureSkeleton = (nint)pose->Skeleton;
             faceCaptureBones = new string[count];
-            var head = new StringBuilder("{\"skeleton\":[");
-            for(var i = 0; i < count; i++) {
-                faceCaptureBones[i] = pose->Skeleton->Bones[i].Name.String ?? string.Empty;
-                head.Append(i == 0 ? "" : ",").Append('"').Append(faceCaptureBones[i]).Append('"');
-            }
-            head.Append("],\"parents\":[");
+            for(var i = 0; i < count; i++) faceCaptureBones[i] = pose->Skeleton->Bones[i].Name.String ?? string.Empty;
+            var head = new StringBuilder("{\"skeleton\":").Append(System.Text.Json.JsonSerializer.Serialize(faceCaptureBones)).Append(",\"parents\":[");
             for(var i = 0; i < count; i++) head.Append(i == 0 ? "" : ",").Append((int)parents[i]);
             head.Append("]}");
             FaceCaptureWrite(head.ToString());
@@ -171,7 +167,7 @@ public sealed partial class Plugin {
                 // (unchanged from rest: left out)
                 if(move.Length() < 0.00005f && MathF.Abs(peak[o + 6]) > 0.99999f && Vector3.Distance(size, Vector3.One) < 0.001f) continue;
                 sb.Append(written++ == 0 ? "" : ",")
-                  .Append("{\"bone\":\"").Append(bone).Append("\",\"move\":[").Append(F(move.X)).Append(',').Append(F(move.Y)).Append(',').Append(F(move.Z))
+                  .Append("{\"bone\":").Append(System.Text.Json.JsonSerializer.Serialize(bone)).Append(",\"move\":[").Append(F(move.X)).Append(',').Append(F(move.Y)).Append(',').Append(F(move.Z))
                   .Append("],\"turn\":[").Append(F(peak[o + 3])).Append(',').Append(F(peak[o + 4])).Append(',').Append(F(peak[o + 5])).Append(',').Append(F(peak[o + 6]))
                   .Append("],\"size\":[").Append(F(size.X)).Append(',').Append(F(size.Y)).Append(',').Append(F(size.Z)).Append("]}");
             }
