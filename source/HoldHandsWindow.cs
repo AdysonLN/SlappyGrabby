@@ -21,7 +21,9 @@ public sealed partial class Plugin {
         if(partner == 0) { holdWindowFor = 0; if(holdHandsWindow.IsOpen) holdHandsWindow.IsOpen = false; return; }
         if(partner != holdWindowFor) { holdWindowFor = partner; holdHandsWindow.IsOpen = true; }
     }
+}
 
+internal sealed partial class Leading {
     // ---- where they stand: left / right and forward / back of you, as you hold their hand (one way for hand in hand
     // and arm round, one for face to face) - kept in your settings, sent to them. Either of you can move it: the last
     // one to has it (theirs, set as you're placed by them, turned round to you placed by you)
@@ -51,7 +53,7 @@ public sealed partial class Plugin {
         var slot = facing ? 2 : side < 0 ? 0 : side;
         var mine = HoldNudge(slot, NudgeKind(who, facing));
         var real = companions.PairOfCopy(who) is var r and not 0 ? r : who;
-        if(RemoteFor(real) is { Holding.HoldNudges: { Length: 6 } theirs } remote && remote.Holding.HoldNudgeAt > holdNudgeAt) {
+        if(people.RemoteFor(real) is { Holding.HoldNudges: { Length: 6 } theirs } remote && remote.Holding.HoldNudgeAt > holdNudgeAt) {
             // (theirs for you: in their other hand to yours - you on their left, they're on your right)
             var theirSlot = facing ? 2 : 1 - slot;
             var v = new Vector3(theirs[theirSlot * 2], 0, theirs[theirSlot * 2 + 1]);
@@ -63,7 +65,7 @@ public sealed partial class Plugin {
 
     private int NudgeKind(nint who, bool facing) => who != 0 && SelfActor() is { } self ? holdPoses.KindFor(self.Address, who, facing) : -1;
 
-    private void SetHoldNudge(int slot, Vector3 v, nint who = 0, bool facing = false) {
+    internal void SetHoldNudge(int slot, Vector3 v, nint who = 0, bool facing = false) {
         var size = 9 * (HoldKinds.Length + 1);
         if(config.HoldNudges == null || config.HoldNudges.Length < size) {
             var grown = new float[size];
@@ -75,7 +77,7 @@ public sealed partial class Plugin {
         holdNudgeAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
     }
 
-    private string HoldNudgeState() {
+    internal string HoldNudgeState() {
         if(holdNudgeAt <= 0) return string.Empty;
         // (as for the one you hold hands with now - the way you two hold them)
         var partner = holds.HandPartner();
@@ -94,6 +96,31 @@ public sealed partial class Plugin {
         remote.Holding.HoldNudgeAt = list[6].ValueKind == System.Text.Json.JsonValueKind.Number && list[6].TryGetDouble(out var t) && double.IsFinite(t) ? remote.Holding.PickedAt("hnd", t) : 0;
     }
 
+    private readonly HashSet<nint> bothFaceNow = ByAddress.Set();   // (both hands picked: face to face now, standing or not)
+    private double holdSwapUntil;   // (two swapped over: they're walked round to their new sides till then)
+    private readonly System.Collections.Generic.Dictionary<nint, float> holdSwapSide = ByAddress.Map<float>();   // (...each one's new side: 1 your left, -1 your right)
+
+    internal void FaceNow(nint who) => bothFaceNow.Add(LedKey(who));
+
+    internal void StartSideSwap() => holdSwapUntil = clock.Elapsed.TotalSeconds + 4;
+
+    internal void SwapSide(nint who, int side, bool now = false) {
+        var key = LedKey(who);
+        var to = side == 0 ? 1f : -1f;
+        holdSwapSide[key] = to;
+        if(now && led.TryGetValue(key, out var l)) l.Side = to;
+    }
+
+    private bool HoldSwapping {
+        get {
+            if(clock.Elapsed.TotalSeconds < holdSwapUntil) return true;
+            if(holdSwapSide.Count > 0) holdSwapSide.Clear();
+            return false;
+        }
+    }
+}
+
+public sealed partial class Plugin {
     /// <summary>Your target's hand taken in this hand of yours (they have to be right by you).</summary>
     private unsafe void HoldTargetWith(int side) {
         if(Objects.LocalPlayer is not { } self) return;
@@ -108,10 +135,6 @@ public sealed partial class Plugin {
         if(RemoteFor(who) is { } asked && !consents.HandsAgreed(asked)) Say($"[Slappy & Grabby] asked {NameOf(who)} to hold hands - waiting for them to accept.");
         Log.Trace("hands", $"holding hands ({new OurText(SideName[side])} hand) from the window");
     }
-
-    private readonly HashSet<nint> bothFaceNow = ByAddress.Set();   // (both hands picked: face to face now, standing or not)
-    private double holdSwapUntil;   // (two swapped over: they're walked round to their new sides till then)
-    private readonly System.Collections.Generic.Dictionary<nint, float> holdSwapSide = ByAddress.Map<float>();   // (...each one's new side: 1 your left, -1 your right)
 
     /// <summary>The two hands' people swapped over (or one moved to the other hand): each walks round to their new side.</summary>
     private void SwapHoldSlots() {
@@ -145,10 +168,9 @@ public sealed partial class Plugin {
             var hold = HandHold.RetakeHand(s, who, ZoneDef.HandZone(1 - s), was);
             hands.Take(s, hold);
             StartGrip(hold, hold.Part.SurfaceWorld);
-            holdSwapSide[LedKey(who)] = s == 0 ? 1f : -1f;
-            if(led.TryGetValue(LedKey(who), out var l)) l.Side = s == 0 ? 1f : -1f;
+            leading.SwapSide(who, s, now: true);
         }
-        holdSwapUntil = clock.Elapsed.TotalSeconds + 4;
+        leading.StartSideSwap();
         Log.Trace("hands", "holding hands: swapped sides");
     }
 
@@ -217,8 +239,8 @@ public sealed partial class Plugin {
             var hold = HandHold.TakeHand(s, swapperReal, theirAt);
             hands.Take(s, hold);
             StartGrip(hold, hold.Part.SurfaceWorld);
-            holdSwapSide[LedKey(swapperReal)] = s == 0 ? 1f : -1f;
-            holdSwapUntil = clock.Elapsed.TotalSeconds + 4;
+            leading.SwapSide(swapperReal, s);
+            leading.StartSideSwap();
             return;
         }
     }
@@ -230,16 +252,8 @@ public sealed partial class Plugin {
         hands.Drop(from);
         hands.Take(to, hold);
         StartGrip(hold, hold.Part.SurfaceWorld);
-        holdSwapSide[LedKey(was.Actor)] = to == 0 ? 1f : -1f;
-        holdSwapUntil = clock.Elapsed.TotalSeconds + 4;
-    }
-
-    internal bool HoldSwapping {
-        get {
-            if(clock.Elapsed.TotalSeconds < holdSwapUntil) return true;
-            if(holdSwapSide.Count > 0) holdSwapSide.Clear();
-            return false;
-        }
+        leading.SwapSide(was.Actor, to);
+        leading.StartSideSwap();
     }
 
     internal sealed class HoldHandsWindow(Plugin plugin)
@@ -259,7 +273,7 @@ public sealed partial class Plugin {
             var partner = people[0] != 0 ? people[0] : people[1];
             var facing = plugin.holds.FacingPair(self.Address, partner);
             var keep = false;
-            var swapWidth = plugin.IconButtonWidth(Dalamud.Interface.FontAwesomeIcon.ArrowsAltH);
+            var swapWidth = Look.IconButtonWidth(Dalamud.Interface.FontAwesomeIcon.ArrowsAltH);
             // (as wide as its columns, whatever the window is now - see the carry window's)
             if(ImGui.BeginTable("##holdslots", 3, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.NoHostExtendX, new Vector2(width * 2 + swapWidth + ImGui.GetStyle().CellPadding.X * 6, 0))) {
                 ImGui.TableSetupColumn("##l", ImGuiTableColumnFlags.WidthFixed, width);
@@ -271,7 +285,7 @@ public sealed partial class Plugin {
                     if(column == 1) {
                         // (the arrows: the two swapped over)
                         ImGui.Dummy(new Vector2(0, ImGui.GetTextLineHeightWithSpacing() - ImGui.GetStyle().ItemSpacing.Y));
-                        if(IconButton("holdswap", Dalamud.Interface.FontAwesomeIcon.ArrowsAltH)) plugin.SwapHoldSlots();
+                        if(Look.IconButton("holdswap", Dalamud.Interface.FontAwesomeIcon.ArrowsAltH)) plugin.SwapHoldSlots();
                         continue;
                     }
                     var side = column == 0 ? 0 : 1;
@@ -313,22 +327,22 @@ public sealed partial class Plugin {
                     // where this one stands (both hands, face to face: the one pair of sliders, under the left)
                     if(facing && people[0] == people[1] && side == 1) continue;
                     var slot = facing && people[0] == people[1] ? 2 : side;
-                    var nudge = plugin.HoldNudgeFor(who, facing && people[0] == people[1]);
+                    var nudge = plugin.leading.HoldNudgeFor(who, facing && people[0] == people[1]);
                     // (each with a little reset button before it)
                     var reset = height * 0.8f;
                     var sliderWidth = width - reset - ImGui.GetStyle().ItemInnerSpacing.X - ImGui.CalcTextSize("L/R").X - ImGui.GetStyle().ItemInnerSpacing.X;
-                    if(ResetButton($"holdresetx{side}", reset)) { nudge.X = 0; plugin.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); keep = true; }
+                    if(ResetButton($"holdresetx{side}", reset)) { nudge.X = 0; plugin.leading.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); keep = true; }
                     ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
                     var x = nudge.X;
                     var (xMin, xMax) = HoldXRange(slot);
                     ImGui.SetNextItemWidth(sliderWidth);
-                    if(ImGui.SliderFloat($"L/R##holdx{side}", ref x, xMin, xMax, "%.2f m")) { nudge.X = Math.Clamp(x, xMin, xMax); plugin.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); }
+                    if(ImGui.SliderFloat($"L/R##holdx{side}", ref x, xMin, xMax, "%.2f m")) { nudge.X = Math.Clamp(x, xMin, xMax); plugin.leading.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); }
                     keep |= ImGui.IsItemDeactivatedAfterEdit();
-                    if(ResetButton($"holdresetz{side}", reset)) { nudge.Z = 0; plugin.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); keep = true; }
+                    if(ResetButton($"holdresetz{side}", reset)) { nudge.Z = 0; plugin.leading.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); keep = true; }
                     ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
                     var z = nudge.Z;
                     ImGui.SetNextItemWidth(sliderWidth);
-                    if(ImGui.SliderFloat($"B/F##holdz{side}", ref z, -2f, 2f, "%.2f m")) { nudge.Z = z; plugin.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); }
+                    if(ImGui.SliderFloat($"B/F##holdz{side}", ref z, -2f, 2f, "%.2f m")) { nudge.Z = z; plugin.leading.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); }
                     keep |= ImGui.IsItemDeactivatedAfterEdit();
                 }
                 ImGui.EndTable();

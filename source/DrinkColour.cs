@@ -16,7 +16,7 @@ namespace GrabbySlappy;
 /// <param name="clock">Seconds.</param>
 /// <param name="modelOf">What a prop's drawn with now, by whose it is and its slot. 0: nothing yet.</param>
 /// <param name="folder">Where the props' files are.</param>
-internal sealed class DrinkColour(Props props, Func<double> clock, Func<nint, nint, nint> modelOf, Func<string> folder) {
+internal sealed partial class DrinkColour(Props props, Func<double> clock, Func<nint, nint, nint> modelOf, Func<string> folder) {
     internal static readonly (string Name, Vector3 Colour)[] RpColours = {
         ("Water", new(.83f, .90f, .93f)), ("Whisky", new(.64f, .38f, .06f)), ("Beer", new(.91f, .66f, .13f)), ("Champagne", new(.93f, .82f, .50f)), ("Red wine", new(.29f, .04f, .09f)), ("Cola", new(.17f, .06f, .03f)),
         ("Orange", new(.98f, .56f, .08f)), ("Pineapple", new(.98f, .84f, .25f)), ("Lime", new(.62f, .82f, .20f)), ("Melon", new(.35f, .80f, .30f)), ("Absinthe", new(.55f, .85f, .45f)), ("Blue", new(.05f, .42f, .85f)),
@@ -82,7 +82,7 @@ internal sealed class DrinkColour(Props props, Func<double> clock, Func<nint, ni
     }
 
     private void Dye(RpItem item, OnModel its, double now) {
-        var (rig, dyes) = (item.P.Rig, RpDyesOf(item));
+        var (rig, dyes) = (item.P.Rig, PropDyes.RpDyesOf(item));
         if(Put(item, its, now, (table, solid) => RpDyeTable(table, rig, dyes, solid))) its.Dyes = item.Dyes;
     }
 

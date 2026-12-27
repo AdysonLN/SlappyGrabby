@@ -39,12 +39,12 @@ public sealed partial class Plugin {
         new("background work stopped", Background.Close, Unloaded),   // (none begun any more but what has to be done; waited for near the end, all of it at once)
         new("ears given back", ears.GiveBack, Unloaded, TurnedOff, LoggedOut),   // (what's heard fades back to how it is: RpEars.cs)
         new("measuring", perf.Stop, Unloaded),
-        new("unsaved options", () => { optionsWindow.FlushChanges(); (remoteToyWindow as RemoteToyWindow)?.FlushChanges(); }, Unloaded),
-        new("holes seen through", HoleSeeThroughOff, Unloaded),
+        new("unsaved options", () => { optionsWindow.FlushChanges(); remoteToyWindow.FlushChanges(); }, Unloaded),
+        new("holes seen through", holeSeeThrough.Off, Unloaded),
         new("slaps waiting", SlapsForget, Unloaded),
         new("line up", lineUps.Over, Unloaded),
         new("face record", faceRecorder.Stop, Unloaded),
-        new("face capture", () => faceCapture?.Dispose(), Unloaded),
+        new("face capture", capturedFaces.CloseFaceCapture, Unloaded),
         new("objects at once", ownObjects.AllGo, Unloaded),   // (our objects go at once, not queued for a bone update that won't come)
         new("loose models", () => propModels.End(phoneLight.Lit, phoneLight.Off), Unloaded),   // (while the game's thread still runs ours. The phone's light too)
         new("bone update", renderOrder.UnhookRender, Unloaded),
@@ -60,8 +60,8 @@ public sealed partial class Plugin {
         new("character effects", () => ResetCharacterEffects(true), Unloaded, LoggedOut),   // (turned off: a step of its own, with what's to be kept kept - Frame.cs)
         new("DPS speed", () => dpsSpeeds.Restore(mainConfig), Unloaded, LoggedOut),                               // (turned off: the same)
         new("consent notifications", () => consents.CloseConsentToasts(true), Unloaded, LoggedOut),
-        new("note notifications", CloseNoteToasts, Unloaded),
-        new("note bars", RemoveNoteBars, Unloaded),
+        new("note notifications", statusNotes.CloseNoteToasts, Unloaded),
+        new("note bars", statusNotes.RemoveNoteBars, Unloaded),
 
         // ---- everyone and everything let go of (the pairs told)
         new("let go", () => LetGoOfEverything(why == LoggedOut ? "logged out" : "plugin turned off"), TurnedOff, LoggedOut),
@@ -70,11 +70,11 @@ public sealed partial class Plugin {
         new("toys in hand", toybox.TurnOff, TurnedOff),
         new("props", props.Clear, Unloaded, TurnedOff),
         new("passed out", passedOut.Clear, Unloaded, TurnedOff, LoggedOut),   // (nothing's refused for it any more either)
-        new("hug", HugRelease, TurnedOff, LoggedOut),
-        new("DPS", () => DpsStop(string.Empty), LoggedOut),
-        new("toy remote", () => RemoteStop(null), TurnedOff, LoggedOut),
-        new("toy remotes felt", () => { toyRuns = Array.Empty<ToyRun>(); remoteToyFelt = 0f; remoteToySides.Clear(); consents.ClearRemoteToyConsent(); remoteHold = null; }, LoggedOut),
-        new("fight", () => { fightMe.Down = false; FightEnd(string.Empty); }, TurnedOff),   // (knocked out too: nothing gets you up while it's off)
+        new("hug", hugging.End, TurnedOff, LoggedOut),
+        new("DPS", () => dps.Stop(string.Empty), LoggedOut),
+        new("toy remote", () => toyRemote.Stop(null), TurnedOff, LoggedOut),
+        new("toy remotes felt", toyRemote.Logout, LoggedOut),
+        new("fight", fight.Stop, TurnedOff),   // (knocked out too: nothing gets you up while it's off)
         new("undressing", () => { partialSelf = null; partialLookups.Clear(); }, TurnedOff),   // (nothing looked up comes off later)
 
         // ---- the hooks and handlers
@@ -83,8 +83,8 @@ public sealed partial class Plugin {
         new("penumbra listener", PluginStarts.Unlisten, Unloaded),
         new("undressed parts", () => PutPartsBack(), Unloaded),   // (partial undressing: our temporary mod settings don't outlive us)
         new("walk hook", walker.StopHook, Unloaded),
-        new("draw count", RpCountGone, Unloaded),
-        new("draw count rested", RpCountStop, TurnedOff),   // (what's drawn isn't looked at while it's off: not noted for nothing)
+        new("draw count", propBench.RpCountGone, Unloaded),
+        new("draw count rested", propBench.RpCountStop, TurnedOff),   // (what's drawn isn't looked at while it's off: not noted for nothing)
         new("phone collision", phoneCollision.Off, Unloaded),
         new("phone camera hook", phoneCamera.Off, Unloaded),
         new("flip camera hook", phoneFlipCamera.Off, Unloaded),
@@ -94,9 +94,9 @@ public sealed partial class Plugin {
         new("fonts", SharpFonts.Stop, Unloaded),
         new("tick", () => Framework.Update -= OnFrameworkUpdate, Unloaded),
         new("measured bodies", MeasuredDrop, Unloaded),   // (APE measures them on a thread of its own, that waits 2 s for the next one: told to end. After the windows, which would begin another)
-        new("pair menu", () => ContextMenu.OnMenuOpened -= OnPairMenuOpened, Unloaded),
+        new("pair menu", () => ContextMenu.OnMenuOpened -= pairPermissions.OnPairMenuOpened, Unloaded),
         new("logout listener", () => Client.Logout -= OnLogout, Unloaded),
-        new("server info bar", RemoveServerInfoBar, Unloaded),
+        new("server info bar", serverInfoBar.RemoveServerInfoBar, Unloaded),
 
         // ---- what's given back bit by bit, every frame, while it's on: all of it now
         new("phone", PutPhoneAway, Unloaded, TurnedOff, LoggedOut),
@@ -118,10 +118,10 @@ public sealed partial class Plugin {
         new("target arrow listener", targetCircle.StopListening, Unloaded),
         new("target circle", targetCircle.RestoreCircle, Unloaded, TurnedOff),
         new("target arrow", targetCircle.RestoreArrow, Unloaded, TurnedOff),
-        new("sync", StopSync, Unloaded),   // (turned off: 1.5 s later, the let go sent first - Frame.cs)
+        new("sync", serverLink.StopSync, Unloaded),   // (turned off: 1.5 s later, the let go sent first - Frame.cs)
         new("toy links", ownToys.ShutdownToys, Unloaded),
         new("leader", () => ShowLeader(0, null, default), Unloaded, TurnedOff),   // (the one leading you: drawn where they are again)
-        new("led", EndLed, TurnedOff),
+        new("led", leading.EndLed, TurnedOff),
         new("led and copies", StopLead, Unloaded),   // (every character we made with them)
         new("floated off", companions.BringBackFloatedOff, Unloaded, TurnedOff),
         new("leader's copy", EndLeaderCopy, TurnedOff),
@@ -134,8 +134,8 @@ public sealed partial class Plugin {
         new("crouch wheel", () => { phoneMouse.WheelForCrouch(false); crouching.Over(); }, TurnedOff),   // (standing, in GPose too: UpdateCrouch doesn't run while it's off)
         new("carried weapons", () => { carryPoser.ClearCarryPoses(); weaponFollow.HideCarried(); }, Unloaded, TurnedOff),   // (nobody carried now: their weapons shown again)
         new("sounds", sounds.Stop, Unloaded),   // (waited for with the rest, below)
-        new("sequence", SequenceStop, Unloaded, TurnedOff),   // (while it's still known who's in a DPS, and the actors are there: played on at their own speed)
-        new("heart", () => heartCan = heartPressed = 0, TurnedOff),   // (pressed over IPC and not done yet: not done once it's on again)
+        new("sequence", sequence.SequenceStop, Unloaded, TurnedOff),   // (while it's still known who's in a DPS, and the actors are there: played on at their own speed)
+        new("heart", hearts.Clear, TurnedOff),   // (pressed over IPC and not done yet: not done once it's on again)
 
         // ---- what's remembered of who was there, and what's ours in the world
         new("hands", () => holds.ClearHands(hands), LoggedOut),
@@ -154,14 +154,14 @@ public sealed partial class Plugin {
         new("test copy", copyForTests.Stop, TurnedOff, LoggedOut),   // (unloading: gone with the other copies)
         new("loose bodies", LooseModels.LooseBodiesGone, Unloaded),
         new("objects still waiting", ownObjects.DeleteQueuedObjects, Unloaded),   // (the bone update's off: they go at once)
-        new("capture", CaptureStop, Unloaded),
-        new("timeline", () => { if(TimelinePausedNow) TimelinePause(false); }, Unloaded),   // (an animation held on it: played on)
-        new("posed DPS", () => dpsPose.Clear(), LoggedOut),
+        new("capture", climaxCapture.CaptureStop, Unloaded),
+        new("timeline", timeline.Stop, Unloaded),   // (an animation held on it: played on)
+        new("posed DPS", () => posedDps.Clear(), LoggedOut),
         new("posed DPS over ipc", () => dpsPoseByIpc.Clear(), LoggedOut),
         new("timing over ipc", () => externalTiming = false, LoggedOut),
         new("pairs' hands", DropAllRemotes, LoggedOut),
         // (by address: after logging in again that could be somebody else. What's made with ByAddress goes with "who was there")
-        new("others' climaxes", OtherClimaxesForget, LoggedOut),
+        new("others' climaxes", climaxes.OtherClimaxesForget, LoggedOut),
         new("gpose settings", () => actorSettings.Edit(0), LoggedOut),   // (nobody's there with settings of their own. Yours from before GPose are kept: put back as it ends)
         new("gpose legs", GposeStanceForget, LoggedOut),
         new("windows", () => windows.RemoveAllWindows(), Unloaded),
@@ -185,11 +185,6 @@ public sealed partial class Plugin {
         if(Background.Left(TimeSpan.FromSeconds(5)) is { Length: > 0 } left) Log.Warning($"[background] unloading, and still at work: {new OurText(string.Join(", ", left))}");
     }
 
-    private void LowerSign() {
-        pairEmotes.Stop();
-        characterSign = characterSign with { Kind = Gesture.None, Height = 0, Width = 0, Reach = 0, Tilt = 0 };
-    }
-
     private void ResetCharacterEffects(bool sessionEnding) {
         var oldFace = mainConfig.IdleFace;
         ClearCharacterSelections(sessionEnding);
@@ -200,7 +195,7 @@ public sealed partial class Plugin {
     private void ClearCharacterSelections(bool sessionEnding) {
         signGizmoBusy = false;
         signGizmoDrag = -1;
-        if(sessionEnding || !mainConfig.PreserveSign) LowerSign();
+        if(sessionEnding || !mainConfig.PreserveSign) signs.LowerSign();
         if(!mainConfig.PreserveEmotion) mainConfig.IdleFace = mainConfig.IdleFaceMouth = 0;
     }
 }

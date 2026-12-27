@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // rests on the fingers, not flat in the hand), which leaves the wrist near straight with the arm held out.
 public sealed partial class Plugin {
     /// <summary>One fit. Ratio: the phone's size to the hand's. At (from the wrist), Screen, Top: along the fingers / out
-    /// of the palm / toward the thumb, a hand of the usual size. Fingers: as <see cref="PoseSignFingers"/> takes them -
+    /// of the palm / toward the thumb, a hand of the usual size. Fingers: as <see cref="HandPoser.PoseSignFingers"/> takes them -
     /// with three joints to a finger, and with two.</summary>
     internal sealed record PhoneFit(float Ratio, Vector3 At, Vector3 Screen, Vector3 Top, float[] Fingers, float[] FingersTwo);
 

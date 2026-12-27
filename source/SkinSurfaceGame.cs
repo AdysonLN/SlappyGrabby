@@ -18,10 +18,8 @@ internal readonly record struct SurfaceHit(SurfaceMesh? Mesh, int Tri, Vector3 B
 public sealed partial class Plugin {
 
 
-    /// <summary>Whether one of your hands holds them (or is reaching to, or waits for their skin to hug them: that's asked for once and given up
-    /// after 4 s - behind a crowd asked for in every frame it might not have had its turn by then).</summary>
+    /// <summary>Whether one of your hands holds them or is reaching to.</summary>
     private bool HeldBy(nint actor) {
-        if(HugWaitsFor(actor)) return true;
         foreach(var hold in hands) if(hold is { Releasing: false } && hold.Actor == actor) return true;
         return false;
     }

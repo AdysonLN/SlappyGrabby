@@ -8,6 +8,7 @@ using System.Numerics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Render;
@@ -197,7 +198,7 @@ internal static unsafe class Program {
     private static string Sent(Headless h) => (string)Do(SpeedsOf(h), "State|DpsSpeedState", h.Settings)!;
     private static float Speed(Headless h) => (float)Headless.Field(Headless.SettingsType, "DpsSpeed")!.GetValue(h.Settings)!;
     private static int Paced(Headless h) => ((Array)(Headless.Field(SpeedsOf(h).GetType(), "pacing") ?? Headless.Field(SpeedsOf(h).GetType(), "animPacing"))!.GetValue(SpeedsOf(h))!).Length;
-    private static int Mine(Headless h) => ((ICollection)h.Get("myDps")!).Count;
+    private static int Mine(Headless h) => ((ICollection)h.Get("myDps|dps.myDps")!).Count;
     private static void Begin(Headless h, Drawn who, int which, bool bottom) {
         if(LinesOf(h) == h.Plugin) Do(h.Plugin, "LineUpThenDps", who.At, "", which, bottom);
         else Do(LinesOf(h), "Begin", h.Settings, who.At, "", which, bottom);
@@ -228,6 +229,7 @@ internal static unsafe class Program {
     private static int All() {
         Headless.Asked(typeof(GameObject), "SetPosition", (nint)(delegate* unmanaged<GameObject*, float, float, float, void>)&SetPosition);
         Headless.Asked(typeof(GameObject), "SetRotation", (nint)(delegate* unmanaged<GameObject*, float, void>)&SetRotation);
+        Captures();
         Speed();
         LineUp();
         Restarts();
@@ -237,9 +239,71 @@ internal static unsafe class Program {
         return failed == 0 ? 0 : 1;
     }
 
+    private static void Captures() {
+        Case("an animation with none of the tracked body bones still gives a complete capture line", (h, wrong) => {
+            h.Call("CaptureStart", 60d);
+            try { Step(h, "Bones", "climax capture"); }
+            finally { Stop(h, "Unloaded", "capture"); }
+            using var line = JsonDocument.Parse(File.ReadLines(Path.Combine(h.Folder, "climax_capture.jsonl")).Single());
+            Near(wrong, "animation frame", line.RootElement.GetProperty("me").GetProperty("anim").GetSingle(), 9);
+        });
+        Case("a custom bone keeps its name in the peak of an expression", (h, wrong) => {
+            const string bone = "j_f_\"left\\right";
+            using var bytes = new MemoryStream();
+            using var writer = new StreamWriter(bytes);
+            h["faceCapture"] = writer;
+            h["faceCaptureTimeline"] = (ushort)1;
+            h["faceCaptureBones"] = new[] { bone };
+            h.Put("faceCaptureFrames", (0d, new float[] { 1, 0, 0, 0, 0, 0, 1, 1, 1, 1 }));
+            h.Call("FaceCaptureEnd");
+            using var line = JsonDocument.Parse(bytes.ToArray());
+            Is(wrong, "bone", line.RootElement.GetProperty("peak").GetProperty("bones")[0].GetProperty("bone").GetString(), bone);
+        });
+    }
+
     // ---- how fast
 
     private static void Speed() {
+        Case("timeline closed after dropping the partner: play on, leaving a replacement animation alone", (h, wrong) => {
+            Dps(h, (pal, me, Pussy));
+            pal.Body->PlaybackSpeed = 1.5f;
+            h.Call("TimelinePause", true, (nint)0);
+            Near(wrong, "held", pal.Body->PlaybackSpeed, 0);
+            h["timelineWithPartner"] = false;
+            me.Face->hkaAnimationControl.Binding.ptr = third.Face->hkaAnimationControl.Binding.ptr;
+            Stop(h, "Unloaded", "timeline");
+            Near(wrong, "the partner", pal.Body->PlaybackSpeed, 1.5f);
+            Near(wrong, "the new animation", me.Face->PlaybackSpeed, 0);
+        });
+        foreach(var on in new[] { false, true })
+            Case($"another animation in a control the sequence holds still: {(on ? "goes on and " : "")}ends at its own speed", (h, wrong) => {
+                Dps(h, (pal, me, Pussy));
+                pal.Body->PlaybackSpeed = 1.5f;
+                h.Call("SequenceStart", (nint)0, false);
+                Later(h, 5);
+                Step(h, "UiOn", "timeline sequence");
+                Later(h, 9);
+                Step(h, "UiOn", "timeline sequence");
+                Near(wrong, "held", pal.Body->PlaybackSpeed, 0);
+                pal.Body->hkaAnimationControl.Binding.ptr = third.Body->hkaAnimationControl.Binding.ptr;
+                Step(h, "UiOn", "timeline sequence");
+                if(on) { Later(h, 6.5); Step(h, "UiOn", "timeline sequence"); Step(h, "UiOn", "timeline sequence"); }
+                Stop(h, "TurnedOff", "sequence");
+                Near(wrong, "the partner", pal.Body->PlaybackSpeed, 1.5f);
+            });
+        foreach(var stop in new[] { false, true })
+            Case($"partner dropped: their own speed again {(stop ? "on stop" : "the next frame")}", (h, wrong) => {
+                Dps(h, (pal, me, Pussy));
+                pal.Body->PlaybackSpeed = 1.5f;
+                h.Call("SequenceStart", (nint)0, false);
+                Later(h, 5);
+                Step(h, "UiOn", "timeline sequence");
+                if(!(pal.Body->PlaybackSpeed > 1.5f)) wrong.Add("the partner never sped up");
+                h["timelineWithPartner"] = false;
+                if(stop) Stop(h, "TurnedOff", "sequence");
+                else Step(h, "UiOn", "timeline sequence");
+                Near(wrong, "the partner", pal.Body->PlaybackSpeed, 1.5f);
+            });
         Case("the speed you set: both play the DPS at it, the face's own little animation left be; sent, counted once", (h, wrong) => {
             Dps(h, (pal, me, Pussy));
             Speeds(h);
@@ -478,7 +542,7 @@ internal static unsafe class Program {
             Push(h, default, 0);
             Near(wrong, "back (m)", Vector3.Distance(me.Bone(Hole), hole), 0);
             was = heels.Count;
-            ((IList)h.Get("myDps")!).Clear();
+            ((IList)h.Get("myDps|dps.myDps")!).Clear();
             Lines(h);
             Later(h, 3);
             Lines(h);
@@ -489,10 +553,10 @@ internal static unsafe class Program {
             bool For() => Headless.Field(LinesOf(h).GetType(), "linedUpFor")!.GetValue(LinesOf(h)) != null;
             Begin(h, pal, Pussy, true);
             Run(h, wrong);
-            h.Call("SwitchDps", pal.At, me.At, Pussy, Finger);
+            h.Call("SwitchDps|dpsCommands.SwitchDps", pal.At, me.At, Pussy, Finger);
             Lines(h);
             Is(wrong, "lined up for it", For(), true);
-            ((IList)h.Get("myDps")!).Clear();
+            ((IList)h.Get("myDps|dps.myDps")!).Clear();
             Lines(h);
             Is(wrong, "lined up for one that's over", For(), false);
         });

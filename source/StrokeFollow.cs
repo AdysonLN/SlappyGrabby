@@ -19,7 +19,6 @@ public sealed partial class Plugin {
     }
 
     internal readonly List<StrokeLink> strokeLinks = new();
-    private readonly HashSet<nint> climaxMoved = new();
     private readonly HashSet<nint> strokeLifted = new();
     private readonly HashSet<nint> strokeAdjusted = new();
 
@@ -43,13 +42,14 @@ public sealed partial class Plugin {
     private bool StrokeCanLift(nint actor) {
         if(cumAim.Aiming(actor)) return false;
         foreach(var (from, on, which, _) in scene.Dps)
-            if(from == actor && !DpsHand(which) && !(which == 2 && OralOnPussy(from, on))) return false;
+            if(from == actor && !DpsLink.Hand(which) && !(which == 2 && oral.OnPussy(from, on))) return false;
         return true;
     }
 
     // Only the owner's own grip leads the lean. A partner's arm follows the
     // result, and a shaft already constrained by a target keeps that target.
     private unsafe void LiftHeldShafts() {
+        var climaxMoved = climaxes.Touched();
         if(climaxMoved.Count == 0 || strokeLinks.Count == 0 || PenisZone < 0 ||
            ZoneDef.All[PenisZone].Chains is not { } chains) return;
         strokeLifted.Clear();
@@ -64,7 +64,7 @@ public sealed partial class Plugin {
             var chain = chains[link.Chain];
             var first = BoneIndex(body, pose, chain[0]);
             if(!Read(pose, first, out var pivot, out _) ||
-               ShaftJoints(actor, link.Chain, chain, body, pose, root, turn, scale) is not { } joints || joints.Length < chain.Length) continue;
+               shafts.ShaftJoints(actor, link.Chain, chain, body, pose, root, turn, scale) is not { } joints || joints.Length < chain.Length) continue;
             var back = Quaternion.Inverse(turn);
             // (its base and tip as they'll be drawn, as the hands' points on it are)
             var start = Vector3.Transform(joints[0] - root, back) / scale;
@@ -78,7 +78,7 @@ public sealed partial class Plugin {
             var fit = new StrokeLift();
             foreach(var grip in strokeLinks) {
                 if(grip.Holder != actor || grip.Shaft != actor || grip.Chain != link.Chain) continue;
-                if(!Read(pose, BoneIndex(body, pose, ReceiverLimbs[grip.Side].End), out var wrist, out var handTurn) ||
+                if(!Read(pose, BoneIndex(body, pose, Climaxes.Limb(grip.Side).End), out var wrist, out var handTurn) ||
                    !StrokeShaftNow(actor, grip.Chain, grip.T, out var point, out var direction, out _)) continue;
                 var carried = grip.CarriedPoint(root + Vector3.Transform(wrist * scale, turn), turn * handTurn);
                 var radius = Vector3.Transform(point - root, back) / scale - start;
@@ -93,16 +93,18 @@ public sealed partial class Plugin {
             }
             var angle = fit.Angle(length, MathF.Acos(Math.Clamp(along.Y, -1, 1)));
             if(!(angle > .0001f)) continue;
-            climaxTouched.Clear();
-            RotateSubtree(body, pose, first, pivot, Quaternion.CreateFromAxisAngle(axis, angle), climaxTouched);
+            using var lent = Spare.Set(out HashSet<int> touched);
+            RotateSubtree(body, pose, first, pivot, Quaternion.CreateFromAxisAngle(axis, angle), touched);
         }
     }
 
     // Read the same point on the live curve after both the lean and pulse.
     // Solve the remaining error with the elbow, preserving the hand's curl.
     private unsafe void FollowStrokeGrips() {
+        var climaxMoved = climaxes.Touched();
         if(climaxMoved.Count == 0) return;
         strokeAdjusted.Clear();
+        climaxes.AddTouchedTo(strokeAdjusted);
         foreach(var link in strokeLinks) {
             var actor = link.Holder;
             if(!climaxMoved.Contains(actor) && !climaxMoved.Contains(link.Shaft)) continue;
@@ -111,7 +113,7 @@ public sealed partial class Plugin {
             if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var root, out var turn, out var scale) ||
                !StrokeShaftNow(link.Shaft, link.Chain, link.T, out var point, out var dir, out _)) continue;
             var body = HandBody(actor);
-            var limb = ReceiverLimbs[link.Side];
+            var limb = Climaxes.Limb(link.Side);
             if(!Read(pose, BoneIndex(body, pose, limb.End), out var wrist, out var current)) continue;
             var (wanted, rotation) = link.WristTarget(point, dir);
             var back = Quaternion.Inverse(turn);
@@ -120,7 +122,7 @@ public sealed partial class Plugin {
             var off = Vector3.DistanceSquared(wrist, target);
             if(!float.IsFinite(off) || off > .45f * .45f || !float.IsFinite(targetTurn.W)) continue;
             if(off < 1e-8f && MathF.Abs(Quaternion.Dot(current, targetTurn)) > .999999f) continue;
-            ReachLimb(body, pose, limb.Upper, limb.Lower, limb.End,
+            climaxes.ReachLimb(body, pose, limb.Upper, limb.Lower, limb.End,
                 Vector3.Lerp(wrist, target, link.Weight), Quaternion.Slerp(current, targetTurn, link.Weight),
                 new Vector3(link.Side == 0 ? 1f : -1f, -.4f, -.35f));
             // Customize+ compares the drawn wrist with the solver's requested
@@ -143,8 +145,7 @@ public sealed partial class Plugin {
             strokeAdjusted.Add(actor);
         }
         // Earlier hand and skin caches describe the pose before the recoil.
-        climaxMoved.UnionWith(strokeAdjusted);
-        foreach(var actor in climaxMoved) {
+        foreach(var actor in strokeAdjusted) {
             if(!ObjectAlive(actor)) continue;
             BodyFor(actor).ClimaxPosedFrame = renderFrame;
             skinNow.Forget(actor);

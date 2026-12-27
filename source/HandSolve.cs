@@ -68,7 +68,7 @@ internal sealed unsafe class HandSolve(HandSet set) {
 
     // how the hand's drawn against how it's posed (Customize+)
     public bool Cancelling;
-    public Matrix4x4 HandDelta;
+    public Matrix4x4 HandDelta, HandUndo;
     public float HandGrow;
 
     // where the palm goes
@@ -79,7 +79,8 @@ internal sealed unsafe class HandSolve(HandSet set) {
     public Vector3? LandedAt;        // (the spot on the skin without the glide to it)
 
     // round a shaft or a loose part
-    public bool Grip, LooseGrip, ShaftArmGrip;
+    public bool Grip, LooseGrip, ShaftArmGrip, DirectedGrip;
+    public float? WrapTurn;   // (the fingers wait for the arm to choose which way round)
     public int StrokeChain;
     public float StrokeT;
     public Vector3 StrokePoint, StrokeDir;
@@ -130,14 +131,15 @@ internal sealed unsafe class HandSolve(HandSet set) {
         Tune = null;
         LandedAt = ElbowWay = null;
         Tube = null;
+        WrapTurn = null;
         Side = Nth = Upper = Fore = Hand = StrokeChain = 0;
-        Cancelling = Touch = OnSkin = Met = Carried = Grip = LooseGrip = ShaftArmGrip = Fingering = CrossingPart = Asked = OwnSteady = false;
+        Cancelling = Touch = OnSkin = Met = Carried = Grip = LooseGrip = ShaftArmGrip = DirectedGrip = Fingering = CrossingPart = Asked = OwnSteady = false;
         HandGrow = HandDistance = Unit = Wheel = MeasuredDepth = PalmDepth = StrokeT = FingerThick = FingerDepth = FingerGraspDepth = FingerGraspDeepest = MirrorSide = Distance = Reach = 0;
         Shoulder = Surface = Outward = PalmTarget = PalmFace = FingerWay = PartUp = FacePosed = StrokePoint = StrokeDir = default;
         FingerTipWanted = FingerMiddleAt = FingerLastAt = FingerTipAt = FingerIndexBeside = FallbackShift = PartForward = default;
         HeldAt = HeldScale = LastPole = NewElbow = Reached = PalmFacing = PalmAt = default;
         HeldTurn = ToMineTurn = ChestTurn = default;
-        HandDelta = default;
+        HandDelta = HandUndo = default;
         Swung = default;
     }
 }

@@ -13,8 +13,8 @@ namespace GrabbySlappy;
 // the cleavage - found from the breasts' skin as it's drawn - and runs up between them (Dps.cs). A second one on the
 // same shaft: from the other side, the shaft bent into the first one's.
 internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsBender dpsBender, HoleSpots holeSpots, DpsSpeeds dpsSpeeds,
-    Crouching crouching, Leaning leaning, HandPoser handPoser, Holds holds, BreastGrips grips, OwnToys ownToys, float kneelReach,
-    Func<nint, RemotePlayer?> RemoteFor, Func<nint, bool> bodyBusy, Func<nint, double, bool> TitsComingFor) {
+    Crouching crouching, Leaning leaning, Kissing kissing, Oral oral, HandPoser handPoser, Holds holds, BreastGrips grips, OwnToys ownToys,
+    Func<nint, RemotePlayer?> RemoteFor, Func<nint, double, bool> TitsComingFor) {
     // (bobs a minute at 100% DPS speed; how far up the shaft the cleavage's bottom goes - from, to, of its length;
     // s to ease in and out, knelt: longer; the breasts' own push with each stroke, degrees)
     private const float TitsBobPerMinute = 40f, TitsFrom = 0.12f, TitsTo = 0.55f, TitsEase = 0.5f, TitsKneelEase = 1.0f;
@@ -139,7 +139,7 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
             if(!ObjectAlive(on) || !ObjectAlive(run.From)) { titsRuns.TryRemove(on, out _); continue; }
             var ease = run.Kneel ? TitsKneelEase : TitsEase;
             // (a kiss or a mouth's bob has the body meanwhile; a Lalafell: none of it)
-            if(bodyBusy(on) || DrawnLalafell(on) || DrawnLalafell(run.From)) {
+            if(kissing.InPose(on) || oral.PosedOn(on) || DrawnLalafell(on) || DrawnLalafell(run.From)) {
                 run.Weight = MathF.Max(0f, run.Weight - dt / ease);
                 if(!going) titsRuns.TryRemove(on, out _);
                 continue;
@@ -216,7 +216,7 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
             var toThem = themAt - baseAt;
             toThem.Y = 0f;
             var off = toThem.Length();
-            inReach = free && off <= kneelReach * themScale.Y;
+            inReach = free && off <= Oral.KneelReach * themScale.Y;
             if(!inReach) titsMiss = !free ? "knelt no longer" : "too far off to kneel to";
         } else {
             inReach = far <= 2.5f * length;

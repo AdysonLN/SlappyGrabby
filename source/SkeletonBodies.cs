@@ -105,7 +105,6 @@ internal static unsafe partial class Skeletons {
         var rig = Skeletons.Of(pose);
         if(rig != body.Rig) {
             body.Rig = rig;
-            body.Arms = null;
             body.Last.Clear();
             body.Jiggled.Clear();
             body.Subtrees.Clear();
@@ -197,5 +196,21 @@ internal static unsafe partial class Skeletons {
         // (not measured since your head was hidden: down in the neck, long after it's seen again)
         if(renderFrame - body.DeltaFrame > 1 && body.WasHidden(index)) return Matrix4x4.Identity;
         return delta != null && index >= 0 && index < delta.Length ? delta[index] : Matrix4x4.Identity;
+    }
+
+    /// <summary>Your body as posed, like the arm reaching. The other as drawn, like the spot on it.</summary>
+    internal static unsafe void ObstacleBones(nint actor, Rig rig, PoseView pose, Span<Matrix4x4> model, bool other) {
+        if(!other || !bodies.TryGetValue(actor, out var record) || record.PreRig != rig) record = null;
+        // A kiss poses the other body later in the frame. The hand goes by its last drawn pose too (SkinBoneNow).
+        var last = record != null && record.KissPosedFrame >= renderFrame - 2 && record.ClimaxPosedFrame != renderFrame &&
+            record.Drawn?.Length == pose.ModelPose.Length ? record.Drawn : null;
+        var hidden = last == null && HiddenHead.Any && !pose.Copied;
+        for(var i = 0; i < model.Length; i++) {
+            var bone = last != null ? last[i] : pose.ModelPose[i];
+            var head = hidden && PovHidden(pose, i);
+            if(head) bone = PovUnhidden(pose, i, bone);
+            var now = ToMatrix(ToVector(bone.Translation), TurnOf(bone), ToVector(bone.Scale));
+            model[i] = last != null || record == null ? now : DrawnBone.Now(now, head, null, DeltaOf(record, i));
+        }
     }
 }

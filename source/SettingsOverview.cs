@@ -28,7 +28,7 @@ public sealed partial class Plugin {
             if(connected) {
                 foreach(var remote in plugin.remotes.Values) {
                     if(remote.Owner == 0) continue;
-                    if(plugin.AutoOnly(remote.Uid)) auto++;
+                    if(plugin.pairRoster.AutoOnly(remote.Uid)) auto++;
                     else direct++;
                 }
             }
@@ -36,7 +36,7 @@ public sealed partial class Plugin {
             directLabel = $"Direct  {direct}";
             autoLabel = $"Auto  {auto}";
             directShare = direct + auto == 0 ? -1 : (float)direct / (direct + auto);
-            var report = plugin.autoReport;
+            var report = plugin.autoPairs.Report;
             integrations = !c.AutoPair ? "Auto-Pair off" : !connected ? "Offline" :
                 Client.IsGPosing || (DateTime.UtcNow-report.At).TotalSeconds > 5 ? "Not checked" :
                 report.Responded.Count == 0 ? "None detected" : string.Join("  /  ",report.Responded);
@@ -81,7 +81,7 @@ public sealed partial class Plugin {
         }
 
         private string Summary(Settings c) {
-            var state = !c.Enabled ? "Slappy is off" : !c.SyncEnabled ? "Offline" : plugin.SyncStatus;
+            var state = !c.Enabled ? "Slappy is off" : !c.SyncEnabled ? "Offline" : plugin.serverLink.SyncStatus;
             UpdateOverview(c,state == "Connected");
             return Diagnostics(state,c.AutoPair,integrations);
         }
@@ -121,7 +121,7 @@ public sealed partial class Plugin {
         }
 
         private void ProviderStatus(Settings c, bool connected) {
-            var report = plugin.autoReport;
+            var report = plugin.autoPairs.Report;
             if(!c.AutoPair || !connected || Client.IsGPosing || (DateTime.UtcNow-report.At).TotalSeconds > 5) {
                 ImGui.TextWrapped(!c.AutoPair ? "Auto-Pair off" : !connected ? "Offline" :
                     Client.IsGPosing ? "Paused in GPose" : "Waiting for check");
@@ -139,7 +139,7 @@ public sealed partial class Plugin {
 
         private void Overview(Settings c) {
             var now = ImGui.GetTime();
-            var state = !c.Enabled ? "Slappy is off" : !c.SyncEnabled ? "Offline" : plugin.SyncStatus;
+            var state = !c.Enabled ? "Slappy is off" : !c.SyncEnabled ? "Offline" : plugin.serverLink.SyncStatus;
             if(state == "Off") state = "Offline";
             var connected = state == "Connected";
             if(overviewState != state) {
@@ -174,8 +174,8 @@ public sealed partial class Plugin {
                 ImGui.PushTextWrapPos(0);
                 ImGui.TextColored(ink,state);
                 if(connected) {
-                    var count = plugin.onlineText;
-                    if(count.EndsWith(" online",StringComparison.Ordinal) && (DateTime.UtcNow-plugin.onlineAskedAt).TotalSeconds < 60) {
+                    var count = plugin.onlineCount.Text;
+                    if(count.EndsWith(" online",StringComparison.Ordinal) && plugin.onlineCount.AskedInLastMinute) {
                         ImGui.TextDisabled(count);
                         if(ImGui.IsItemHovered()) PluginTip.Text("Last server count from the main window.");
                     }

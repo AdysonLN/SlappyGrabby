@@ -54,7 +54,7 @@ public sealed partial class Plugin {
     private readonly List<(Vector2 At, float Pixels, double Time)> slapRings = new();
     // the strength slider's 100% is 2x the parts' own push (it used to be the 200% setting)
     private float Strength => config.Strength * 2f;
-    internal int CapturingKey;      // 0 = no, 1 = the hold key, 2 = the group key
+    private int CapturingKey => keys.Capturing;
 
     // a body on the bind pose of the example character: hip to knee is 0.356 m
     private const float ThighLength = 0.356f;
@@ -86,7 +86,7 @@ public sealed partial class Plugin {
     // (a mouse button: straight from the mouse - the game's key state doesn't have them all; only with the game in front)
     internal static bool MouseKey(VirtualKey key) => key is VirtualKey.LBUTTON or VirtualKey.RBUTTON or VirtualKey.MBUTTON or VirtualKey.XBUTTON1 or VirtualKey.XBUTTON2;
     internal static bool MouseKeyDown(VirtualKey key) => (GetAsyncKeyState((int)key) & 0x8000) != 0 && GameInFront();
-    internal static bool KeyDown(VirtualKey key) => MouseKey(key) ? MouseKeyDown(key) : Keys.IsVirtualKeyValid(key) && Keys[key];
+    internal static bool KeyDown(VirtualKey key) => MouseKey(key) ? MouseKeyDown(key) : Services.Keys.IsVirtualKeyValid(key) && Services.Keys[key];
 
     // ---- the two hands' buttons: the left and the right mouse button, unless set to something else
     private readonly bool[] handDown = new bool[2], handWas = new bool[2], handClicked = new bool[2];
@@ -96,10 +96,10 @@ public sealed partial class Plugin {
     private bool slideDown;   // (the slide button: the hand - or the mouth - follows the mouse over the skin; the middle mouse button, unless changed)
 
     private void UpdateHandButtons() {
-        slideDown = CapturingKey == 0 && ComboDown(config.SlideKey);
+        slideDown = CapturingKey == 0 && keys.Down(config.SlideKey);
         for(var button = 0; button < 2; button++) {
             var was = handButton[button];
-            handButton[button] = CapturingKey == 0 && ComboDown(button == 0 ? config.LeftHandKey : config.RightHandKey);
+            handButton[button] = CapturingKey == 0 && keys.Down(button == 0 ? config.LeftHandKey : config.RightHandKey);
             handButtonClicked[button] = handButton[button] && !was;
             // (the phone out: either button is the free hand's. Settled as the button goes down - the phone put away or
             // changing hands with it held: still that hand's, till it's let go)
@@ -119,7 +119,7 @@ public sealed partial class Plugin {
         !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] && !InPvPMatch &&   // never in combat / PvP
         (config.InGpose || !Client.IsGPosing) && (config.InDuty || !InDuty || InCutscene);
 
-    private void UpdateInteraction(Acting acting) {
+    private void UpdateInteraction(Acting acting, Lips mouth) {
         using var scope = acting.Begin();
         var hands = acting.Hands;
         var now = clock.Elapsed.TotalSeconds;
@@ -128,16 +128,16 @@ public sealed partial class Plugin {
         UpdateHandButtons();
         SlapsWaitingTick(now);
         DropUnusedNativeGhost();
-        var group = CapturingKey == 0 && ComboDown(config.GroupKey);
-        var grabOn = ComboDown(config.Key);
-        var kissKey = CapturingKey == 0 && config.KissKey != 0 && ComboDown(config.KissKey);
-        KissKeyPress(kissKey);
+        var group = CapturingKey == 0 && keys.Down(config.GroupKey);
+        var grabOn = keys.Down(config.Key);
+        var kissKey = CapturingKey == 0 && config.KissKey != 0 && keys.Down(config.KissKey);
+        kissControls.KissKeyPress(mouth, kissKey);
         var held = GrabAllowed() && CapturingKey == 0 && (grabOn || group || kissKey) && !(SelfLalafell && kissKey);
         // (the kiss key held - or, kissing on, the group key: the mouse is the lips'; the grab key still grabs)
         {
-            var lips = held && (kissKey || (kissMode && group));
+            var lips = held && (kissKey || (kissControls.KissMode && group));
             if(lips || !(grabOn || group)) held = false;
-            UpdateKissInput(acting, lips);
+            kissControls.UpdateKissInput(acting, mouth, lips, handLock, handButtonClicked[1], handButton[0], slideDown);
         }
         grabOverlayUp = held;
         if(!held) {
@@ -1068,7 +1068,7 @@ public sealed partial class Plugin {
     }
     /// <summary>Every frame: the counts saved now and then (not on every slap). now: unloading - what isn't written yet is, and waited for with all else.</summary>
     private void SaveStats(bool now = false) {
-        SaveKnownCodes(now, now);
+        knownCodes.SaveKnownCodes(now, now);
         if(now ? statsDirty || tally.Waiting : statsDirty && (DateTime.UtcNow - statsSavedAt).TotalSeconds >= 60) WriteCounts(now);
         // (unloading: in the settings as well - an older version run next knows only those, and whether the file could be written nobody waits to hear)
         if(countsFailed || now && countsAhead) { countsFailed = countsAhead = false; Save(); }

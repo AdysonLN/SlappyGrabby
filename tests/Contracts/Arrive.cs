@@ -18,17 +18,20 @@ internal static class Arrive {
     private const string Older = "TESTAOLD55";
 
     public static void Run(Action<string, IReadOnlyList<string>, string> check) {
+        PairAccess(check);
         Codes(check);
         Full(check);
         Fuller(check);
         Noes(check);
         AnimBack(check);
         Heard(check);
+        PropsByNumber(check);
         HandedOver(check);
         Back(check);
         PosedHands(check);
         Ipc(check);
         Queues(check);
+        KeptPages(check);
         HoldPicks(check);
         Swaps(check);
         SwapWithYou(check);
@@ -36,6 +39,79 @@ internal static class Arrive {
 
     private static void Is(List<string> wrong, string what, object? now, object? wanted) { if(!Equals(now, wanted)) wrong.Add($"{what}: {Show.Value(now)}, not {Show.Value(wanted)}"); }
     private static object? Of(object? it, string field) => Headless.PairValue(it!, field);
+
+    private static void PairAccess(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        const string uid = Wire.PalUid;
+        var remotes = (IDictionary)h.Get("remotes")!;
+        var actor = (nint)Of(remotes[uid], "Owner")!;
+        h.Call("RefreshIdents");
+        var ident = ((Dictionary<string, nint>)h.Get("byIdent")!).Single(p => p.Value == actor).Key;
+        void Take(string text) => h.Call("TakeSync", text);
+        void Here() => Take($$"""{"t":"here","from":"{{uid}}","ident":"{{ident}}","zone":"0:0"}""");
+        void State() => Take($$$"""{"t":"state","from":"{{{uid}}}","d":{"v":1,"h":[]}}""");
+        void Retry() {
+            h["autoWaitTriedAt"] = DateTime.MinValue;
+            h.Call("RetryAutoHeld");
+        }
+        void Bound(string what, nint? expected) =>
+            Is(wrong, what, remotes[uid] is { } remote ? Of(remote, "BoundActor") : null, expected);
+
+        h["sync"] = Headless.New("SyncClient");
+        Take("""{"t":"welcome","uid":"TESTASELF4"}""");
+        Take($$"""{"t":"autopairs","uids":["{{uid}}"]}""");
+        Here();
+        State();
+        Bound("only the server knows them", null);
+        h.Put("autoHandledFound", actor);
+        h.Call("UpdateAutoPairs");
+        Retry();
+        Bound("the sync plugin caught up", actor);
+        h.Call("ForgetSyncPlugins");
+        State();
+        Bound("still nearby, no longer synced", null);
+        h.Put("autoHandledFound", actor);
+        Take($$$"""{"t":"state","from":"{{{uid}}}","d":{"v":1,"h":[],"nh":1}}""");
+        Bound("synced again", actor);
+        Retry();
+        Is(wrong, "a newer state arrived before the retry", remotes[uid] is { } back ? Of(back, "HairOff") : null, true);
+        Take("""{"t":"autopairs","uids":[]}""");
+        Bound("off the server's list", null);
+        Here();
+        State();
+        Bound("only the sync plugin knows them", null);
+
+        // (gone while both their character and their state were waiting)
+        h.Call("ForgetSyncPlugins");
+        Take($$"""{"t":"autopairs","uids":["{{uid}}"]}""");
+        Here();
+        State();
+        Take($$"""{"t":"gone","from":"{{uid}}"}""");
+        Take($$"""{"t":"autopairs","uids":["{{uid}}"]}""");
+        h.Put("autoHandledFound", actor);
+        Retry();
+        Bound("back on the list without a new presence", null);
+
+        var pair = Headless.New("SyncPair", ("Uid", uid));
+        h["SyncPairs"] = new[] { pair };
+        Take("""{"t":"welcome","uid":"TESTASELF4"}""");
+        h.Put("byIdent");
+        Here();
+        State();
+        Bound("direct pair out of sight", null);
+        h.Call("RefreshIdents");
+        h.Call("RetryDirectHeld");
+        Bound("direct pair back in sight", actor);
+        h.Call("SetDirectPaused", pair, true);
+        h.Put("autoHandledFound", actor);
+        h.Call("UpdateAutoPairs");
+        Take($$"""{"t":"autopairs","uids":["{{uid}}"]}""");
+        Here();
+        State();
+        Bound("paused direct pair on the auto list", null);
+        check("a pair's state needs their character and permission to send", wrong, "only while both are there");
+    }
 
     // ---- permissions for another code
 
@@ -81,7 +157,7 @@ internal static class Arrive {
         var later = DateTime.UtcNow.AddHours(1);
         foreach(var denied in new[] { "handsDenied", "leashDenied" }) h.Put(denied, Wire.OtherUid, later);
         (h["undressCount"], h["undressTo"], h["undressSlot"]) = (2, "invented", 4);
-        (h["letGoCount"], h["claimCount"], h["climaxSyncCount"], h["cleanSyncCount"], h["HairOff"]) = (9, 4, 3, 2, true);
+        (h["letGoCount"], h["claimCount|leading.claimCount"], h["climaxSyncCount"], h["cleanSyncCount"], h["HairOff"]) = (9, 4, 3, 2, true);
         Wire.Wave(h);
         Wire.Ready(h);
         Wire.Props(h, (0, "rp_wine"));
@@ -343,7 +419,26 @@ internal static class Arrive {
     }
     private static string Counts(object remote) => string.Join(", ", new[] { "LetGoCount", "ClaimCount", "CleanCount", "ClimaxCount", "YankCount", "UndressCount", "HoldChainCount", "HairOff" }.Select(f => $"{f} {Show.Value(Of(remote, f))}"));
 
-    // ---- what a pair says is in their hand
+    // ---- what a pair says they have
+
+    private static void PropsByNumber(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        var remote = ((IDictionary)h.Get("remotes")!)[Wire.PalUid]!;
+        void Hear(string words, int count, bool ask) {
+            Wire.Hear(h, Wire.PalUid, $$"""{"v":1,"h":[],{{words}}}""");
+            Is(wrong, words, ((IList)Of(remote, "RpProps")!).Count, count);
+            Is(wrong, $"asked again after {words}", h.Call("RpState|propWords.RpState", 0), ask ? ",\"rpa\":1" : "");
+        }
+        const string Glass = """[7,"rp_wine",-1,0.5,0,0,-1,0,0,0.4,0,0.1,101,5,80,0,0,0,0,0,0,0,0,0]""";
+        Hear($"\"rpp\":[{Glass}]", 1, false);
+        Hear("\"rpk\":1", 1, false);
+        Hear("\"rps\":[8]", 0, true);   // (7 gone, the description of 8 lost)
+        Hear("\"rps\":[7]", 0, true);   // (7 back by number alone: the old glass mustn't come with it)
+        Hear($"\"rps\":[7,7],\"rpd\":[{Glass}]", 1, false);
+        Hear("\"rps\":[7]", 1, false);
+        check("a pair's prop gone and back by number waits for its description again", wrong, "one glass");
+    }
 
     private static void HandedOver(Action<string, IReadOnlyList<string>, string> check) {
         var wrong = new List<string>();
@@ -362,7 +457,7 @@ internal static class Arrive {
         void Nothing() {
             Wire.Hear(h, Wire.PalUid, """{"v":1,"h":[]}""");
             Wire.Hear(h, Wire.OtherUid, """{"v":1,"h":[]}""");
-            h.Call("UpdateRpPairs");
+            h.Call("UpdateRpPairs|propWords.UpdateRpPairs");
         }
         // (both at once, in their hand too: the same count, the lower host has it - put down, it stays whose it was)
         void Both(string what, int count, int host, bool mine, bool had = false) {
@@ -371,16 +466,16 @@ internal static class Arrive {
             Headless.Set(item, "Shown", true);
             Headless.Set(item, "Touched", 2);
             if(had) Headless.Set(item, "StillSay", new HashSet<string> { Wire.PalUid });
-            var row = JsonNode.Parse((string)h.Call("RpTell", h.Get("props.scene"), item)!)!.AsArray();
+            var row = JsonNode.Parse((string)h.Call("RpTell|propWords.RpTell", h.Get("props.scene"), item)!)!.AsArray();
             (row[2], row[31], row[32]) = (1, count, (int)Of(item, "Host")! + host);
             Wire.Hear(h, Wire.PalUid, $$"""{"v":1,"h":[],"rpp":[{{row.ToJsonString()}}]}""");
-            h.Call("UpdateRpPairs");
+            h.Call("UpdateRpPairs|propWords.UpdateRpPairs");
             Is(wrong, what, Of(item, "From"), mine ? "" : Wire.PalUid);
             if(mine) {
                 var id = (long)Of(Of(item, "P"), "Id")!;
                 Is(wrong, $"{what}, its count", Of(item, "Touched"), count > 2 ? count + 1 : 2);
                 h.Call("props.scene.Put", id, new Vector3(100, 5, 80.5f), 0f);
-                h.Call("UpdateRpPairs");
+                h.Call("UpdateRpPairs|propWords.UpdateRpPairs");
                 Is(wrong, $"{what}, put down", Of(item, "From"), "");
             }
             Is(wrong, $"{what}, just one glass", ((IDictionary)h.Get("props.items")!).Count, 1);
@@ -394,12 +489,12 @@ internal static class Arrive {
             var item = h.Call("propDoings.Equip", me.Address, 0, "rp_wine", .75f) ?? throw new InvalidOperationException($"No glass: {h.Get("propDoings.rpSaid")}");
             Headless.Set(item, "Shown", true);
             Headless.Set(item, "Touched", 2);
-            var row = JsonNode.Parse((string)h.Call("RpTell", h.Get("props.scene"), item)!)!.AsArray();
+            var row = JsonNode.Parse((string)h.Call("RpTell|propWords.RpTell", h.Get("props.scene"), item)!)!.AsArray();
             row[2] = 1;
             return (item, count => {
                 row[31] = count;
                 Wire.Hear(h, Wire.PalUid, $$"""{"v":1,"h":[],"rpp":[{{row.ToJsonString()}}]}""");
-                h.Call("UpdateRpPairs");
+                h.Call("UpdateRpPairs|propWords.UpdateRpPairs");
             });
         }
         // (they say no each time: it doesn't go on for ever)
@@ -424,8 +519,8 @@ internal static class Arrive {
             Is(wrong, "the highest count: still yours", Of(item, "From"), "");
             Is(wrong, "...under another name", Equals(Of(item, "Key"), key), false);
             Is(wrong, "...counted from the start", Of(item, "Touched"), 0);
-            using var told = JsonDocument.Parse((string)h.Call("RpTell", h.Get("props.scene"), item)!);
-            Is(wrong, "...and others can read it", Headless.PluginType.GetMethod("ReadRpProp", Headless.Any)!.Invoke(null, [told.RootElement]) != null, true);
+            using var told = JsonDocument.Parse((string)h.Call("RpTell|propWords.RpTell", h.Get("props.scene"), item)!);
+            Is(wrong, "...and others can read it", h.Call("ReadRpProp|propWords.ReadRpProp", told.RootElement) != null, true);
             h.Call("props.Clear");
             Nothing();
         }
@@ -436,12 +531,12 @@ internal static class Arrive {
             var id = (long)Of(Of(item, "P"), "Id")!;
             Headless.Set(item, "Shown", true);
             Headless.Set(item, "Touched", 2);
-            var row = JsonNode.Parse((string)h.Call("RpTell", h.Get("props.scene"), item)!)!.AsArray();
+            var row = JsonNode.Parse((string)h.Call("RpTell|propWords.RpTell", h.Get("props.scene"), item)!)!.AsArray();
             row[2] = 1;   // (their other hand)
             void Claim(string what, string uid, int count, nint owner) {
                 row[31] = count;
                 Wire.Hear(h, uid, $$"""{"v":1,"h":[],"rpp":[{{row.ToJsonString()}}]}""");
-                h.Call("UpdateRpPairs");
+                h.Call("UpdateRpPairs|propWords.UpdateRpPairs");
                 Is(wrong, what, ReferenceEquals(h.Call("props.Held", owner, owner == me.Address ? 0 : 1), item), true);
                 Is(wrong, $"{what}, just one glass", ((IDictionary)h.Get("props.items")!).Count, 1);
             }
@@ -456,7 +551,7 @@ internal static class Arrive {
                 Claim("allowed without an offer", Wire.PalUid, 11, pal.Address);
             } else {
                 Wire.Hear(h, Wire.PalUid, $$"""{"v":1,"h":[],"rps":[{{id}}]}""");
-                h.Call("UpdateRpPairs");
+                h.Call("UpdateRpPairs|propWords.UpdateRpPairs");
                 Is(wrong, "an old claim repeated by number", ReferenceEquals(h.Call("props.Held", me.Address, 0), item), true);
                 Is(wrong, "nothing asked for again", Of(remotes[Wire.PalUid], "RpMissesFrom"), 0L);
                 Claim("offered to someone else", Wire.OtherUid, 12, me.Address);
@@ -531,7 +626,7 @@ internal static class Arrive {
         var wrong = new List<string>();
         var h = Wire.Start();
         object? Ask(string name, params object[] args) => h.Ipc["GrabbySlappy.Dps." + name].Answers!.DynamicInvoke(args);
-        var pose = (IList)h.Get("dpsPose")!;
+        var pose = (IList)h.Get("dpsPose|posedDps.dpsPose")!;
         foreach(var here in new[] { false, true }) {
             Headless.Answer("IFramework.IsInFrameworkUpdateThread", _ => here);
             var on = here ? "on the game's thread" : "on another";
@@ -569,10 +664,43 @@ internal static class Arrive {
         wrong = new();
         h = Wire.Start();
         Wire.Hear(h, Wire.PalUid, "{\"v\":1,\"h\":[],\"cc\":0}");
-        Headless.Set(Of(((IDictionary)h.Get("remotes")!)[Wire.PalUid], "KeptIn")!, "HandedOwner", 5u);
+        Headless.Set(((IDictionary)h.Get("keptFluidSync.keptSyncIn")!)[Wire.PalUid]!, "HandedOwner", 5u);
         for(var n = 1; n <= 400; n++) Wire.Hear(h, Wire.PalUid, $"{{\"v\":1,\"h\":[],\"cc\":{n}}}");
-        Is(wrong, "waiting", ((ICollection)h.Get("keptSyncGot")!).Count, 256);
+        Is(wrong, "waiting", ((ICollection)h.Get("keptSyncGot|keptFluidSync.keptSyncGot")!).Count, 256);
         check("cleaned over and over, what was on them to be taken off: 256 wait", wrong, "so they do");
+    }
+
+    private static void KeptPages(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        var incoming = (IDictionary)h.Get("keptFluidSync.keptSyncIn")!;
+        object? Kept(string field) => Of(incoming[Wire.PalUid], field);
+        void Page(int version, int page, int pages, byte[] bytes) => Wire.Hear(h, Wire.PalUid, JsonSerializer.Serialize(new {
+            v = 1, h = Array.Empty<int>(), kcv = new[] { 1, version },
+            kcp = new object[] { 1, version, page, pages, 201, 40, 0, new[] { "cumshot/silver|112233" }, bytes }
+        }));
+
+        // (76 blobs a page, each 19 bytes without a second anchor)
+        var data = new byte[76 * 19];
+        for(var i = 0; i < data.Length; i += 19) data[i] = 1;
+        Page(7, 0, 25, data);
+        Is(wrong, "more than 24 pages", ((IDictionary)Kept("Got")!).Count, 0);
+        foreach(var page in new[] { 3, 0, 3, 1 }) Page(8, page, 4, data);
+        Is(wrong, "three different pages", ((IDictionary)Kept("Got")!).Count, 3);
+        Is(wrong, "one twice, one missing", Kept("Done"), null);
+        Page(8, 2, 4, data);
+        var whole = Kept("Done");
+        Is(wrong, "304 blobs over four pages", whole == null ? 0 : ((ICollection)Of(whole, "BlobsAre")!).Count, 300);
+        Page(9, 0, 2, data);
+        Page(9, 1, 2, data[..^1]);
+        Is(wrong, "a blob cut short", Kept("Unreadable"), 9);
+        Is(wrong, "last whole set still there", Kept("Done"), whole);
+        Page(10, 0, 2, data);
+        h.Call("DropRemote", Wire.PalUid);
+        Page(10, 1, 2, data);
+        Is(wrong, "pages across a reconnect", Kept("Done"), null);
+        Is(wrong, "only the page since reconnecting", ((IDictionary)Kept("Got")!).Count, 1);
+        check("a pair's kept pages out of order, too many or cut short", wrong, "only whole sets taken");
     }
 
     // ---- holding hands

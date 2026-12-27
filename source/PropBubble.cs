@@ -11,7 +11,8 @@ namespace GrabbySlappy;
 // it, holding it down goes on with that, and hovering it brings out up to six little ones round it - its own on top, Put down, More and
 // Put away under it. What two of them do together has one between them. Drag it to move it.
 public sealed partial class Plugin {
-    private const float BubbleSize = 64, BubbleLips = 48, BubbleSmall = 34, BubbleTiny = 25, BubbleLink = 30, BubbleReach = 58, BubbleGap = 18;
+    private const float BubbleSize = 64, BubbleLips = 48, BubbleTiny = 25, BubbleLink = 30, BubbleReach = 58, BubbleGap = 18;
+    internal const float BubbleSmall = 34;
     private static readonly Vector2[] BubbleWays = Array.ConvertAll(new[] { -150f, -90, -30, 150, 90, 30 }, a => { var (s, c) = MathF.SinCos(a * MathF.PI / 180); return new Vector2(c, s); });
     private static readonly Vector3[] BubbleHues = { new(1, .30f, .43f), new(1, .82f, .30f), new(.36f, .84f, .42f), new(.30f, .80f, 1), new(.61f, .43f, 1), new(1, .40f, .85f) };
     private static readonly string[] BubbleColours = { "Whisky", "Red wine", "Blue", "Melon", "Pink" };
@@ -166,7 +167,7 @@ public sealed partial class Plugin {
     private (BubbleButton Button, PropBubble Of)? BubbleTogether(nint me) {
         PropBubble? left = null, right = null;
         foreach(var b in bubbles) if(b.Gone < 0) { if(b.Slot == 0) left = b; else if(b.Slot == 2) right = b; }
-        if(left == null || right == null || left.Item.P.Busy || right.Item.P.Busy) return BubbleWithThem();
+        if(left == null || right == null || left.Item.P.Busy || right.Item.P.Busy) return propOffers.BubbleWithThem(bubbles);
         for(var way = 0; way < 2; way++) {
             var (one, other) = way == 0 ? (left, right) : (right, left);
             Prop p = one.Item.P, o = other.Item.P;
@@ -175,7 +176,7 @@ public sealed partial class Plugin {
                 return (new("Pour it in", FontAwesomeIcon.FillDrip, "clean_base", Hold: () => propDoings.RpDo(one.Item, Use.Pour, into, fast: ImGui.GetIO().KeyShift, hold: true)), one);
             if(p.Rig.Kind == "lighter" && o is { Rig.Kind: "smoke", Lit: false, Pack: null }) return (new("Light it", FontAwesomeIcon.Fire, "heart_base", Tap: () => propDoings.RpDo(other.Item, Use.LightUp, p.Id)), one);
         }
-        return BubbleWithThem();
+        return propOffers.BubbleWithThem(bubbles);
     }
 
     // ---- which there are, and where
@@ -351,7 +352,7 @@ public sealed partial class Plugin {
             if(on || b.Armed || p.Busy || goes || bubbleMenu && b.Id == bubblePickFor) b.Last = now;
             if(b.Id == bubblePickFor) bubbleMenuBy = (at, size);
             var alpha = pop * b.Dim * (1 - .45f * BubbleEase((float)Math.Clamp((now - b.Last - 3.5) / 1.2, 0, 1))) * (RpIsPlacing(p.Id) ? .55f : 1);
-            var fed = BubbleFed(b.Item);
+            var fed = propOffers.BubbleFed(b.Item);
             var main = fed ?? BubbleMainOf(b);
             if(b.Open > .02f && b.Gone < 0) BubbleRound(draw, b, me, at, k, now, mouse, Follow); else b.Fan = 0;
 
@@ -519,11 +520,10 @@ public sealed partial class Plugin {
     /// <summary>The pair you've targeted: by each thing you hold, a little one that gives it to them, and one that holds it to their lips. They say yes, or
     /// not. While they have some of it: enough.</summary>
     private void BubbleGives(ImDrawListPtr draw, Vector2 centre, float k, Vector2 mouse, Func<float, float> follow) {
-        var to = RpGiveTo();
+        var to = propSharing.RpGiveTo();
         foreach(var b in bubbles) {
             var item = b.Item; var here = b.Gone < 0 && !RpPlacing && !bubbleDragged;
-            var fed = here && item.From.Length == 0 && props.Scene?.Fed(item.P.Id) != null;
-            var gives = here && to != null && RpGives(item); var feeds = fed || here && to != null && RpFeedable(item) && item.P.Side != null;
+            var (gives, feeds, fed) = here ? propSharing.Giving(item, to != null) : (false, false, false);
             b.Gives += ((gives ? 1 : 0) - b.Gives) * follow(12); b.Feeds += ((feeds ? 1 : 0) - b.Feeds) * follow(12);
             // (out to its own side, further out while the others are; two of them: one over the other)
             var side = b.Slot == 0 ? -1 : 1; var two = MathF.Min(b.Gives, b.Feeds);
@@ -537,9 +537,9 @@ public sealed partial class Plugin {
                 if(much > .7f && there) bubbleHits.Insert(0, new(b, 4, which, at, BubbleSmall * k * .5f, off, tap, null));
                 if(over) bubbleTip = (says, at - new Vector2(0, 32 * k), 0, off.Length > 0);
             }
-            if(to is { } them) One(0, b.Gives, gives, -18 * two, FontAwesomeIcon.HandHoldingHeart, "heart_base", them.Off, $"Give to {them.Name}", () => RpHandOver(item, them.Who));
+            if(to is { } them) One(0, b.Gives, gives, -18 * two, FontAwesomeIcon.HandHoldingHeart, "heart_base", them.Off, $"Give to {them.Name}", () => propSharing.RpHandOver(item, them.Who));
             if(fed) One(1, b.Feeds, true, 0, FontAwesomeIcon.Times, "settings_base", string.Empty, "Enough", () => propDoings.RpStopIt(item));
-            else if(to is { } whom) One(1, b.Feeds, feeds, 18 * two, RpFeedSign(item.P), item.P.Rig.Kind == "drink" ? "clean_base" : "heart_base", whom.Off, RpFeedWords(item.P, whom.Name), () => RpFeed(item, whom.Who));
+            else if(to is { } whom) One(1, b.Feeds, feeds, 18 * two, PropOffers.RpFeedSign(item.P), item.P.Rig.Kind == "drink" ? "clean_base" : "heart_base", whom.Off, PropOffers.RpFeedWords(item.P, whom.Name), () => propSharing.RpFeed(item, whom.Who));
         }
     }
 

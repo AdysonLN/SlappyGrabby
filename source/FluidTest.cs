@@ -221,7 +221,7 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
 
     /// <summary>Fingers in your pussy - anyone's, yours.</summary>
     private bool PussyFingered(nint me) {
-        foreach(var (from, on, which, _) in scene.Dps) if(from == me && DpsHand(which) && needs.HandFingers(from, on, which) && !scene.Dps.Anal(from, on, which)) return true;
+        foreach(var (from, on, which, _) in scene.Dps) if(from == me && DpsLink.Hand(which) && needs.HandFingers(from, on, which) && !scene.Dps.Anal(from, on, which)) return true;
         return false;
     }
 
@@ -368,7 +368,7 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
         foreach(var (on, spot) in needs.ToyboxTaken()) if(on == me && spot == 0) return true;   // (a toy in it - the wand on it: it bursts out, no stream)
         foreach(var (from, on, which, _) in scene.Dps) {
             if(on == me && which == 0) return true;
-            if(from == me && DpsHand(which) && needs.HandFingers(from, on, which) && !scene.Dps.Anal(from, on, which)) return true;
+            if(from == me && DpsLink.Hand(which) && needs.HandFingers(from, on, which) && !scene.Dps.Anal(from, on, which)) return true;
             if(from == me && which == 2 && needs.OralLickOf(me) && !scene.Dps.Anal(from, on, which)) return true;
         }
         return false;

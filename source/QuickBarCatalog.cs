@@ -54,10 +54,13 @@ public sealed partial class Plugin {
         quickSeenAt = now;
         quickTiles = new[] { MainTiles.TogetherTiles(this), MainTiles.FunTiles(this), MainTiles.CharacterTiles(this) };
         quickHandFree = SelfActor() is { } me && QuickFreeHand(me.Address) >= 0;
-        for(var i = 0; i < quickDpsLit.Length; i++) quickDpsLit[i] = config.DpsOn && (i % 2 == 1 ? ReceivingIn(i / 2) : GivingIn(i / 2));
+        for(var i = 0; i < quickDpsLit.Length; i++) quickDpsLit[i] = config.DpsOn && (i % 2 == 1 ? dps.ReceivingIn(i / 2) : dps.GivingIn(i / 2));
         // (asked, and not on yet: a click now takes it back)
         Array.Clear(quickDpsAsked);
-        foreach(var mine in myDps) if(mine.Hole * 2 + 1 < quickDpsAsked.Length) quickDpsAsked[mine.Hole * 2 + (mine.Bottom ? 1 : 0)] = true;
+        for(var i = 0; i < dps.Count; i++) {
+            var mine = dps.RequestAt(i);
+            if(mine.Hole * 2 + 1 < quickDpsAsked.Length) quickDpsAsked[mine.Hole * 2 + (mine.Bottom ? 1 : 0)] = true;
+        }
     }
 
     /// <summary>Something's been pressed: looked at again right after.</summary>
@@ -249,7 +252,7 @@ public sealed partial class Plugin {
 
     // (the ones past the names are the hands' own, in between)
     private bool QuickSignThere(Gesture kind) =>
-        (int)kind > 0 && (int)kind < GestureNames.Length && GestureNames[(int)kind].Length != 0 && SignShown(kind) && SignAllowed(SelfActor()?.Address ?? 0, kind);
+        (int)kind > 0 && (int)kind < GestureNames.Length && GestureNames[(int)kind].Length != 0 && signSelection.SignShown(kind) && SignAllowed(SelfActor()?.Address ?? 0, kind);
 
     private QuickAction QuickSign(Gesture kind) =>
         new("sign:" + kind, GestureNames[(int)kind], SignIcon(kind), Look.Violet, Look.VioletLit, () => {
@@ -259,18 +262,18 @@ public sealed partial class Plugin {
         }, () => QuickSignPress(kind)) { PressName = () => QuickSignUp == kind ? "Lower hands" : "Make the sign" };
 
     // (the phone out: its free hand's)
-    private Gesture QuickSignUp => (phoneUp ? phoneFaces.Sign : characterSign).Kind;
+    private Gesture QuickSignUp => (phoneUp ? phoneFaces.Sign : signSelection.Mine).Kind;
 
     private void QuickSignPress(Gesture kind) {
         var next = QuickSignUp == kind ? Gesture.None : kind;
         if(phoneUp) { phoneFaces.Pick(next); return; }
         pairEmotes.Stop();
-        if(next != Gesture.Point) pickPoint = false;
+        if(next != Gesture.Point) signs.CancelPointPick();
         // (moved by hand: kept from one sign to another of its sort, as in their window)
-        var was = characterSign;
+        var was = signSelection.Mine;
         var other = PairedSign(was.Kind) != PairedSign(next) || SuggestiveSign(was.Kind) != SuggestiveSign(next);
-        characterSign = other ? new(next, was.Sides, was.Animate, Face: was.Face, Tongue: was.Tongue)
-            : new(next, was.Sides, was.Animate, was.Height, was.Width, was.Reach, was.Tilt, was.Face, was.Tongue);
+        signSelection.Raise(other ? new(next, was.Sides, was.Animate, Face: was.Face, Tongue: was.Tongue)
+            : new(next, was.Sides, was.Animate, was.Height, was.Width, was.Reach, was.Tilt, was.Face, was.Tongue));
     }
 
     // ---------------------------------------------------------------- faces
@@ -354,6 +357,6 @@ public sealed partial class Plugin {
                 if(quickDpsLit[which * 2 + (bottom ? 1 : 0)]) return new(QuickState.On);
                 if(quickDpsAsked[which * 2 + (bottom ? 1 : 0)]) return new(QuickState.Waiting);
                 // (a hand: on yourself, with nobody targeted)
-                return new(Targets.Target == null && !DpsHand(which) ? QuickState.NeedsTarget : QuickState.Idle);
-            }, () => { QuickLookAgain(); DpsCommand(which, bottom); }) { Letter = MainTiles.Spot(which).Letter, PressName = () => bottom ? "Receive" : "Give", OnTarget = true };
+                return new(Targets.Target == null && !DpsLink.Hand(which) ? QuickState.NeedsTarget : QuickState.Idle);
+            }, () => { QuickLookAgain(); dpsCommands.DpsCommand(which, bottom); }) { Letter = MainTiles.Spot(which).Letter, PressName = () => bottom ? "Receive" : "Give", OnTarget = true };
 }

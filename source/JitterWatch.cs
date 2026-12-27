@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // we leave them. Going back and forth (a move one way, then back the other way, over and over) is logged now and then
 // with what posed that character this frame - to find which part of the plugin fights which.
 internal sealed class JitterWatch(Scene scene, Crouching crouching, WatchPeople people, WatchPoses poses,
-    IReadOnlySet<nint> leashCancelled, Func<nint, bool> bowed, Func<nint, bool> leashFists, string[] sideNames) {
+    Func<nint, bool> bowed, string[] sideNames) {
     private sealed class FingerTrack {
         public readonly Vector3[] Last = new Vector3[6], Move = new Vector3[6];
         public readonly bool[] Known = new bool[6];
@@ -80,7 +80,7 @@ internal sealed class JitterWatch(Scene scene, Crouching crouching, WatchPeople 
             if(Vector3.Distance(rootAt, track.At) > 0.002f) track.Walking++;
             track.At = rootAt;
             track.Posed = (scene.Carrier(actor) ? "carrying " : "") + (scene.CarryMoved(actor) ? "carried " : "") + (scene.Stances.Has(actor) ? "legs-stance " : "") +
-                (poses.Kiss.ContainsKey(actor) ? "kissing " : "") + (bowed(actor) ? "hands-bow " : "") + (crouching.Level(actor) > 0.001f ? "crouch-key " : "") +
+                (poses.KissWeight(actor) != null ? "kissing " : "") + (bowed(actor) ? "hands-bow " : "") + (crouching.Level(actor) > 0.001f ? "crouch-key " : "") +
                 (scene.Posed.Has(actor) ? "hands " : "") + (poses.Phone.ContainsKey(actor) ? "phone " : "") + (BodyFor(actor).LocalDelta != null ? "C+ " : "");
             var undo = Quaternion.Inverse(hipsTurn);
             for(var k = 0; k < WatchedLegs.Length; k++) {
@@ -123,9 +123,10 @@ internal sealed class JitterWatch(Scene scene, Crouching crouching, WatchPeople 
             track.Frames++;
             if(frozen > 0) track.FrozenFrames++;
             if(frozenAfter > 0) track.FrozenAfterOthers++;
-            if(leashCancelled.Contains(actor)) track.Cancelled++;
-            var posed = (scene.Posed.Has(actor) ? "hands " : "") + (leashFists(actor) ? "leash-fists " : "") +
-                (poses.Phone.ContainsKey(actor) ? "phone " : "") + (poses.Carry.ContainsKey(actor) ? "carrying " : "");
+            var leash = poses.Leash();
+            if(leash.Cancelled(actor)) track.Cancelled++;
+            var posed = (scene.Posed.Has(actor) ? "hands " : "") + (leash.Fist(actor, 0) || leash.Fist(actor, 1) ? "leash-fists " : "") +
+                (poses.Phone.ContainsKey(actor) ? "phone " : "") + (leash.Carrying(actor) ? "carrying " : "");
             if(posed.Length > 0) track.Posed = posed;
             for(var side = 0; side < 2; side++) {
                 if(!Read(pose, BoneIndex(body, pose, $"j_te_{sideNames[side]}"), out var wrist, out var wristTurn)) continue;

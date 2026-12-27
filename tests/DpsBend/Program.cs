@@ -197,7 +197,7 @@ internal static unsafe class Program {
     private static IDictionary Metres => (IDictionary)In(Its("dpsBender"), "metresNow")!;
     private static float[] Spot(nint who, int which, object hole) {
         object?[] args = [who, which, hole, null, null, null, null, null, null];
-        return (bool)h.Call("DpsHoleWorld", args)! ? args[3..].SelectMany(v => V((Vector3)v!)).ToArray() : [];
+        return (bool)h.Call("DpsHoleWorld|holeSpots.World", args)! ? args[3..].SelectMany(v => V((Vector3)v!)).ToArray() : [];
     }
 
     private static float[] V(Vector3 v) => [v.X, v.Y, v.Z];
@@ -294,7 +294,7 @@ internal static unsafe class Program {
         found.Add(($"{what}: in, shown, worked, how deep", [(int)ToyGet("into")!, (int)ToyGet("shown")!, Working(), (float)ToyGet("Deep")!]));
         found.Add(($"{what}: whose, whose hands hold it", [(nint)ToyGet("Actor")! == toy.Address ? 1 : 0, (nint)ToyGet("HandActor")! == toy.Address ? 1 : 0]));
         if(ToyGet("shaft") is { } shaft) found.Add(($"{what}: for the hands", ((Vector3[])Headless.Field(shaft.GetType(), "Points")!.GetValue(shaft)!).SelectMany(V).Append((float)Headless.Field(shaft.GetType(), "Radius")!.GetValue(shaft)!).ToArray()));
-        Check($"{what}: no error", h.Errors.All(e => !e.Contains("dps")), string.Join(" / ", h.Errors));
+        Check($"{what}: no error", h.Errors.All(e => !e.Contains("[dps]")), string.Join(" / ", h.Errors));
     }
 
     // ----

@@ -67,6 +67,11 @@ internal static unsafe class Program {
         BodyChanges();
         Waiting();
         ArmRates();
+        SharedRoom();
+        OffersGone();
+        TestPropsGone();
+        TestPropPlaces();
+        typeof(Program).GetMethod(nameof(DyeRows), Headless.Any)!.MakeGenericMethod(Headless.Dll.GetType("SlappyProps.PropRig", true)!).Invoke(null, null);
         // (the one failure is made)
         foreach(var e in h.Errors.Where(e => e.Contains("props]") && !e.Contains("one's put away"))) Check(false, e[..Math.Min(e.Length, 1500)]);
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
@@ -111,7 +116,7 @@ internal static unsafe class Program {
     }
 
     private static object? Take(nint who, int side, string type, float fill = 1, bool test = false) {
-        var (item, with) = Do("props.Equip", who, side, type, fill, null, test ? (nint)Convert.ToInt64(h.Call("RpTestFree")) : 0);
+        var (item, with) = Do("props.Equip", who, side, type, fill, null, test ? (nint)Convert.ToInt64(h.Call("propBench.RpTestFree")) : 0);
         why = (string)with[4]!;
         return item;
     }
@@ -657,6 +662,68 @@ internal static unsafe class Program {
         Headless.Set(lean, "Going", true);
         Rate("lean let go", -1.5f, -1.9f);
         Clear();
+    }
+
+    private static void SharedRoom() {
+        var due = Environment.TickCount64 + 1000;
+        (nint, bool, bool) Next() => ((nint, bool, bool))Do("propHands.RpNextRoom", due).Gave!;
+        Taken(me, 0, "rp_dumbbell");
+        Theirs(0, "rp_towel", 1);
+        var ball = Taken(me, 1, "rp_basketball");
+        Check(Next() == (me, true, false), "room, the ball in the other hand needs the limbs");
+        Down(ball, Stood);
+        Check(Next() == (me, false, false), "room, neither a ball put down nor somebody else's towel counts");
+        Tell<object>("Wear", Id(Taken(me, 1, "rp_towel")), 1);
+        Check(Next() == (me, true, true), "room, a towel on the shoulder needs the limbs and torso");
+        Clear();
+    }
+
+    private static void OffersGone() {
+        var gone = Id(Theirs(0, "rp_wine", 1));
+        var left = Id(Theirs(1, "rp_cup", 2));
+        // (answered, with the buttons still fading when the prop goes)
+        var exchanges = (IDictionary)h.Get("props.Exchanges.exchanges")!;
+        foreach(var id in new[] { gone, left }) {
+            Do("props.Exchanges.FirstAnswer", id);
+            Do("props.Exchanges.Fade", id, true, true, .05f);
+        }
+        Do("props.Remove", gone);
+        Check(exchanges.Count == 1 && exchanges[left] is { } one && Of(one, "Answered") is true && Of(one, "Lips") is true && Of(one, "Visible") is float visible && visible > 0, "offers, only the other glass stays");
+        Clear();
+        Check(exchanges.Count == 0, "offers, all gone without another frame");
+    }
+
+    private static void TestPropsGone() {
+        var tested = (Func<bool>)h.Get("looseModels.<looks>P.Tested")!;
+        Do("propBench.RpPropTest", "1 basketball");
+        Do("propBench.UpdateRpTest");
+        Check(h.Get("propBench.rpTestOut") is 1 && !tested(), "prop test, no floor found, no need to count skeletons every tick");
+        Check(Take(me, -1, "rp_wine", test: true) != null && tested(), "prop test, count every tick while one is out");
+        Do("propBench.RpPropTest", "clear");
+        Check(!tested(), "prop test, cleared");
+        Check(Take(me, 0, "rp_wine", test: true) != null && tested(), "prop test, one taken in hand");
+        Do("propsFrame.Room.Step");
+        Check(!tested() && Items.Length == 1, "prop test, the one picked up is an ordinary prop now");
+        Clear();
+    }
+
+    private static void TestPropPlaces() {
+        var index = Headless.Kind("PropBench")!.GetMethod("RpTestIndex", Headless.Any)!.CreateDelegate<Func<int, int, int>>();
+        foreach(var many in new[] { 7919, 10000 }) {
+            var places = Enumerable.Range(0, many);
+            Check(places.Select(n => index(n, many)).Order().SequenceEqual(places), $"prop test, each of {many} places used once");
+        }
+    }
+
+    // (the table is a span, so the call needs a delegate with the plugin's own rig type)
+    private delegate void DyeTable<T>(Span<byte> table, T rig, string dyes, bool solid);
+    private static void DyeRows<T>() where T : class, new() {
+        var dye = Headless.Kind("DrinkColour")!.GetMethod("RpDyeTable", Headless.Any)!.CreateDelegate<DyeTable<T>>();
+        var rig = new T();
+        Headless.Set(rig, "Tints", new float[][] { [], [0], [0, 0, 1], null!, [1, 0, 1, 0] });
+        var table = new byte[2048];
+        dye(table, rig, "ff0000000000000000000000", false);
+        Check(BitConverter.ToHalf(table, 0) == (Half)0 && BitConverter.ToHalf(table, 64) == (Half)1, "dyes, a bad row leaves the next one to be painted");
     }
 
     // ---- how long it takes

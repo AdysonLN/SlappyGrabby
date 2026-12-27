@@ -104,7 +104,7 @@ public sealed partial class Plugin {
                         ImGui.Unindent();
                     }
                 }
-                changed |= plugin.DrawDpsSettingsFor(drawSections ??= DrawFilteredDps);
+                changed |= plugin.dpsProfiles.DrawDpsSettingsFor(drawSections ??= DrawFilteredDps);
                 if(filterDps && dpsResults == 0 && !toy)
                     ImGui.TextDisabled(modifiedDps ? "No modified DPS settings match." : "No matching DPS settings.");
                 if(changed) {

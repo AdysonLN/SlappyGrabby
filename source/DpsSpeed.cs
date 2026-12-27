@@ -76,10 +76,10 @@ internal sealed class DpsSpeeds(Scene scene, Dictionary<string, RemotePlayer> re
 
     /// <summary>(Every frame, UI - after the sequence) the DPS played at the speed set; back as it was when it's over.</summary>
     /// <param name="sequenced">Whom the climax sequence plays. Null: it's not on.</param>
-    /// <param name="itsSpeeds">The animations it has.</param>
+    /// <param name="controlled">The animations it has.</param>
     /// <param name="lostOne">Someone in a DPS of yours is out of sight a moment.</param>
     /// <returns>The speed set was put back to 100%: to be saved.</returns>
-    internal unsafe bool Update(Settings mine, HashSet<nint>? sequenced, Dictionary<nint, float> itsSpeeds, bool lostOne) {
+    internal unsafe bool Update(Settings mine, HashSet<nint>? sequenced, IReadOnlyCollection<nint> controlled, bool lostOne) {
         var reset = false;
         var group = mine.Enabled ? Group() : new List<nint>();
         // (a DPS started or over: 100% again. Someone in it out of sight a moment: not over - they go on at the speed set)
@@ -130,7 +130,7 @@ internal sealed class DpsSpeeds(Scene scene, Dictionary<string, RemotePlayer> re
         foreach(var pointer in new List<nint>(whose.Keys)) {
             // (paced by the other plugin: what's kept as its own is 1, whatever it was found at)
             if(by(whose[pointer].Actor).Pace is { } rate) ownSpeeds[pointer] = AnimPace.Own(rate, 1f);
-            if(wanted.ContainsKey(pointer) || (sequenced != null && itsSpeeds.ContainsKey(pointer))) continue;
+            if(wanted.ContainsKey(pointer) || (sequenced != null && controlled.Contains(pointer))) continue;
             Release(pointer);
         }
         foreach(var (pointer, target) in wanted) {

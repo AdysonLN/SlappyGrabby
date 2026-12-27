@@ -60,9 +60,7 @@ public sealed partial class Plugin {
         public bool HandsOn;
         public readonly Holds.Slots Hands = new();
         public Press? Press;
-        public (nint Actor, int Vertex)? KissMine;
-        public Vector2 KissTilt, KissPressMouse;
-        public bool KissLocked, KissHeldDown;
+        internal Lips Lips { get; } = new();
         public float Lift;                    // (a clone of you: drawn this much above where it stands - as your heels had you when it was made, m)
         public int AnimHold;                  // (frames left out of it: started over once they're up)
         public int AnimRestarts;
@@ -116,25 +114,17 @@ public sealed partial class Plugin {
         if(actorHandsLast != null && actorHandsLast != a) { if(!handLock) ActorHandsDrop(actorHandsLast); actorHandsLast = null; }
         if(a == null || obj == null) {
             if(actorHandsShown != 0) { actorHandsShown = 0; actorHandsObject = null; }
-            UpdateInteraction(new(holds.Own));
+            UpdateInteraction(new(holds.Own), kissControls.Mine);
             return;
         }
         actorHandsObject = obj;
         actorHandsShown = a.Address;
         actorHandsLast = a;
-        void Swap() {
-            (press, a.Press) = (a.Press, press);
-            (kissMine, a.KissMine) = (a.KissMine, kissMine);
-            (kissTilt, a.KissTilt) = (a.KissTilt, kissTilt);
-            (kissPressMouse, a.KissPressMouse) = (a.KissPressMouse, kissPressMouse);
-            (kissLocked, a.KissLocked) = (a.KissLocked, kissLocked);
-            (kissHeldDown, a.KissHeldDown) = (a.KissHeldDown, kissHeldDown);
-        }
-        Swap();
+        (press, a.Press) = (a.Press, press);
         holds.ActorHandsTogether(a);
-        try { UpdateInteraction(new(a.Hands, obj)); }
+        try { UpdateInteraction(new(a.Hands, obj), a.Lips); }
         finally {
-            Swap();
+            (press, a.Press) = (a.Press, press);
             holds.KeepActorHands(a);
         }
     }
@@ -143,7 +133,7 @@ public sealed partial class Plugin {
     private void ActorHandsDrop(ActorOne a) {
         holds.DropActorHands(a);
         a.Press = null;
-        a.KissMine = null; a.KissLocked = a.KissHeldDown = false; a.KissTilt = default;
+        a.Lips.End(releaseMouse: true);
     }
 
     /// <summary>What an actor of yours is called in the lists - not one of yours: none.</summary>
@@ -177,7 +167,7 @@ public sealed partial class Plugin {
         }
         scene.PublishActors(actors.Select(a => a.Address).ToArray());
         actorsShown = actors.ToArray();
-        SparringStillThere();
+        fight.SparringStillThere();
         actorAnimations.Watch();
     }
 
@@ -185,7 +175,7 @@ public sealed partial class Plugin {
     /// yours then, not its offset's.</summary>
     private bool ActorLed(nint who) {
         if(who == 0) return false;
-        if(IHoldHandOf(who) || MyLeashOn(who) || led.ContainsKey(LedKey(who))) return true;
+        if(leading.IHoldHandOf(who) || leashes.MyLeashOn(who) || leading.Leads(who)) return true;
         return carrying.CarryTarget(who);
     }
 
@@ -258,7 +248,7 @@ public sealed partial class Plugin {
     /// <summary>How high you're drawn above where you stand right now (a heels plugin's offset for your shoes): a clone of
     /// you is drawn as high. Not while you're swimming or lined up for a DPS (that's moved you too).</summary>
     private unsafe float LiftOfYou() {
-        if(Objects.LocalPlayer is not { } self || SelfSwim() != 0 || lineUps.Placed) return 0f;
+        if(Objects.LocalPlayer is not { } self || ledAnimation.SelfSwim() != 0 || lineUps.Placed) return 0f;
         var me = (GameObjectStruct*)self.Address;
         if(me->DrawObject == null) return 0f;
         var lift = me->DrawObject->Object.Position.Y - me->Position.Y;
@@ -342,7 +332,7 @@ public sealed partial class Plugin {
                 if((ulong)chara->TargetId != wanted) chara->TargetId = wanted;
             }
             // (hand in hand, leashed, carried: where it is is yours - its own offset gone)
-            var walked = led.ContainsKey(LedKey(a.Address));
+            var walked = leading.Leads(a.Address);
             if((a.Offset != Vector3.Zero || a.Turn != 0f || a.Crouch != 0f) && ActorLed(a.Address)) { a.Offset = Vector3.Zero; a.Turn = 0f; a.Crouch = 0f; }
             // (locked into an animation: kept in it - but walked along, its walk)
             if(!walked) actorAnimations.Keep(a, chara);
@@ -400,13 +390,13 @@ public sealed partial class Plugin {
         var said = picked?.Note is { Length: > 0 } note ? note : actorSaid;
         // (as tall as what's in it: the title, the spawn row, each actor, what's said, the buttons, the two dropdowns)
         var rows = 2 + actors.Count + (said.Length > 0 ? 2 : 0) + (picked != null ? 2 + (picked is { Look.FromYou: true } ? 1 : 0) + (actorOffsetOpen ? 5 : 0) : 0) +
-            (picked != null && !Client.IsGPosing ? 1 + (actorSceneOpen ? 5 + dpsPose.Count : 0) : 0);
+            (picked != null && !Client.IsGPosing ? 1 + (actorSceneOpen ? 5 + posedDps.All.Count : 0) : 0);
         var height = pad + row * rows + gap * (rows - 1) + pad;
         var tab = 16f * scale;
         var tabHeight = 40f * scale;
         var width = tab + panel * t;
         // (under the align nudge's tab - under its whole panel while that's out)
-        var alignOut = alignDrawerShown > 0.01f ? pad + row * 5 + gap * 4 + pad + 4f * scale : 0f;
+        var alignOut = dpsWindow.AlignShowing ? pad + row * 5 + gap * 4 + pad + 4f * scale : 0f;
         var top = windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale + MathF.Max(ActorTabDown * scale, alignOut);
         var view = ImGui.GetMainViewport();
         var right = windowAt.X - (tab + panel) < view.Pos.X;
@@ -466,7 +456,7 @@ public sealed partial class Plugin {
             if(posing) {
                 var posedAs = Targets.GPoseTarget?.Address ?? 0;
                 var yourself = GposeSelfCopy();
-                foreach(var (address, name) in DpsPoseActors()) {
+                foreach(var (address, name) in dpsActors.DpsPoseActors()) {
                     var ours = ActorOfMine(address);
                     if(ours == null) continue;   // (your own actors only - anyone else there is still in the giver / receiver lists)
                     ImGui.SetCursorPosX(x);
@@ -604,7 +594,7 @@ public sealed partial class Plugin {
                 if(actorSceneOpen) {
                     var cast = new List<(nint Address, string Name)>();
                     // (GPose: every actor there - you among them, by name)
-                    if(posing) { cast.AddRange(DpsPoseActors()); me = GposeSelfCopy()?.Address ?? 0; }
+                    if(posing) { cast.AddRange(dpsActors.DpsPoseActors()); me = GposeSelfCopy()?.Address ?? 0; }
                     else {
                         if(me != 0) cast.Add((me, "You"));
                         foreach(var a in actors) cast.Add((a.Address, a.Label));
@@ -629,27 +619,27 @@ public sealed partial class Plugin {
                         ImGui.EndCombo();
                     }
                     ImGui.SetCursorPosX(x);
-                    var ok = sceneGiver != 0 && sceneReceiver != 0 && (sceneGiver != sceneReceiver || DpsHand(sceneSpot));
+                    var ok = sceneGiver != 0 && sceneReceiver != 0 && (sceneGiver != sceneReceiver || DpsLink.Hand(sceneSpot));
                     ImGui.BeginDisabled(!ok);
-                    if(ImGui.Button("Add##actorscene", new Vector2(70 * scale, 0))) { if(!config.DpsOn) { config.DpsOn = true; Save(); } DpsPoseAdd(sceneGiver, sceneReceiver, sceneSpot); }
+                    if(ImGui.Button("Add##actorscene", new Vector2(70 * scale, 0))) { if(!config.DpsOn) { config.DpsOn = true; Save(); } posedDps.Add(sceneGiver, sceneReceiver, sceneSpot); }
                     ImGui.EndDisabled();
                     if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("The giver's goes into the receiver's spot.\nA hand: the receiver's hand on the giver's.");
                     ImGui.SameLine();
-                    if(ImGui.Button("Clear all##actorscene")) dpsPose.Clear();
+                    if(ImGui.Button("Clear all##actorscene")) posedDps.Clear();
                     // (added with it on: the giver's put there - turned as the receiver faces, its shaft's bone on the spot's)
                     ImGui.SetCursorPosX(x);
                     var auto = config.AutoAlign;
                     if(UiToggle("Auto align##actorscene", ref auto)) { config.AutoAlign = auto; Save(); }
                     if(ImGui.IsItemHovered()) PluginTip.Text("A pussy or a butthole added: the giver is moved and turned onto it (it can't be - it's you, out of GPose: the receiver).\nThe align nudge moves it from there, in GPose.");
                     var remove = -1;
-                    for(var i = 0; i < dpsPose.Count; i++) {
-                        var (giver, receiver, spot) = dpsPose[i];
+                    for(var i = 0; i < posedDps.All.Count; i++) {
+                        var (giver, receiver, spot) = posedDps.All[i];
                         ImGui.SetCursorPosX(x);
                         if(ImGui.SmallButton($"x##actorscenex{i}")) remove = i;
                         ImGui.SameLine();
                         ImGui.TextUnformatted(Clip($"{ShownName(giver)} > {ShownName(receiver)}: {DpsNames[Math.Clamp(spot, 0, DpsNames.Length - 1)]}", (inner - 30 * scale) / 2f));
                     }
-                    if(remove >= 0 && remove < dpsPose.Count) dpsPose.RemoveAt(remove);
+                    if(remove >= 0 && remove < posedDps.All.Count) posedDps.RemoveAt(remove);
                 }
             }
         }

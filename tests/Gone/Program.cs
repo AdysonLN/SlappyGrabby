@@ -121,17 +121,17 @@ internal static class Program {
         // ---- leading, being led, leashes
         Case("somebody gone isn't copied, nor put on a leash, nor reached for", h => {
             h.Call("StartClone|companions.StartClone", Gone, true);
-            h["leashCarry"] = true;
-            h.Call("StartLeashReach", Gone);
-            h.Call("AttachLeash", Gone, -1, null, false);
-            return Count(h, "npcClones|companions.npcClones") == 0 && Count(h, "leashLines") == 0 && (nint)h.Get("leashReachTo")! == 0;
+            h["leashCarry|leashes.leashCarry"] = true;
+            h.Call("StartLeashReach|leashReach.StartLeashReach", Gone);
+            h.Call("AttachLeash|leashCommands.AttachLeash", Gone, -1, null, false);
+            return Count(h, "npcClones|companions.npcClones") == 0 && Count(h, "leashLines|leashes.leashLines") == 0 && (nint)h.Get("leashReachTo|leashes.leashReachTo")! == 0;
         });
         Case("the one leading you gone: neither shown, copied nor followed", h => {
             var lead = Headless.New("LeadInfo", ("Leader", Vector3.One), ("Spot", Vector3.Zero), ("Moving", true));
             h.Call("ShowLeader", Gone, lead, Vector3.Zero, false);
             h.Call("LeaderCopy", Gone, lead, Vector3.Zero);
             h.Call("FollowWithGame", Gone, lead, Me);
-            return (nint)h.Get("shownLeader")! == 0 && (nint)h.Get("gameFollowing")! == 0 && Count(h, "led") == 0;
+            return (nint)h.Get("shownLeader")! == 0 && (nint)h.Get("gameFollowing")! == 0 && Count(h, "led|leading.led") == 0;
         });
         Case("somebody led gone: said without reading them", h => { h.Call("LeadWhy", Gone, "invented"); return true; });
         Case("a minion taken away: its old address no longer counts, even with its kind still there", h => {
@@ -142,11 +142,11 @@ internal static class Program {
             Headless.Around(Me);
             return there && !(bool)h.Call("IsCompanion", pet.Address)! && !(bool)h.Call("IsCompanion", Gone)!;
         });
-        Case("no minion of two who are gone", h => { h["standInLooks.failedUntil"] = DateTime.MaxValue; return (nint)h.Call("LeashMinion", Gone, GoneToo)! == 0; });
+        Case("no minion of two who are gone", h => { h["standInLooks.failedUntil"] = DateTime.MaxValue; return (nint)h.Call("leashRopes.LeashMinion", Gone, GoneToo)! == 0; });
         Case("a stand-in of ours the game took away: no files of it to look at", h => h.Call("standIns.ModelFile", Gone) == null && h.Call("standIns.MaterialFile", Gone) == null);
         Case("your leash hidden, its stand-in gone", h => {
             h.Put("standIns.ours", new object[] { Me.Address, 0 }, Headless.New("StandIns+StandIn", ("Address", Gone), ("Stage", 2)));
-            h.Call("HideMyLeashNow");
+            h.Call("leashes.HideMyLeashNow");
             h.Call("SayCumActors");
             return true;
         });

@@ -9,13 +9,11 @@ namespace GrabbySlappy;
 // out, lifting and letting them bounce - one of those, or each in turn (picked on its row in the DPS window). Grabs like any other: the pulls go to
 // your pairs with your hands, and theirs need Touch on for you, as any grab does.
 internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Scene scene, Holds holds, BreastShape shape, BreastGrips grips,
-    PropDoings propDoings, Jets jets, GrabbedBreasts grabbed, Names names, Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent,
-    GrabTits.People people, GrabTits.Permissions consents, GrabTits.Solo solo, Action Save, Func<bool> notHere, Func<bool> IsDev) {
-    internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, string> NameOf,
-        Func<nint, string> ShownNameOf, Func<nint, bool> PlayerRefused);
+    PropDoings propDoings, Jets jets, Climaxes climaxes, Sequence sequence, GrabbedBreasts grabbed, Names names, DpsActors dpsActors,
+    Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent,
+    GrabTits.People people, GrabTits.Permissions consents, Action Save, Func<bool> notHere, Func<bool> IsDev) {
+    internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, string> NameOf, Func<nint, bool> PlayerRefused);
     internal sealed record Permissions(Func<nint, bool> TouchRefused, Func<RemotePlayer, bool> DpsOkFrom, Func<string, bool> PairTouchAllowed);
-    internal sealed record Solo(Func<nint, float> SoloStrokeSpeed, Func<nint, double> SoloT, Func<bool> SoloSeqOn, Func<bool> SoloSeqStart,
-        Action<nint, double> StartSoloFor, double SoloLength, double SoloBuild);
 
     private nint grabTitsOf;          // whose breasts (0: not grabbing)
     private double grabTitsAt;        // (when it started - the motions' clock)
@@ -25,7 +23,7 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
 
     internal bool GrabbingTits => grabTitsOf != 0;
     internal bool GrabbingAnother => GrabbingTits && grabTitsOf != (SelfActor()?.Address ?? 0);
-    internal bool GrabTitsCanClimax => !DrawnLalafell(grabTitsOf) && solo.SoloT(grabTitsOf) < 0 && GrabTitsHeartT < 0;
+    internal bool GrabTitsCanClimax => !DrawnLalafell(grabTitsOf) && climaxes.Of(grabTitsOf).SoloT < 0 && GrabTitsHeartT < 0;
 
     // (what the hands do - the DPS window's row picks it: one, or each in turn)
     internal static readonly string[] GrabTitsModeNames = { "Cycle", "Squeeze", "Rotate", "Pull", "Bounce" };
@@ -42,7 +40,7 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
     }
 
     /// <summary>(The DPS window's row) whose they are.</summary>
-    internal string GrabTitsWho => grabTitsOf == (SelfActor()?.Address ?? 0) ? "You, on yourself" : $"You  →  {people.ShownNameOf(grabTitsOf)}";
+    internal string GrabTitsWho => grabTitsOf == (SelfActor()?.Address ?? 0) ? "You, on yourself" : $"You  →  {dpsActors.ShownNameOf(grabTitsOf)}";
 
     /// <summary>Grab Tits pressed: your target's (yours, nobody targeted) - pressed again: let go.</summary>
     internal void ToggleGrabTits() {
@@ -118,7 +116,7 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
 
     /// <summary>The hands' pace while the one they're on comes: a little quicker as it builds, slow after.</summary>
     private float GrabTitsClimaxPace(nint on) {
-        var pace = solo.SoloStrokeSpeed(on);
+        var pace = climaxes.SoloStrokeSpeed(on);
         return pace > 1f ? 1f + (pace - 1f) * 0.55f : pace;
     }
 
@@ -312,7 +310,7 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
             // (their heart pressed for you, their hands on yours: you come - built up to, as on your own)
             if(heart) {
                 // (only with DPS allowed with them - else nothing: grabbing isn't consent to that)
-                if(on == me && !solo.SoloSeqOn() && consents.DpsOkFrom(remote)) solo.SoloSeqStart();
+                if(on == me && !climaxes.SoloSeqOn && consents.DpsOkFrom(remote)) climaxes.StartSolo(sequence.SequenceOn);
                 else if(on == me) Log.Event("grab tits", $"{names.Who(remote.Owner)} pressed the heart - DPS not allowed with them: you don't come");
             }
         }
@@ -332,18 +330,18 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
     /// with it if they have it on. A pair: sent (their game brings it on). Yours here (your copy, an NPC): here.</summary>
     private double grabTitsHeartAt = -100;   // (when the heart was last pressed for the one whose breasts your hands are on)
     /// <summary>The heart, your hands on someone else's breasts: how far through their climax since you pressed it, s - below 0: not.</summary>
-    internal double GrabTitsHeartT { get { var t = clock.Elapsed.TotalSeconds - grabTitsHeartAt; return GrabbingTits && t >= 0 && t < solo.SoloLength ? t : -1; } }
+    internal double GrabTitsHeartT { get { var t = clock.Elapsed.TotalSeconds - grabTitsHeartAt; return GrabbingTits && t >= 0 && t < SoloLength ? t : -1; } }
 
     internal bool GrabTitsClimax() {
         var me = SelfActor()?.Address ?? 0;
         var on = grabTitsOf;
-        if(on == 0 || on == me || DrawnLalafell(on) || solo.SoloT(on) >= 0) return false;
+        if(on == 0 || on == me || DrawnLalafell(on) || climaxes.Of(on).SoloT >= 0) return false;
         var now = clock.Elapsed.TotalSeconds;
-        if(now - grabTitsHeartAt < solo.SoloLength) return false;   // (theirs still going from the last press - a pair's too)
+        if(now - grabTitsHeartAt < SoloLength) return false;   // (theirs still going from the last press - a pair's too)
         grabTitsHeartAt = now;   // (the heart: beating, its ring running as they build up, the wait after - ClimaxHeart.cs)
         if(people.RemoteFor(on) != null) { grabTitsClimaxCount++; return true; }
-        solo.StartSoloFor(on, now);
-        grabTitsComeDue.Add((on, now + solo.SoloBuild));
+        climaxes.StartSolo(on, now);
+        grabTitsComeDue.Add((on, now + SoloBuild));
         return true;
     }
 }

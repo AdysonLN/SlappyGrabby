@@ -23,7 +23,7 @@ internal sealed class AnimSide {
 // Animation sync: another plugin (Plappy) plays an animation on you and pairs at once. What it tells theirs - who takes
 // which part, when it starts, never a file - goes along with your state, and is only handed on from those you've let: the
 // Consent tab's Animation Sync, each pair's own, or the prompt. While it plays, timing and places are that plugin's.
-internal sealed class AnimationSync(Settings config, Dictionary<string, PeerInfo> syncPeers, Dictionary<string, RemotePlayer> remotes,
+internal sealed class AnimationSync(Settings config, IReadOnlyDictionary<string, PeerInfo> syncPeers, Dictionary<string, RemotePlayer> remotes,
     AnimationSync.Pairs pairs, LineUps lineUps, DpsSpeeds dpsSpeeds, AnimationSync.Timing timing) {
     private const int AnimVersion = 1, AnimPacketMax = 2000, AnimTitleMax = 60, AnimMost = 7;
     private const float AnimReach = 5;   // (m: nobody farther away asks, or is asked)

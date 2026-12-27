@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // animation would have it. A back slumps forward (drawn there - it'd only topple and spin, left to gravity). Pairs see it (which parts are sent).
 internal sealed class Dangles(Scene scene, LineUps lineUps, Dictionary<string, RemotePlayer> remotes, ActorSettings actorSettings, Dangles.Others others) {
     // (Stroking: null if no hand has it)
-    internal sealed record Others(Func<nint, bool> MineFor, Func<nint, bool> BalloonDangles, Func<nint, bool> IsActor,
+    internal sealed record Others(Func<nint, bool> MineFor, Func<nint, bool> IsActor,
         Func<nint, bool> Carried, Func<nint, int, bool?> Stroking, Func<nint, bool[]> BusyHands, float LooseWithin,
         Func<bool> SceneMode, Func<bool> InPvPMatch, Func<bool> InCutscene);
 
@@ -303,17 +303,19 @@ internal sealed class Dangles(Scene scene, LineUps lineUps, Dictionary<string, R
 
     /// <summary>The bone update: your loose parts, and your pairs'. The penis first of all (before grabs): a hand that
     /// takes it takes it where it hangs - the rest after the hands, the leash, the carry.</summary>
-    internal void ApplyDangle(bool penis, Settings config, Dictionary<nint, BalloonFloat> balloons) {
+    internal void ApplyDangle(bool penis, Settings config, Balloons balloons) {
         var runs = penis ? looseRunsPenis : looseRuns;
         if(!config.Enabled) { runs.Clear(); return; }
         var now = clock.Elapsed.TotalSeconds;
         var only = penis ? LoosePenis : LooseAll & ~LoosePenis;
         // (a balloon: its arms, legs, head hang loose as a ragdoll - not as its own are set)
-        foreach(var (floating, b) in balloons)
-            if(b.Weight > 0.25f && Presence.Has(floating)) DangleOne(floating, BalloonLoose & only, BalloonLooseStrength, now, runs, Math.Max(BalloonLooseStyle, 0));
-        if(SelfActor() is { } self && others.MineFor(self.Address) && !others.BalloonDangles(self.Address)) DangleOne(self.Address, others.InPvPMatch() ? 0 : (config.DangleParts & only) | MySideBits(config), DangleStrengths(config), now, runs, config.DangleStyle);
+        using var lent = Spare.List(out List<nint> dangling);
+        balloons.Dangling(dangling);
+        foreach(var floating in dangling)
+            if(Presence.Has(floating)) DangleOne(floating, BalloonLoose & only, BalloonLooseStrength, now, runs, Math.Max(BalloonLooseStyle, 0));
+        if(SelfActor() is { } self && others.MineFor(self.Address) && !balloons.Dangles(self.Address)) DangleOne(self.Address, others.InPvPMatch() ? 0 : (config.DangleParts & only) | MySideBits(config), DangleStrengths(config), now, runs, config.DangleStyle);
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && (remote.Dangles.Dangle & only) != 0 && !others.BalloonDangles(remote.Owner) && Presence.Has(remote.Owner)) DangleOne(remote.Owner, (remote.Dangles.Dangle & only) | remote.Dangles.DangleSides, remote.Dangles.DangleStrength, now, runs, remote.Dangles.DangleStyle);
+            if(remote.Owner != 0 && (remote.Dangles.Dangle & only) != 0 && !balloons.Dangles(remote.Owner) && Presence.Has(remote.Owner)) DangleOne(remote.Owner, (remote.Dangles.Dangle & only) | remote.Dangles.DangleSides, remote.Dangles.DangleStrength, now, runs, remote.Dangles.DangleStyle);
         // (GPose: actors with their own settings - their dangling as they're set; and, out of it, actors of your own)
         if(others.SceneMode() && !others.InPvPMatch())
             foreach(var style in actorSettings.Styles)
@@ -321,7 +323,7 @@ internal sealed class Dangles(Scene scene, LineUps lineUps, Dictionary<string, R
         // (on the NPCs nearby too, as you have it set - and the actors in a cutscene: the nearest few to the camera)
         if(config.DangleNpcs && !others.InPvPMatch() && (config.DangleParts & only) != 0) {
             var cutscene = others.InCutscene() && !Client.IsGPosing;
-            foreach(var (npc, _) in DangleNpcsNear(cutscene)) if(!others.BalloonDangles(npc)) DangleOne(npc, (config.DangleParts & only) | MySideBits(config), DangleStrengths(config), now, runs, config.DangleStyle, cutscene);
+            foreach(var (npc, _) in DangleNpcsNear(cutscene)) if(!balloons.Dangles(npc)) DangleOne(npc, (config.DangleParts & only) | MySideBits(config), DangleStrengths(config), now, runs, config.DangleStyle, cutscene);
         }
         if(runs.Count > 0) {
             List<nint>? gone = null;

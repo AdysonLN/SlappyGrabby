@@ -206,11 +206,12 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         var lips = LipsOf(actor, pose, head, restHead, unit);
 
         // (what the game had - for whatever's been posed already this frame: before that)
+        var askLegs = (legs || crouching.Level(actor) > 0.001f) && !people.Carried(actor);
         before.Clear();
         for(var i = 0; i < count; i++) {
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) { Miss = "a bone not readable"; return false; }
-            before[i] = StartOf(body, i, *bone);
+            before[i] = askLegs ? StanceReach.StartBone(body, i, bone) : StartOf(body, i, *bone);
         }
         touched.Clear();
         // (the arms: as they were held before any of it - turned back to that after, not swung along with the back)
@@ -249,8 +250,7 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         var lickReach = 1f;      // (a lick: how far the back's reach for her has eased in yet - LickLean)
         var hipsToGo = Vector3.Zero;   // (a lick: how far the hips have still to go to where the legs are taking them)
         // (down by hand - the crouch key: those legs, whatever the spot - nothing's worked out for the kiss)
-        var byHand = crouching.Level(actor);
-        if((legs || byHand > 0.001f) && !people.Carried(actor)) {
+        if(askLegs) {
             // (out of reach whatever the legs do - they go up and down only: nothing of theirs touched, and the lean alone
             // goes as far as a lean does)
             var legsGoal = lean.LegsAt is { } legsAt ? Vector3.Transform(legsAt - rootAt, toMine) / rootScale : goal;

@@ -51,7 +51,7 @@ internal sealed class ToySent {
 // nearest shaft instead, stretched round it and down it till the tip comes out the far end; the wand presses its buzzing
 // head on a spot. Pairs are sent the toy, the hand's edit and the spot it's in; each screen moves it.
 internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<string, RemotePlayer> remotes, Props props, ToyPosing posing,
-    Toybox.People people, Consents consents) {
+    Toybox.People people, Consents consents, Keys keys) {
     internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, bool> LocalOne, Func<nint, bool?> Fingered, Func<nint, int> PenisModeOf, Func<nint, string> NameOf);
 
     private Settings config => settings();
@@ -60,7 +60,7 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
     // (yours: which toy in each hand - -1 none; this session's)
     private readonly int[] toyInHand = { -1, -1 };
     private bool toyMotionLatched, toyMotionKeyWas;
-    internal bool MotionOn => Holds && (toyMotionLatched || (!config.ToyMotionToggle && config.ToyMotionKey != 0 && ComboDown(config.ToyMotionKey)));
+    internal bool MotionOn => Holds && (toyMotionLatched || (!config.ToyMotionToggle && config.ToyMotionKey != 0 && keys.Down(config.ToyMotionKey)));
     private (Vector3 Color, Vector3 Accent, float Clear)[] toyShown = Array.Empty<(Vector3, Vector3, float)>();   // (the colours each toy's made in: picked ones once they've settled)
     private double[] toyLookChangedAt = Array.Empty<double>();
 
@@ -147,7 +147,7 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
         var on = config.Enabled && config.DpsOn && me != null && !SelfLalafell;
         if(!on && Holds) toyInHand[0] = toyInHand[1] = -1;
         // (the Motion key: pressed - on, again - off; held - on while it's down)
-        var down = config.ToyMotionKey != 0 && ComboDown(config.ToyMotionKey);
+        var down = config.ToyMotionKey != 0 && keys.Down(config.ToyMotionKey);
         if(config.ToyMotionToggle && down && !toyMotionKeyWas && Holds) toyMotionLatched = !toyMotionLatched;
         toyMotionKeyWas = down;
         if(!Holds) toyMotionLatched = false;
@@ -292,7 +292,7 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
         if(!remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) return;
         if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { consents.DenyConsent(ConsentKind.Toy, uid); return; }
         var name = people.NameOf(remote.Owner);
-        var answer = consents.ConsentPrompt("toy", remote, name, "wants to use a toy on you.", extra: AlwaysIsDps);
+        var answer = consents.ConsentPrompt("toy", remote, name, "wants to use a toy on you.", extra: ToyRemote.AlwaysIsDps);
         consents.RecordConsent(ConsentKind.Toy, answer, uid, name);
     }
 

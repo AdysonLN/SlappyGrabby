@@ -6,7 +6,7 @@ using static GrabbySlappy.PluginInfo;
 
 namespace GrabbySlappy;
 
-internal static class Look {
+internal static partial class Look {
     // (the colours it's drawn in: warm - coral, teal, amber on charcoal)
     internal static readonly Vector4 White = new(1f, 1f, 1f, 1f);
     internal static readonly Vector4 Coral = new(1f, 0.45f, 0.4f, 1f);

@@ -42,12 +42,12 @@ internal static class Wire {
         yield return ("leash", h => {
             var first = Headless.New("LeashLine", ("Actor", Pal.Address), ("Side", 1), ("Slot", 0), ("CuffFront", true), ("Length", .6f), ("Crotch", true), ("NippleOut", .01f), ("NippleRest", new Vector3(.08f, 1.2f, .11f)));
             var second = Headless.New("LeashLine", ("Actor", Other.Address), ("Side", 0), ("Slot", 1), ("Balloon", true), ("SpotRest", new Vector3(0, 1.31f, .07f)), ("SpotOut", .02f));
-            h.Put("leashLines", first, second);
+            h.Put("leashLines|leashes.leashLines", first, second);
             (h["LeashMode"], h["LeashClearance"], h["LeashChainScale"], h["LeashSize"]) = (2, .12f, 1.4f, 1.3f);
-            (h["leashCarry"], h["yankCount"], h["yankTo"]) = (true, 3, Pal.Address);
+            (h["leashCarry|leashes.leashCarry"], h["yankCount|leashYanks.yankCount"], h["yankTo|leashYanks.yankTo"]) = (true, 3, Pal.Address);
         });
-        yield return ("follow", h => (h["followingPair"], h["followedOwner"], h["claimCount"], h["letGoCount"]) = (true, Pal.Address, 4, 9));
-        yield return ("lead", h => h.Put("led", Pal.Address, Headless.New("LedOne")));
+        yield return ("follow", h => (h["followingPair"], h["followedOwner"], h["claimCount|leading.claimCount"], h["letGoCount"]) = (true, Pal.Address, 4, 9));
+        yield return ("lead", h => h.Put("led|leading.led", Pal.Address, Headless.New("LedOne")));
         yield return ("carry", h => h.Put("carries|carrying.carries", Headless.New("CarryOne", ("To", Ident(Pal)), ("Kind", 2), ("Slot", 1), ("Fit", Headless.New("CarryFit", ("Kind", 2), ("Near", true), ("Nudge", new Vector3(.1f, 0, -.05f)), ("Turn", new Vector3(5, -10, 2.5f))))), Headless.New("CarryOne", ("To", Ident(Other)), ("Kind", 12))));
         // ---- asked, agreed, refused
         yield return ("consent", h => {
@@ -84,7 +84,7 @@ internal static class Wire {
             Hear(h, OtherUid, $"{{\"v\":1,\"h\":[],\"dp\":[\"{me}\",1,0],\"dpm\":[[\"{me}\",1,0]]}}");
             h.Put("dpsOnce", PalUid, OtherUid);
             h.Put("dpsOnceFor", (object)new object[] { PalUid, 2, false });
-            h.Put("dpsHeld", 0, Other.Address, 1, Pal.Address);
+            h.Put("dpsHeld|dps.dpsHeld", 0, Other.Address, 1, Pal.Address);
         });
         // (on a leash of theirs: that yes is no yes to a balloon tied to you)
         yield return ("asked.leash", h => {
@@ -96,11 +96,11 @@ internal static class Wire {
         // (older versions read lk. lx says which of that holder's lines aren't agreed to, by hand and slot)
         yield return ("asked.leashes", MixedLeashes);
         yield return ("undress.no", h => h.Put("undressDenied", OtherUid, DateTime.UtcNow.AddHours(1)));
-        yield return ("kiss", h => (h["kissMine"], h["kissTilt"], h["KissSounds"], h["KissCrouch"]) = (Pair(h, "kissMine", Pal.Address, 1234), new Vector2(11.6f, -7.2f), 2, false));
-        yield return ("hug", h => h["hugOn"] = Pal.Address);
+        yield return ("kiss", h => (h["kissControls.myLips.Spot|myLips.Spot|kissMine"], h["kissControls.myLips.Tilt|myLips.Tilt|kissTilt"], h["KissSounds"], h["KissCrouch"]) = (new object[] { Pal.Address, 1234 }, new Vector2(11.6f, -7.2f), 2, false));
+        yield return ("hug", h => h["hugging.hugOn|hugOn"] = Pal.Address);
         yield return ("undress", h => (h["undressCount"], h["undressTo"], h["undressSlot"]) = (2, Ident(Pal), 4));
         yield return ("holdhands", h => {
-            (h["holdPoses.holdPoseStep|holdPoseStep"], h["holdPoses.holdPoseAt|holdPoseAt"], h["holdNudgeAt"]) = (3, 1700000000.125, 1700000100.5);
+            (h["holdPoses.holdPoseStep|holdPoseStep"], h["holdPoses.holdPoseAt|holdPoseAt"], h["holdNudgeAt|leading.holdNudgeAt"]) = (3, 1700000000.125, 1700000100.5);
             (h["holdChainTo"], h["holdChainCount"], h["holdChainUntil"]) = (Ident(Other), 5, DateTime.UtcNow.AddMinutes(5));
             h.Put("holdPoses.myHoldPoses|myHoldPoses", Pal.Address, new object[] { 2, 1700000050.25 });
         });
@@ -109,7 +109,7 @@ internal static class Wire {
             h["characterSign"] = Headless.New("SignChoice", ("Kind", 2), ("Sides", 3), ("Animate", false), ("Height", 1.5f), ("Width", -2f), ("Reach", 3.25f), ("Tilt", 10f), ("Face", true), ("Tongue", true));
             h.Put("freeSwing", .5f, -.25f);
         });
-        yield return ("sign.point", h => h["characterSign"] = Headless.New("SignChoice", ("Kind", Enum.Parse(Headless.Dll.GetType("GrabbySlappy.Plugin+Gesture")!, "Point")), ("Sides", 1)));
+        yield return ("sign.point", h => h["characterSign"] = Headless.New("SignChoice", ("Kind", Enum.Parse(Headless.Kind("Gesture")!, "Point")), ("Sides", 1)));
         yield return ("duo", h => h["duoState|pairEmotes.duoState"] = Headless.New("DuoState", ("Peer", PalUid), ("Token", 4711), ("Kind", 2), ("Stage", 2), ("At", 1700000000123L), ("Play", 1), ("Face", true)));
         yield return ("crouch", h => { h["crouching.yours|crouchLevel"] = .6f; h["GrabCrouchOn"] = true; });
         yield return ("legs", h => h.Put("legPoses", Headless.New("LegPose", ("Foot", new Vector3(.1f, .05f, -.2f)), ("Yaw", 12f), ("Pitch", -6f), ("Knee", .4f)), Headless.New("LegPose", ("Foot", new Vector3(0, 0, .3f)))));
@@ -138,10 +138,10 @@ internal static class Wire {
         });
         // ---- DPS and all that goes with it
         yield return ("dps", h => {
-            h.Put("myDps", Headless.New("MyDps", ("To", Ident(Pal)), ("Hole", 1), ("Bottom", true)), Headless.New("MyDps", ("To", Ident(Other)), ("Hole", 2), ("Anal", true)));
+            h.Put("myDps|dps.myDps", Headless.New("MyDps", ("To", Ident(Pal)), ("Hole", 1), ("Bottom", true)), Headless.New("MyDps", ("To", Ident(Other)), ("Hole", 2), ("Anal", true)));
             h["DpsHoles"] = new[] { Spot(1), Headless.New("DpsHole"), Spot(3) };
             Headless.Set(h.Its("dpsSpeeds"), "seq|dpsSpeedSeq", 3);
-            (h["DpsSpeed"], h["rateWishText"]) = (1.6f, $",\"rw\":[[\"{Ident(Pal)}\",1,1.25,2]]");
+            (h["DpsSpeed"], h["rateWishText|dpsRates.rateWishText"]) = (1.6f, $",\"rw\":[[\"{Ident(Pal)}\",1,1.25,2]]");
         });
         yield return ("climax", h => {
             (h["climaxSyncCount"], h["climaxStartCount"], h["climaxStartInside"], h["climaxAimCount|cumAim.climaxAimCount"], h["cleanSyncCount"], h["receiverStartCount"]) = (3, 4, true, 4, 2, 5);
@@ -154,7 +154,7 @@ internal static class Wire {
             Headless.Set(h.Get("soloMine")!, "At", ((System.Diagnostics.Stopwatch)h.Get("clock")!).Elapsed.TotalSeconds);
         });
         yield return ("soft", h => (h["penisSoftSent"], h["penisHeldSoft"], h["penisHardCount"], h["PenisRests"]) = (2, 1, 3, true));
-        yield return ("kept", h => (h["keptSyncMine"], h["keptSyncAsk"]) = (Headless.New("KeptSyncOut", ("Version", 12), ("Race", 201), ("EyeLeft", 40), ("Pages", new[] { "AAEC" }), ("Looks", new[] { new[] { "invented" } })), 7));
+        yield return ("kept", h => (h["keptSyncMine|keptFluidSync.keptSyncMine"], h["keptSyncAsk|keptFluidSync.keptSyncAsk"]) = (Headless.New("KeptSyncOut", ("Version", 12), ("Race", 201), ("EyeLeft", 40), ("Pages", new[] { "AAEC" }), ("Looks", new[] { new[] { "invented" } })), 7));
         yield return ("cage", h => h["Cages"] = new[] { Headless.New("CageSetup", ("Id", "testcage"), ("Name", "Invented"), ("Pitch", 33f)) });
         yield return ("toys", h => {
             h["remoteSession"] = Headless.New("RemoteSession", ("To", Ident(Pal)), ("Target", Pal.Address));
@@ -183,7 +183,7 @@ internal static class Wire {
         yield return ("props.many", h => { Ready(h); Props(h, [.. Enumerable.Range(0, 10).Select(i => (-1, i % 2 == 0 ? "rp_martini" : "rp_wine"))]); });   // (every other one was a rose till 0.1.1885: gone since)
         yield return ("props.newer", h => { Ready(h); Props(h, (0, "rp_burger"), (1, "rp_dumbbell"), (-1, "rp_basketball")); });
         yield return ("props.shared", h => {
-            h["rpShareSay"] = new object[] { "invented1", 2, 3, 1e9 };
+            h["rpShareSay|propSharing.rpShareSay"] = new object[] { "invented1", 2, 3, 1e9 };
             Headless.Set(((IDictionary)h.Get("remotes")!)[PalUid]!, "RpMissesFrom", Environment.TickCount64);
         });
         yield return ("props.toomuch", h => { Ready(h); Props(h, (0, "rp_wine")); (h["animPluginAt|animationSync.animPluginAt"], h["animMine|animationSync.animMine"], h["animMineText|animationSync.animMineText"]) = (Environment.TickCount64, Headless.New("AnimTold", ("To", new[] { PalUid })), $"[[\"{PalUid}\"],77,\"Invented\",\"{new string('x', 6700)}\"]"); });
@@ -237,7 +237,6 @@ internal static class Wire {
     private static object? Told(string type) => Headless.Kind(type) is not { } of ? null
         : of.GetConstructors(Headless.Any).First(c => !c.IsStatic && c.GetParameters() is [{ ParameterType: var p }] && p == typeof(float[])).Invoke([Enumerable.Range(0, 23).Select(i => type == "ToldArm" && i == 9 || type == "ToldGrasp" && i is 5 or 19 ? 1 : type == "ToldArm" ? i is >= 6 and < 9 ? 0 : i / 32f : i is >= 16 and < 19 ? 0 : i / 200f).ToArray()]);
     private static object Spot(int n) => Headless.New("DpsHole", ("Set", true), ("At", new Vector3(n, 90, 2)), ("Way", Vector3.UnitZ), ("InOut", .5f), ("Tilt", 3f), ("Turn", -4f), ("Inside", new Vector3(0, 1, n)), ("MidAlong", .5f), ("Mid", Vector3.UnitY), ("StartBy", new Vector3(0, n * .5f, 0)));
-    private static object[] Pair(Headless _, string __, params object[] of) => of;
     private static void Every(Headless h, Func<FieldInfo, bool> which, Func<object?, object?> to) { foreach(var f in Headless.SettingsType.GetFields().Where(f => !f.IsStatic && !f.IsLiteral && which(f))) h.Setting(f.Name, to(f.GetValue(h.Settings))); }
     private static void Nudge(object settings, string pose) {
         var it = Headless.Field(Headless.SettingsType, pose)!.GetValue(settings)!;
@@ -250,7 +249,7 @@ internal static class Wire {
         for(var i = 0; i < all.Length; i++) if(all.GetValue(i)!.GetType().GetProperty("Kind")!.GetValue(all.GetValue(i))!.ToString() == kind) return i;
         throw new InvalidOperationException($"no zone {kind}");
     }
-    private static string Ident(IPlayerCharacter who) => (string)Headless.PluginType.GetMethod("CharacterIdent", Headless.Any)!.Invoke(null, [who.Name.TextValue, 0u])!;
+    private static string Ident(IPlayerCharacter who) => (string)(Headless.Kind("SyncCodes") ?? Headless.PluginType).GetMethod("CharacterIdent", Headless.Any)!.Invoke(null, [who.Name.TextValue, 0u])!;
 
     internal static void MixedLeashes(Headless h) {
         var me = Ident(Me);
@@ -406,10 +405,15 @@ internal static class Wire {
     /// <summary>What a pair is taken to be doing after saying that - what's not as if they'd said nothing.</summary>
     private static Dictionary<string, string> Heard(Headless h, string state) {
         var remotes = (IDictionary)h.Get("remotes")!;
+        var pages = h.Get("keptFluidSync.keptSyncIn") as IDictionary;
         // (what's kept of them elsewhere, by their code)
         var kept = Headless.PluginType.GetFields(Headless.Any).Where(f => !f.IsStatic && f.FieldType.IsGenericType && f.FieldType.GetGenericArguments() is [var key, _] && key == typeof(string) && f.Name != "remotes")
-            .Select(f => (f.Name, Of: f.GetValue(h.Plugin) as IDictionary)).Where(f => f.Of != null).ToArray();
+            .Select(f => (f.Name, Of: f.GetValue(h.Plugin) as IDictionary)).Where(f => f.Of != null).ToList();
+        if(h.Its("toyRemote") != h.Plugin) kept.Add(("remoteToySides", (IDictionary)h.Get("remoteToySides")!));
+        // (still Plugin.pairSessions in the recordings)
+        if(h.Its("serverLink") != h.Plugin) kept.Add(("pairSessions", (IDictionary)h.Get("pairSessions")!));
         remotes.Remove(PalUid);
+        pages?.Remove(PalUid);
         foreach(var (_, of) in kept) of!.Remove(PalUid);
         Hear(h, PalUid, state);
         var remote = remotes[PalUid];
@@ -421,6 +425,7 @@ internal static class Wire {
             var on = part.GetValue(remote);
             foreach(var f in Show.Fields(part.FieldType, true)) Show.Leaves(Show.Name(f), f.GetValue(on), heard);
         }
+        if(pages != null) Show.Leaves("KeptIn", pages[PalUid], heard);
         foreach(var (name, of) in kept) Show.Leaves("Plugin." + name, of![PalUid], heard);
         return heard;
     }

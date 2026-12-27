@@ -152,7 +152,7 @@ public sealed partial class Plugin {
         var free = RpHandFor(me, p.Grip.At) >= 0 || propDoings.Sips.RpBarAt(p.Id) != null;
         void Line(string name, bool can, Action does) { ImGui.BeginDisabled(!can); if(ImGui.Selectable(name)) does(); ImGui.EndDisabled(); }
         var shut = p.Rig.Cap.Length > 0 || p.Rig.Tab.Length > 0;
-        if(shut && !p.Uncapped) Line("Open it", true, () => { if(RpAdopt(item)) props.Scene?.SetCap(p.Id, true); });
+        if(shut && !p.Uncapped) Line("Open it", true, () => { if(propOwners.RpAdopt(item)) props.Scene?.SetCap(p.Id, true); });
         if(p.Rig.Spout.Length == 0) {
             Line("Sip", free && BarSips.RpSips(p), () => propDoings.Sips.RpBarSip(item));
             if(propDoings.Sips.RpBarAt(p.Id) is { Goes: true }) Line("Stop sipping", true, () => propDoings.Sips.RpStopSipping(p.Id));
@@ -160,14 +160,14 @@ public sealed partial class Plugin {
         }
         if(propDoings.Sips.RpBarAt(p.Id) != null) Line("Hand off it", true, propDoings.Sips.RpBarEnd); else Line("Hand on it", free, () => propDoings.Sips.RpBarSip(item, only: true));
         if(!p.Rig.Can && !shut && p.Rig.Spout.Length == 0) {
-            Line("Stir it", p.Fill > 0, () => { if(RpAdopt(item)) propDoings.RpStir(item); });
-            if(ImGui.BeginMenu("Add")) { if(RpDrawAdd(ImGui.GetFontSize(), out var slowly, true) is { } thing && RpAdopt(item)) propDoings.Drinks.RpAdd(item, thing, slowly); ImGui.EndMenu(); }
+            Line("Stir it", p.Fill > 0, () => { if(propOwners.RpAdopt(item)) propDoings.RpStir(item); });
+            if(ImGui.BeginMenu("Add")) { if(RpDrawAdd(ImGui.GetFontSize(), out var slowly, true) is { } thing && propOwners.RpAdopt(item)) propDoings.Drinks.RpAdd(item, thing, slowly); ImGui.EndMenu(); }
             if(GlassTops.Can(p.Rig) != 0 && ImGui.BeginMenu("Toppings")) { RpDrawTops(item); ImGui.EndMenu(); }
             if(propDoings.Drinks.RpMakingFor(p.Id)) Line("Stop making it", true, propDoings.Drinks.RpMakingEnd);
             else if(ImGui.BeginMenu("Make a drink")) { if(RpDrawFor(p.Type, ImGui.GetFontSize()) is { } made) propDoings.Drinks.RpMakeIn(item, made); ImGui.EndMenu(); }
         }
         // (nothing's poured into a bottle, a pot)
-        if(PropScene.PoursOut(p.Rig) && !p.Rig.Can) Line("Fill it up", p.Fill < .98f, () => { if(RpAdopt(item)) props.Scene?.Stock(me, p.Id, p.Capacity, p.Liquid); });
+        if(PropScene.PoursOut(p.Rig) && !p.Rig.Can) Line("Fill it up", p.Fill < .98f, () => { if(propOwners.RpAdopt(item)) props.Scene?.Stock(me, p.Id, p.Capacity, p.Liquid); });
         ImGui.Separator();
     }
 }

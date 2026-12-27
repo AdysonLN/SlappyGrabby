@@ -212,9 +212,9 @@ internal static class Program {
         ("a hand on a table, a foot put", (i, _) => { if(i == 0) OnTable(); if(i == 60) h["legPoses"] = new[] { New("LegPose", ("Foot", new Vector3(.12f, .05f, -.2f)), ("Yaw", 20f), ("Pitch", 10f), ("Knee", .3f)), New("LegPose", ("Foot", Vector3.Zero), ("Yaw", 0f), ("Pitch", 0f), ("Knee", 0f)) }; }),
         ("a hand on a table, crouched before", (i, _) => { if(i == 0) h["crouching.yours"] = .5f; if(i == 30) { OnTable(); h.Call("standing.FromCrouch|LeanFromCrouch"); } }),
         ("a hand on a table, the other pouring into something there", (i, _) => { if(i == 0) OnTable(); Reach(1, Here + new Vector3(-.2f, 1.0f, 1.25f)); }),
-        ("drunk, in a kiss", (i, _) => { In(Me, .9f); if(i == 60) h.Put("kissWeight", Me.Address, 1f); }),
+        ("drunk, in a kiss", (i, _) => { In(Me, .9f); if(i == 60) h.Put("kissing.kissWeight|kissWeight", Me.Address, 1f); }),
         ("drunk, a phone out", (i, _) => { In(Me, .9f); if(i == 60) h.Put("phoneWeight", Me.Address, 1f); }),
-        ("drunk, moved to a kiss while leant", (i, _) => { In(Me, .9f); if(i == 0) OnTable(); if(i == 60) h.Put("kissWeight", Me.Address, 1f); }),
+        ("drunk, moved to a kiss while leant", (i, _) => { In(Me, .9f); if(i == 0) OnTable(); if(i == 60) h.Put("kissing.kissWeight|kissWeight", Me.Address, 1f); }),
         ("drunk, and walking", (i, one) => { In(Me, 1f); one.Go(Here + new Vector3(0, 0, i * .02f)); }),
         ("a hand on a table, then walked off", (i, one) => { if(i == 0) OnTable(); if(i == 60) LetGo(); if(i > 60) one.Go(Here - new Vector3(0, 0, (i - 60) * .02f)); }),
         ("turned with a hand on a table", (i, one) => { if(i == 0) OnTable(); if(i is > 60 and <= 90) one.Go(Here, i - 60); }),
@@ -257,6 +257,7 @@ internal static class Program {
             does(i, one);
             Step(one);
             var posed = Posed(Me.Address);
+            if(!show && what == "caffeine, sat" && i == 20) OneHeel(one);
             After();
             if(what == "drunk, crouched by hand")
                 foreach(var (bone, at) in pins) slip = MathF.Max(slip, Vector3.Distance(at, one.At(bone)));
@@ -268,6 +269,15 @@ internal static class Program {
     }
 
     // ---------------------------------------------------------------- who's posed
+
+    private static unsafe void OneHeel(Figure one) {
+        var posed = h.Call("crouching.PosedNow", Me.Address) as HashSet<int>;
+        var legs = posed?.Select(i => one.Pose->Skeleton->Bones[i].Name.String ?? string.Empty)
+            .Where(name => name.StartsWith("j_asi_", StringComparison.Ordinal)).ToArray() ?? [];
+        Check("sat down with caffeine, only the tapping leg is posed",
+            one.At("j_asi_d_l").Y > one.At("j_asi_d_r").Y + .01f && legs.Length > 0 && legs.All(name => name.EndsWith("_l", StringComparison.Ordinal)),
+            string.Join(", ", legs));
+    }
 
     private static void Who() {
         Start();

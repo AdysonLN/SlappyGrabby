@@ -117,7 +117,7 @@ public sealed partial class Plugin {
         // (somebody else's you've knocked over: yours now)
         var flew = item.From.Length > 0 && item.Flew;
         // (there may have been room for one, and two knocked over)
-        if(item.From.Length > 0 && !RpAdopt(item)) { rpRun.Forget(id); rpFalls.Remove(id); return; }
+        if(item.From.Length > 0 && !propOwners.RpAdopt(item)) { rpRun.Forget(id); rpFalls.Remove(id); return; }
         var fall = RpFallOf(id); fall.Pending = false;
         if(flew || item.Thrown) (item.Thrown, item.Lain) = (true, RpClock);
         item.Flew = true;
@@ -127,7 +127,7 @@ public sealed partial class Plugin {
         scene.Lie(id, RpGripOf(item.P, one.Thing.B.S, one.Thing.At, one.Thing.Turn), fall.Foot);
         fall.Broke = one.Breaks is { } broke ? TumbleWords.SayBroke(broke) : string.Empty;
         fall.Hits = one.Hits is { } hit && IdentOf(one.Thing.Whom) is { Length: > 0 } whom ? TumbleWords.SayHit(hit) + whom : string.Empty;
-        item.Told = string.Empty;
+        propMessages.Changed(item.P.Id);
     }
     private static string RpTurnSaid(Quaternion q) { var to = new StringBuilder(TumbleWords.Turned); TumbleWords.Say(to, q); return to.ToString(); }
     private RpFall RpFallOf(long id) { if(!rpFalls.TryGetValue(id, out var f)) rpFalls[id] = f = new RpFall(); return f; }
@@ -149,7 +149,7 @@ public sealed partial class Plugin {
         if(aimed && LoggingOn) Log.Trace("props", $"throw {p.Type}: from {at:0.00} at {speed:0.0}, comes to {(due is { } d ? $"{d.At:0.00} facing {d.Normal:0.00} after {d.K}" : "nothing")}");
         rpRun.Throw(t, at, grip.Turn, speed, spin, whom, meets, due);
         if(rpPlacing == p.Id) { rpPlacing = 0; DropRpGhost(); }
-        RpCountAbove(item, item.Touched); RpNote(item.Key, (item.Touched, item.Host));
+        propOwners.RpCountAbove(item, item.Touched); propOwners.RpNote(item.Key, (item.Touched, item.Host));
         return true;
     }
     /// <summary>What it comes to first, flying like that: as it's shown while it's aimed, asked of the game a step at a time.</summary>
@@ -253,7 +253,7 @@ public sealed partial class Plugin {
         var p = item.P;
         // (aimed: their arm goes back too, that way. 2: it's on its way out of the hand)
         if(p.Wind > 0) add('w', FormattableString.Invariant($"{(p.Swung > 0 || RpSwinging(p.Id) ? 2 : 1)}:{MathF.Round(p.AimOut * 4) / 4:0.##}:{MathF.Round(p.AimUp * 4) / 4:0.##}"));
-        if(item.PassTo.Length > 0 && p.Placed) add('r', item.PassTo);   // (a ball: for whom it is)
+        if(p.Placed && props.Exchanges.PassTo(p.Id) is { Length: > 0 } to) add('r', to);   // (a ball: for whom it is)
         if(!p.Placed || p.Lies is not { } turn) return;
         if(rpFalls.TryGetValue(p.Id, out var fall) && fall.Said.Length > 0 && rpLifted != p.Id) {
             add('q', fall.Said[1..(1 + TumbleWords.Turned)]);
@@ -263,12 +263,12 @@ public sealed partial class Plugin {
         } else add('q', RpTurnSaid(turn));
     }
     /// <summary>Just let go of, not known yet where to: nothing's said of it for these few frames.</summary>
-    private bool RpTumbleWaits(RpItem item) => item.Told.Length > 0 && rpFalls.TryGetValue(item.P.Id, out var fall) && fall.Pending;
+    private bool RpTumbleWaits(RpItem item) => rpFalls.TryGetValue(item.P.Id, out var fall) && fall.Pending;
 
     /// <summary>A pair's, that lies somewhere: there, or on its way there. False: it stands, as ever.</summary>
     private bool RpTumbleHears(RpItem item, Vector3 at, string lies, string flies) {
         var p = item.P; var id = p.Id; var run = rpRun.Things.TryGetValue(id, out var t);
-        if(item.Waits > 0 && item.Tells.Pass?.Length > 0) return true;   // (a ball, just caught)
+        if(props.Exchanges.Waiting(id) && propMessages.Tells(item.P.Id).Pass?.Length > 0) return true;   // (a ball, just caught)
         if(run && t!.Moving && t.B.Wakes) return true;            // (you've just set it going yourself: yours in a moment)
         // (stands again by now, over there: here it's still on the last of its way)
         if(run && t!.Moving && lies.Length == 0 && rpFalls.TryGetValue(id, out var last) && Vector3.Distance(last.Foot, at) < .3f) return true;
@@ -281,7 +281,7 @@ public sealed partial class Plugin {
                 item.Flew = true;
                 if(!p.Placed && scene.Lie(id, RpGripOf(p, s, from, fromTurn), at)) item.Way.Dropped();   // (whoever takes it next: from where it is, not from the hand it was thrown from)
                 RpRunSet();
-                if(rpRun.Things.TryGetValue(id, out t)) { var (via, clean) = RpViaRead(item.Tells.Via, at); rpRun.Fly(t, after, from, fromTurn, speed, spin, end, turn, TumbleWords.ReadBroke(item.Tells.Broke, out var broke) ? broke : null, RpHitsWhom(item, out var met), met == null ? null : RpBodyParts(RpHitsWhom(item, out _), default), met, via, clean); return true; }
+                if(rpRun.Things.TryGetValue(id, out t)) { var tells = propMessages.Tells(id); var (via, clean) = RpViaRead(tells.Via, at); rpRun.Fly(t, after, from, fromTurn, speed, spin, end, turn, TumbleWords.ReadBroke(tells.Broke, out var broke) ? broke : null, RpHitsWhom(item, out var met), met == null ? null : RpBodyParts(RpHitsWhom(item, out _), default), met, via, clean); return true; }
             }
         }
         if(run && t!.Moving) return true;
