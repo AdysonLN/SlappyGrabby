@@ -130,7 +130,7 @@ internal sealed partial class PhoneToolbar {
         var icon = FontAwesomeIcon.Crosshairs.ToIconString();
         const string title = "Aim selfie";
         var capturing = keys.Capturing == 18;
-        var key = capturing ? "Press keys... (Esc: cancel)" : config.PhoneAimKey == 0 ? "None" : ComboLabel(config.PhoneAimKey);
+        var key = capturing ? "Press keys... (Esc to cancel)" : config.PhoneAimKey == 0 ? "None" : ComboLabel(config.PhoneAimKey);
         var iconSize = Measure(iconFont, IconPx, icon);
         var titleSize = Measure(titleFont, TitlePx, title);
         var keySize = Measure(hintFont, HintPx, key);
@@ -170,7 +170,7 @@ internal sealed partial class PhoneToolbar {
             if(ImGui.InvisibleButton("##aimkey", new Vector2(capW, capH)) && keys.CaptureMouseGuard <= 0)
                 keys.Capture(capturing ? 0 : 18);
             var hovered = ImGui.IsItemHovered();
-            if(hovered && !capturing) PluginTip.Text("Click to set the key.");
+            if(hovered && !capturing) PluginTip.Text("Click to bind a key.");
             var capColour = capturing ? AimNoteColour with { W = .45f } : new Vector4(1f, 1f, 1f, hovered ? .24f : .14f);
             draw.AddRectFilled(capMin, capMin + new Vector2(capW, capH), ImGui.GetColorU32(capColour), 3 * s);
             var keyAt = capMin + (new Vector2(capW, capH) - keySize) / 2;

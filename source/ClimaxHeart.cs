@@ -480,14 +480,14 @@ internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorS
 
     /// <summary>The climax key, /slappy dps climax: as the big heart.</summary>
     internal void ClimaxCommand() {
-        if(SelfActor() == null || SelfLalafell) { Chat.Print("[Slappy & Grabby] can't now"); return; }
+        if(SelfActor() == null || SelfLalafell) { Chat.Print("[Slappy & Grabby] Can't do that right now."); return; }
         if((sequence.SequenceOn && !sequence.SequenceJoinable) || climaxes.ClimaxOn) return;
         HeartClimax(dpsSpeeds.Group().Count > 0, clock.Elapsed.TotalSeconds);
     }
 
     /// <summary>The cum key, /slappy cum: as the heart's Cum.</summary>
     internal void CumCommand() {
-        if(SelfActor() is not { } me || SelfLalafell) { Chat.Print("[Slappy & Grabby] can't now"); return; }
+        if(SelfActor() is not { } me || SelfLalafell) { Chat.Print("[Slappy & Grabby] Can't do that right now."); return; }
         if(climaxes.ClimaxOn) return;
         HeartButton(0, me.Address, false, clock.Elapsed.TotalSeconds);
     }

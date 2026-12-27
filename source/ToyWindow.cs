@@ -89,7 +89,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
 
     protected override void DrawBody() {
         if(SelfLalafell) { ImGui.TextDisabled("Not for Lalafell."); return; }
-        if(!config.DpsOn) { ImGui.TextDisabled("Turn DPS on to use toys."); return; }
+        if(!config.DpsOn) { ImGui.TextDisabled("Enable DPS to use toys."); return; }
         var em = ImGui.GetFontSize();
         var gap = ImGui.GetStyle().ItemSpacing.X;
         var column = MathF.Max(11.6f * em, ImGui.CalcTextSize("Right: Hitachi Wand").X + 3 * em);
@@ -109,7 +109,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
             Look.PanelOutline(hand == side);
             if(ImGui.IsItemClicked(ImGuiMouseButton.Right) && held >= 0) box.Hold(held, side);
             if(!ImGui.IsItemHovered()) continue;
-            if(held < 0) PluginTip.Show(ToyHandNames[side], "Pick a toy for it below.", ("Select hand", "LMB"));
+            if(held < 0) PluginTip.Show(ToyHandNames[side], "Pick a toy below.", ("Select hand", "LMB"));
             else PluginTip.Show(ToyHandNames[side], "Drag the hand to move it.\nPush the toy in by hand, or start Motion.", ("Select hand", "LMB"), ("Put down", "RMB"));
         }
 
@@ -128,7 +128,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { toyPicked = k; box.Hold(k, 1 - hand); }
             if(ImGui.IsItemHovered())
                 PluginTip.Show(Toys[k].Name, null, (here ? "Put down" : hand == 0 ? "Hold in left hand" : "Hold in right hand", "LMB"),
-                    (box.HeldIn(1 - hand) == k ? "Put down from the other hand" : "Hold in the other hand", "RMB"));
+                    (box.HeldIn(1 - hand) == k ? "Put down from other hand" : "Hold in the other hand", "RMB"));
             // (its colours at the left, the hands it's in at the right - room for both kept beside the name)
             var draw = ImGui.GetWindowDrawList();
             Vector2 min = ImGui.GetItemRectMin(), max = ImGui.GetItemRectMax();
@@ -166,11 +166,11 @@ internal sealed class ToyboxWindow : ZoomWindow {
             var size = box.ToyLength(kind);
             if(PanelSlider("Size", ref size, .5f, 4f, picked.Size, "%.2fx", null, width, ref save)) { box.SetToyScale(kind, size, false); box.SetToyScale(kind, size, true); }
             var vibe = config.ToyVibe;
-            if(PanelSlider("Vibration", ref vibe, 0f, 2f, SettingsDefaults.ToyVibe, vibe <= .001f ? "Off" : "%.2f", "How hard it buzzes.", width, ref save)) config.ToyVibe = vibe;
+            if(PanelSlider("Vibration", ref vibe, 0f, 2f, SettingsDefaults.ToyVibe, vibe <= .001f ? "Off" : "%.2f", "Vibration strength.", width, ref save)) config.ToyVibe = vibe;
             // (your own body trembling with a toy on it - the wand, a pair's, the toy remote's: My toys' setting)
             var tremble = config.RemoteToyShake ? Math.Clamp(config.RemoteToyShakeStrength, 0f, 3f) * 100f : 0f;
             if(PanelSlider("Body tremble", ref tremble, 0f, 300f, SettingsDefaults.RemoteToyShake ? SettingsDefaults.RemoteToyShakeStrength * 100f : 0f,
-                tremble < .5f ? "Off" : "%.0f%%", "How much your body trembles with a toy on it.\nShared with the toy remote.", width, ref save)) {
+                tremble < .5f ? "Off" : "%.0f%%", "How much your body trembles from a toy.\nShared with the toy remote.", width, ref save)) {
                 config.RemoteToyShake = tremble >= .5f;
                 if(config.RemoteToyShake) config.RemoteToyShakeStrength = Math.Clamp(tremble / 100f, 0f, 3f);
             }
@@ -192,11 +192,11 @@ internal sealed class ToyboxWindow : ZoomWindow {
         Look.PanelOutline(on);
         ImGui.EndDisabled();
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            PluginTip.Text(strokes ? "Strokes into the nearest spot in reach: yours, a pair's who allows it, or an NPC's.\nDrag the hand to change the angle and depth. Rotate it to bend the toy." : box.Holds ? "The wand has no strokes. Hold it against someone." : "Hold a toy first.");
+            PluginTip.Text(strokes ? "Strokes the nearest spot in reach (yours, a consenting pair's, or an NPC's).\nDrag the hand to change angle and depth; rotate to bend the toy." : box.Holds ? "The wand doesn't stroke. Hold it against someone." : "Hold a toy first.");
         ImGui.SameLine();
         if(Look.PanelChoice(config.ToyMotionToggle ? "Key: Toggle" : "Key: Hold", column, false, FontAwesomeIcon.Keyboard)) { config.ToyMotionToggle = !config.ToyMotionToggle; save = true; }
         Look.PanelOutline(false);
-        if(ImGui.IsItemHovered()) PluginTip.Text("Hold: on while the key's held.\nToggle: press once on, once off.");
+        if(ImGui.IsItemHovered()) PluginTip.Text("Hold: active while key is held.\nToggle: press once to start, again to stop.");
         PanelLabel("Shortcut");
         bindings.BindingButton(24, config.ToyMotionKey, width - PanelLabelWidth - ImGui.GetFrameHeight() - gap);
         ImGui.SameLine();
@@ -234,7 +234,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
             }
             save |= ImGui.IsItemDeactivatedAfterEdit();
             var reset = ImGui.IsItemClicked(ImGuiMouseButton.Right);
-            if(ImGui.IsItemHovered()) PluginTip.Show("Depth", "How far out and how far in each stroke goes.\nDragging the hand closer or further moves both.", ("Adjust value", "LMB + drag"), ("Reset to default", "RMB"));
+            if(ImGui.IsItemHovered()) PluginTip.Show("Depth", "Min and max stroke depth.\nDragging the hand closer or further shifts both.", ("Adjust value", "LMB + drag"), ("Reset to default", "RMB"));
             ImGui.PushID("depth");
             if(PanelReset() || reset) { (config.ToyDepthMin, config.ToyDepth) = (SettingsDefaults.ToyDepthMin, SettingsDefaults.ToyDepth); save = true; }
             ImGui.PopID();
@@ -244,12 +244,12 @@ internal sealed class ToyboxWindow : ZoomWindow {
         ImGui.Spacing();
         var now = box.HeldIn(hand);
         ImGui.BeginDisabled(now < 0);
-        if(Look.ToolButton("Reset position", FontAwesomeIcon.Redo, column, Look.PanelAccent, hint: hand == 0 ? "Put the left hand back where it comes." : "Put the right hand back where it comes.")) box.ResetToyHand(now, hand);
+        if(Look.ToolButton("Reset position", FontAwesomeIcon.Redo, column, Look.PanelAccent, hint: hand == 0 ? "Reset the left hand to its default position." : "Reset the right hand to its default position.")) box.ResetToyHand(now, hand);
         Look.PanelOutline(false);
         ImGui.EndDisabled();
         ImGui.SameLine();
         ImGui.BeginDisabled(!box.Holds);
-        if(Look.ToolButton("Put down", FontAwesomeIcon.HandPaper, column, Look.Coral, hint: "Put down what's in both hands.")) box.PutAway();
+        if(Look.ToolButton("Put down", FontAwesomeIcon.HandPaper, column, Look.Coral, hint: "Put down toys in both hands.")) box.PutAway();
         Look.PanelOutline(false);
         ImGui.EndDisabled();
 
@@ -364,7 +364,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
                     held = ImGui.IsItemActive() && mine;
                     if(hovered || held) {
                         mouseOwner.BlockGrab();
-                        if(run.DepthSpan > 0f) PluginTip.Show("Toy hand", "Drag round for the angle, closer or further for the depth.", ("Move", "LMB + drag"), ("Bend", "RMB + drag"), ("Roll", "Shift + RMB"), ("Depth", "Wheel"));
+                        if(run.DepthSpan > 0f) PluginTip.Show("Toy hand", "Drag around to change angle, or closer/further to adjust depth.", ("Move", "LMB + drag"), ("Bend", "RMB + drag"), ("Roll", "Shift + RMB"), ("Depth", "Wheel"));
                         else PluginTip.Show("Toy hand", "Push it in by hand, or start Motion.", ("Move", "LMB + drag"), ("Rotate", "RMB + drag"), ("Roll", "Shift + RMB"), ("Closer or further", "Wheel"));
                     }
                     if(held && io.MouseDelta != Vector2.Zero) {

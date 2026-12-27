@@ -135,7 +135,7 @@ internal sealed class CageWindow(Action Save, Cages fitted, Func<CageWindow.Piec
         var all = pieces();
         var cages = all.Cages;
         var changed = false;
-        ImGui.TextDisabled("A gear piece worn as a chastity cage: counted as a flaccid penis -\nthe cum and drips come out of its hole.");
+        ImGui.TextDisabled("Marks a gear piece as a chastity cage. When worn, it counts as a flaccid penis\nand cum and drips come out of its hole.");
         ImGui.Spacing();
         var self = SelfActor()?.Address ?? 0;
         var wornNow = self != 0 ? CageWorn(self, cages) : null;
@@ -150,11 +150,11 @@ internal sealed class CageWindow(Action Save, Cages fitted, Func<CageWindow.Piec
             for(var j = 0; j < cages.Count; j++) if(names[j] == name) { same++; if(j <= i) nth++; }
             if(same > 1) name += $" ({nth})";
             if(UiToggle($"##cageon{i}", ref cage.On)) changed = true;
-            if(ImGui.IsItemHovered()) PluginTip.Text(cage.On ? "On: counted as a cage when worn." : "Off: kept, but not counted as a cage.");
+            if(ImGui.IsItemHovered()) PluginTip.Text(cage.On ? "On: active when worn." : "Off: saved, but ignored when worn.");
             ImGui.SameLine();
             if(!cage.On) ImGui.PushStyleColor(ImGuiCol.Text, ImGui.GetColorU32(ImGuiCol.TextDisabled));
             // (the one worn now: said so in its own line, after the name - not drawn over it)
-            if(ImGui.Selectable($"{name}{(cage == wornNow ? "  (worn now)" : string.Empty)}##cage{i}", picked == i)) picked = i;
+            if(ImGui.Selectable($"{name}{(cage == wornNow ? "  (worn)" : string.Empty)}##cage{i}", picked == i)) picked = i;
             if(!cage.On) ImGui.PopStyleColor();
         }
         if(cages.Count == 0) ImGui.TextDisabled("None yet.");
@@ -176,7 +176,7 @@ internal sealed class CageWindow(Action Save, Cages fitted, Func<CageWindow.Piec
                 ImGui.EndCombo();
             }
             ImGui.SetNextItemWidth(220 * Look.Scale);
-            var shown = cage.Item != 0 || cage.Name.Length > 0 ? CageName(cage, all.Names) : "Pick the piece...";
+            var shown = cage.Item != 0 || cage.Name.Length > 0 ? CageName(cage, all.Names) : "Select a piece...";
             if(ImGui.BeginCombo("Piece##cageitem", shown, ImGuiComboFlags.HeightLarge)) {
                 if(ImGui.IsWindowAppearing()) { find = string.Empty; ImGui.SetKeyboardFocusHere(); }
                 ImGui.SetNextItemWidth(-1);
@@ -185,28 +185,28 @@ internal sealed class CageWindow(Action Save, Cages fitted, Func<CageWindow.Piec
                 if(all.BySlot != null && all.BySlot.TryGetValue(cage.Slot, out var list))
                     foreach(var (id, name) in list) {
                         if(find.Length > 0 && !name.Contains(find, StringComparison.OrdinalIgnoreCase)) continue;
-                        if(++count > 300) { ImGui.TextDisabled("... more - type to narrow it down"); break; }
+                        if(++count > 300) { ImGui.TextDisabled("... more items - type to filter"); break; }
                         if(ImGui.Selectable($"{name}##{id}", id == cage.Item)) { CagePick(cage, id); changed = true; }
                     }
                 ImGui.EndCombo();
             }
             // (or straight off what you have on there now)
-            if(ImGui.Button("Use what I'm wearing there##cageworn") && self != 0) { CagePickWorn(self, cage, all); changed = true; }
-            if(ImGui.IsItemHovered()) PluginTip.Text("Takes the piece you have on that body part now.");
-            if(cage.Item != 0 && cage.Model == 0) ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "That piece has no model of its own - pick another.");
-            else if(cage.Model != 0 && InvisiblePiece(cage.Model, cage.Variant)) ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "That piece is invisible - it can't be a cage. Pick another.");
+            if(ImGui.Button("Use currently worn##cageworn") && self != 0) { CagePickWorn(self, cage, all); changed = true; }
+            if(ImGui.IsItemHovered()) PluginTip.Text("Select the gear piece currently equipped in this slot.");
+            if(cage.Item != 0 && cage.Model == 0) ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "This piece has no model; pick another.");
+            else if(cage.Model != 0 && InvisiblePiece(cage.Model, cage.Variant)) ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "This piece is invisible and can't be used as a cage. Pick another.");
             ImGui.Spacing();
-            ImGui.TextDisabled("Hole (off the hips)");
-            changed |= Cm("Left / right##cagehx", ref cage.Hole.X, 25f, "Toward your left (+) or your right (-).");
+            ImGui.TextDisabled("Hole offset (from hips)");
+            changed |= Cm("Left / right##cagehx", ref cage.Hole.X, 25f, "Left (+) or right (-).");
             changed |= Cm("Up / down##cagehy", ref cage.Hole.Y, 25f, null);
             changed |= Cm("Forward / back##cagehz", ref cage.Hole.Z, 25f, null);
             ImGui.SetNextItemWidth(220 * Look.Scale);
             changed |= ImGui.SliderFloat("Aim down / up##cagepitch", ref cage.Pitch, -90f, 90f, "%.0f\u00b0");
-            if(ImGui.IsItemHovered()) PluginTip.Text("Down from straight ahead (+) or up (-).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Aim down (+) or up (-).");
             ImGui.SetNextItemWidth(220 * Look.Scale);
             changed |= ImGui.SliderFloat("Aim left / right##cageyaw", ref cage.Yaw, -90f, 90f, "%.0f\u00b0");
             ImGui.Spacing();
-            ImGui.TextDisabled("Drip point (off the hole)");
+            ImGui.TextDisabled("Drip offset (from hole)");
             changed |= Cm("Left / right##cagedx", ref cage.Drip.X, 10f, null);
             changed |= Cm("Up / down##cagedy", ref cage.Drip.Y, 10f, null);
             changed |= Cm("Forward / back##cagedz", ref cage.Drip.Z, 10f, null);
@@ -219,7 +219,7 @@ internal sealed class CageWindow(Action Save, Cages fitted, Func<CageWindow.Piec
                 }
                 if(fitted.CageHole(self, cage, true, out var drip, out _) && GameGui.WorldToScreen(drip, out var dripAt))
                     draw.AddCircleFilled(dripAt, 4f * Look.Scale, 0xFFFFC040);
-                if(cage != wornNow) ImGui.TextDisabled("Not worn now - the points are shown where they'd be.");
+                if(cage != wornNow) ImGui.TextDisabled("Not currently worn - previewing where the points would appear.");
             }
         }
         if(changed) Save();
@@ -234,7 +234,7 @@ internal sealed class CageWindow(Action Save, Cages fitted, Func<CageWindow.Piec
 
     /// <summary>A cage's piece, by name.</summary>
     private static string CageName(CageSetup cage, Dictionary<uint, string>? wearableNames) =>
-        cage.Item != 0 && wearableNames != null && wearableNames.TryGetValue(cage.Item, out var n) ? n : cage.Name.Length > 0 ? cage.Name : "(no piece picked)";
+        cage.Item != 0 && wearableNames != null && wearableNames.TryGetValue(cage.Item, out var n) ? n : cage.Name.Length > 0 ? cage.Name : "(no piece selected)";
 
     /// <summary>"Use what I'm wearing there": the model drawn on that body part now - named as the first item of that
     /// body part with that model (a modded or smallclothes piece with none: by its model).</summary>
@@ -245,7 +245,7 @@ internal sealed class CageWindow(Action Save, Cages fitted, Func<CageWindow.Piec
         cage.Model = worn.Id;
         cage.Variant = worn.Variant;
         cage.Item = 0;
-        cage.Name = worn.Id == 0 ? "Nothing worn there" : $"Worn piece ({worn.Id}-{worn.Variant})";
+        cage.Name = worn.Id == 0 ? "Nothing equipped" : $"Worn piece ({worn.Id}-{worn.Variant})";
         if(worn.Id == 0) return;
         try {
             // (named as Glamourer has it on you - many items share one model: the first with it was often another one)

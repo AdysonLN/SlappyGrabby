@@ -7,6 +7,6 @@ internal static class PluginInfo {
 
     internal const string DiscordInvite = "https://discord.gg/bKswgraKvh";
     internal const string KofiLink = "https://ko-fi.com/candyappleffxiv";
-    internal const string KofiTip = "The plugin is free but making it takes time and running a server isn't free so please consider supporting";
+    internal const string KofiTip = "Slappy & Grabby is free, but development takes time and running the server costs money. Please consider supporting!";
     internal const string Repository = "https://github.com/CandyAppleUwU/SlappyGrabby";
 }

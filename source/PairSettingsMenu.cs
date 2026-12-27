@@ -59,7 +59,7 @@ internal sealed class PairSettingsMenu(Settings config, PairList pairList, PairS
         if(changed) policy = value;
         var reset = ImGui.IsItemClicked(ImGuiMouseButton.Right);
         if(ImGui.IsItemHovered()) PluginTip.Show("Animation Sync", "Partner animations this player starts with you through Plappy." +
-            (animationSync.AnimReadyFor(key) switch { true => "\nThey have Plappy.", false => "\nPlappy hasn't been seen on their side.", _ => string.Empty }),
+            (animationSync.AnimReadyFor(key) switch { true => "\nThey have Plappy.", false => "\nPlappy hasn't been detected for this player.", _ => string.Empty }),
             ("Set permission", "LMB"), ("Use default", "RMB"));
         if(!reset || !policy.HasValue) return changed;
         policy = null;

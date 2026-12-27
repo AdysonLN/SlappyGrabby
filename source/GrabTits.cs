@@ -38,7 +38,7 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
     }
 
     /// <summary>(The DPS window's row) whose they are.</summary>
-    internal string GrabTitsWho => grabTitsOf == (SelfActor()?.Address ?? 0) ? "You, on yourself" : $"You  →  {dpsActors.ShownNameOf(grabTitsOf)}";
+    internal string GrabTitsWho => grabTitsOf == (SelfActor()?.Address ?? 0) ? "You (self)" : $"You  →  {dpsActors.ShownNameOf(grabTitsOf)}";
 
     /// <summary>Grab Tits pressed: your target's (yours, nobody targeted) - pressed again: let go.</summary>
     internal void ToggleGrabTits() {
@@ -61,10 +61,10 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
             Dalamud.Game.ClientState.Objects.Types.IGameObject? obj = null;
             foreach(var o in Objects) if(o.Address == who) { obj = o; break; }
             if(obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter) { Say("[Slappy & Grabby] target someone first - or nobody, for your own."); return; }
-            if(obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter && playerRefused(who)) { Say("[Slappy & Grabby] only your pairs (and your test copy)."); return; }
+            if(obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter && playerRefused(who)) { Say("[Slappy & Grabby] Only pairs (and your test copy) can be targeted."); return; }
         }
         if(LalaGuard(who)) return;
-        if(consents.TouchRefused(who)) { Say($"[Slappy & Grabby] {pairs.NameOf(who)} has Touch off for you - no hand of yours lands on them."); return; }
+        if(consents.TouchRefused(who)) { Say($"[Slappy & Grabby] {pairs.NameOf(who)} has Touch disabled for you."); return; }
         // (your own, between them for a titjob: that first)
         if(who == me.Address && scene.Dps.Takes(who, DpsTits)) { Say("[Slappy & Grabby] your breasts are busy with a titjob."); return; }
         if(BreastShape.GrabTitsZone(0) < 0 || !grips.TargetFor(who, BreastShape.GrabTitsZone(0), out _) || !grips.TargetFor(who, BreastShape.GrabTitsZone(1), out _)) {

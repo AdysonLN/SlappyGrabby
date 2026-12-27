@@ -235,8 +235,8 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
     /// <summary>A new actor: one of our own client characters, made from you - a clone of you (yours to the other plugins:
     /// your mods, your outfit, your sizes) or, for a look of its own, nobody's: named, and no longer a copy of anyone.</summary>
     private unsafe ActorOne? ActorSpawn(bool ownLook, string? called = null) {
-        if(Objects.LocalPlayer is not { } self) { actorSaid = "No character."; return null; }
-        if(actors.Count >= ActorsMost) { actorSaid = $"{ActorsMost} actors at most."; return null; }
+        if(Objects.LocalPlayer is not { } self) { actorSaid = "No character loaded."; return null; }
+        if(actors.Count >= ActorsMost) { actorSaid = $"Maximum of {ActorsMost} actors reached."; return null; }
         if(ownObjects.Make(out var made, out var crowded) is not { } own) { actorSaid = crowded ?? "No free slot for an actor."; return null; }
         var source = (CharacterStruct*)self.Address;
         var copy = (GameObjectStruct*)made;
@@ -293,7 +293,7 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
     /// telling what you're drawn with: a plain copy of you instead - that one does follow your look.)</summary>
     internal void SpawnActorClone() {
         if(actorLooks.LookOfYou() is not { } yours) {
-            if(ActorSpawn(false) is { } linked) { linked.Lift = LiftOfYou(); linked.Note = "A clone of you - it follows your look (Penumbra didn't say what you're drawn with)."; }
+            if(ActorSpawn(false) is { } linked) { linked.Lift = LiftOfYou(); linked.Note = "Clone follows your current appearance (couldn't read active mods from Penumbra)."; }
             return;
         }
         if(ActorSpawn(true) is not { } actor) return;
@@ -312,7 +312,7 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
     }
 
     internal void SpawnActorFromFile(string path) {
-        if(string.IsNullOrWhiteSpace(path) || !File.Exists(path)) { actorSaid = "That file isn't there."; return; }
+        if(string.IsNullOrWhiteSpace(path) || !File.Exists(path)) { actorSaid = "File not found."; return; }
         if(ActorSpawn(true) is not { } actor) return;
         actorLooks.Put(actor, path);
     }

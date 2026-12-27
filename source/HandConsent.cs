@@ -13,16 +13,16 @@ namespace GrabbySlappy;
 // Each side sends who it accepts ("hk") and who it just denied ("hn") with its hands.
 internal sealed partial class Consents {
     private static readonly Dictionary<string, string> consentTips = new() {
-        ["Hands"] = "Hand holding.\nTicked: they can take your hand and walk with you without asking.\nUnticked: you get asked each time.",
-        ["Leash"] = "Leash.\nTicked: they can put you on their leash without asking.\nUnticked: you get asked each time.",
-        ["Carry"] = "Carry - and being dragged along by your tail.\nTicked: they can pick you up and carry you, or drag you along by your tail, without asking.\nUnticked: you get asked each time.",
+        ["Hands"] = "Hand holding.\nOn: they can take your hand and walk with you without asking.\nOff: you get asked each time.",
+        ["Leash"] = "Leash.\nOn: they can put you on their leash without asking.\nOff: you'll be asked each time.",
+        ["Carry"] = "Carry (and tail drag).\nOn: they can carry you or drag you by the tail without asking.\nOff: you'll be asked each time.",
         ["18+"] = "Allows upside-down carrying and crotch, nipple, plug and ring leashes without a second question.\nThey still need your permission for Carry or Leash. Allowing DPS also covers these 18+ options.",
-        ["Kiss"] = "Kissing.\nTicked: they can kiss you without asking.\nUnticked: you get asked first - Accept Once, Always Accept or Deny.",
-        ["Undress"] = "Undress.\nTicked: with a hand on you, their undress key takes that piece of your outfit off without asking.\nUnticked: you get asked first.\nIt happens in your own game through Glamourer; /slappy redress puts everything back.",
-        ["DPS"] = "DPS.\nTicked: they can start DPS with you without asking.\nUnticked: you get asked each time.",
-        ["Touch"] = "Touch.\nTicked: their grabs and slaps can land on you.\nUnticked: they can't grab or slap you at all, on anyone's screen.\nHand holding, kissing, thrown items and 18+ fluids have their own settings.",
-        ["Thrown items"] = "Thrown items.\nTicked: things they throw can hit you and knock you back.\nUnticked: nothing they throw hits you.\nA ball can still be passed to your hands.",
-        ["18+ fluids"] = "18+ fluids.\nTicked: theirs can land on you.\nUnticked: nothing of theirs lands on you, on anyone's screen.",
+        ["Kiss"] = "Kissing.\nOn: they can kiss you without asking.\nOff: you'll be asked first (Accept Once, Always Accept, or Deny).",
+        ["Undress"] = "Undress.\nOn: while grabbing you, their undress key removes that outfit piece without asking.\nOff: you'll be asked first.\nApplies locally via Glamourer; use /slappy redress to restore everything.",
+        ["DPS"] = "DPS.\nOn: they can start DPS with you without asking.\nOff: you'll be asked each time.",
+        ["Touch"] = "Touch.\nOn: their grabs and slaps can land on you.\nOff: they can't grab or slap you at all, on anyone's screen.\nHand holding, kissing, thrown items and 18+ fluids have their own settings.",
+        ["Thrown items"] = "Thrown items.\nOn: things they throw can hit you and knock you back.\nOff: nothing they throw hits you.\nA ball can still be passed to your hands.",
+        ["18+ fluids"] = "18+ fluids.\nOn: theirs can land on you.\nOff: nothing of theirs lands on you, on anyone's screen.",
     };
 
     internal static void ConsentTip(string which) {

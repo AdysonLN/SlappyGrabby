@@ -228,7 +228,7 @@ internal static class Program {
             if(h.Get("poseExport.Said") is not "They're gone.") return false;
             h.Call("poseExport.Ask", Me.Address);
             h.Call("poseExport.Frame");
-            return h.Get("poseExport.Said") is "Couldn't read their skeleton.";
+            return h.Get("poseExport.Said") is "Couldn't read actor's skeleton.";
         });
         Case("the skin of a minion that has just gone: dropped without reading the address", h => {
             var skins = (IDictionary)h.Get("creatures.creatureSkins")!;

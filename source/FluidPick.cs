@@ -92,7 +92,7 @@ internal sealed class FluidPick(SkinNow skinNow, ActorSettings whose, Action sav
         var set = fluidPickYours ? whose.Yours() : whose.Editing;   // (yours - or the actor's being edited)
         var draw = ImGui.GetForegroundDrawList();
         var mouse = ImGui.GetMousePos();
-        var hint = fluidPicking == 1 ? "Click where squirting comes out (Esc: cancel)" : "Click where milk comes out - a nipple (Esc: cancel)";
+        var hint = fluidPicking == 1 ? "Click the squirt origin point (Esc to cancel)" : "Click a nipple to set the milk origin point (Esc to cancel)";
         draw.AddText(mouse + new Vector2(19, 9), 0xE0000000, hint);
         draw.AddText(mouse + new Vector2(18, 8), 0xFFFFFFFF, hint);
         if(ImGui.GetIO().WantCaptureMouse) return true;
@@ -134,7 +134,7 @@ internal sealed class FluidPick(SkinNow skinNow, ActorSettings whose, Action sav
             if(fluidPicking == 1) { set.SquirtSpot = v.WireRest; set.SquirtSpotSet = true; }
             else { set.MilkSpot = v.WireRest; set.MilkSpotSet = true; }
             save();
-            Say(fluidPicking == 1 ? "[Slappy & Grabby] squirting comes out there now." : "[Slappy & Grabby] milk comes out there now - and the same spot on the other breast.");
+            Say(fluidPicking == 1 ? "[Slappy & Grabby] Squirt origin point set." : "[Slappy & Grabby] Milk origin point set (mirrored to the other breast).");
             fluidPicking = 0;
         }
         return true;

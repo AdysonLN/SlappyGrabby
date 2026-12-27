@@ -150,7 +150,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
     internal void FightCommand(string arg) {
         if(arg.Equals("leave", StringComparison.OrdinalIgnoreCase) || arg.Equals("stop", StringComparison.OrdinalIgnoreCase)) {
             if(fightMe.Down) { Say("[Slappy & Grabby] you're knocked out - get up first."); return; }
-            if(fightOn) FightEnd("you left the fight."); else Say("[Slappy & Grabby] you aren't in a fight.");
+            if(fightOn) FightEnd("You left the fight."); else Say("[Slappy & Grabby] you aren't in a fight.");
             return;
         }
         if(Objects.LocalPlayer is not { } self) return;

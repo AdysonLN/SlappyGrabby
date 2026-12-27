@@ -691,8 +691,8 @@ internal sealed partial class HandDpsEdit {
         Save();
     }
     internal static string[] HandTimingNames { get; } = ["Each on its own", "In sync", "Against each other"];
-    internal static string[] HandThumbWays { get; } = ["The tip", "The base"];
-    internal static string[] HandStrokeFroms { get; } = ["The side", "The top", "Underneath"];
+    internal static string[] HandThumbWays { get; } = ["Tip", "Base"];
+    internal static string[] HandStrokeFroms { get; } = ["Side", "Top", "Underneath"];
 
     /// <summary>(The DPS window) your hand's strokes: how fast, how much of the shaft.</summary>
     private int handsPicked;   // (the Hands dropdown: which hand's settings - 0 left, 1 right)
@@ -730,12 +730,12 @@ internal sealed partial class HandDpsEdit {
             ImGui.PushID(side == 0 ? "lefthand" : "righthand");
             var width = MathF.Min(200 * scale, ImGui.CalcItemWidth());   // (no wider than the pane it's in leaves room for the words)
             ImGui.SetNextItemWidth(width);
-            changed |= ImGui.SliderFloat("Speed", ref set.Speed, 10f, 240f, "%.0f a minute");
+            changed |= ImGui.SliderFloat("Speed", ref set.Speed, 10f, 240f, "%.0f / min");
             changed |= ResetIconOf(set, HandStrokeDefault, nameof(HandStroke.Speed));
             var amount = set.Amount * 100f;
             ImGui.SetNextItemWidth(width);
-            if(ImGui.SliderFloat("Amount", ref amount, 10f, 100f, "%.0f%% of it")) { set.Amount = amount / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) PluginTip.Text("On a shaft: how much of it the strokes take.\nOn a pussy: from rubbing her (low) to the fingers in (high).");
+            if(ImGui.SliderFloat("Amount", ref amount, 10f, 100f, "%.0f%%")) { set.Amount = amount / 100f; changed = true; }
+            if(ImGui.IsItemHovered()) PluginTip.Text("For stroking: how much of the shaft each stroke covers.\nFor fingering: blends from rubbing (low) to penetration (high).");
             changed |= ResetIconOf(set, HandStrokeDefault, nameof(HandStroke.Amount));
             // (fingering / stroking: each its own dropdown - the one the hand's doing now opened as it starts, and lit)
             var mode = !used[side] ? 0 : fingering[side] ? 1 : patting[side] ? 3 : 2;
@@ -750,17 +750,17 @@ internal sealed partial class HandDpsEdit {
             var fingerLeft = set.FingerLeft * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Left / right##finger", ref fingerLeft, -5f, 5f, "%.1f cm")) { set.FingerLeft = fingerLeft / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) PluginTip.Text("Toward her left (+) or her right (-).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Left (+) or right (-).");
             changed |= ResetIconOf(set, HandStrokeDefault, nameof(HandStroke.FingerLeft));
             var fingerHigh = set.FingerHigh * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Up / down##finger", ref fingerHigh, -5f, 5f, "%.1f cm")) { set.FingerHigh = fingerHigh / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) PluginTip.Text("Up her body (+) or down, toward her feet (-).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Up (+) or down (-).");
             changed |= ResetIconOf(set, HandStrokeDefault, nameof(HandStroke.FingerHigh));
             var fingerForward = set.FingerForward * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Forward / back##finger", ref fingerForward, -5f, 5f, "%.1f cm")) { set.FingerForward = fingerForward / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) PluginTip.Text("Toward her front (+) or her back (-).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Forward (+) or back (-).");
             changed |= ResetIconOf(set, HandStrokeDefault, nameof(HandStroke.FingerForward));
             ImGui.TreePop();
             }
@@ -797,10 +797,10 @@ internal sealed partial class HandDpsEdit {
             if(mode == 3) ImGui.PushStyleColor(ImGuiCol.Text, DpsSoundRows.Lit);
             var patOpen = ImGui.TreeNode("Tapping##handpat");
             if(mode == 3) ImGui.PopStyleColor();
-            if(ImGui.IsItemHovered()) PluginTip.Text("On a flaccid penis the hand taps it instead of stroking.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Taps a flaccid penis instead of stroking.");
             if(patOpen) {
             ImGui.SetNextItemWidth(width);
-            changed |= ImGui.SliderFloat("Speed##pat", ref set.PatSpeed, 20f, 200f, "%.0f a minute");
+            changed |= ImGui.SliderFloat("Speed##pat", ref set.PatSpeed, 20f, 200f, "%.0f / min");
             changed |= ResetIconOf(set, HandStrokeDefault, nameof(HandStroke.PatSpeed));
             var patHard = set.PatStrength * 100f;
             ImGui.SetNextItemWidth(width);
@@ -809,7 +809,7 @@ internal sealed partial class HandDpsEdit {
             var patLeft = set.PatLeft * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Left / right##pat", ref patLeft, -10f, 10f, "%.1f cm")) { set.PatLeft = patLeft / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) PluginTip.Text("Toward their left (+) or their right (-).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Left (+) or right (-).");
             changed |= ResetIconOf(set, HandStrokeDefault, nameof(HandStroke.PatLeft));
             var patUp = set.PatUp * 100f;
             ImGui.SetNextItemWidth(width);
@@ -818,19 +818,19 @@ internal sealed partial class HandDpsEdit {
             var patForward = set.PatForward * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Forward / back##pat", ref patForward, -5f, 5f, "%.1f cm")) { set.PatForward = patForward / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) PluginTip.Text("Further out in front of them (+) or closer (-).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Further forward (+) or closer (-).");
             changed |= ResetIconOf(set, HandStrokeDefault, nameof(HandStroke.PatForward));
             ImGui.SetNextItemWidth(width);
             changed |= ImGui.SliderFloat("Turn##pat", ref set.PatTurn, -90f, 90f, "%.0f\u00b0");
-            if(ImGui.IsItemHovered()) PluginTip.Text("Round them: the hand comes more from their left (+) or their right (-).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Angle around them: more from their left (+) or right (-).");
             changed |= ResetIconOf(set, HandStrokeDefault, nameof(HandStroke.PatTurn));
             ImGui.SetNextItemWidth(width);
             changed |= ImGui.SliderFloat("Tilt##pat", ref set.PatTilt, -60f, 60f, "%.0f\u00b0");
-            if(ImGui.IsItemHovered()) PluginTip.Text("The fingers toward them (+) or away (-).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Tilt fingers toward them (+) or away (-).");
             changed |= ResetIconOf(set, HandStrokeDefault, nameof(HandStroke.PatTilt));
             ImGui.SetNextItemWidth(width);
             changed |= ImGui.SliderFloat("Roll##pat", ref set.PatRoll, -90f, 90f, "%.0f\u00b0");
-            if(ImGui.IsItemHovered()) PluginTip.Text("The hand rolled round its fingers.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Roll the hand around the fingers.");
             changed |= ResetIconOf(set, HandStrokeDefault, nameof(HandStroke.PatRoll));
             ImGui.TreePop();
             }

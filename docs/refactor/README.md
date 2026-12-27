@@ -18,7 +18,7 @@ Don't compare with the merge `7997df4` alone: stages 0 and 1 landed before it.
 
 ## State
 
-**All seven stages are done.** `main` holds what upstream had up to 0.1.1933.
+**All seven stages are done.** `main` holds what upstream had up to 0.1.1933, and four later changes of the contributor's `main`, carried over by hand: letting go of a pair's grab anywhere on you, the timing of two stroking hands, actor presets and a rewording of the texts. None of the four was tried in the game here.
 
 | Stage | What came of it |
 |---|---|

@@ -50,7 +50,7 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
         var folder = Path.Combine(Path.GetTempPath(), "GrabbySlappy", $"actor_{Environment.ProcessId}_{Guid.NewGuid():N}");
         var keep = actors.Where(a => a.Look != null).Select(a => a.Look!.Folder).Append(folder).ToArray();
         var reading = Background.Run("actor's look read", stopping => { McdfReader.SweepOld(Path.GetDirectoryName(folder)!, keep); return McdfReader.Load(path, folder, stopping); });
-        Begin(actor, new ActorLook { File = path, Folder = folder, Reading = reading }, "Reading the file...");
+        Begin(actor, new ActorLook { File = path, Folder = folder, Reading = reading }, "Loading file...");
     }
 
     /// <summary>A preset put on it: its sizes (the profile's own text) - its collection and design as it gets there.</summary>
@@ -69,7 +69,7 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
     /// <summary>A clone of you made you again, as you are now.</summary>
     internal unsafe void Renew(ActorOne actor, float lift) {
         if(actor.Look is not { FromYou: true } || Objects.LocalPlayer is not { } self || !Presence.Has(actor.Address)) return;
-        if(LookOfYou() is not { } yours) { actor.Note = "Penumbra didn't say what you're drawn with - left as it is."; return; }
+        if(LookOfYou() is not { } yours) { actor.Note = "Couldn't read active mods from Penumbra; look unchanged."; return; }
         // (off, what it had taken off - its collection, its sizes - and on again from the start, as a new one's is)
         TakeOff(actor);
         var obj = (GameObjectStruct*)actor.Address;
@@ -152,9 +152,9 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
         if(look.Stage == 1) {
             if(look.Reading is not { IsCompleted: true } reading) return true;
             if(reading.IsFaulted || reading.IsCanceled) {
-                var why = reading.Exception?.GetBaseException().Message ?? "it couldn't be read";
+                var why = reading.Exception?.GetBaseException().Message ?? "unknown error";
                 Log.Warning($"[actor] the look file couldn't be read: {why}");
-                actor.Note = $"That file couldn't be read: {why}";
+                actor.Note = $"Couldn't read file: {why}";
                 actor.Failed = true;
                 return false;
             }
@@ -164,7 +164,7 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
             if(actor.Name.Length == 0) {
                 Log.Warning("[actor] the actor has no name of its own - the look left off");
                 look.Stage = 3;
-                actor.Note = "Couldn't set it up for a look of its own - shown as you.";
+                actor.Note = "Couldn't isolate actor appearance; showing your look instead.";
                 return false;
             }
             // (a preset's: its collection assigned to the name - the design and sizes once it's drawn)
@@ -190,14 +190,14 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
                     var assigned = penumbra.Give(collection, index);
                     took.Done("given to it");
                     Log.Warning($"[actor] {look.Read.Redirects.Count} files of the look given to Penumbra: mod {added}, collection {collection} {assigned} (0: taken){new OurText(took.Said)}");
-                    if(added != 0 || assigned != 0) actor.Note = $"Penumbra didn't take its mods ({added}/{assigned}).";
+                    if(added != 0 || assigned != 0) actor.Note = $"Penumbra rejected the actor's mods ({added}/{assigned}).";
                     animations.CollectionMade(actor);
                     // (drawn already - Penumbra started again: once more, to load them)
                     if(actor.Drawn) penumbra.Redraw(index);
                 } else Log.Warning($"[actor] Penumbra made no collection for the look ({made})");
             } catch(Exception ex) {
                 penumbra.Failed("it couldn't take the look's mods", ex);
-                actor.Note = "Penumbra isn't there - shown without the file's mods.";
+                actor.Note = "Penumbra isn't available; showing actor without mods.";
             }
             look.Stage = 2;
             look.Since = now;
@@ -213,8 +213,8 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
                     var answer = glamourer.Put(read.Glamourer, index);
                     took.Done("its look");
                     Log.Warning($"[actor] Glamourer answered {answer} to the look (0: taken){new OurText(took.Said)}");
-                    if(answer != 0) said.Add($"Glamourer wouldn't take its look ({answer})");
-                } catch(Exception ex) { said.Add("Glamourer isn't there"); glamourer.Failed("the look couldn't be put on", ex); }
+                    if(answer != 0) said.Add($"Glamourer couldn't apply appearance ({answer})");
+                } catch(Exception ex) { said.Add("Glamourer isn't available"); glamourer.Failed("the look couldn't be put on", ex); }
             if(look.Preset?.Design is { } design && !glamourer.PutDesign(design.Id, index)) said.Add($"Couldn't put on the design \"{design.Name}\"");
             if(look.Sizes == Guid.Empty && look.Read is { CustomizePlus.Length: > 0 } sized && Objects.LocalPlayer is { } self)
                 try {
@@ -226,7 +226,7 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
                         if(mine == put) {
                             customize.Delete(put);
                             look.Sizes = Guid.Empty;
-                            said.Add("Customize+ took it for you - its sizes left off");
+                            said.Add("Customize+ targeted you instead; skipped scaling");
                             Log.Warning("[actor] Customize+ put the look's sizes on you, not the actor - taken off again");
                         }
                     } else Log.Warning($"[actor] Customize+ answered {code} to the look's sizes");
@@ -332,16 +332,16 @@ internal static class McdfReader {
         var stream = new Chunks(file);
         var start = new byte[9];
         if(!stream.Fill(start, 9) || start[0] != 'M' || start[1] != 'C' || start[2] != 'D' || start[3] != 'F') throw new InvalidDataException("not an MCDF file");
-        if(start[4] != 1) throw new InvalidDataException($"a newer kind of MCDF file ({start[4]})");
+        if(start[4] != 1) throw new InvalidDataException($"unsupported MCDF version ({start[4]})");
         var length = BitConverter.ToInt32(start, 5);
-        if(length < 2 || length > MostDescription) throw new InvalidDataException("the file's damaged");
+        if(length < 2 || length > MostDescription) throw new InvalidDataException("file is corrupted");
         var json = new byte[length];
-        if(!stream.Fill(json, length)) throw new InvalidDataException("the file's cut short");
+        if(!stream.Fill(json, length)) throw new InvalidDataException("file is incomplete");
         var look = new McdfLook();
         var files = new List<(List<string> Paths, long Length)>();
         using(var document = JsonDocument.Parse(json)) {
             var root = document.RootElement;
-            if(root.ValueKind != JsonValueKind.Object) throw new InvalidDataException("the file's damaged");
+            if(root.ValueKind != JsonValueKind.Object) throw new InvalidDataException("file is corrupted");
             look.Description = Text(root, "Description");
             look.Glamourer = Text(root, "GlamourerData");
             look.Manipulations = Text(root, "ManipulationData");
@@ -352,12 +352,12 @@ internal static class McdfReader {
             long total = 0;
             if(root.TryGetProperty("Files", out var list) && list.ValueKind == JsonValueKind.Array)
                 foreach(var one in list.EnumerateArray()) {
-                    if(one.ValueKind != JsonValueKind.Object || !one.TryGetProperty("Length", out var size) || !size.TryGetInt64(out var bytes) || bytes < 0) throw new InvalidDataException("the file's damaged");
+                    if(one.ValueKind != JsonValueKind.Object || !one.TryGetProperty("Length", out var size) || !size.TryGetInt64(out var bytes) || bytes < 0) throw new InvalidDataException("file is corrupted");
                     // (checked before adding: a huge length would wrap the total round to below the cap)
-                    if(bytes > MostBytes - total) throw new InvalidDataException("the file's too big");
+                    if(bytes > MostBytes - total) throw new InvalidDataException("file is too large");
                     total += bytes;
                     files.Add((Paths(one), bytes));
-                    if(files.Count > MostFiles) throw new InvalidDataException("the file's too big");
+                    if(files.Count > MostFiles) throw new InvalidDataException("file is too large");
                 }
             if(root.TryGetProperty("FileSwaps", out var swaps) && swaps.ValueKind == JsonValueKind.Array)
                 foreach(var one in swaps.EnumerateArray()) {
@@ -378,7 +378,7 @@ internal static class McdfReader {
                 while(left > 0) {
                     stopping.ThrowIfCancellationRequested();
                     var read = stream.Read(buffer, (int)Math.Min(buffer.Length, left));
-                    if(read <= 0) throw new InvalidDataException("the file's cut short");
+                    if(read <= 0) throw new InvalidDataException("file is incomplete");
                     output?.Write(buffer, 0, read);
                     left -= read;
                 }
@@ -466,10 +466,10 @@ internal static class McdfReader {
         private bool Next() {
             if(!Number(out var flags)) return false;   // (the end)
             if((flags >> 2) != 0) throw new InvalidDataException("not an MCDF file");
-            if(!Number(out var original) || original == 0 || original > MostChunk) throw new InvalidDataException("the file's damaged");
+            if(!Number(out var original) || original == 0 || original > MostChunk) throw new InvalidDataException("file is corrupted");
             var isPacked = (flags & 1) != 0;
             ulong packedLength = original;
-            if(isPacked && (!Number(out packedLength) || packedLength == 0 || packedLength > original)) throw new InvalidDataException("the file's damaged");
+            if(isPacked && (!Number(out packedLength) || packedLength == 0 || packedLength > original)) throw new InvalidDataException("file is corrupted");
             if(chunk.Length < (int)original) chunk = new byte[(int)original];
             if(!isPacked) Exactly(chunk, (int)original);
             else {
@@ -486,7 +486,7 @@ internal static class McdfReader {
             var done = 0;
             while(done < count) {
                 var read = raw.Read(into, done, count - done);
-                if(read <= 0) throw new InvalidDataException("the file's cut short");
+                if(read <= 0) throw new InvalidDataException("file is incomplete");
                 done += read;
             }
         }
@@ -496,11 +496,11 @@ internal static class McdfReader {
             value = 0;
             for(var shift = 0; shift < 64; shift += 7) {
                 var b = raw.ReadByte();
-                if(b < 0) { if(shift == 0) return false; throw new InvalidDataException("the file's cut short"); }
+                if(b < 0) { if(shift == 0) return false; throw new InvalidDataException("file is incomplete"); }
                 value |= (ulong)(b & 0x7F) << shift;
                 if((b & 0x80) == 0) return true;
             }
-            throw new InvalidDataException("the file's damaged");
+            throw new InvalidDataException("file is corrupted");
         }
 
         /// <summary>One LZ4 block: runs of bytes as they are, and copies of what came before (how far back, how long).</summary>
@@ -512,7 +512,7 @@ internal static class McdfReader {
                     var plain = token >> 4;
                     if(plain == 15) { int more; do { more = from[s++]; plain += more; } while(more == 255); }
                     if(plain > 0) {
-                        if(s + plain > fromLength || d + plain > toLength) throw new InvalidDataException("the file's damaged");
+                        if(s + plain > fromLength || d + plain > toLength) throw new InvalidDataException("file is corrupted");
                         Buffer.BlockCopy(from, s, to, d, plain);
                         s += plain; d += plain;
                     }
@@ -522,12 +522,12 @@ internal static class McdfReader {
                     var copy = token & 15;
                     if(copy == 15) { int more; do { more = from[s++]; copy += more; } while(more == 255); }
                     copy += 4;
-                    if(back == 0 || back > d || d + copy > toLength) throw new InvalidDataException("the file's damaged");
+                    if(back == 0 || back > d || d + copy > toLength) throw new InvalidDataException("file is corrupted");
                     var m = d - back;
                     for(var i = 0; i < copy; i++) to[d++] = to[m++];
                 }
-            } catch(IndexOutOfRangeException) { throw new InvalidDataException("the file's damaged"); }
-            if(d != toLength) throw new InvalidDataException("the file's damaged");
+            } catch(IndexOutOfRangeException) { throw new InvalidDataException("file is corrupted"); }
+            if(d != toLength) throw new InvalidDataException("file is corrupted");
         }
     }
 }

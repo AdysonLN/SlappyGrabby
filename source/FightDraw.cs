@@ -13,7 +13,7 @@ internal sealed partial class Fight {
             if(!fightOn) FightStart();
             fightGone.Remove(ident);
             FightAdd(ident, now);
-            Say($"[Slappy & Grabby] you're fighting {name}! Keys 1-5 and F, or the fight bar. /slappy fight leave ends it for you.");
+            Say($"[Slappy & Grabby] You're now fighting {name}! Use keys 1-5 and F, or the fight bar. Use /slappy fight leave to exit.");
         }
     }
 
@@ -157,8 +157,8 @@ internal sealed class FightWindow(Fight fight, Consents consents, Settings confi
             fight.BlockButton(blockHeld);
 
             ImGui.SameLine();
-            if(ImGui.Button("X##fightleave", small)) fight.FightEnd("you left the fight.");
-            if(ImGui.IsItemHovered()) PluginTip.Text("Leave the fight (also: /slappy fight leave).");
+            if(ImGui.Button("X##fightleave", small)) fight.FightEnd("You left the fight.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Leave the fight (or use /slappy fight leave).");
         }
         ImGui.End();
         ImGui.PopStyleVar(2);
@@ -217,11 +217,11 @@ internal sealed class FightWindow(Fight fight, Consents consents, Settings confi
     }
 
     private static string FightTip(int which) {
-        if(which == FightHeal) return $"Heal [{FightKeyNames[which]}]\n+{FightHealBy} health - every {FightHealCooldown:0} s.";
-        if(which == FightBlock) return $"Block [{FightKeyNames[which]}] - hold it\nHits do much less and can't stagger you. No attacking while you block.";
+        if(which == FightHeal) return $"Heal [{FightKeyNames[which]}]\n+{FightHealBy} HP ({FightHealCooldown:0}s cooldown).";
+        if(which == FightBlock) return $"Block [{FightKeyNames[which]}] (hold)\nReduces incoming damage and prevents stagger. Can't attack while blocking.";
         var move = FightMoves[which];
-        return $"{move.Name} [{FightKeyNames[which]}]\n{move.Damage} damage - every {move.Cooldown:0.#} s." +
-            (move.Stagger > 0 ? $"\n{move.Stagger * 100:0}% to stagger: no moving or attacking for {FightStaggerTime:0} s." : string.Empty);
+        return $"{move.Name} [{FightKeyNames[which]}]\n{move.Damage} damage ({move.Cooldown:0.#}s cooldown)." +
+            (move.Stagger > 0 ? $"\n{move.Stagger * 100:0}% chance to stagger (can't move or attack for {FightStaggerTime:0}s)." : string.Empty);
     }
 
     // ---------------------------------------------------------------- prompts

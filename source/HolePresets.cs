@@ -27,7 +27,7 @@ internal sealed class HolePresets(ActorSettings actorSettings, DpsProfiles profi
         for(var h = 0; h < 3; h++) target.DpsHoles[h] = presets[i].Holes is { Length: 3 } saved && saved[h] is { Set: true } one ? CopyHole(one) : DpsDefault(h);
         profiles.Refresh(target);
         save();
-        Say($"[Slappy & Grabby] hole preset \"{presets[i].Name}\" loaded{(target != config ? $" for {gposeActorName(actorSettings.EditedActor)}" : string.Empty)}.");
+        Say($"[Slappy & Grabby] Hole preset \"{presets[i].Name}\" loaded{(target != config ? $" for {gposeActorName(actorSettings.EditedActor)}" : string.Empty)}.");
     }
 
     private void Save(List<HolePreset> presets, string name, int existing, Settings target) {
@@ -36,7 +36,7 @@ internal sealed class HolePresets(ActorSettings actorSettings, DpsProfiles profi
         if(existing >= 0) presets[existing] = preset; else presets.Add(preset);
         holePresetPicked = existing >= 0 ? existing : presets.Count - 1;
         save();
-        Say($"[Slappy & Grabby] hole preset \"{name}\" saved.");
+        Say($"[Slappy & Grabby] Hole preset \"{name}\" saved.");
     }
 
     private void Remove(List<HolePreset> presets) {
@@ -46,7 +46,7 @@ internal sealed class HolePresets(ActorSettings actorSettings, DpsProfiles profi
         else if(holePresetPicked > holePresetDelete) holePresetPicked--;
         holePresetDelete = -1;
         save();
-        Say($"[Slappy & Grabby] hole preset \"{gone}\" deleted.");
+        Say($"[Slappy & Grabby] Hole preset \"{gone}\" deleted.");
     }
 
     /// <summary>(Configure Holes, the GPose window) pick a preset to load the spots, save them as one, delete one.</summary>
@@ -75,15 +75,15 @@ internal sealed class HolePresets(ActorSettings actorSettings, DpsProfiles profi
         ImGui.SameLine();
         if(ImGui.Button("Save##holepresetsave")) { if(holePresetName.Length == 0) holePresetName = $"Holes {presets.Count + 1}"; ImGui.OpenPopup("##holepresetname"); }
         if(PluginTip.BeginPopup("##holepresetname")) {
-            ImGui.TextUnformatted("Save these spots as:");
+            ImGui.TextUnformatted("Save hole positions as:");
             ImGui.SetNextItemWidth(220 * scale);
             if(ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
             var enter = ImGui.InputText("##holepresetnameinput", ref holePresetName, 64, ImGuiInputTextFlags.EnterReturnsTrue);
             var name = holePresetName.Trim();
             var existing = presets.FindIndex(p => p.Name == name);
-            if(existing >= 0) ImGui.TextDisabled("(that name's taken: it's saved over)");
+            if(existing >= 0) ImGui.TextDisabled("Name already exists; saving will overwrite it.");
             if(name.Length == 0) ImGui.BeginDisabled();
-            if((ImGui.Button(existing >= 0 ? "Save over it" : "Save") || enter) && name.Length > 0) {
+            if((ImGui.Button(existing >= 0 ? "Overwrite" : "Save") || enter) && name.Length > 0) {
                 Save(presets, name, existing, target);
                 ImGui.CloseCurrentPopup();
             }
@@ -96,7 +96,7 @@ internal sealed class HolePresets(ActorSettings actorSettings, DpsProfiles profi
         if(PluginTip.BeginPopup("##holepresetdelete")) {
             if(holePresetDelete < 0 || holePresetDelete >= presets.Count) ImGui.CloseCurrentPopup();
             else {
-                ImGui.TextUnformatted($"Delete the hole preset \"{presets[holePresetDelete].Name}\"? This can't be undone.");
+                ImGui.TextUnformatted($"Delete hole preset \"{presets[holePresetDelete].Name}\"? This can't be undone.");
                 ImGui.Spacing();
                 if(ImGui.Button("Delete##holepresetyes", new Vector2(90 * scale, 0))) {
                     Remove(presets);

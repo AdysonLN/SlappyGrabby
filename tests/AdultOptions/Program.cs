@@ -403,7 +403,7 @@ internal static class Program {
     // ---- who may ask
 
     /// <summary>Windows, menus and Consents: nobody who poses, sends or receives.</summary>
-    private const string MayAsk = "AdultOptions SettingsBrowser OptionsWindow HonorificPage StatsWindow IntroWindow SettingsWindow DpsPanel QuickBarCatalog LeashWindow Carry CharacterSigns ConsentRules DpsLive";
+    private const string MayAsk = "AdultOptions SettingsBrowser OptionsWindow HonorificPage StatsWindow IntroWindow SettingsWindow DpsPanel QuickBarCatalog LeashWindow ToyWindow Carry CharacterSigns ConsentRules DpsLive";
     private const string MayName = "Settings SettingsCatalog SupportSettings AdultOptions";
 
     private static void WhoAsks() {

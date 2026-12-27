@@ -37,8 +37,8 @@ internal sealed class DpsProfiles(ActorSettings actorSettings, DpsActors dpsActo
                 if(ImGui.Selectable($"{name}{(actorSettings.HasOwn(address) ? " *" : "")}##gposeactor{address}", actorSettings.EditedActor == address)) actorSettings.Edit(address);
             ImGui.EndCombo();
         }
-        if(ImGui.IsItemHovered()) PluginTip.Text(Client.IsGPosing ? "GPose only: yours and each actor's DPS settings - changes here are put back when GPose ends.\nSave them with the preset bar while they're picked."
-            : "Whose DPS settings these are: yours, or an actor's own.\nAn actor's aren't kept - save them with the preset bar while it's picked.");
+        if(ImGui.IsItemHovered()) PluginTip.Text(Client.IsGPosing ? "GPose only: changes to your or an actor's DPS settings revert when GPose ends.\nSave them as a preset while selected to keep them."
+            : "Choose whether to edit your DPS settings or an actor's.\nActor settings aren't saved automatically - save a preset while the actor is selected to keep them.");
         ImGui.Spacing();
     }
 
@@ -167,8 +167,8 @@ internal sealed class DpsWindow : Window {
             ImGui.SetCursorPos(new Vector2(x, pad));
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Align nudge");
-            if(ImGui.IsItemHovered()) PluginTip.Text(posing ? "Moves and turns the actor whose settings are shown (none picked: you) - on top of where auto align put it, if it did."
-                : ready ? "Moves and turns you a little - on top of where auto align put you, if it did." : "For while you're in a DPS.");
+            if(ImGui.IsItemHovered()) PluginTip.Text(posing ? "Fine-tune the selected actor's position and rotation on top of Auto align."
+                : ready ? "Fine-tune your position and rotation on top of Auto align." : "Available while in a DPS.");
             var changed = false;
             var (by, turn) = posing ? sceneAligns.NudgeOf(subject) : (lineUps.Nudge, lineUps.NudgeTurn);
             ImGui.BeginDisabled(!ready);
@@ -201,7 +201,7 @@ internal sealed class DpsWindow : Window {
         // (pointing the way it'll go: out, away from the DPS window - in, back toward it)
         var pointsLeft = right ? lineUps.DrawerOpen : !lineUps.DrawerOpen;
         Look.IconText(draw, tabAt + tabSize / 2, pointsLeft ? Dalamud.Interface.FontAwesomeIcon.ChevronLeft : Dalamud.Interface.FontAwesomeIcon.ChevronRight, style.Colors[(int)ImGuiCol.Text], 0.8f);
-        if(hovered) PluginTip.Text(lineUps.DrawerOpen ? "Put the align nudge away" : "Align nudge: move or turn yourself a little in a DPS");
+        if(hovered) PluginTip.Text(lineUps.DrawerOpen ? "Hide Align nudge" : "Align nudge: fine-tune your position and rotation during DPS");
         ImGui.End();
     }
 
@@ -272,12 +272,12 @@ internal sealed class DpsConfigWindow : Window {
                     ImGui.SetNextItemWidth(MathF.Max(60 * global, full - ImGui.GetCursorPosX() - toySize.X - 12 * global));
                     var percent = seeThrough.Percent;
                     if(ImGui.SliderFloat("##holeseethrough", ref percent, 0f, 85f, "%.0f%%")) seeThrough.Set(percent);
-                    if(ImGui.IsItemHovered()) PluginTip.Text("Your character drawn see-through to place the spots - on your screen only, while this window's open");
+                    if(ImGui.IsItemHovered()) PluginTip.Text("Make your character transparent to help place hole positions (only on your screen, while this window is open).");
                     if(!SelfLalafell || Client.IsGPosing) {   // (as the presets: no DPS for a Lalafell outside GPose)
                         ImGui.SetCursorScreenPos(new Vector2(rowAt.X + full - toySize.X, rowAt.Y));
                         var toyOn = testToy.On;
                         if(Look.ToyButton("holetoy", toyLabel, toySize, toyOn)) testToy.Toggle();
-                        if(ImGui.IsItemHovered()) PluginTip.Text(toyOn ? "Put the test toy away" : "A pink toy of your own, on your screen only, going in and out by itself - you react to it as to a pair's");
+                        if(ImGui.IsItemHovered()) PluginTip.Text(toyOn ? "Hide test toy" : "A test toy that moves by itself, visible only to you. You react to it as to a pair's.");
                     }
                     ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + pillHeight + ImGui.GetStyle().ItemSpacing.Y));
                 }

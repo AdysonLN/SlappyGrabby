@@ -63,7 +63,7 @@ internal sealed class ShaftTipPick(ActorSettings actorSettings, PenisModes modes
         var me = forActor ? penisTipFor : self.Address;
         var draw = ImGui.GetForegroundDrawList();
         var mouse = ImGui.GetMousePos();
-        var hint = forActor ? "Click the very tip of the actor's penis (Esc: cancel)" : "Click the very tip of your penis (Esc: cancel)";
+        var hint = forActor ? "Click the tip of the actor's penis (Esc to cancel)" : "Click the tip of your penis (Esc to cancel)";
         draw.AddText(mouse + new Vector2(19, 9), 0xE0000000, hint);
         draw.AddText(mouse + new Vector2(18, 8), 0xFFFFFFFF, hint);
         if(ImGui.GetIO().WantCaptureMouse) return true;
@@ -108,7 +108,7 @@ internal sealed class ShaftTipPick(ActorSettings actorSettings, PenisModes modes
             else { into.PenisTip = local; into.PenisTipSet = true; }
             tipChanged(forActor ? penisTipFor : 0);
             penisTipPicking = false;
-            Say(forActor ? "[Slappy & Grabby] the actor's penis tip is set - the drips come out there." : "[Slappy & Grabby] your penis tip is set - the drips come out there.");
+            Say(forActor ? "[Slappy & Grabby] Actor's penis tip set - drips will come from there." : "[Slappy & Grabby] Penis tip set - drips will come from there.");
         }
         return true;
     }

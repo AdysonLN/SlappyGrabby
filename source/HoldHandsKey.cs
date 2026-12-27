@@ -64,7 +64,7 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
         if(AnyHandHeld()) {
             foreach(var h in hands) if(h is { Releasing: false, Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand) h.LetGo(HandRelease.HandsParted);
             Log.Trace("hold hands", "toggle: nobody targeted - let go of everyone");
-        } else Say("[Slappy & Grabby] target someone within 5 m to hold hands with.");
+        } else Say("[Slappy & Grabby] Target someone within 5 m to hold hands with.");
         holdHandsMode.On = false;
     }
 
@@ -101,7 +101,7 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
             var pick = PickHoldHands(self);
             // (on toggle, with nobody in range: it doesn't go on at all)
             if(pick == 0) {
-                Say("[Slappy & Grabby] target someone within 5 m to hold hands with.");
+                Say("[Slappy & Grabby] Target someone within 5 m to hold hands with.");
                 holdHandsMode.On = false;
                 Log.Trace("hold hands", "toggle: nobody to hold hands with in 5 m - stays off");
                 return;
@@ -113,7 +113,7 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
             // (the leash carried: the key clips it on them instead - let go of the key, it's unclipped, back in your hands)
             if(leashes.Carrying && pick != 0 && !leashes.MyLeashOn(pick)) { leashReach.StartLeashReach(pick); return; }
             if(pick != 0 && people.Pairs.For(pick) is { } askedPair && !handsAgreed(askedPair))
-                Say($"[Slappy & Grabby] asked {people.Pairs.NameOf(pick)} to hold hands - waiting for them to accept.");
+                Say($"[Slappy & Grabby] Asked {people.Pairs.NameOf(pick)} to hold hands - waiting for them to accept.");
             Log.Trace("hold hands", $"key held - holding hands with {names.Who(holdHandsWith)}");
         }
         // (on toggle: nobody to hold hands with - gone, out of range - for 5 s: it goes off)
@@ -197,7 +197,7 @@ internal sealed partial class LeashCommands {
     /// <summary>/slappy yank: a yank on your target's leash - or, no target on one, the first one on your leash.</summary>
     internal void YankCommand(LeashYanks leashYanks) {
         if(Objects.LocalPlayer is not { } self) return;
-        if(leashes.Count == 0) { Say("[Slappy & Grabby] nobody's on your leash."); return; }
+        if(leashes.Count == 0) { Say("[Slappy & Grabby] Nobody is on your leash."); return; }
         var who = leashes.Mine[0].Actor;
         if(Targets.Target is { } target) {
             var real = companions.PairOfCopy(target.Address) is var r and not 0 ? r : target.Address;

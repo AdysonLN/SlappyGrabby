@@ -273,7 +273,7 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
         undressTo = ident;
         undressSlot = slot;
         undressAskedAt = DateTime.UtcNow;
-        Say($"[Slappy & Grabby] asked {people.Pairs.NameOf(who)} to take off their {UndressName(slot)}.");
+        Say($"[Slappy & Grabby] Asked {people.Pairs.NameOf(who)} to take off their {UndressName(slot)}.");
         Log.Information($"[undress] asked {APair(pair.Uid)}: {new OurText(UndressName(slot))}");
     }
 
@@ -292,7 +292,7 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
         undressTo = ident;
         undressSlot = UndressRedress;
         undressAskedAt = DateTime.UtcNow;
-        Say($"[Slappy & Grabby] asked {people.Pairs.NameOf(who)} to get dressed again.");
+        Say($"[Slappy & Grabby] Asked {people.Pairs.NameOf(who)} to get dressed again.");
         Log.Information($"[undress] asked {APair(pair.Uid)}: redress");
     }
 

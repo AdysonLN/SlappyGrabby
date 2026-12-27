@@ -67,15 +67,15 @@ internal sealed partial class PhoneToolbar(Settings config, Phone phone, PhoneCo
             if(PhoneLabelled("mode", phone.Mode switch { 0 => "Selfie", 1 => "Back", _ => "Me" }, tab, true, PhonePicture(FontAwesomeIcon.Camera))) phone.WishMode((phone.WantedMode + 1) % 3);
             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) phone.WishMode((phone.WantedMode + 2) % 3);
             if(ImGui.IsItemHovered()) PluginTip.Show(phone.Mode switch { 0 => "Selfie", 1 => "Back", _ => "Me" }, phone.Mode switch {
-                0 => "Drag to orbit. Scroll to bring the phone closer or further - on the stick, to change its length." + (config.PhoneAimKey == 0 ? "" :
+                0 => "Drag to orbit. Scroll to adjust phone distance (or stick length)." + (config.PhoneAimKey == 0 ? "" :
                     $"\nHold {ComboLabel(config.PhoneAimKey)} to aim or tap to center."),
                 1 => "Look through the rear lens. Scroll to zoom.",
                 _ => "See yourself holding the phone."
-            }, ("Next camera", "LMB"), ("Last camera", "RMB"));
+            }, ("Next camera", "LMB"), ("Previous camera", "RMB"));
             ImGui.SameLine();
             if(PhoneLabelled("crowd", "Group", tab, phoneCrowd.Open || phoneCrowd.Looking.Length > 0, PhonePicture(FontAwesomeIcon.Users))) phoneCrowd.Toggle();
             crowdButtonAt = (ImGui.GetItemRectMin().X + ImGui.GetItemRectMax().X) / 2;
-            if(ImGui.IsItemHovered()) PluginTip.Text("People around: have them look at the camera. Only you see it.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Make nearby characters look at the camera (visible only to you).");
             ImGui.SameLine();
             PhoneTextButton(tab);
             ImGui.SameLine();
@@ -85,7 +85,7 @@ internal sealed partial class PhoneToolbar(Settings config, Phone phone, PhoneCo
             ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(.84f, .28f, .31f, 1));
             if(PhoneButton("Reset", tab)) phone.ResetFraming();
             ImGui.PopStyleColor(3);
-            if(ImGui.IsItemHovered()) PluginTip.Text("Reset the camera: its angle, distance, zoom and framing.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Reset camera angle, distance, zoom, and framing.");
             ImGui.SameLine();
             ImGui.BeginDisabled(phone.Mode == 2);
             PhoneShapeButton(tab);
@@ -155,7 +155,7 @@ internal sealed partial class PhoneToolbar(Settings config, Phone phone, PhoneCo
             if(ImGui.SliderFloat("##phonezoom", ref zoom, Phone.ZoomLeast, Phone.ZoomMost, "%.1fx", ImGuiSliderFlags.Logarithmic | ImGuiSliderFlags.NoInput))
                 phone.ZoomTo(zoom);
             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) phone.ResetZoom(start);
-            if(ImGui.IsItemHovered()) PluginTip.Text("Zoom. Right-click for 1x.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Zoom. Right-click to reset to 1x.");
             // (held on the strip's own background and dragged: the bar moves, as by its own)
             else if(ImGui.IsMouseClicked(ImGuiMouseButton.Left) && ImGui.IsWindowHovered()) controls.PressBar(barAt);
             if(controls.Moving) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);

@@ -200,7 +200,7 @@ internal sealed class IdleFaceWindow(Settings config, WornFace worn, PhoneFaces 
         }
         Look.PanelOutline(inEmotes);
         ImGui.EndDisabled();
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(phone.IsOut ? "Always on while the phone is out." : "On: your expression stays on through emotes and animations.\nOff: an animation that has its own expression shows that instead, and yours comes back after.\nIn a DPS, On: yours is worn instead of Reactive faces. Off: only while Reactive faces are off.");
+        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(phone.IsOut ? "Always on while the phone is out." : "On: keep your idle expression during emotes and animations.\nOff: let animations with their own expressions play, then restore yours afterward.\nIn a DPS, On: yours is worn instead of Reactive faces. Off: only while Reactive faces are off.");
     }
 
     /// <summary>What else has a say in your face now.</summary>
@@ -358,7 +358,7 @@ internal sealed class IdleFaceWindow(Settings config, WornFace worn, PhoneFaces 
         var over = ImGui.IsItemHovered();
         Look.IconText(draw, centre, linked ? FontAwesomeIcon.Link : FontAwesomeIcon.Unlink,
             over ? Look.White : linked ? Look.PanelAccent : ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled], .95f);
-        if(over) PluginTip.Text(linked ? "Unchain: the upper face, mouth and cheeks each their own." : "Chain: one strength for the whole face.");
+        if(over) PluginTip.Text(linked ? "Unlink: adjust upper face, mouth, and cheeks separately." : "Link: use one strength slider for the whole face.");
         ImGui.SetCursorScreenPos(after);
         ImGui.Dummy(Vector2.Zero);
     }
@@ -427,8 +427,8 @@ internal sealed class IdleFaceWindow(Settings config, WornFace worn, PhoneFaces 
             }
             ImGui.EndDisabled();
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                PluginTip.Show(pickTongue ? "Tongue drip" : "Lip drip", picking ? "Click on your face to set the spot." : "Where it drips from - the tongue's while it's out, else the lip's.",
-                    (picking ? "Cancel" : "Pick the spot", "LMB"), ("Reset the spot", "RMB"));
+                PluginTip.Show(pickTongue ? "Tongue drip" : "Lip drip", picking ? "Click on your face to set the drip point." : "Sets the drip origin (tongue tip when extended, otherwise lips).",
+                    (picking ? "Cancel" : "Pick point", "LMB"), ("Reset point", "RMB"));
             // (one button, the two parts: a line between them)
             var pickMin = ImGui.GetItemRectMin();
             ImGui.GetWindowDrawList().AddLine(pickMin + new Vector2(0, 4 * UiScale), pickMin + new Vector2(0, pickSize.Y - 4 * UiScale), ImGui.GetColorU32(new Vector4(1, 1, 1, .18f)), UiScale);

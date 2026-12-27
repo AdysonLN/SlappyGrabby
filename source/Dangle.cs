@@ -138,12 +138,12 @@ internal sealed class Dangles(Scene scene, LineUps lineUps, Dictionary<string, R
     private static readonly LooseStyle[] LooseStyles = {
         // (the first: what everyone has until they pick another)
         new("Floaty", "Slow drifting, as if underwater.", 0.35f, 2.4f, 1.1f, 0.6f, 0.5f, 0.5f, 1.2f),
-        new("Classic", "As loose limbs first were.", 1f, 1f, 1f, 1f, 1f, 1f, 3f),
+        new("Classic", "Original loose limbs physics.", 1f, 1f, 1f, 1f, 1f, 1f, 3f),
         new("Ragdoll", "Heavy and floppy - swings wide and slumps hard.", 1.3f, 0.55f, 1.25f, 1.5f, 0.6f, 1.2f, 4f),
         new("Heavy", "Sags fast and barely bounces.", 1.7f, 1.6f, 0.9f, 1.6f, 1.3f, 0.6f, 2f),
         new("Bouncy", "Springy - keeps swinging after you stop.", 1f, 0.35f, 1f, 1f, 0.7f, 1.8f, 5f),
-        new("Subtle", "Small, stiff movement - barely off the animation.", 1f, 2f, 0.55f, 0.7f, 2.5f, 0.5f, 2f),
-        new("Jelly", "Very wobbly, the short parts most of all.", 0.9f, 0.5f, 1.15f, 1f, 0.35f, 2.2f, 5f),
+        new("Subtle", "Small, stiff movement that stays close to the animation.", 1f, 2f, 0.55f, 0.7f, 2.5f, 0.5f, 2f),
+        new("Jelly", "Very wobbly, especially on smaller parts.", 0.9f, 0.5f, 1.15f, 1f, 0.35f, 2.2f, 5f),
     };
     internal static ReadOnlySpan<LooseStyle> DangleStyles => LooseStyles;
     internal static string[] DangleStyleNames() => Array.ConvertAll(LooseStyles, s => s.Name);
@@ -548,7 +548,7 @@ internal sealed class DangleWindow(Settings config, Action Save)
                         result = true;
                     }
                     if(lit) ImGui.PopStyleColor();
-                    if(ImGui.IsItemHovered()) PluginTip.Text($"{(k == 0 ? "Left" : "Right")} {label.ToLowerInvariant()}: {(lit ? "loose" : "left as it is")}");
+                    if(ImGui.IsItemHovered()) PluginTip.Text($"{(k == 0 ? "Left" : "Right")} {label.ToLowerInvariant()}: {(lit ? "loose" : "normal")}");
                 }
                 ImGui.PopStyleVar(2);
             }
@@ -558,12 +558,12 @@ internal sealed class DangleWindow(Settings config, Action Save)
 
     protected override void DrawBody() {
         var changed = UiToggle("Perma Dangle##permadangle", ref config.PermaDangle);
-        if(ImGui.IsItemHovered()) PluginTip.Text("Your loose limbs stay on: STOP ALL and /slappy stop leave them be.");
+        if(ImGui.IsItemHovered()) PluginTip.Text("Keep loose limbs on even when using STOP ALL or /slappy stop.");
         ImGui.Separator();
         changed |= DrawDangleParts(config);
         ImGui.Spacing();
-        changed |= UiToggle("Enable for NPCs (Cutscenes too)##danglenpcs", ref config.DangleNpcs);
-        if(ImGui.IsItemHovered()) PluginTip.Text("The same loose limbs on the NPCs close to the camera - in a cutscene, everyone in it. Only on your screen.");
+        changed |= UiToggle("Enable for NPCs (including cutscenes)##danglenpcs", ref config.DangleNpcs);
+        if(ImGui.IsItemHovered()) PluginTip.Text("Apply your loose limbs settings to nearby NPCs (and all cutscene characters). Visible only on your screen.");
         if(changed) Save();
     }
 }

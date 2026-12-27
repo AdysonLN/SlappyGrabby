@@ -9,7 +9,7 @@ internal sealed class SwitchCommands(Settings config, DevKey devKey, Action save
         config.DebugLog = !config.DebugLog;
         LoggingOn = config.DebugLog;
         save();
-        Chat.Print($"[Slappy & Grabby] debug logging {(config.DebugLog ? "on - /slappy debug again to turn it off" : "off")}");
+        Chat.Print($"[Slappy & Grabby] Debug logging {(config.DebugLog ? "enabled (run /slappy debug again to disable)." : "disabled.")}");
     }
 
     internal static void Mark() {
@@ -20,7 +20,7 @@ internal sealed class SwitchCommands(Settings config, DevKey devKey, Action save
         // (the whole plugin on or off - as the switch in its window)
         var on = arg.Equals("toggle", StringComparison.OrdinalIgnoreCase) ? !config.Enabled : arg.Equals("on", StringComparison.OrdinalIgnoreCase);
         if(config.Enabled != on) { config.Enabled = on; save(); }
-        Chat.Print($"[Slappy & Grabby] {(on ? "on" : "off - /slappy on to turn it back on")}");
+        Chat.Print($"[Slappy & Grabby] {(on ? "Enabled." : "Disabled. Use /slappy on to re-enable.")}");
     }
 
     internal void Key(string key) {

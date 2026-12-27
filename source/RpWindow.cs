@@ -48,18 +48,18 @@ internal static partial class PropNames {
     }
 
     internal static (string Name, FontAwesomeIcon Icon, string Tip) RpUse(Use use) => use switch {
-        Use.Pour => ("Pour", FontAwesomeIcon.FillDrip, (RpPutsDown ? "Into a glass: in your other hand, or put down in reach." : "Into an open glass in your other hand.") + " Hold to keep pouring, Shift for faster. A click pours a measure."),
-        Use.Sip => ("Sip", FontAwesomeIcon.WineGlass, "A sip."),
+        Use.Pour => ("Pour", FontAwesomeIcon.FillDrip, (RpPutsDown ? "Pour into a glass in your other hand or placed nearby." : "Pour into an open glass in your other hand.") + " Hold to keep pouring, Shift for faster. A click pours a measure."),
+        Use.Sip => ("Sip", FontAwesomeIcon.WineGlass, "Take a sip."),
         Use.Finish => ("Drink", FontAwesomeIcon.GlassCheers, "Click: a sip. Hold: keep drinking, Shift for faster."),
         Use.Uncap => ("Take cap off", FontAwesomeIcon.WineBottle, "With your other hand, if that's free. It stays off."),
         Use.Recap => ("Put cap on", FontAwesomeIcon.WineBottle, "Back on it."),
         Use.Puff => ("Puff", FontAwesomeIcon.Wind, "Click: one puff. Hold: for as long as you hold."),
-        Use.Shake => ("Shake", FontAwesomeIcon.Blender, "With both hands, if the other one's empty."),
-        Use.LightUp => ("Light", FontAwesomeIcon.Fire, "In your lips, a lighter under it. Needs your other hand empty, or a lighter in it."),
-        Use.ToLips => ("To lips", FontAwesomeIcon.Kiss, "Left between your lips, your hands free."),
-        Use.TakeOut => ("Take out", FontAwesomeIcon.HandHolding, "Out of your lips, into a free hand."),
-        Use.Flick => ("Flick", FontAwesomeIcon.Fire, "Open and burning until you stop."),
-        Use.TakeOne => ("Take one", FontAwesomeIcon.HandHolding, "One out of the pack, into your other hand."),
+        Use.Shake => ("Shake", FontAwesomeIcon.Blender, "Shake with both hands if the other hand is empty."),
+        Use.LightUp => ("Light", FontAwesomeIcon.Fire, "Light it in your lips. Needs a free hand or a lighter in your other hand."),
+        Use.ToLips => ("To lips", FontAwesomeIcon.Kiss, "Hold between your lips to free your hands."),
+        Use.TakeOut => ("Take out", FontAwesomeIcon.HandHolding, "Take out of your lips into a free hand."),
+        Use.Flick => ("Flick", FontAwesomeIcon.Fire, "Flip open and keep lit until you stop."),
+        Use.TakeOne => ("Take one", FontAwesomeIcon.HandHolding, "Take one from the pack into your other hand."),
         Use.TakeFrom => ("Take one", FontAwesomeIcon.HandHolding, "One out of it, into your other hand."),
         Use.Snip => ("Cut the end", FontAwesomeIcon.Cut, "With a cutter in your other hand."),
         Use.Strike => ("Strike", FontAwesomeIcon.Fire, "On its box, in your other hand."),
@@ -95,15 +95,15 @@ internal static partial class PropNames {
         Use.Feed => ("Held to their lips", FontAwesomeIcon.HandHolding, "Till they've had enough, or you have."),
         Use.Catch => ("Lit", FontAwesomeIcon.Fire, string.Empty),
         Use.Present => ("Show", FontAwesomeIcon.HandHolding, "Show only holds it up. Target a pair for \"Give to\"."),
-        Use.Reveal => ("Open", FontAwesomeIcon.BoxOpen, "The lid lifted, then closed again."),
-        Use.Smell => ("Smell", FontAwesomeIcon.Seedling, "Brought up to your nose."),
-        Use.Talk => ("Talk", FontAwesomeIcon.Microphone, "Held at your mouth until you stop."),
-        Use.Film => ("Record", FontAwesomeIcon.Video, "Held up filming, its red light on, until you stop."),
-        Use.Photo => ("Take photo", FontAwesomeIcon.Camera, "Held up, with a flash."),
-        Use.Brush => ("Brush hair", FontAwesomeIcon.Magic, "Down one side of your hair."),
-        Use.Apply => ("Put on lipstick", FontAwesomeIcon.Magic, "Along your lips. With a mirror in the other hand, you look in it."),
-        Use.CheckMirror => ("Look in mirror", FontAwesomeIcon.Eye, "Held up to your face."),
-        Use.Tug => ("Tug", FontAwesomeIcon.ArrowDown, "A pull on the string."),
+        Use.Reveal => ("Open", FontAwesomeIcon.BoxOpen, "Open the lid, then close it again."),
+        Use.Smell => ("Smell", FontAwesomeIcon.Seedling, "Bring up to your nose."),
+        Use.Talk => ("Talk", FontAwesomeIcon.Microphone, "Hold to your mouth until you stop."),
+        Use.Film => ("Record", FontAwesomeIcon.Video, "Hold up and record (with red light on) until you stop."),
+        Use.Photo => ("Take photo", FontAwesomeIcon.Camera, "Hold up and take a photo with flash."),
+        Use.Brush => ("Brush hair", FontAwesomeIcon.Magic, "Brush down one side of your hair."),
+        Use.Apply => ("Put on lipstick", FontAwesomeIcon.Magic, "Apply to your lips. Looks into a mirror if held in your other hand."),
+        Use.CheckMirror => ("Look in mirror", FontAwesomeIcon.Eye, "Hold up to your face."),
+        Use.Tug => ("Tug", FontAwesomeIcon.ArrowDown, "Give the string a tug."),
         _ => (use.ToString(), FontAwesomeIcon.Circle, string.Empty),
     };
 
@@ -246,7 +246,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
     private static readonly (RpTab Tab, string Name, FontAwesomeIcon Icon)[] RpTabs = {
         (RpTab.Bar, "Bar", FontAwesomeIcon.GlassMartini), (RpTab.Cafe, "Cafe", FontAwesomeIcon.Coffee), (RpTab.Snacks, "Snacks", FontAwesomeIcon.Hamburger), (RpTab.Smokes, "Smokes", FontAwesomeIcon.Smoking), (RpTab.More, "More", FontAwesomeIcon.EllipsisH),
     };
-    private static readonly string[] RpPoseTips = { "Low, between two fingers.", "Up beside your face.", "Between thumb and fingertips.", "Deep between the fingers, the hand over your mouth for a drag.", "Up by your shoulder, pinched with the lit end pointing down." };
+    private static readonly string[] RpPoseTips = { "Held low between two fingers.", "Held up beside your face.", "Pinched between thumb and fingertips.", "Held deep between fingers, hand cupped over mouth when puffing.", "Held up by your shoulder, pinched with the lit end pointing down." };
 
     /// <summary>The window, at what's in that hand (2: the lips).</summary>
     internal void Show(int which) { hand = which; seek = true; IsOpen = true; }
@@ -327,7 +327,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
         var config = mainConfig;
         if(!config.Enabled) { ImGui.TextDisabled("Enable Slappy to hold a prop."); return; }
         if(!propPack.Ready()) {
-            ImGui.TextDisabled(propPack.Problem.Length > 0 ? "The props couldn't be loaded. See /xllog." : "Getting the props ready...");
+            ImGui.TextDisabled(propPack.Problem.Length > 0 ? "Couldn't load props. See /xllog for details." : "Loading props...");
             return;
         }
         if(SelfActor() is not { } me) return;
@@ -446,7 +446,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
                     if(!ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) continue;
                     if(phoneHand == hand) PluginTip.Text("Your phone is in that hand.");
                     else if(vessel) PluginTip.Show(name, null, (here ? "Put away" : "Hold an empty one", "LMB"), ("Hold a filled one", "RMB"));
-                    else if(packed) PluginTip.Show(name, "Out of a pack, if your other hand's empty.", ("Take one", "LMB"), ("Without the pack", "RMB"));
+                    else if(packed) PluginTip.Show(name, "Pulls from a pack if your other hand is empty.", ("Take one", "LMB"), ("Without the pack", "RMB"));
                     else PluginTip.Show(name, null, (here ? "Put away" : "Hold", "LMB"));
                 }
             }
@@ -488,9 +488,9 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
         Feeling();
 
         // ---- (its line's room kept, said or not)
-        ImGui.TextDisabled(propDoings.Drinks.RpMakingDrink ? propDoings.Drinks.RpMakingSays : propDoings.Said.Length > 0 ? propDoings.Said : placedProps.IsPlacing ? "Click where. Wheel turns it, right-click cancels." : " ");
+        ImGui.TextDisabled(propDoings.Drinks.RpMakingDrink ? propDoings.Drinks.RpMakingSays : propDoings.Said.Length > 0 ? propDoings.Said : placedProps.IsPlacing ? "Click to place. Scroll to rotate, right-click to cancel." : " ");
         ImGui.BeginDisabled(!allProps.All.Any(i => i.P.Owner == me.Address));
-        if(Look.ToolButton("Reset position", FontAwesomeIcon.Redo, half, Look.PanelAccent, hint: "Put this hand back where it comes for this prop.") && item != null && config.RpEdits?.Remove($"{RpHoldType(item.P)}:{hand}") == true) Save();
+        if(Look.ToolButton("Reset position", FontAwesomeIcon.Redo, half, Look.PanelAccent, hint: "Reset this hand to the prop's default position.") && item != null && config.RpEdits?.Remove($"{RpHoldType(item.P)}:{hand}") == true) Save();
         Look.PanelOutline(false);
         ImGui.SameLine();
         if(Look.ToolButton("Put all away", FontAwesomeIcon.HandPaper, half, Look.Coral)) allProps.PutAway(me.Address);
@@ -586,7 +586,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
             var aside = -prop.Lips * 100;
             var set = false;
             var said = MathF.Abs(aside) < .5f ? "0" : FormattableString.Invariant($"{MathF.Abs(aside):0} {(aside < 0 ? "left" : "right")}");
-            if(PanelSlider("In the lips", ref aside, -100, 100, 0, said, "Where it sits in your lips: 0 is the middle, then as far to your left or right as you like.", width, ref set)) {
+            if(PanelSlider("Lip position", ref aside, -100, 100, 0, said, "Position in your lips: 0 is centered, left or right to shift.", width, ref set)) {
                 if(MathF.Abs(aside) < 3) aside = 0;
                 allProps.Scene!.SetLips(prop.Owner, prop.Id, -aside / 100);
                 if(prop.Rig.Kind == "sweet") config.RpLollyAt = prop.Lips; else config.RpLipAt = prop.Lips;
@@ -754,12 +754,12 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
                 if(unlit != null) {
                     if(Look.PanelChoice("Light " + RpName(unlit.P.Type).ToLowerInvariant(), half, true, FontAwesomeIcon.Smoking)) propDoings.RpDo(unlit, Use.LightUp, prop.Id);
                     Look.PanelOutline(true);
-                    if(ImGui.IsItemHovered()) PluginTip.Text("With the flame that's burning.");
+                    if(ImGui.IsItemHovered()) PluginTip.Text("Light using the open flame.");
                     ImGui.SameLine();
                 }
                 if(Look.ActionButton("##rpstop", FontAwesomeIcon.Stop, "Stop", new Vector2(unlit != null ? half : width, ImGui.GetFrameHeight() * 1.14f), true, Look.Coral, Vector4.Lerp(Look.ActionBackground, Look.Coral, .42f)))
                     propDoings.RpStopIt(held);
-                if(ImGui.IsItemHovered()) PluginTip.Action(propDoings.Auto(held) ? "Stop, auto puff too" : "Stop: " + name);
+                if(ImGui.IsItemHovered()) PluginTip.Action(propDoings.Auto(held) ? "Stop (including auto puff)" : "Stop: " + name);
             } else {
                 foreach(var use in PropScene.Actions(prop)) {
                     if(!PropDoings.RpWindowButton(prop, use)) continue;
@@ -788,7 +788,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
                         }
                     }
                     Look.PanelOutline(next);
-                    if(ImGui.IsItemHovered() && !loop) PluginTip.Text(use == Use.Puff && PropDoings.RpNeedsLight(prop) ? "Lit first, if your other hand's free." : tip);
+                    if(ImGui.IsItemHovered() && !loop) PluginTip.Text(use == Use.Puff && PropDoings.RpNeedsLight(prop) ? "Lights it first if your other hand is free." : tip);
                 }
                 if(PluginTip.BeginPopup("##rpinto")) {
                     foreach(var glass in scene.PourTargets(me.Address, prop.Id).ToArray())
@@ -799,7 +799,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
                     Next();
                     if(Look.PanelChoice("Put down", third, placedProps.Placing(prop.Id), FontAwesomeIcon.ChevronCircleDown)) { placedProps.TogglePlacing(prop.Id); propDoings.Say(string.Empty); }
                     Look.PanelOutline(placedProps.Placing(prop.Id));
-                    if(ImGui.IsItemHovered()) PluginTip.Text("On a table, a counter or the ground near you.");
+                    if(ImGui.IsItemHovered()) PluginTip.Text("Place on a nearby table, counter, or the ground.");
                 }
                 // (somebody near: for them)
                 foreach(var (forThem, says, sign, tap, held_) in propOffers.RpForThem(held)) {
@@ -904,7 +904,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
                     Next();
                     if(Look.PanelChoice("Fizzy", third, prop.Fizzy, FontAwesomeIcon.Soap)) scene.SetFizz(me.Address, prop.Id, !prop.Fizzy);
                     Look.PanelOutline(prop.Fizzy);
-                    if(ImGui.IsItemHovered()) PluginTip.Text("Bubbles in it.");
+                    if(ImGui.IsItemHovered()) PluginTip.Text("Add fizzy bubbles.");
                 }
             }
             if(tumbling.RpTumbles(prop)) RpBreakSettings(width, prop.Rig.Bits.Length > 0);

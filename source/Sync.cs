@@ -195,7 +195,7 @@ internal sealed partial class PairList(SettingsStore store, PairRoster roster, A
         if((DateTime.UtcNow - syncFileBusyAt).TotalSeconds < 1) return false;
         var own = ReadSyncFile(character, out var busy);
         if(busy) {
-            problem = "This character's sync file can't be read right now - trying again.";
+            problem = "Can't read this character's sync file right now - retrying.";
             syncFileBusyAt = DateTime.UtcNow;
             return false;
         }
@@ -665,10 +665,10 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
     }
 
     internal string AddDirectPair(string uid) {
-        if(uid.Length == 0) return "That isn't a sync code (10 letters / digits).";
+        if(uid.Length == 0) return "Invalid sync code (must be 10 letters/digits).";
         if(uid == roster.Uid) return "That's your own code.";
         if(config.SyncPairs.Any(p => p.Uid == uid)) return "Already added.";
-        if(config.SyncPairs.Count >= 200) return "That's the most pairs (200).";
+        if(config.SyncPairs.Count >= 200) return "Maximum number of pairs reached (200).";
         foreach(var (ident, pin) in config.CodePins)
             if(pin.Uid == uid && (DateTime.UtcNow - pin.Seen).TotalDays < KnownCodes.PinDays) pairSounds.Promote(uid, ident);
         if(roster.RemoveAuto(uid)) ForgetPeer(uid);
@@ -780,7 +780,7 @@ internal sealed class SyncClient : IDisposable {
             inbox.Enqueue("{\"t\":\"_closed\"}");
             if(token.IsCancellationRequested) break;
             var seconds = wait + Random.Shared.NextDouble() * wait;     // spread out, so everyone doesn't come back at once
-            status = $"Not connected - trying again in {seconds:0} s";
+            status = $"Disconnected - retrying in {seconds:0} s";
             try { await Task.Delay(TimeSpan.FromSeconds(seconds), token); } catch(OperationCanceledException) { break; }
             wait = Math.Min(wait * 2, 60);
         }

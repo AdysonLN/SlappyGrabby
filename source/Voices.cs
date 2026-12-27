@@ -26,7 +26,7 @@ internal sealed class Voices(ActorSettings whose, VoiceTakes takes, Sounds sound
         "moan_male_medium", "moan_male_deep", "moan_femboy", "moan_femboy_closed", "moan_softboy", "moan_softboy_closed", "moan_male_grunt",
         "moan_male_aggressive", "moan_male_chest", "moan_male_deeper", "moan_male_guttural", "moan_male_breathing" };
     internal const int MoanFemaleCount = 11;
-    internal static readonly string[] MoanGenderNames = { "As my character", "Female", "Male" };
+    internal static readonly string[] MoanGenderNames = { "Match character", "Female", "Male" };
 
     /// <summary>Your voice as it's picked: the female or the male one - as your character is, unless you've said which.</summary>
     internal static bool MaleIn(Settings config) => config.MoanGender switch { 1 => false, 2 => true, _ => SelfActor() is { } me && !DrawnFemale(me.Address) };

@@ -58,9 +58,9 @@ internal sealed class KeyConditions(Settings config) {
     private string keyJobFind = string.Empty;
 
     internal const string OverrideGameKeybindsTip =
-        "Slappy's keys no longer do what the game has them bound to.\n" +
-        "Example: Hand lock on L locks your hands, and Linkshells doesn't open.\n" +
-        "Only where Slappy's keys work, never while typing. Mouse buttons, Ctrl, Alt and Shift are never changed.";
+        "Blocks the game's own actions for keys bound in Slappy.\n" +
+        "Example: binding Hand lock to L locks your hands without opening Linkshells.\n" +
+        "Applies only where Slappy's keys are active, never while typing. Mouse buttons, Ctrl, Alt, and Shift are unaffected.";
 
     /// <summary>Above the keys: the jobs they work on, and the other conditions.</summary>
     internal bool DrawKeyConditions(float scale) {

@@ -48,54 +48,54 @@ internal sealed class MainTiles {
         tiles = [
             new(Group.Together, "hold", FontAwesomeIcon.HandHoldingHeart, "Hands", Verb.Hold, KeyList.HoldHands,
                 holdHandsKey.AnyHandHeld, holdHandsKey.Command,
-                "Your target's hand taken (within 5 m) - their hand again: let go. Nobody targeted: let go of everyone.  (/slappy hold)",
-                "Your target: their hand taken - again: let go.", OnTarget: true),
+                "Hold your target's hand (within 5 m), or use again to let go. With no target, releases everyone. (/slappy hold)",
+                "Hold your target's hand (press again to let go).", OnTarget: true),
             new(Group.Together, "carry", FontAwesomeIcon.PeopleCarry, "Carry", Verb.Carry, KeyList.Carry,
                 () => carrying.CarryingNow, () => carrying.CarryCommand(),
-                "Pick up your target (stand right by them) - a pair, who's asked first, or an NPC. Up to four at once.\nOn someone you carry: puts them down. Nobody targeted: the list of who you carry.  (/slappy carry)",
-                "Your target: picked up - or put down.",
+                "Stand close and pick up your target (a pair, who is asked first, or an NPC; up to 4 at once).\nUse again on someone you're carrying to put them down, or with no target to view your carry list. (/slappy carry)",
+                "Pick up or put down your target.",
                 OnTarget: true, State: _ => (carrying.CarryWaiting, false)),
             // (Tail Drag stays hidden on both bars - /slappy tail and its key still work)
             new(Group.Hidden, "tail", FontAwesomeIcon.Paw, "Tail Drag", Verb.Tail, KeyList.TailDrag,
                 () => tailDrag.Dragged != null, tailDrag.Command,
                 "A hand takes your target's tail (stand right by them) - walking off, you drag them along behind you by it.\nA pair is asked first (as for carrying), an NPC isn't. On them again: let go. Nobody targeted: who you drag.  (/slappy tail)",
-                "Your target: dragged along by the tail - or let go.",
+                "Drag your target by the tail (press again to let go).",
                 OnTarget: true, State: lit => (false, !lit)),
             new(Group.Together, "kiss", FontAwesomeIcon.Kiss, "Kiss", Verb.KissTarget, KeyList.LipKiss,
                 () => kissControls.TimedKissLanded, kissControls.Timed,
-                "A short kiss on your target, right by you - a pair is asked first, unless they always allow you.  (/slappy kiss target)",
-                "Hold it: you kiss your target on the lips. Let go: the kiss ends.\nToggle: press once to kiss, again to end it.",
+                "Give your target a brief kiss up close. Prompts pairs first unless they always allow kisses. (/slappy kiss target)",
+                "Hold: kiss your target on the lips while held.\nToggle: press once to start, again to end.",
                 OnTarget: true, State: _ => (kissControls.TimedKissWaiting, kissControls.TimedKissTarget == 0)),
             new(Group.Together, "hug", FontAwesomeIcon.Heart, "Hug", Verb.Hug, KeyList.Hug,
                 () => hugging.Target != 0, hugging.Start,
-                "Your arms round your target, from wherever you stand by them - again: let go.  (/slappy hug)",
-                "Your arms round your target - again: let go.",
+                "Wrap your arms around your target from where you stand. Use again to let go. (/slappy hug)",
+                "Hug your target (press again to let go).",
                 OnTarget: true, State: lit => (false, !lit)),
             new(Group.Together, "leash", FontAwesomeIcon.Link, "Leash", Verb.Leash, KeyList.Leash,
                 () => leashes.Count > 0 || leashes.Carrying, () => leashCommands.LeashCommand(null),
-                "Pick a leash and take it in your hands, then hold Ctrl or Alt and click someone close to clip it on.  (/slappy leash)",
-                "The leash menu."),
+                "Choose a leash to hold, then hold Ctrl or Alt and click someone nearby to clip it on. (/slappy leash)",
+                "Open the leash menu."),
 
             new(Group.Fun, "fight", FontAwesomeIcon.FistRaised, "Fight", Verb.Fight, null,
                 () => fight.On, () => fight.FightCommand(string.Empty),
-                "A fight with your target - or the fight's menu.  (/slappy fight)", OnTarget: true),
+                "Start a fight with your target, or open the fight menu. (/slappy fight)", OnTarget: true),
             new(Group.Fun, "phone", FontAwesomeIcon.MobileAlt, "Phone", Verb.Phone, null,
                 () => phone.IsOut, phone.Toggle,
-                "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)") {
+                "Hold a phone for selfies, back-camera shots, or watching yourself hold it. (/slappy phone)") {
                 Other = phoneSnap.Take, OtherName = () => phone.IsOut && !phoneSnap.Taking ? "Take photo" : null },
             new(Group.Fun, "dangle", FontAwesomeIcon.Feather, "Dangle", Verb.Dangle, null,
                 () => (config.DangleParts & LooseAll) != 0, dangleWindow.Toggle,
-                "Which of your limbs hang loose.  (/slappy dangle)"),
+                "Choose which of your limbs hang loose. (/slappy dangle)"),
             new(Group.Fun, "balloon", BalloonIcon, "Balloon", Verb.Balloon, null,
                 () => leashes.HasBalloons, leashCommands.BalloonButton,
-                "Your target on a string, floating above your hand like a balloon - an NPC or a pair. Nobody targeted: the Balloons window.  (/slappy balloon)", OnTarget: true),
+                "Float your target (NPC or pair) above your hand on a string like a balloon. With no target, opens the Balloons window. (/slappy balloon)", OnTarget: true),
 
             new(Group.Character, "face", FontAwesomeIcon.Smile, "Face", Verb.Faces, null,
                 () => config.IdleFace != 0, idleFaceWindow.Toggle,
-                "Pick an idle face - worn out of a DPS. Pairs near you see it too.  (/slappy faces - or /slappy face <name>)"),
+                "Choose an idle expression to wear outside DPS (visible to nearby pairs). (/slappy faces or /slappy face <name>)"),
             new(Group.Character, "signs", FontAwesomeIcon.HandPaper, "Signs", Verb.Signs, null,
                 () => signSelection.Mine.Kind != Gesture.None, signsWindow.Toggle,
-                "Raise either hand or both and make a sign.  (/slappy signs - or /slappy sign <name>)"),
+                "Raise one or both hands to make a hand sign. (/slappy signs or /slappy sign <name>)"),
             new(Group.Character, "props", FontAwesomeIcon.GlassMartiniAlt, "RP Props", Verb.Props, null,
                 () => props.AnyMine, rpWindow.Toggle,
                 "Drinks, smokes, a news camera: hold them and use them.  (/slappy props)"),
@@ -444,7 +444,7 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
         ImGui.SetCursorPos(new Vector2(nowLeft + layout - CardInset * 2 - stopWidth, cardStartY));
         if(StopButton(new Vector2(stopWidth, height), summary.Active)) {
             interactionStop.StopAll("settings button");
-            Say("[Slappy & Grabby] stopped everything.");
+            Say("[Slappy & Grabby] Stopped everything.");
         }
         if(ImGui.IsItemHovered()) PluginTip.Show("Stop all", "End current interactions, including DPS, leashes and fights. /slappy stop", ("Stop all", "LMB"));
         ImGui.SetCursorPosY(MathF.Max(rowsEnd, cardStartY + height + style.ItemSpacing.Y));
@@ -529,7 +529,7 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
         var switchSize = new Vector2(44 * Scale, 20 * Scale);
         ImGui.SetCursorScreenPos(switchAt);
         if(ImGui.InvisibleButton("##compacton", switchSize)) { config.Enabled = !config.Enabled; changed = true; }
-        Tip($"The whole plugin on or off.  (version {BuildVersion})");
+        Tip($"Toggle the plugin on or off. (version {BuildVersion})");
         var on = config.Enabled;
         draw.AddRectFilled(switchAt, switchAt + switchSize, ImGui.GetColorU32(on ? ImGuiCol.CheckMark : ImGuiCol.FrameBg), switchSize.Y / 2);
         var contrast = ImGui.GetColorU32(on ? ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg] with { W = 1 } : ImGui.GetStyle().Colors[(int)ImGuiCol.Text]);   // (the theme's own, as the other switches)
@@ -780,7 +780,7 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
         if(pluginLinks.PlappyOpens) {
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X + width - 70 * Scale, top));
             if(ActionTile("plappy", FontAwesomeIcon.Film, null, new Vector2(height), animationSync.AnimOn || animationSync.AnimAsks().Count > 0, Amber, AmberLit)) PluginLinks.OpenPlappy();
-            if(ImGui.IsItemHovered()) PluginTip.Show("Plappy", "Plappy's library: pick a partner animation and play it with your pairs - again: away.  (/plappy)", ("Plappy", "LMB"), ("Command", "RMB"));
+            if(ImGui.IsItemHovered()) PluginTip.Show("Plappy", "Open Plappy's library to play partner animations with your pairs. (/plappy)", ("Plappy", "LMB"), ("Command", "RMB"));
             bindings.BindPopup("plappy", "Plappy", null, "/plappy");
         }
         ImGui.SetCursorScreenPos(new Vector2(rowAt.X + width - 36 * Scale, top));
@@ -888,7 +888,7 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
             var current = choose.Current;
             if(DpsButtons.SpotCombo("##spot" + endId, ref current) && current != choose.Current) choose.Switch(current);
             ImGui.PopStyleVar();
-            Tip("Switch to another spot - right away, as you are now");
+            Tip("Switch to another spot immediately.");
         }
         var ended = false;
         if(endId != null) {
@@ -951,7 +951,7 @@ internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs
     Carrying carrying, Leashes leashes, Fight fight, AnimationSync animationSync, PropDoings propDoings, Toybox toybox,
     ToyRemote toyRemote, GrabTits grabTits, Scene scene, Pairs pairs, Phone phone) {
     internal readonly record struct Row(FontAwesomeIcon Icon, string What, string Rest, string? EndId = null,
-        string EndTip = "End this one", float? Deep = null, (int Current, Action<int> Switch)? Pick = null);
+        string EndTip = "Stop", float? Deep = null, (int Current, Action<int> Switch)? Pick = null);
     internal readonly record struct Summary(bool Active, bool Changed, string? Message, string? Idle);
 
     // (an x can change the very next row - unclip the last leash and it's in your hands)
@@ -962,7 +962,7 @@ internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs
         active |= Carries(show);
         active |= LeashRows(show);
         if(fight.On) {
-            if(show(new(FontAwesomeIcon.FistRaised, "Fight", "you're in one", "fightnow"))) fight.FightCommand("leave");
+            if(show(new(FontAwesomeIcon.FistRaised, "Fight", "in a fight", "fightnow"))) fight.FightCommand("leave");
             active = true;
         }
         if(phone.IsOut) {
@@ -980,7 +980,7 @@ internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs
         active |= Toys(show);
         var changed = false;
         if((config.DangleParts & LooseAll) != 0) {
-            if(show(new(FontAwesomeIcon.Feather, "Dangle", "your limbs hang loose", "danglenow"))) {
+            if(show(new(FontAwesomeIcon.Feather, "Dangle", "limbs hanging loose", "danglenow"))) {
                 config.DangleParts = 0;
                 changed = true;
             }
@@ -1051,7 +1051,7 @@ internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs
     private bool Animation(Func<Row, bool> show, bool on) {
         var asks = animationSync.AnimAsks();
         foreach(var (from, token, text) in asks)
-            if(show(new(FontAwesomeIcon.QuestionCircle, "Asks you", text, $"animask{from.Uid}", "Say no"))) animationSync.AnimDeny(from, token);
+            if(show(new(FontAwesomeIcon.QuestionCircle, "Request", text, $"animask{from.Uid}", "Decline"))) animationSync.AnimDeny(from, token);
         var rows = animationSync.AnimRows();
         for(var i = 0; i < rows.Count; i++) {
             var row = rows[i];
@@ -1104,7 +1104,7 @@ internal sealed class InteractionStop(Settings config, Consents consents, PropDo
 
     internal void Command(string arg) {
         StopAll("/slappy " + arg.ToLowerInvariant());
-        Say("[Slappy & Grabby] let go of everything - hands, leashes, walking with anyone.");
+        Say("[Slappy & Grabby] Released everything (hands, leashes, and following).");
     }
 
     /// <summary>What of your own look ends with the character, or with the plugin turned off: not what's set to be kept.</summary>
@@ -1140,8 +1140,8 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
             ImGui.TableSetupColumn("mode", ImGuiTableColumnFlags.WidthFixed, 1);
             ImGui.TableSetupColumn("clear", ImGuiTableColumnFlags.WidthFixed);
             var changed = which switch {
-                20 => KeyRow(KeyList.Cum, "Keybind", "Just you come."),
-                21 => KeyRow(KeyList.CumAim, "Keybind", "Then click where it goes."),
+                20 => KeyRow(KeyList.Cum, "Keybind", "Trigger climax for yourself only."),
+                21 => KeyRow(KeyList.CumAim, "Keybind", "Press, then click where to aim."),
                 _ => KeyRow(KeyList.Climax, "Keybind", "You come - in a DPS it's built up to, everyone in it going faster. The others come by their own."),
             };
             ImGui.EndTable();
@@ -1168,10 +1168,10 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
             ImGui.TableSetupColumn("clear", ImGuiTableColumnFlags.WidthFixed);
             var changed = KeyRow(key, "Keybind", keyTip);
             // (the kiss: the key that puts your lips anywhere on someone, with the mouse - and how it works)
-            if(key == KeyList.LipKiss) changed |= KeyRow(KeyList.Kiss, "Anywhere", "Hold it and hold the left mouse button on someone's skin: your lips go there (on their mouth: a kiss on the lips).\nThe middle button slides them; the hand lock keeps them there.\nToggle: the kiss stays after you let go of the mouse - press the key again to end it.");
+            if(key == KeyList.LipKiss) changed |= KeyRow(KeyList.Kiss, "Anywhere", "Hold with the left mouse button on someone's skin to kiss that spot (click their mouth for a lip kiss).\nMiddle mouse slides; Hand Lock keeps it in place.\nToggle: kiss stays after releasing the mouse (press the key again to end).");
             ImGui.EndTable();
             if(changed) save();
-        } else ImGui.TextColored(Muted, "No keybind for this one.");
+        } else ImGui.TextColored(Muted, "No keybind available.");
         if(command.Length > 0) {
             ImGui.Spacing();
             ImGui.TextColored(Muted, "Command:");
@@ -1201,7 +1201,7 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
         var capturing = keys.Capturing == which;
         if(!bindingLabels.TryGetValue(which,out var cached) || cached.Combo != key)
             bindingLabels[which] = cached = (key, ComboLabel(key) + $"###Key{which}");
-        var shown = capturing ? (keys.CapturingSoFar != 0 ? ComboLabel(keys.CapturingSoFar) + " + ..." : "Press keys... (Esc: cancel)") + $"###Key{which}" : cached.Label;
+        var shown = capturing ? (keys.CapturingSoFar != 0 ? ComboLabel(keys.CapturingSoFar) + " + ..." : "Press keys... (Esc to cancel)") + $"###Key{which}" : cached.Label;
         if(ImGui.Button(shown, new Vector2(width, 0)) && keys.CaptureMouseGuard <= 0)
             keys.Capture(capturing ? 0 : which);
     }
@@ -1219,15 +1219,15 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
                 if(hit) config.StatusNoteWays = on ? config.StatusNoteWays | way : config.StatusNoteWays & ~way;
                 return hit;
             }
-            changed |= Way("On screen", Settings.NoteWays.OnScreen, "The mode that's on and its key, over the game. Drag it where you want it.");
+            changed |= Way("On screen", Settings.NoteWays.OnScreen, "Shows the active mode and keybind over the game. Drag to reposition.");
             ImGui.SameLine();
-            changed |= Way("Toast", Settings.NoteWays.Toast, "A Dalamud notification. With only Toast ticked, it stays until the mode ends.");
+            changed |= Way("Toast", Settings.NoteWays.Toast, "Shows a Dalamud notification. When only Toast is enabled, it stays until the mode ends.");
             ImGui.SameLine();
-            changed |= Way("Server info bar", Settings.NoteWays.InfoBar, "L and M in the server info bar - click one to switch that mode. Grey: off.");
+            changed |= Way("Server info bar", Settings.NoteWays.InfoBar, "Shows L and M in the server info bar. Click to toggle each mode (grey = off).");
             if((config.StatusNoteWays & Settings.NoteWays.OnScreen) != 0) {
                 ImGui.Indent();
                 changed |= UiToggle("Lock position##noteslocked", ref config.NotesLocked);
-                if(ImGui.IsItemHovered()) PluginTip.Text("Keep the on-screen notes where they are. Off: drag them anywhere.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("Keep on-screen notes fixed in place. Turn off to drag them anywhere.");
                 ImGui.Unindent();
             }
             ImGui.Spacing();
@@ -1247,42 +1247,42 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
             return true;
         }
         if(Group("Hands", "##keyshands")) {
-                changed |= KeyRow(KeyList.LeftHand, "Left Hand (Grab/Slap)", "With the grab key held: your left hand.");
-                changed |= KeyRow(KeyList.RightHand, "Right Hand (Grab/Slap)", "With the grab key held: your right hand.");
-                changed |= KeyRow(KeyList.Slide, "Slide (Hands/Mouth)", "Held: the hand on a body - or your mouth - follows the mouse over the skin.");
-                changed |= KeyRow(KeyList.Grab, "Grab / slap", "Hold it and click a body: a quick click slaps, holding grabs and pulls.\nHolding: middle mouse slides the hand; the other hand's button, held and dragged, moves your elbow.\nA hand that stays there: drag its elbow with this key held.");
-                changed |= KeyRow(KeyList.Group, "Group grab", "Hold it instead of the grab key: both sides at once (both cheeks, both breasts).");
-                changed |= KeyRow(KeyList.HandLock, "Hand lock", "Press: your hands keep holding after you let go of the mouse.\nPress again: the grabs let go (hand holding and leashes stay - \"Let go of all\" ends those).");
+                changed |= KeyRow(KeyList.LeftHand, "Left Hand (Grab/Slap)", "Left hand button (use with the Grab key).");
+                changed |= KeyRow(KeyList.RightHand, "Right Hand (Grab/Slap)", "Right hand button (use with the Grab key).");
+                changed |= KeyRow(KeyList.Slide, "Slide (Hands/Mouth)", "Hold to slide your hand or mouth along the skin with the mouse.");
+                changed |= KeyRow(KeyList.Grab, "Grab / slap", "Hold and click a body: quick click to slap, hold to grab and pull.\nWhile holding: middle mouse slides the hand; drag with the other hand's button to move your elbow.\nFor a locked hand, hold this key to drag its elbow.");
+                changed |= KeyRow(KeyList.Group, "Group grab", "Hold instead of the Grab key to grab both sides at once (both cheeks or breasts).");
+                changed |= KeyRow(KeyList.HandLock, "Hand lock", "Press to keep your hands holding after releasing the mouse.\nPress again to release grabs (hand holding and leashes stay active; use \"Let go of all\" to end those).");
                 changed |= HideNoteTick(KeyList.HandLock.Number, ref config.HideLockNote);
-                changed |= KeyRow(KeyList.UpDownMirror, "Mirror hands", "Press: group grabs move one side up, the other down.\nPress again: both sides move the same way.");
+                changed |= KeyRow(KeyList.UpDownMirror, "Mirror hands", "Press so group grabs move one side up and the other down.\nPress again so both sides move together.");
                 changed |= HideNoteTick(KeyList.UpDownMirror.Number, ref config.HideMirrorNote);
-                changed |= KeyRow(KeyList.LetGo, "Let go of all", "Everything lets go: your hands, your leashes (back in your hands), walking with anyone -\nand you slip off a pair's leash. Also: /slappy stop");
+                changed |= KeyRow(KeyList.LetGo, "Let go of all", "Releases everything: grabs, leashes (returned to your hands), following, and slips off a pair's leash. (/slappy stop)");
             ImGui.EndTable();
         }
         if(Group("Body", "##keysbody")) {
-                changed |= KeyRow(KeyList.Kiss, "Kiss", "Hold it and hold the left mouse button on someone's skin: your lips go there (on their mouth: a kiss on the lips).\nThe middle button slides them; the hand lock keeps them there. Kissing mode on or not.\nToggle: the kiss stays after you let go of the mouse - press the key again to end it.");
-                changed |= KeyRow(KeyList.LipKiss, "Target lip kiss", "Hold it: you kiss your target on the lips - no click (nobody targeted: whoever's nearest). Let go: the kiss ends.\nToggle: press once to kiss, again to end it. Kissing mode on or not.");
-                changed |= KeyRow(KeyList.Hug, "Hug", "Your arms round your target, from wherever you stand by them. Press again: let go.  (/slappy hug)");
-                changed |= KeyRow(KeyList.Crouch, "Crouch", "Hold it and turn the mouse wheel: down you go, a notch at a time - and back up.");
-                if(adult) changed |= KeyRow(KeyList.Undress, "Undress", "With a hand on someone: what they wear where your last-placed hand is comes off\n(head, top, gloves, legs, shoes) - through Glamourer; what it becomes is in the cog's Undress tab. A pair is asked first, and it's their game that does it.\nYourself: at once. /slappy redress puts everything back.");
+                changed |= KeyRow(KeyList.Kiss, "Kiss", "Hold with the left mouse button on someone's skin to kiss that spot (click their mouth for a lip kiss), even outside Kiss mode.\nMiddle mouse slides; Hand Lock keeps it in place.\nToggle: kiss stays after releasing the mouse (press the key again to end).");
+                changed |= KeyRow(KeyList.LipKiss, "Target lip kiss", "Hold to kiss your target on the lips (or the nearest player if untargeted), even outside Kiss mode. Release to end.\nToggle: press once to start, again to end.");
+                changed |= KeyRow(KeyList.Hug, "Hug", "Wrap your arms around your target from where you stand. Press again to let go. (/slappy hug)");
+                changed |= KeyRow(KeyList.Crouch, "Crouch", "Hold and scroll the mouse wheel to crouch down or stand back up.");
+                if(adult) changed |= KeyRow(KeyList.Undress, "Undress", "While grabbing someone, removes the clothing under your last-placed hand (head, body, hands, legs, feet) via Glamourer.\nConfigure replacement layers under Settings > Undress. Pairs are prompted first; self-undressing is immediate. Use /slappy redress to restore.");
             ImGui.EndTable();
         }
         if(Group("Together", "##keystogether")) {
-                changed |= KeyRow(KeyList.HoldHands, "Hold hands", "Your target (within 5 m): their hand taken. On someone whose hand you hold: let go.\nCarrying a leash: clips it on them instead.");
-                changed |= KeyRow(KeyList.Carry, "Carry", "Your target: picked up - or put down.");
-                changed |= KeyRow(KeyList.TailDrag, "Drag by tail", "Your target: a hand takes their tail and, walking off, you drag them along by it - or let go.  (/slappy tail)");
-                changed |= KeyRow(KeyList.Leash, "Leash", "The leash menu.");
+                changed |= KeyRow(KeyList.HoldHands, "Hold hands", "Hold your target's hand (within 5 m), or press again to let go.\nIf you're holding a leash, clips it onto them instead.");
+                changed |= KeyRow(KeyList.Carry, "Carry", "Pick up or put down your target.");
+                changed |= KeyRow(KeyList.TailDrag, "Drag by tail", "Grab your target's tail to drag them as you walk, or press again to let go. (/slappy tail)");
+                changed |= KeyRow(KeyList.Leash, "Leash", "Open the leash menu.");
             ImGui.EndTable();
         }
         if(adult && Group("DPS", "##keysdps")) {
                 changed |= KeyRow(KeyList.Climax, "Climax", "As the climax heart: you come - in a DPS it's built up to, everyone in it going faster. The others come by their own.  (/slappy dps climax)");
-                changed |= KeyRow(KeyList.Cum, "Cum", "As the heart's Cum: just you come.  (/slappy cum)");
-                changed |= KeyRow(KeyList.CumAim, "Aimed cum", "As the heart's Aimed cum: then click where it goes.  (/slappy cum aim)");
-                changed |= KeyRow(KeyList.Milk, "Milk", "Hold it with a hand on a breast - yours or someone else's: it's squeezed and milk comes out of it, for as long as you hold.\nOnly the breasts held, and only if their owner has milk on (Liquids).");
+                changed |= KeyRow(KeyList.Cum, "Cum", "Triggers climax for yourself only. (/slappy cum)");
+                changed |= KeyRow(KeyList.CumAim, "Aimed cum", "Press, then click where to aim your cum. (/slappy cum aim)");
+                changed |= KeyRow(KeyList.Milk, "Milk", "Hold while grabbing a breast (yours or someone else's) to squeeze and milk it.\nOnly affects held breasts whose owner has milk enabled under Liquids.");
             ImGui.EndTable();
         }
         if(Group("Phone", "##keysphone")) {
-                changed |= KeyRow(KeyList.PhoneAim, "Aim (Selfie)", "Selfie: hold it and turn the camera - the phone stays where it's held and only its view turns\n(tip it down to look over your body). Let go: the view stays turned. A quick tap: back on your face.");
+                changed |= KeyRow(KeyList.PhoneAim, "Aim (Selfie)", "In Selfie mode, hold while turning the camera to aim the lens without moving the phone (tilt down to look over your body).\nRelease to keep the angle, or tap to recenter on your face.");
             ImGui.EndTable();
         }
         if(Group("Devices", "##keystoys")) {
@@ -1335,8 +1335,8 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
             ref var toggle = ref mode(config);
             if(ImGui.Button((toggle ? "Toggle" : "Hold") + $"###Mode{which}", new Vector2(-1, 0))) { toggle = !toggle; changed = true; }
             if(ImGui.IsItemHovered()) PluginTip.Text(binding == KeyList.Kiss
-                ? "Hold: the kiss ends as you let go of the mouse. Toggle: it stays - press the key again to end it. Click to switch."
-                : "Hold: on while the key's held. Toggle: press once on, once off. Click to switch.");
+                ? "Hold: kiss ends when you release the mouse. Toggle: kiss stays until you press the key again. Click to switch."
+                : "Hold: active while held. Toggle: press once to turn on, again to turn off. Click to switch.");
         }
         ImGui.TableNextColumn();
         if(binding.Clearable && key != 0 && ImGui.SmallButton($"Clear##clear{which}")) { key = 0; changed = true; }

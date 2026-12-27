@@ -183,13 +183,13 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
     internal void Timed() {
         if(kissTimedOn != 0) { kissTimedOn = 0; return; }
         if(Objects.LocalPlayer is not { } self) return;
-        if(!config.Enabled) { Say("[Slappy & Grabby] the plugin's turned off."); return; }
-        if(SelfLalafell) { Say("[Slappy & Grabby] kissing isn't available for Lalafell."); return; }
-        if(Targets.Target is not { } target) { Say("[Slappy & Grabby] target someone right by you to kiss them."); return; }
+        if(!config.Enabled) { Say("[Slappy & Grabby] The plugin is turned off."); return; }
+        if(SelfLalafell) { Say("[Slappy & Grabby] Kissing isn't available for Lalafell."); return; }
+        if(Targets.Target is not { } target) { Say("[Slappy & Grabby] Target someone nearby to kiss them."); return; }
         if(!KissAllowed(target, self)) {
             Say(Vector3.Distance(self.Position, target.Position) > KissWithin
-                ? "[Slappy & Grabby] get right by them to kiss them."
-                : "[Slappy & Grabby] you can't kiss them - a player needs to be your pair (and not have just said no).");
+                ? "[Slappy & Grabby] Move closer to kiss them."
+                : "[Slappy & Grabby] You can't kiss them - other players must be a pair (and not have just declined).");
             return;
         }
         kissTimedOn = target.Address;
@@ -203,14 +203,14 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
         if(kissTimedOn == 0) return false;
         var now = DateTime.UtcNow;
         if(!ObjectAlive(kissTimedOn) || now > kissTimedEnd || (kissTimedEnd == DateTime.MaxValue && now > kissTimedWait)) {
-            if(kissTimedEnd == DateTime.MaxValue && now > kissTimedWait) Say("[Slappy & Grabby] no answer to the kiss.");
+            if(kissTimedEnd == DateTime.MaxValue && now > kissTimedWait) Say("[Slappy & Grabby] No response to your kiss request.");
             kissTimedOn = 0;
             return false;
         }
         // (a pair's yes only comes back once the lips go for them - not met after a moment: they're being asked)
         if(!kissTimedSaid && kissTimedEnd == DateTime.MaxValue && now > kissTimedWait.AddSeconds(1.5 - KissTimedAsk)) {
             kissTimedSaid = true;
-            if(people.Pairs.For(kissTimedOn) != null) Say($"[Slappy & Grabby] asking {people.Pairs.NameOf(kissTimedOn)} for a kiss...");
+            if(people.Pairs.For(kissTimedOn) != null) Say($"[Slappy & Grabby] Asking {people.Pairs.NameOf(kissTimedOn)} for a kiss...");
         }
         return true;
     }
@@ -264,8 +264,8 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
         myLips.End(keepTilt: true, releaseMouse: true);
         kissByButton = false;
         Say(KissMode
-            ? $"[Slappy & Grabby] kissing on: hold {ComboLabel(config.GroupKey)} and the left mouse button on someone right by you (the middle button slides; {ComboLabel(config.Key)} still grabs). /slappy kiss again: off."
-            : "[Slappy & Grabby] kissing off.");
+            ? $"[Slappy & Grabby] Kissing on. Hold {ComboLabel(config.GroupKey)} + LMB on someone nearby (MMB slides; {ComboLabel(config.Key)} still grabs). Use /slappy kiss again to turn off."
+            : "[Slappy & Grabby] Kissing off.");
     }
 
     /// <summary>The grab key's held, kissing on: the mouse held down on someone's skin - your lips go there.</summary>
@@ -371,7 +371,7 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
             } else if(theirs.Kiss.KissDenies.Contains(mine)) {
                 kissNoFrom[theirs.Uid] = now.AddSeconds(20);
                 End();
-                Say($"[Slappy & Grabby] {people.Pairs.NameOf(mineNow.Actor)} said no to the kiss.");
+                Say($"[Slappy & Grabby] {people.Pairs.NameOf(mineNow.Actor)} declined the kiss.");
             } else if(theirs.Kiss.KissAccepts.Contains(mine)) (all ??= new()).Add(new(kisser, mineNow.Actor, mineNow.Vertex, myLips.Tilt, KissHow));
         }
         // (your actors' own kisses - Actor Hands: on you, on each other, on anyone who isn't a pair; your screen only)
@@ -483,7 +483,7 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
         if(holds.ActingNow.Self is not { } self || KeyDown(VirtualKey.ESCAPE)) { lipsPicking = false; return false; }
         var draw = ImGui.GetForegroundDrawList();
         var mouse = ImGui.GetMousePos();
-        const string hint = "Click the middle of your lips (Esc: cancel)";
+        const string hint = "Click the center of your lips (Esc to cancel)";
         draw.AddText(mouse + new Vector2(19, 9), 0xE0000000, hint);
         draw.AddText(mouse + new Vector2(18, 8), 0xFFFFFFFF, hint);
         if(!MyHeadFrame(self.Address, out var rootAt, out var rootTurn, out var rootScale, out var headAt, out var turned, out var unit, out var lipsBase, out var lipsMeasured)) return true;
@@ -519,7 +519,7 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
                 config.LipsOffset = local;
                 config.LipsOffsetSet = true;
                 save();
-                Say("[Slappy & Grabby] your lips are set - kisses go there.");
+                Say("[Slappy & Grabby] Lip position saved - kisses will aim there.");
             }
             lipsPicking = false;
         }

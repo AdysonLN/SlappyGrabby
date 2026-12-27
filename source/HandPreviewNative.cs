@@ -43,7 +43,7 @@ internal sealed class GhostPicture(Settings mainConfig, OverlayGate picture, Ove
         if(ex != null) why = $"{why} ({ex.Message}).";
         var off = picture.Trouble(why, now, forGood);
         Log.Warning($"[overlay] trouble, {picture.Troubles} of {OverlayGate.TroublesMost}: {what} {ex}{(off ? " Off till the next start." : string.Empty)}");
-        if(off) Chat.Print($"[Slappy & Grabby] Hand previews, smoke and pours are off until the next start because they couldn't be drawn: {why} You can try again in the settings.");
+        if(off) Chat.Print($"[Slappy & Grabby] Hand previews, smoke and pours are disabled until the next start because they couldn't be drawn: {why} You can retry in Settings.");
     }
 
     /// <summary>(In the settings) that it's off, why, and a button to try again.</summary>
@@ -68,7 +68,7 @@ internal sealed class GhostPicture(Settings mainConfig, OverlayGate picture, Ove
         try {
             if(overlay.Start()) { Log.Information($"[overlay] drawing hooks made, for: {who}"); return true; }
             picture.RestTill(now + 1000);   // (the game's own not ready yet)
-        } catch(Exception ex) { GhostTrouble("its drawing couldn't be started", now, ex: ex); }
+        } catch(Exception ex) { GhostTrouble("failed to initialize renderer", now, ex: ex); }
         return false;
     }
 
@@ -116,7 +116,7 @@ internal sealed partial class HandPreview {
                 if(completed.GetAwaiter().GetResult() is { } geometry && geometry.Generation == nativeGhostGeneration)
                     nativeGhostGeometry = geometry;
             } catch(Exception ex) {
-                ghostPicture.GhostTrouble("the hand's shape couldn't be made ready", now, ex: ex);
+                ghostPicture.GhostTrouble("failed to prepare hand mesh", now, ex: ex);
                 return;
             }
         }
@@ -135,7 +135,7 @@ internal sealed partial class HandPreview {
         if(now - overlay.LastDraw < 150) picture.Drawn();
         // (the moment to draw it came, but there was nothing to see - off the screen: no trouble)
         if(ghostPicture.NativeGhostTimedOut(now, Math.Max(overlay.LastDraw, overlay.LastReached))) {
-            ghostPicture.GhostTrouble("the moment to draw it in the game's picture never came (something else drawing over the game can do that).", now);
+            ghostPicture.GhostTrouble("the render pass was never reached (another overlay may be interfering).", now);
             return;
         }
         ghostPicture.ShowGhost(OverlayLayer.Preview, current, handPreviewAnchor, PreviewTint(current.OutOfReach, now), now);

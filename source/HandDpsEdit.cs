@@ -67,9 +67,9 @@ internal sealed partial class HandDpsEdit(Settings mine, Holds holds, HandPoser 
                 if(hovered || held) {
                     mouseOwner.BlockGrab();
                     PluginTip.Text(mode switch {
-                        0 => "Drag: move round the shaft  -  wheel: thicker / thinner  -  Ctrl: the other hand mirrored",
-                        1 => "Drag: move the fingers  -  wheel: nearer / further  -  Ctrl: the other hand mirrored",
-                        _ => "Left drag: move  -  right drag: turn (Shift: roll)  -  wheel: nearer / further  -  Ctrl: the other hand mirrored"
+                        0 => "Drag: move around shaft  |  Scroll: thickness  |  Ctrl: mirror other hand",
+                        1 => "Drag: move fingers  |  Scroll: depth  |  Ctrl: mirror other hand",
+                        _ => "LMB drag: move  |  RMB drag: rotate (Shift: roll)  |  Scroll: depth  |  Ctrl: mirror other hand"
                     });
                 }
                 var set = HandStrokeOf(side, mine);
@@ -117,7 +117,7 @@ internal sealed partial class HandDpsEdit(Settings mine, Holds holds, HandPoser 
             held = ImGui.IsItemActive() && mouseOwner.Owns(handle);
             if(hovered || held) {
                 mouseOwner.BlockGrab();
-                PluginTip.Text("Drag: swing the elbow round  -  Ctrl: the other arm mirrored");
+                PluginTip.Text("Drag: swing elbow  |  Ctrl: mirror other arm");
             }
             if(held && io.MouseDelta != Vector2.Zero && handleScreen.ScreenMove(elbow, io.MouseDelta, out var move)) {
                 var axis = wrist - shoulder;

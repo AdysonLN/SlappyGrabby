@@ -116,12 +116,12 @@ internal sealed class IntroWindow : Window {
     private bool Consent() {
         var s = T.Scale;
         var changed = false;
-        Body("Let's go through some settings. Whatever you tick here, your pairs can do to you without asking first.");
+        Body("Let's go through a few settings. Anything you enable here, your pairs can do to you without asking first.");
         Heading("Following", T.Coral);
-        ImGui.TextColored(T.Muted, "Leave these off unless you want every pair to be able to do it.");
+        ImGui.TextColored(T.Muted, "Leave these off unless you want every pair to be able to do them.");
         changed |= Row("Hand hold", ref config.DefHandsOk, ref config.AutoDenyHands, "Others take your hand and you follow them");
-        changed |= Row("Leash", ref config.DefLeashOk, ref config.AutoDenyLeash, "Like hand holding - on a leash");
-        changed |= Row("Carry", ref config.DefCarryOk, ref config.AutoDenyCarry, "Others pick you up and carry you along - or drag you along by your tail");
+        changed |= Row("Leash", ref config.DefLeashOk, ref config.AutoDenyLeash, "Like hand holding, but on a leash");
+        changed |= Row("Carry", ref config.DefCarryOk, ref config.AutoDenyCarry, "Others can pick you up and carry you, or drag you by your tail");
         Heading("Kiss and touch", T.Teal);
         changed |= Row("Kiss", ref config.DefKissOk, ref config.AutoDenyKiss, "Others can kiss you");
         var noDeny = false;
@@ -134,8 +134,8 @@ internal sealed class IntroWindow : Window {
         var fluids = config.DefFluids;
         if(Row("18+ fluids", ref fluids, ref noDeny, "Others' fluids can land on you", false)) (config.DefFluids, changed) = (fluids, true);
         ImGui.Spacing();
-        ImGui.TextColored(T.Muted, "Auto deny: their requests get a no right away, without asking you.");
-        ImGui.TextColored(T.Muted, "You can change these any time in Settings, on the Consent tab.");
+        ImGui.TextColored(T.Muted, "Auto deny: requests are declined automatically without prompting you.");
+        ImGui.TextColored(T.Muted, "You can change these anytime under Settings > Consent.");
         return changed;
 
         // (ticked: allowed; unticked: asked first - or, auto deny, refused at once)
@@ -158,12 +158,12 @@ internal sealed class IntroWindow : Window {
     }
 
     private bool Sounds() {
-        Body($"Slappy has sounds that it plays for slaps, kisses{(AdultOptions.AdultShown(config) ? ", moving chains and 18+ features" : " and moving chains")} - feel free to configure them:");
+        Body($"Slappy plays sounds for slaps, kisses{(AdultOptions.AdultShown(config) ? ", moving chains, and 18+ features" : ", and moving chains")}. You can configure them here:");
         return SoundOptions.Sound(config);
     }
 
     private static readonly (string Command, string What, bool Nsfw)[] CommandList = {
-        ("/slappy", "Opens this menu", false),
+        ("/slappy", "Opens the main window", false),
         ("/slappy settings", "Opens the settings", false),
         ("/slappy dps", "18+ DPS settings", true),
         ("/slappy carry", "Carry your target", false),
@@ -173,10 +173,10 @@ internal sealed class IntroWindow : Window {
         ("/slappy gpose", "Slappy's controls in GPose", false),
         ("/slappy phone", "Pulls out a silly phone", false),
         ("/slappy cpose", "Switches the pose for hand holding and carrying", false),
-        ("/slappy kiss", "Kiss mode - your hand kisses wherever it grabs", false),
+        ("/slappy kiss", "Kiss mode - click to kiss instead of grabbing", false),
         ("/slappy kiss target", "Kisses your target on the lips for a few seconds", false),
-        ("/slappy hug", "Wraps your arms round your target - use it again to let go", false),
-        ("/slappy animsync", "Syncs up the animations of everyone in a DPS", true),
+        ("/slappy hug", "Wraps your arms around your target (use again to let go)", false),
+        ("/slappy animsync", "Syncs animations for everyone in a nearby DPS", true),
         ("/slappy stop", "Lets go of everything", false),
     };
 

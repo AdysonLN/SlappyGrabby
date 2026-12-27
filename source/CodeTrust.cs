@@ -65,7 +65,7 @@ internal sealed partial class KnownCodes {
             ImGui.SameLine(0, 4);
             ImGui.TextUnformatted("has a new sync code. Is it really them?");
             ImGui.TextDisabled($"Known code: {ask.Known}    New code: {ask.Uid}{(PairNote(ask.Uid) is { Length: > 0 } note ? $" ({note})" : string.Empty)}");
-            ImGui.TextDisabled("Normal after a reinstall or on another PC. Not sure: ask them.");
+            ImGui.TextDisabled("This is normal after a reinstall or on another PC. If unsure, ask them.");
             ImGui.Spacing();
             var size = new Vector2(140 * UiScale, 0);
             ImGui.PushID(ask.Uid + ask.Ident);

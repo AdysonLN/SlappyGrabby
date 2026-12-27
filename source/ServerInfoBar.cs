@@ -60,7 +60,7 @@ internal sealed class ServerInfoBar(Settings config, ServerLink serverLink, Pair
         } else {
             var (near, players) = pairs.ForInfoBar();
             text = $"{DtrIcon} {near}";
-            tip = $"Slappy & Grabby: {near} paired near you{players}";
+            tip = $"Slappy & Grabby: {near} {(near == 1 ? "pair" : "pairs")} nearby{players}";
         }
         var key = text + "|" + tip;
         if(key == dtrShown) return;

@@ -54,7 +54,7 @@ internal sealed class DpsPick(Scene scene, HoleSpots holeSpots, Func<nint, strin
         var io = ImGui.GetIO();
         var draw = ImGui.GetForegroundDrawList();
         var mouse = ImGui.GetMousePos();
-        var hint = gpose && whoAt != (SelfActor()?.Address ?? 0) ? $"Click the {DpsNames[which]} on {actorName(whoAt)} (Esc: cancel)" : $"Click your {DpsNames[which]} on your own character (Esc: cancel)";
+        var hint = gpose && whoAt != (SelfActor()?.Address ?? 0) ? $"Click the {DpsNames[which]} on {actorName(whoAt)} (Esc to cancel)" : $"Click your {DpsNames[which]} on your character (Esc to cancel)";
         draw.AddText(mouse + new Vector2(18, 8) + new Vector2(1, 1), 0xE0000000, hint);
         draw.AddText(mouse + new Vector2(18, 8), 0xFFFFFFFF, hint);
         if(io.WantCaptureMouse) return true;   // (over a window: its own)
@@ -112,7 +112,7 @@ internal sealed class DpsPick(Scene scene, HoleSpots holeSpots, Func<nint, strin
             save();
             dpsPicking = -1;
             if(gpose && spots != mainConfig && dpsPickActor != 0) rebuildStyle(dpsPickActor);
-            Say(gpose && whoAt != (SelfActor()?.Address ?? 0) ? $"[Slappy & Grabby] {actorName(whoAt)}'s {DpsNames[which]} is set ({(Client.IsGPosing ? "GPose only" : "while it's there")})." : $"[Slappy & Grabby] your {DpsNames[which]} is set.");
+            Say(gpose && whoAt != (SelfActor()?.Address ?? 0) ? $"[Slappy & Grabby] {actorName(whoAt)}'s {DpsNames[which]} position set ({(Client.IsGPosing ? "GPose only" : "until actor is removed")})." : $"[Slappy & Grabby] Your {DpsNames[which]} position is set.");
         }
         return true;
     }

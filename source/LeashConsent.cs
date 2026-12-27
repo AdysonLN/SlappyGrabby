@@ -98,11 +98,11 @@ internal sealed partial class Consents {
 
     internal bool CheckLeashTarget(nint actor) {
         if(pairs.IsPlayer(actor) && !LeashablePlayer(actor)) {
-            Say("[Slappy & Grabby] leashes only go on your synced pairs.");
+            Say("[Slappy & Grabby] You can only leash pairs.");
             return false;
         }
         if(pairs.For(actor) is { Leashes.LeashDeniesMe: true }) {
-            Say($"[Slappy & Grabby] {pairs.NameOf(actor)} said no just now - give it a moment.");
+            Say($"[Slappy & Grabby] {pairs.NameOf(actor)} just declined - try again in a moment.");
             return false;
         }
         return true;
@@ -263,7 +263,7 @@ internal sealed partial class Consents {
     /// <summary>True while waiting for a pair, even if the message was already shown.</summary>
     internal bool SayLeashWaiting(LeashLine line) {
         if(pairs.For(line.Actor) == null || LeashAcceptedBy(line)) return false;
-        if(leashWaitSaid.Add(line)) Say($"[Slappy & Grabby] asked {pairs.NameOf(line.Actor)} - waiting for them to accept your leash.");
+        if(leashWaitSaid.Add(line)) Say($"[Slappy & Grabby] Asked {pairs.NameOf(line.Actor)} - waiting for them to accept your leash.");
         return true;
     }
 }

@@ -505,7 +505,9 @@ Where no reason is given, none was recorded. "Useful to know" is from reading th
 |---|---|---|
 | 104 | link-0402 | Already in the base (e4892e6), not work of the refactor |
 | 101 | link-0402 | Overtaken: APE's arm is in, as the only one |
-| 116, the rest | Nyotee | Stroking a shaft with Customize+ and Live Pose. No decision yet. By reading: 4bbf0d0 (`ShaftsDrawn`) already makes a stroking hand go by the length as drawn, from base to tip on purpose, and APE's grasp goes by the thickness ring by ring. The pull request also takes out "Thickness", which is a saved setting, an IPC field and a word of the sync text: that can't go. Still to be looked at in the game: the thumb on a thin shaft, fingers standing off with a hold of the mouse or in GPose, a soft shaft that the hand misses |
+| 116, the rest | Nyotee | Stroking a shaft with Customize+ and Live Pose. Overtaken (2026-12-27), to be closed after a look at the three cases below. By reading: 4bbf0d0 (`ShaftsDrawn`) already makes a stroking hand go by the length as drawn, from base to tip on purpose, and APE's grasp goes by the thickness ring by ring. The pull request also takes out "Thickness", which is a saved setting, an IPC field and a word of the sync text: that can't go. Still to be looked at in the game: the thumb on a thin shaft, fingers standing off with a hold of the mouse or in GPose, a soft shaft that the hand misses |
+| 117 | Nyx-Lotus | Opened 2026-12-27. A crash from reading the props' owners after they're gone. Covered here by reading: the place is read through `Pose`, which answers null for somebody gone |
+| 118 | thranos785 | Opened 2026-12-27. Following through doors, zone lines, wards and Aethernet. A new feature, not looked at |
 
 ## 14. Decided for the stages
 

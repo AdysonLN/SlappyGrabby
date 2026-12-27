@@ -24,12 +24,12 @@ internal sealed partial class LeashCommands {
     internal void ToggleWindow() => leashWindow.Toggle();
 
     internal void UnleashCommand() {
-        Say(consents.SlipLeashes() ? "[Slappy & Grabby] slipped off the leash - it can't go back on you for 30 seconds." : "[Slappy & Grabby] you aren't on anyone's leash.");
+        Say(consents.SlipLeashes() ? "[Slappy & Grabby] Slipped off the leash. You can't be leashed again for 30 seconds." : "[Slappy & Grabby] You aren't on anyone's leash.");
     }
 
     internal void LeashesCommand() {
         if(leashes.Count > 0) ToggleWindow();
-        else Say("[Slappy & Grabby] nobody's on your leash.");
+        else Say("[Slappy & Grabby] Nobody is on your leash.");
     }
 
     private static bool SameColour(Vector3? a, Vector3? b) => a is { } x && b is { } y ? Vector3.Distance(x, y) < 0.01f : a == null && b == null;
@@ -220,7 +220,7 @@ internal sealed partial class LeashCommands {
                 if(!ok) ImGui.BeginDisabled();
                 if(ImGui.Button("+ Add Leash##poseleash", new Vector2(140 * scale, 0))) leashes.PoseLeashAdd(poseHolder, poseLeashed, poseSide, poseSkin);
                 if(!ok) ImGui.EndDisabled();
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("A leash from the leasher's hand to the leashed one. Between the same two again: that one changed to this.");
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Adds a leash from the leasher's hand to the leashed character. Adding one between the same pair updates it.");
             }
             ImGui.Spacing();
             // (the same as outside GPose: every leash there)
@@ -229,7 +229,7 @@ internal sealed partial class LeashCommands {
                 ImGui.SetNextItemWidth(150 * scale);
                 if(ImGui.SliderInt("Chain Length", ref length, 10, 100, "%d%%"))
                     leashes.SetPoseLengths(length);
-                if(ImGui.IsItemHovered()) PluginTip.Text("How much of the chain hangs between them - the rest is taken up into the hand.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("How much chain hangs between them; the rest is gathered in the hand.");
             }
             {
                 var size = (int)MathF.Round(Math.Clamp(config.LeashChainScale, 0.5f, 2f) * 100);
@@ -238,7 +238,7 @@ internal sealed partial class LeashCommands {
                 if(ImGui.IsItemDeactivatedAfterEdit()) Save();
                 var off = (int)MathF.Round(config.LeashClearance * 100);
                 ImGui.SetNextItemWidth(150 * scale);
-                if(ImGui.SliderInt("Keeps off the body", ref off, 0, 50, "%d cm")) config.LeashClearance = Math.Clamp(off / 100f, 0f, 0.5f);
+                if(ImGui.SliderInt("Body clearance", ref off, 0, 50, "%d cm")) config.LeashClearance = Math.Clamp(off / 100f, 0f, 0.5f);
                 if(ImGui.IsItemDeactivatedAfterEdit()) Save();
             }
             // the leashes there: the hand each is in (a click swaps it), and an x to take it off
@@ -254,13 +254,13 @@ internal sealed partial class LeashCommands {
                 ImGui.TextUnformatted($"{NameOfActor(holder)}  ->  {NameOfActor(line.Actor)}  ({LeashTypeName(line.Skin)}{(line.Length < 0.995f ? $", {line.Length * 100:0}%" : string.Empty)})");
                 if(line.SpotRest != null) {
                     ImGui.SameLine();
-                    if(ImGui.SmallButton($"Clip back##poseleashclip{i}")) Leashes.ClipBack(line);
-                    if(ImGui.IsItemHovered()) PluginTip.Text("The clip's on a spot you picked - this puts it back where it goes.");
+                    if(ImGui.SmallButton($"Reset clip##poseleashclip{i}")) Leashes.ClipBack(line);
+                    if(ImGui.IsItemHovered()) PluginTip.Text("Resets the clip to its default position.");
                 }
             }
             leashes.FinishPoseEdit(remove, changed);
             if(leashes.Posed.Count > 0)
-                ImGui.TextDisabled("Ctrl + click / drag on the leashed one: where it's clipped on.\nCtrl + the mouse wheel: the clip out of their skin / in closer.");
+                ImGui.TextDisabled("Ctrl + click/drag on the leashed character: set clip position.\nCtrl + scroll: move clip closer to or away from skin.");
         }
 
         protected override void DrawBody() {
@@ -272,8 +272,8 @@ internal sealed partial class LeashCommands {
             ImGui.SameLine();
             if(ImGui.RadioButton("Walked in front", config.LeashMode == 1) && config.LeashMode != 1) { config.LeashMode = 1; Save(); }
             ImGui.SameLine();
-            if(ImGui.RadioButton("Free Mode", config.LeashMode == 2) && config.LeashMode != 2) { config.LeashMode = 2; Save(); }
-            if(ImGui.IsItemHovered()) PluginTip.Text("Nobody's walked along, pulled or slowed down - you both move as you like.");
+            if(ImGui.RadioButton("Free mode", config.LeashMode == 2) && config.LeashMode != 2) { config.LeashMode = 2; Save(); }
+            if(ImGui.IsItemHovered()) PluginTip.Text("No one is led, pulled, or slowed down - both move freely.");
             // free mode: the chain's length - the rest of it taken up into your hand (every leash; one alone: the mouse
             // wheel over it)
             // (every mode: walking them, they walk that much closer too - no shorter than 30% there, or they'd be in you)
@@ -284,8 +284,8 @@ internal sealed partial class LeashCommands {
                 ImGui.SetNextItemWidth(150 * scale);
                 if(ImGui.SliderInt("Chain Length", ref length, least, 100, "%d%%")) leashes.SetChainLengths(length);
                 if(ImGui.IsItemHovered()) PluginTip.Text(free
-                    ? "How much of the chain hangs between you - the rest is taken up into your hand.\nOne leash alone: the mouse wheel over them below."
-                    : "How much of the chain hangs between you - the rest is taken up into your hand - and they walk that much closer.\nOne leash alone: the mouse wheel over them below.");
+                    ? "How much chain hangs between you; the rest is gathered in your hand.\nScroll over a name below to adjust one leash."
+                    : "How much chain hangs between you (the rest is gathered in your hand), bringing them that much closer.\nScroll over a name below to adjust one leash.");
             }
             // the chain's size: bigger / smaller links - on top of the size it has (yours - the others see your leashes so too)
             {
@@ -293,27 +293,27 @@ internal sealed partial class LeashCommands {
                 ImGui.SetNextItemWidth(150 * scale);
                 if(ImGui.SliderInt("Chain Scale", ref size, 50, 200, "%d%%")) config.LeashChainScale = Math.Clamp(size / 100f, 0.5f, 2f);
                 if(ImGui.IsItemDeactivatedAfterEdit()) Save();
-                if(ImGui.IsItemHovered()) PluginTip.Text("The chain's links bigger or smaller, on top of the size they already have (the handle stays as it is).\nBigger links make the same chain longer.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("Scales the chain links on top of their base size (handle stays the same).\nLarger links also make the chain longer.");
             }
             // how far the chain keeps off the leashed one's body (yours - the others see your leashes so too)
             {
                 var off = (int)MathF.Round(config.LeashClearance * 100);
                 ImGui.SetNextItemWidth(150 * scale);
-                if(ImGui.SliderInt("Keeps off the body", ref off, 0, 50, "%d cm")) config.LeashClearance = Math.Clamp(off / 100f, 0f, 0.5f);
+                if(ImGui.SliderInt("Body clearance", ref off, 0, 50, "%d cm")) config.LeashClearance = Math.Clamp(off / 100f, 0f, 0.5f);
                 if(ImGui.IsItemDeactivatedAfterEdit()) Save();
-                if(ImGui.IsItemHovered()) PluginTip.Text("How far the chain keeps away from their chest and belly, so it doesn't hang into them.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("Keeps the chain away from their chest and belly so it doesn't clip.");
             }
             // how far from you they walk (every spot nearer / further); let go of it: they walk to the new spots
             // (not in free mode: nobody's walked anywhere there)
             if(config.LeashMode != 2) {
                 ImGui.SetNextItemWidth(150 * scale);
                 var percent = (int)MathF.Round(config.LeashDistanceScale * 100);
-                if(ImGui.SliderInt("How far from you", ref percent, 40, 100, "%d%%")) config.LeashDistanceScale = percent / 100f;
+                if(ImGui.SliderInt("Follow distance", ref percent, 40, 100, "%d%%")) config.LeashDistanceScale = percent / 100f;
                 if(ImGui.IsItemDeactivatedAfterEdit()) {
                     Save();
                     leashes.RelocateAll();
                 }
-                if(ImGui.IsItemHovered()) PluginTip.Text("All their spots nearer to you (100%: as set up).");
+                if(ImGui.IsItemHovered()) PluginTip.Text("Scales how far from you they walk (100% is default).");
             }
             if(UiToggle("Yank on click", ref config.LeashYankOnClick)) Save();
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "When enabled, clicking the player or their name yanks the leash. When disabled, clicking the player grabs or slaps.", ("Open yank menu on name", "RMB"));
@@ -374,7 +374,7 @@ internal sealed partial class LeashCommands {
                                     if(ImGui.IsItemHovered()) PluginTip.Show(null, "Adjust how far out the clip sits.", ("Adjust over player", "Ctrl + Wheel"));
                                 }
                                 if(ImGui.Selectable("Yank")) yanks.TriggerYank(Objects.LocalPlayer?.Address ?? 0, line.Actor);
-                                if(line.SpotRest != null && ImGui.Selectable("Clip back where it goes")) Leashes.ClipBack(line);
+                                if(line.SpotRest != null && ImGui.Selectable("Reset clip position")) Leashes.ClipBack(line);
                                 if(line.SpotRest != null && ImGui.IsItemHovered()) PluginTip.Show(null, "You selected a custom clip position.", ("Pick on player", "Ctrl + LMB"), ("Restore default here", "LMB"));
                                 if(ImGui.BeginMenu($"Leash: {LeashSkinName(line.Skin)}")) {
                                     foreach(var (skinId, skinName, _) in LeashSkins)
@@ -421,8 +421,8 @@ internal sealed partial class LeashCommands {
                 if(ImGui.Button(balloons ? "+ Add Balloon" : "+ Add Leash", new Vector2(addWidth, 0))) { if(balloons) commands.BalloonAdd(); else commands.LeashCommand(null); }
                 ImGui.EndDisabled();
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                    PluginTip.Text(full ? "Six is all your hands can hold." : leashes.Carrying ? "You've one out already - clip it on someone."
-                        : balloons ? (noTarget ? "Target someone first." : "Your target made a balloon.") : "Take another leash out (to clip on someone).");
+                    PluginTip.Text(full ? "Your hands can hold at most six." : leashes.Carrying ? "You already have a leash in hand - clip it onto someone first."
+                        : balloons ? (noTarget ? "Target someone first." : "Turn your target into a balloon.") : "Take out another leash to clip onto someone.");
             }
             // dragging: the name under the mouse, the spot it'd go to lit up; let go - moved
             if(dragging != null) {
@@ -448,7 +448,7 @@ internal sealed partial class LeashCommands {
             ImGui.SetNextItemWidth(150 * scale);
             if(ImGui.SliderInt("Rope scale", ref size, 50, 200, "%d%%")) config.LeashChainScale = Math.Clamp(size / 100f, 0.5f, 2f);
             if(ImGui.IsItemDeactivatedAfterEdit()) Save();
-            if(ImGui.IsItemHovered()) PluginTip.Text("The string thicker or thinner.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Scales the balloon string thickness.");
             if(UiToggle("Yank on click", ref config.LeashYankOnClick)) Save();
             if(ImGui.IsItemHovered()) PluginTip.Action("Yank via balloon or name");
             DrawHands();

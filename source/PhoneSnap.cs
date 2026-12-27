@@ -58,10 +58,10 @@ internal sealed class PhoneSnap(Func<bool> mayTake, Func<(Vector2 Min, Vector2 M
 
     /// <summary>(UI, every frame - the phone out or not) the picture being taken, a step at a time.</summary>
     internal void Step() {
-        if(failed is { } why) { failed = null; Say($"[Slappy & Grabby] The photo: {why}"); }
+        if(failed is { } why) { failed = null; Say($"[Slappy & Grabby] {why}"); }
         if(saved) {
             saved = false;
-            if(!toldWhere) { toldWhere = true; Say("[Slappy & Grabby] Photo copied, and saved in your Pictures, in the SlappyGrabby folder. (Right-click Capture to open it.)"); }
+            if(!toldWhere) { toldWhere = true; Say("[Slappy & Grabby] Photo copied to clipboard and saved to Pictures\\SlappyGrabby. (Right-click Capture to open the folder.)"); }
         }
         if(asked) { asked = false; Take(); }
         if(!Taking) return;
@@ -81,7 +81,7 @@ internal sealed class PhoneSnap(Func<bool> mayTake, Func<(Vector2 Min, Vector2 M
             }
             if(!taking.IsCompleted) {
                 if(frames < 300) return;
-                throw new TimeoutException("the screen wasn't given in time");
+                throw new TimeoutException("screen capture timed out.");
             }
             var taken = taking;
             taking = null;
@@ -95,7 +95,7 @@ internal sealed class PhoneSnap(Func<bool> mayTake, Func<(Vector2 Min, Vector2 M
             taking = null;
             GameUiBack();
             Log.Error(ex, "[phone] the photo");
-            failed = "couldn't be taken - " + ex.GetBaseException().Message;
+            failed = "Couldn't take photo: " + ex.GetBaseException().Message;
         }
     }
 
@@ -141,13 +141,13 @@ internal sealed class PhoneSnap(Func<bool> mayTake, Func<(Vector2 Min, Vector2 M
             } catch(OperationCanceledException) when(Background.Stopping.IsCancellationRequested) { return; }
             catch(Exception ex) {
                 Log.Error(ex, "[phone] saving the photo");
-                failed = "couldn't be saved - " + ex.GetBaseException().Message;
+                failed = "Couldn't save photo: " + ex.GetBaseException().Message;
             }
             if(Background.Stopping.IsCancellationRequested) { photo.Dispose(); return; }
             // (it can't be: something else has the clipboard open, say)
             try { await Readback.CopyToClipboardAsync(photo, Path.GetFileNameWithoutExtension(name)).WaitAsync(Background.Stopping).ConfigureAwait(false); }   // (it lets go of the picture itself)
             catch(OperationCanceledException) when(Background.Stopping.IsCancellationRequested) { }
-            catch(Exception ex) { Log.Error(ex, "[phone] copying the photo"); if(onDisk) failed = "it's saved, but couldn't be copied - " + ex.GetBaseException().Message; }
+            catch(Exception ex) { Log.Error(ex, "[phone] copying the photo"); if(onDisk) failed = "Photo saved, but couldn't copy to clipboard: " + ex.GetBaseException().Message; }
             saved = onDisk;
         });
     }

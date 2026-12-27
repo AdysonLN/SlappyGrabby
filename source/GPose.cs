@@ -552,7 +552,7 @@ internal sealed class GposeWindow : Window {
             var hovered = ImGui.IsItemHovered();
             draw.AddRectFilled(at, at + size, ImGui.GetColorU32(hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button), style.WindowRounding, right ? ImDrawFlags.RoundCornersRight : ImDrawFlags.RoundCornersLeft);
             Look.IconText(draw, at + size / 2, Dalamud.Interface.FontAwesomeIcon.Cog, style.Colors[(int)ImGuiCol.Text], 0.75f);
-            if(hovered) PluginTip.Text(gposeDrawerOpen ? "Put the GPose settings away" : "GPose settings: hand lock, crouch to reach, letting go, exporting a pose");
+            if(hovered) PluginTip.Text(gposeDrawerOpen ? "Hide GPose settings" : "GPose settings: hand lock, crouch to reach, release grabs, and pose export");
         }
         ImGui.End();
     }
@@ -564,7 +564,7 @@ internal sealed class GposeWindow : Window {
     }
 
     private void DrawBody() {
-        if(!Client.IsGPosing) { ImGui.TextDisabled("Only in GPose."); return; }
+        if(!Client.IsGPosing) { ImGui.TextDisabled("Only available in GPose."); return; }
         // which actor: picked here, they're your GPose target (who grabs and kisses)
         var current = Targets.GPoseTarget is ICharacter t && t.ObjectIndex >= 200 ? t : null;
         ImGui.SetNextItemWidth(240 * UiScale);
@@ -581,7 +581,7 @@ internal sealed class GposeWindow : Window {
         // (the DPS: its own window - the same one as out of GPose, with the actors' panel beside it)
         ImGui.SameLine();
         if(ImGui.Button("DPS window##gposedps")) toggleDps();
-        if(ImGui.IsItemHovered()) PluginTip.Text("DPS settings, each actor's own - and, in its pink panel, who gives and receives here.");
+        if(ImGui.IsItemHovered()) PluginTip.Text("Open the DPS window for per-actor settings and scene pairings (pink panel).");
         if(!ImGui.BeginTabBar("##gposetabs")) return;
         if(ImGui.BeginTabItem("Grab & Kiss")) { GrabKiss(); ImGui.EndTabItem(); }
         ImGui.EndTabBar();
@@ -631,7 +631,7 @@ internal sealed class GposeWindow : Window {
         }
         ImGui.Separator();
         if(poseExport.Said is { Length: > 0 } said) ImGui.TextDisabled(said);
-        if(ImGui.SmallButton("Open the poses folder##gposefolder")) PoseExport.OpenFolder();
+        if(ImGui.SmallButton("Open poses folder##gposefolder")) PoseExport.OpenFolder();
     }
 }
 
@@ -660,7 +660,7 @@ internal sealed class PoseExport(FilesAhead filesAhead) {
             try {
                 if(!ObjectAlive(who)) { finished.Enqueue("They're gone."); continue; }
                 var json = PoseJson(who);
-                if(json == null) { finished.Enqueue("Couldn't read their skeleton."); continue; }
+                if(json == null) { finished.Enqueue("Couldn't read actor's skeleton."); continue; }
                 var folder = PosesFolder;
                 var stamp = $"pose_{DateTime.Now:yyyyMMdd_HHmmss}";
                 filesAhead.Surely(() => finished.Enqueue(PoseWrite(folder, stamp, json)));
@@ -683,7 +683,7 @@ internal sealed class PoseExport(FilesAhead filesAhead) {
 
     private static string PoseNotSaved(Exception ex) {
         Log.Warning($"[gpose] pose export failed: {ex}");
-        return $"Couldn't save it ({ex.GetType().Name}).";
+        return $"Couldn't save pose ({ex.GetType().Name}).";
     }
 
     private static string F3(Vector3 v) => FormattableString.Invariant($"{v.X}, {v.Y}, {v.Z}");

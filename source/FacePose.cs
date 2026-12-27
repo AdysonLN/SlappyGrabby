@@ -117,7 +117,7 @@ internal sealed class FacePoseExport(Settings settings, Action save) {
         if(ask.Json is not { } json) {
             if(clock.Elapsed.TotalSeconds - ask.Asked < 2.5) return;
             asked = null;
-            Say("[Slappy & Grabby] couldn't read your face - bring it into view and try again.");
+            Say("[Slappy & Grabby] Couldn't read your face - bring it into view and try again.");
             return;
         }
         asked = null;
@@ -129,16 +129,16 @@ internal sealed class FacePoseExport(Settings settings, Action save) {
         }
         var name = new StringBuilder();
         foreach(var c in ask.Name) name.Append(Array.IndexOf(Path.GetInvalidFileNameChars(), c) >= 0 ? '_' : c);
-        files.SaveFileDialog("Save this face", "Pose{.pose}", name.Length > 0 ? name.ToString() : "Face", ".pose", (ok, path) => {
+        files.SaveFileDialog("Save face pose", "Pose{.pose}", name.Length > 0 ? name.ToString() : "Face", ".pose", (ok, path) => {
             if(!ok || string.IsNullOrWhiteSpace(path)) return;
             try {
                 if(!path.EndsWith(".pose", StringComparison.OrdinalIgnoreCase)) path += ".pose";
                 File.WriteAllText(path, json);
                 settings.FacePoseFolder = Path.GetDirectoryName(path);
                 save();
-                Say($"[Slappy & Grabby] saved {Path.GetFileName(path)}.");
+                Say($"[Slappy & Grabby] Saved {Path.GetFileName(path)}.");
             } catch(Exception ex) {
-                Say($"[Slappy & Grabby] couldn't save it there ({ex.GetType().Name}).");
+                Say($"[Slappy & Grabby] Couldn't save file ({ex.GetType().Name}).");
                 Log.Warning($"[face] pose export failed: {ex}");
             }
         }, folder, true);

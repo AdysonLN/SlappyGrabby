@@ -298,7 +298,7 @@ internal sealed partial class HeldThings {
     // ---- what they're called, their colours
 
     internal static readonly string[] RpDumbbellPoses = { "At your side", "Held up", "On your shoulder" }, RpFanPoses = { "Open", "Over your mouth", "Closed" }, RpTowelPoses = { "In your hand", "Over your arm" };
-    private static readonly string[] RpDumbbellTips = { "Hanging down, next to your leg.", "Arm bent, the weight up in front of you.", "Resting up by your shoulder." }, RpFanTips = { "Up beside your face.", "Your eyes over the top of it.", "Folded, in front of you." }, RpTowelTips = { "Hanging from your hand.", "Across your forearm." };
+    private static readonly string[] RpDumbbellTips = { "Hanging down, next to your leg.", "Arm bent, the weight up in front of you.", "Resting up by your shoulder." }, RpFanTips = { "Held up beside your face.", "Your eyes over the top of it.", "Folded, in front of you." }, RpTowelTips = { "Hanging from your hand.", "Across your forearm." };
     internal static readonly string[] RpDumbbellDyes = { "Weights", "Handle", "Lettering", "Rings" }, RpFanDyes = { "Paper", "Pattern", "Sticks", "Tassel" }, RpTowelDyes = { "Towel", "Stripes", "Edge", "Lettering" };
     internal static readonly (string Name, string Dyes)[] RpDumbbellSets = {
         ("Black", "1b1c1fc4c8cfd7dae07e838b"), ("All black", "17181a3b3d422c2d313b3d42"), ("Pink", "f0719fd5d8deffffffd5d8de"), ("Lilac", "a98be0d5d8defff6ffd5d8de"), ("Baby blue", "7db4ead5d8deffffffd5d8de"), ("Mint", "7fd1b9d5d8deffffffd5d8de"),

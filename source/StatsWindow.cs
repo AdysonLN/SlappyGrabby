@@ -77,6 +77,6 @@ internal sealed class StatsWindow(Settings config)
             ImGui.Dummy(new Vector2(1, 2 * s));
         }
         ImGui.TextColored(T.Muted, config.HonorificOn ? "Counted on your own game only. Your Honorific title shows the ones in it."
-            : "Counted on your own game only - never sent anywhere.");
+            : "Tracked locally only - never sent anywhere.");
     }
 }

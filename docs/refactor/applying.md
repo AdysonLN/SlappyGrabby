@@ -87,5 +87,10 @@ Dalamud doesn't install an older version number over a newer one. To go back, bu
 ## 8. After the release
 
 - Fix what still comes up before anything else is pushed.
+- Pull requests to close, once the release is out (why: [decisions.md, 13](decisions.md#13-open-upstream-pull-requests)):
+  - In the refactor, some written anew: #62, #95, #103, #110, #111, #114, #115.
+  - Overtaken: #101 (APE's arm is the only one), #116 (the grip goes by the shaft's thickness already; look first at the three cases named there), #117 (its crash is covered).
+  - Not taken, the maintainer's call: #16, #19, #78, #79, #80, #81, #105, #108.
+  - Keep open: #118, a new feature not looked at.
 - Branches and pull requests from before the refactor must not be merged or rebased. Carry them over by hand: [porting.md](porting.md).
 - Contributors' agents read `AGENTS.md`; the rules for new code are in [ARCHITECTURE.md](../ARCHITECTURE.md).

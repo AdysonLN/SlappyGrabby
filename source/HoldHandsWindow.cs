@@ -115,14 +115,14 @@ internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey,
     internal unsafe void HoldTargetWith(int side) {
         if(Objects.LocalPlayer is not { } self) return;
         var who = holdHandsKey.PickHoldHands(self);
-        if(who == 0) { Say("[Slappy & Grabby] target someone within 5 m to hold hands with."); return; }
-        if(hands[side] is { Releasing: false }) { Say("[Slappy & Grabby] that hand's busy."); return; }
+        if(who == 0) { Say("[Slappy & Grabby] Target someone within 5 m to hold hands with."); return; }
+        if(hands[side] is { Releasing: false }) { Say("[Slappy & Grabby] That hand is busy."); return; }
         var theirAt = (Vector3)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->Position;
-        if(Horizontal(theirAt - self.Position).Length() > 1.5f) { Say("[Slappy & Grabby] stand right by them to take their hand."); return; }
+        if(Horizontal(theirAt - self.Position).Length() > 1.5f) { Say("[Slappy & Grabby] Move closer to take their hand."); return; }
         var hold = HandHold.TakeHand(side, who, theirAt);
         hands.Take(side, hold);
         handGrips.StartGrip(hold, hold.Part.SurfaceWorld);
-        if(partners.Pairs.For(who) is { } asked && !handsAgreed(asked)) Say($"[Slappy & Grabby] asked {partners.Pairs.NameOf(who)} to hold hands - waiting for them to accept.");
+        if(partners.Pairs.For(who) is { } asked && !handsAgreed(asked)) Say($"[Slappy & Grabby] Asked {partners.Pairs.NameOf(who)} to hold hands - waiting for them to accept.");
         Log.Trace("hands", $"holding hands ({new OurText(SideName[side])} hand) from the window");
     }
 
@@ -138,7 +138,7 @@ internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey,
         if(people[0] != 0 && people[0] == people[1]) return;   // (both hands, one person: face to face)
         // (before telling a chain to swap: a grab or leash stays in its hand)
         for(var s = 0; s < 2; s++)
-            if(!mine[s] && hands[s] is { Releasing: false }) { Say("[Slappy & Grabby] that hand's busy."); return; }
+            if(!mine[s] && hands[s] is { Releasing: false }) { Say("[Slappy & Grabby] That hand is busy."); return; }
         // a chain: the one in your hand holds someone else's too (or is held) - you swap places with them: whoever was on
         // their other side holds your hand now, and they go on past you (each one's own plugin sees to their own hands)
         var only = people[0] != 0 && people[1] == 0 ? 0 : people[1] != 0 && people[0] == 0 ? 1 : -1;
@@ -149,7 +149,7 @@ internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey,
             Log.Trace("hands", $"holding hands: swapping places with {names.Who(people[only])} (a chain)");
             if(!mine[only]) return;   // (they hold your hand: their side moves it)
         }
-        else if((people[0] != 0 && !mine[0]) || (people[1] != 0 && !mine[1])) { Say("[Slappy & Grabby] they're the one holding your hand - they can change that."); return; }
+        else if((people[0] != 0 && !mine[0]) || (people[1] != 0 && !mine[1])) { Say("[Slappy & Grabby] They're holding your hand - only they can change that."); return; }
         var old = new[] { hands[0], hands[1] };
         for(var s = 0; s < 2; s++) {
             var who = people[1 - s];

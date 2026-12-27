@@ -157,7 +157,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
 
     /// <summary>Who the remote would go on now: your target (a pair, your test copy) - nobody targeted: you.</summary>
     internal (nint Who, string Label) RemoteTargetNow() {
-        if(Objects.LocalPlayer is not { } self) return (0, "nobody");
+        if(Objects.LocalPlayer is not { } self) return (0, "no one");
         var target = Targets.Target?.Address ?? 0;
         if(target == 0 || target == self.Address) return (self.Address, "my own toys");
         var who = companions.PairOfCopy(target) is var real and not 0 ? real : target;
@@ -167,27 +167,27 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
     internal void RemoteStart() {
         if(Objects.LocalPlayer is not { } self) return;
         if(!config.DpsOn) { config.DpsOn = true; save(); }   // (used: on)
-        if(NoFollowHere || Client.IsGPosing) { Say("[Slappy & Grabby] not in a duty, PvP or GPose."); return; }
+        if(NoFollowHere || Client.IsGPosing) { Say("[Slappy & Grabby] Not available in a duty, PvP, or GPose."); return; }
         if(SelfLalafell) return;
         var (who, _) = RemoteTargetNow();
         if(who == 0 || DrawnLalafell(who)) return;
         var to = string.Empty;
         if(who != self.Address && !copyForTests.Is(who) && !scene.IsActor(who)) {
-            if(pairs.IdentOf(who) is not { Length: > 0 } id) { Say("[Slappy & Grabby] only your pairs (and your test copy)."); return; }
+            if(pairs.IdentOf(who) is not { Length: > 0 } id) { Say("[Slappy & Grabby] Only pairs (and your test copy) can be targeted."); return; }
             if(pairs.For(who) is not { } remote) {
-                if(roster.UidHere(id, out var why) is not { } uid) { Say($"[Slappy & Grabby] can't with {pairs.NameOf(who)}: {why}"); return; }
+                if(roster.UidHere(id, out var why) is not { } uid) { Say($"[Slappy & Grabby] Can't connect to {pairs.NameOf(who)}: {why}"); return; }
                 if(!pairs.ByCode.ContainsKey(uid)) pairs.ByCode[uid] = new RemotePlayer { Uid = uid };
                 remote = pairs.ByCode[uid];
             }
             var side = ToySideOf(remote.Uid);
-            if(!side.GearSent || !Array.Exists(side.Gear, g => g != null)) { Say($"[Slappy & Grabby] {pairs.NameOf(who)} has no toys set up for a remote (or DPS off, or an older version)."); return; }
+            if(!side.GearSent || !Array.Exists(side.Gear, g => g != null)) { Say($"[Slappy & Grabby] {pairs.NameOf(who)} has no remote toys set up (or has DPS off, or an older version)."); return; }
             to = id;
-        } else if(!Array.Exists(MyRemoteGear(), g => g.On)) { Say("[Slappy & Grabby] none of your toys is on - tick one in the remote's My toys tab."); return; }
+        } else if(!Array.Exists(MyRemoteGear(), g => g.On)) { Say("[Slappy & Grabby] None of your toys are enabled - turn one on in the My toys tab."); return; }
         Stop(null);
         remoteSession = new RemoteSession { Target = who, To = to, AskedAt = clock.Elapsed.TotalSeconds };
         remoteBurst = false;
-        if(to.Length == 0) Say($"[Slappy & Grabby] remote on {(who == self.Address ? "your own toys" : "your test copy's toys")}. /slappy remote stop ends it.");
-        else Say($"[Slappy & Grabby] asking {pairs.NameOf(who)} for their toys' remote...");
+        if(to.Length == 0) Say($"[Slappy & Grabby] Remote connected to {(who == self.Address ? "your own toys" : "your test copy's toys")}. Use /slappy remote stop to end.");
+        else Say($"[Slappy & Grabby] Requesting remote control of {pairs.NameOf(who)}'s toys...");
         // (the phone in your hand while it's on - a remote's screen on it)
         if(config.RemoteToyPhone) phone.TakeOut(forRemote: true);
     }
@@ -195,7 +195,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
     internal void Stop(string? why) {
         if(remoteSession is { } over) Log.Act("toy remote", $"on {names.Who(over.Target)}: off");
         if(remoteSession is { } s && why != null)
-            Say(s.To.Length == 0 ? $"[Slappy & Grabby] remote {why}" : $"[Slappy & Grabby] remote on {pairs.NameOf(s.Target)}'s toys {why}");
+            Say(s.To.Length == 0 ? $"[Slappy & Grabby] Remote {why}" : $"[Slappy & Grabby] Remote on {pairs.NameOf(s.Target)}'s toys {why}");
         remoteSession = null;
         remoteBurst = false;
         phone.PutRemoteAway();
@@ -298,22 +298,22 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         var mine = Presence.MyIdent();
         // yours: gone, or ended by them - over
         if(remoteSession is { } s) {
-            if(s.To.Length == 0) { if(!ObjectAlive(s.Target)) Stop("stopped - they're gone."); }
+            if(s.To.Length == 0) { if(!ObjectAlive(s.Target)) Stop("stopped - they left."); }
             else if(!ObjectAlive(s.Target) || pairs.For(s.Target) is not { } theirs) {
                 if(s.GoneSince < 0) s.GoneSince = now;
-                else if(now - s.GoneSince > RemoteGraceSeconds) Stop("stopped - they're gone.");
+                else if(now - s.GoneSince > RemoteGraceSeconds) Stop("stopped - they left.");
             } else {
                 s.GoneSince = -1;
                 var side = ToySideOf(theirs.Uid);
                 if(side.Accepts.Contains(mine)) {
                     s.WasOn = true; s.LostSince = -1;
-                    if(!s.Said) { s.Said = true; Say($"[Slappy & Grabby] {pairs.NameOf(s.Target)} gave you their toys' remote. /slappy remote stop ends it."); }
+                    if(!s.Said) { s.Said = true; Say($"[Slappy & Grabby] {pairs.NameOf(s.Target)} gave you remote control of their toys. Use /slappy remote stop to end."); }
                 } else if(!s.WasOn) {
-                    if(side.Denies.Contains(mine)) Stop("- they said no.");
-                    else if(now - s.AskedAt > RemoteAskSeconds) Stop("- no answer.");
-                } else if(side.Denies.Contains(mine)) Stop("stopped - they ended it.");
+                    if(side.Denies.Contains(mine)) Stop("was declined.");
+                    else if(now - s.AskedAt > RemoteAskSeconds) Stop("timed out with no response.");
+                } else if(side.Denies.Contains(mine)) Stop("stopped (ended by partner).");
                 else if(s.LostSince < 0) s.LostSince = now;
-                else if(now - s.LostSince > RemoteGraceSeconds) Stop("stopped - they ended it.");
+                else if(now - s.LostSince > RemoteGraceSeconds) Stop("stopped (ended by partner).");
             }
         }
         var asking = consent.Request(mine, remoteToySides);

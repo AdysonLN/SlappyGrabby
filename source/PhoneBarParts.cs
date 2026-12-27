@@ -11,7 +11,7 @@ internal sealed partial class PhoneToolbar {
     /// <summary>The shapes to pick from: each drawn as it is, its name under it.</summary>
     private void PhoneShapeButton(Vector2 size) {
         if(PhoneLabelled("shape", PhoneShape.All[phoneShape.Now].Name, size, phoneShape.Now != PhoneShape.Usual, ShapePicture)) ImGui.OpenPopup("##phoneshapes");
-        if(ImGui.IsItemHovered()) PluginTip.Text("The shot's shape");
+        if(ImGui.IsItemHovered()) PluginTip.Text("Aspect ratio");
         if(!PluginTip.BeginPopup("##phoneshapes")) return;
         var scale = UiScale;
         var line = ImGui.GetTextLineHeight();
@@ -48,7 +48,7 @@ internal sealed partial class PhoneToolbar {
 
     private void PhoneTextButton(Vector2 size) {
         if(PhoneLabelled("text", "Text", size, phoneCaption.On, PhonePicture(FontAwesomeIcon.Font))) phoneCaption.Switch();
-        if(ImGui.IsItemHovered()) PluginTip.Text(phoneCaption.On ? "Remove the text" : "Add text to the shot");
+        if(ImGui.IsItemHovered()) PluginTip.Text(phoneCaption.On ? "Remove text" : "Add text to shot");
     }
 
     private void DrawTorchButton(Vector2 button) {
@@ -78,11 +78,11 @@ internal sealed partial class PhoneToolbar {
             ImGui.SetNextItemWidth(160 * scale);
             changed |= ImGui.SliderFloat("Brightness##plb", ref config.PhoneLightBrightness, 0f, 1.5f, "%.2f");
             ImGui.SetNextItemWidth(160 * scale);
-            changed |= ImGui.SliderFloat("Reach##plr", ref config.PhoneLightRange, 0.3f, 5f, "%.2f m");
-            if(ImGui.IsItemHovered()) PluginTip.Text("How far the light reaches (times your character's size).");
+            changed |= ImGui.SliderFloat("Range##plr", ref config.PhoneLightRange, 0.3f, 5f, "%.2f m");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Light distance (scaled by character size).");
             ImGui.SetNextItemWidth(160 * scale);
-            changed |= ImGui.SliderFloat("Out from the lens##plo", ref config.PhoneLightOut, 0f, 0.5f, "%.2f m");
-            if(ImGui.IsItemHovered()) PluginTip.Text("Moved from the camera toward your face (Back: the way it looks) - more: less on the hand holding it.");
+            changed |= ImGui.SliderFloat("Lens offset##plo", ref config.PhoneLightOut, 0f, 0.5f, "%.2f m");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Moves the light forward from the camera (toward your face in Selfie, or outward in Back). Higher values reduce glare on your hand.");
             var colour = config.PhoneLightColour;
             if(ImGui.ColorEdit3("Colour##plc", ref colour, ImGuiColorEditFlags.NoInputs)) { config.PhoneLightColour = colour; changed = true; }
             if(ImGui.Button("Reset##plreset")) {
@@ -146,7 +146,7 @@ internal sealed partial class PhoneToolbar {
             var hovered = ImGui.IsItemHovered();
             var pressed = ImGui.IsItemActive();
             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) PhoneSnap.OpenFolder();
-            if(hovered) PluginTip.Text("Hold Space to capture. The photo is saved and copied.\nRight-click for the folder.");
+            if(hovered) PluginTip.Text("Hold Space to capture. Photos are saved and copied to clipboard.\nRight-click to open the folder.");
             var draw = ImGui.GetWindowDrawList();
             var max = at + size;
             var round = 9 * scale;

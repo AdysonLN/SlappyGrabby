@@ -75,7 +75,7 @@ internal sealed class PickList {
         if(PhoneButton("Animate", half, sign.Animate)) sign = sign with { Animate = !sign.Animate };
         ImGui.SameLine();
         if(PhoneButton("Matching face", half, sign.Face)) sign = sign with { Face = !sign.Face };
-        if(ImGui.IsItemHovered()) PluginTip.Text("Wear the expression that comes with each sign.");
+        if(ImGui.IsItemHovered()) PluginTip.Text("Use each sign's matching expression.");
         if(SuggestiveSign(sign.Kind) && sign.Face && PhoneButton("Tongue", new Vector2(wide, tall), sign.Tongue)) sign = sign with { Tongue = !sign.Tongue };
         ImGui.BeginDisabled(!moved);
         var back = PhoneButton("Reset hand position", new Vector2(wide, tall));
@@ -201,7 +201,7 @@ internal sealed class PickList {
             if(p.Linked) p.MouthStrength = p.CheekStrength = p.Strength;
             changed = let = true;
         }
-        if(ImGui.IsItemHovered()) PluginTip.Text(p.Linked ? "Set the upper face, mouth and cheeks apart." : "One strength for the whole face.");
+        if(ImGui.IsItemHovered()) PluginTip.Text(p.Linked ? "Adjust upper face, mouth, and cheeks separately." : "Use one strength slider for the whole face.");
         ImGui.SameLine();
         var aside = tall + gap;
         void Percent(string name, ref float value, float least, float usual, float indent) => Slider(name, ref value, least, MaxIdleStrength, usual, "%.0f%%", 100, indent);
@@ -228,10 +228,10 @@ internal sealed class PickList {
             }
             if(p.Drool) {
                 if(PhoneButton(picking ? "Cancel" : p.Tongue ? "Pick drool spot (tongue)" : "Pick drool spot (lip)", new Vector2(wide - aside, tall), picking)) pickSpot = true;
-                if(ImGui.IsItemHovered()) PluginTip.Text("Then click on the face where it should drip from.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("Click on the face to set where drool drips from.");
                 ImGui.SameLine();
                 if(PhoneIcon(FontAwesomeIcon.Undo, "spot", tall)) dropSpot = true;
-                if(ImGui.IsItemHovered()) PluginTip.Text("Back to the usual spot.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("Reset to default spot.");
             }
         }
         ImGui.EndDisabled();

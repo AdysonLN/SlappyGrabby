@@ -59,7 +59,7 @@ internal sealed class HandleGhost(Settings config, MouseOwner mouseOwner, Handle
         else if(ghostPicture.GhostHostReady(now, PictureFor.Preview) && now - handleSince > 250 && overlay.Has(OverlayLayer.Handle)) {
             if(now - overlay.LastDraw < 150) picture.Drawn();
             if(ghostPicture.NativeGhostTimedOut(now, Math.Max(overlay.LastDraw, overlay.LastReached)))
-                ghostPicture.GhostTrouble("the moment to draw it in the game's picture never came (something else drawing over the game can do that).", now);
+                ghostPicture.GhostTrouble("the render pass was never reached (another overlay may be interfering).", now);
         }
     }
 

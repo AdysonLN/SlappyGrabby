@@ -99,9 +99,9 @@ internal sealed partial class Grabbing {
             held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
                 mouseOwner.BlockGrab();
-                if(part == PosePart.Knee) showTip("Knee", "The foot stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other leg", "Ctrl"));
-                else if(mirrors) showTip("Elbow", "The hand stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other elbow", "Ctrl"));
-                else showTip("Elbow", "The hand stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"));
+                if(part == PosePart.Knee) showTip("Knee", "The foot stays.", ("Swing", "LMB + drag"), ("Reset to automatic", "Double-click"), ("Mirror other leg", "Ctrl"));
+                else if(mirrors) showTip("Elbow", "Keeps the hand in place.", ("Swing", "LMB + drag"), ("Reset to automatic", "Double-click"), ("Mirror other elbow", "Ctrl"));
+                else showTip("Elbow", "Keeps the hand in place.", ("Swing", "LMB + drag"), ("Reset to automatic", "Double-click"));
             }
             if(hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) { changed = swing != 0 || part == PosePart.Knee; now = 0; }
             else if(held && elbowPulls.Goes(io.MouseDelta != Vector2.Zero)) {

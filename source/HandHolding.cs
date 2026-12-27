@@ -206,11 +206,11 @@ internal sealed partial class Holds {
     /// <summary>Both hands held (face to face) or back to one. Only the one holding can change it.</summary>
     internal unsafe bool SetBothHands(nint partner, bool both) {
         var mine = MyHandOn(partner);
-        if(mine < 0) { Say("[Slappy & Grabby] they're the one holding your hand - they can change that."); return false; }
+        if(mine < 0) { Say("[Slappy & Grabby] They're holding your hand - only they can change that."); return false; }
         var other = 1 - mine;
         if(both) {
             if(OnTheirHand(ActingNow.Hands[other], partner)) return true;
-            if(!FreeForHand(other, partner)) { Say("[Slappy & Grabby] your other hand's busy."); return false; }
+            if(!FreeForHand(other, partner)) { Say("[Slappy & Grabby] Your other hand is busy."); return false; }
             var them = ObjectAt(partner);
             if(them == null) return false;
             var theirAt = (Vector3)them->Position;

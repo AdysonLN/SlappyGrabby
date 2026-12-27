@@ -130,7 +130,7 @@ internal sealed class DpsPresets(ActorSettings actorSettings, DpsProfiles profil
                 if(giver == 0 || receiver == 0) { missing++; continue; }
                 posedDps.AddFromPreset(giver, receiver, pair.Spot, pair.Kind);
             }
-            if(missing > 0) Say($"[Slappy & Grabby] preset \"{preset.Name}\": {missing} of its pairs aren't here (by name).");
+            if(missing > 0) Say($"[Slappy & Grabby] DPS preset \"{preset.Name}\": {missing} saved pair(s) not found in the scene.");
         }
         save();
         Say($"[Slappy & Grabby] DPS preset \"{preset.Name}\" loaded.");
@@ -212,15 +212,15 @@ internal sealed class DpsPresets(ActorSettings actorSettings, DpsProfiles profil
         ImGui.SameLine();
         if(ImGui.Button((big ? "SAVE" : "Save") + "##dpspresetsave")) { if(dpsPresetName.Length == 0) dpsPresetName = $"Preset {presets.Count + 1}"; ImGui.OpenPopup("##dpspresetname"); }
         if(PluginTip.BeginPopup("##dpspresetname")) {
-            ImGui.TextUnformatted(Client.IsGPosing && posedDps.All.Count > 0 ? "Save the DPS settings - and who's posed into whom here - as:" : "Save the DPS settings as:");
+            ImGui.TextUnformatted(Client.IsGPosing && posedDps.All.Count > 0 ? "Save DPS settings and current GPose pairings as:" : "Save DPS settings as:");
             ImGui.SetNextItemWidth(220 * scale);
             if(ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
             var enter = ImGui.InputText("##dpspresetnameinput", ref dpsPresetName, 64, ImGuiInputTextFlags.EnterReturnsTrue);
             var name = dpsPresetName.Trim();
             var existing = presets.FindIndex(p => p.Name == name);
-            if(existing >= 0) ImGui.TextDisabled("(that name's taken: it's saved over)");
+            if(existing >= 0) ImGui.TextDisabled("Name already exists; saving will overwrite it.");
             if(name.Length == 0) ImGui.BeginDisabled();
-            if((ImGui.Button(existing >= 0 ? "Save over it" : "Save") || enter) && name.Length > 0) {
+            if((ImGui.Button(existing >= 0 ? "Overwrite" : "Save") || enter) && name.Length > 0) {
                 Save(name, actorSettings.Editing);
                 ImGui.CloseCurrentPopup();
             }
@@ -234,7 +234,7 @@ internal sealed class DpsPresets(ActorSettings actorSettings, DpsProfiles profil
         if(PluginTip.BeginPopup("##dpspresetdelete")) {
             if(dpsPresetDelete < 0 || dpsPresetDelete >= presets.Count) ImGui.CloseCurrentPopup();
             else {
-                ImGui.TextUnformatted($"Delete the preset \"{presets[dpsPresetDelete].Name}\"? This can't be undone.");
+                ImGui.TextUnformatted($"Delete preset \"{presets[dpsPresetDelete].Name}\"? This can't be undone.");
                 ImGui.Spacing();
                 if(ImGui.Button("Delete##dpspresetyes", new Vector2(90 * scale, 0))) {
                     Remove(dpsPresetDelete);

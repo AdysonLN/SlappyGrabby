@@ -146,50 +146,50 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         if(Objects.LocalPlayer is not { } self) return;
         var who = Targets.Target is { } target && target.Address != self.Address ? (people.Pairs.PairOfCopy(target.Address) is var real and not 0 ? real : target.Address) : 0;
         if(who != 0 && CarryOf(who) is { } held) { CarryStopOne(held, "put down."); return; }
-        unsafe { if(who != 0 && (IsMinion(who) || Pose(who, out _) == null)) { Say("[Slappy & Grabby] only someone with a body like yours can be carried."); return; } }
+        unsafe { if(who != 0 && (IsMinion(who) || Pose(who, out _) == null)) { Say("[Slappy & Grabby] Only humanoid characters can be carried."); return; } }
         var onCarrier = who != 0 && carriedByOwner != 0 && (who == carriedByOwner || people.Pairs.For(who) is { } aimed && aimed.Owner == carriedByOwner);
         if(carriedByOwner != 0 && (onCarrier || (who == 0 && carries.Count == 0)) && people.Pairs.For(carriedByOwner) is { } by) {
             consents.EndCarryConsent(by.Uid, tail: false);
-            Say("[Slappy & Grabby] you got down - they can't pick you up again for 20 seconds.");
+            Say("[Slappy & Grabby] You got down. They can't pick you up again for 20 seconds.");
             return;
         }
         if(who == 0) {
             if(carries.Count > 0) carryWindow.IsOpen = true;
-            else Say("[Slappy & Grabby] target who to carry first.");
+            else Say("[Slappy & Grabby] Target someone to carry first.");
             return;
         }
         // (dragging someone by the tail: that hand let go of first - not both at once)
-        if(people.Dragging() is { } dragging) { Say($"[Slappy & Grabby] you're dragging {dragging} by the tail - let go of their tail first (/slappy tail on them)."); return; }
-        if(carries.Count >= CarryMost) { Say($"[Slappy & Grabby] you carry {CarryMost} already - put someone down first (/slappy carries)."); return; }
-        if(!config.Enabled) { Say("[Slappy & Grabby] the plugin is off."); return; }
-        if(NoFollowHere || Client.IsGPosing) { Say("[Slappy & Grabby] no carrying in a duty, PvP or GPose."); return; }
-        if(people.SelfRiding()) { Say("[Slappy & Grabby] not from a mount."); return; }
+        if(people.Dragging() is { } dragging) { Say($"[Slappy & Grabby] You're dragging {dragging} by the tail - let go first (/slappy tail on them)."); return; }
+        if(carries.Count >= CarryMost) { Say($"[Slappy & Grabby] You're already carrying {CarryMost} people - put someone down first (/slappy carries)."); return; }
+        if(!config.Enabled) { Say("[Slappy & Grabby] The plugin is disabled."); return; }
+        if(NoFollowHere || Client.IsGPosing) { Say("[Slappy & Grabby] Carrying isn't available in duties, PvP, or GPose."); return; }
+        if(people.SelfRiding()) { Say("[Slappy & Grabby] Can't carry while mounted."); return; }
         if(Root(self.Address, out var here, out _, out _) && Root(who, out var there, out _, out _) && Vector3.Distance(here, there) > CarryPickUpWithin) {
-            Say("[Slappy & Grabby] too far away - stand right by them to pick them up.");
+            Say("[Slappy & Grabby] Too far away - move closer to pick them up.");
             return;
         }
         if(people.LocalOne(who)) {
             var copy = CarryStart(who, string.Empty, wantSlot);
-            Say($"[Slappy & Grabby] carrying your {(scene.IsActor(who) ? "actor" : "copy")}: {CarryData.Names[copy.Kind]}. /slappy cpose: another way. /slappy carry on them: put down.");
+            Say($"[Slappy & Grabby] Carrying your {(scene.IsActor(who) ? "actor" : "copy")} ({CarryData.Names[copy.Kind]}). Use /slappy cpose to change pose, or /slappy carry on them to put down.");
             return;
         }
         // an NPC: just picked up (nobody to ask) - on your screen only, like one led by the hand
         if(!people.Pairs.IsPlayer(who)) {
             // (a minion drawn as a person: carried - Humanized.cs)
-            if((IsCompanion(who) && !IsHumanizedPet(who)) || !CarryBodyOk(who)) { Say("[Slappy & Grabby] that one can't be carried (it needs a person's body)."); return; }
+            if((IsCompanion(who) && !IsHumanizedPet(who)) || !CarryBodyOk(who)) { Say("[Slappy & Grabby] Can't carry this target (requires a humanoid body)."); return; }
             var npc = CarryStart(who, string.Empty, wantSlot);
-            Say($"[Slappy & Grabby] carrying {npc.Name}: {CarryData.Names[npc.Kind]}. /slappy cpose: another way. /slappy carry on them: put down.");
+            Say($"[Slappy & Grabby] Carrying {npc.Name} ({CarryData.Names[npc.Kind]}). Use /slappy cpose to change pose, or /slappy carry on them to put down.");
             return;
         }
-        if(people.Pairs.IdentOf(who) is not { Length: > 0 } ident) { Say("[Slappy & Grabby] other players: only your pairs can be carried."); return; }
+        if(people.Pairs.IdentOf(who) is not { Length: > 0 } ident) { Say("[Slappy & Grabby] Only pairs can be carried."); return; }
         if(people.Pairs.For(who) is not { } remote) {
-            if(people.Roster.UidHere(ident, out var why) is not { } uid) { Say($"[Slappy & Grabby] can't carry {people.Pairs.NameOf(who)}: {why}"); return; }
+            if(people.Roster.UidHere(ident, out var why) is not { } uid) { Say($"[Slappy & Grabby] Can't carry {people.Pairs.NameOf(who)}: {why}"); return; }
             if(!remotes.ContainsKey(uid)) remotes[uid] = new RemotePlayer { Uid = uid };
             remote = remotes[uid];
         }
-        if(remote.Carry.Has(Presence.MyIdent())) { Say($"[Slappy & Grabby] {people.Pairs.NameOf(who)} is asking to carry you - answer that first."); return; }
+        if(remote.Carry.Has(Presence.MyIdent())) { Say($"[Slappy & Grabby] {people.Pairs.NameOf(who)} is asking to carry you - respond to their request first."); return; }
         var asked = CarryStart(who, ident, wantSlot);
-        Say($"[Slappy & Grabby] asked {asked.Name} - once they accept you carry them. /slappy carry on them again: never mind.");
+        Say($"[Slappy & Grabby] Asked to carry {asked.Name}. Use /slappy carry on them again to cancel.");
     }
 
     private CarryOne CarryStart(nint who, string ident, int wantSlot = -1) {
@@ -218,7 +218,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     internal void CarryStop(string why) {
         if(carries.Count == 0) return;
         carries.Clear();
-        if(why.Length > 0) Say($"[Slappy & Grabby] carrying: {why}");
+        if(why.Length > 0) Say($"[Slappy & Grabby] Carrying: {why}");
     }
 
     /// <summary>All of it over (let go of everything): whom you carry is put down, and you get down.</summary>
@@ -236,7 +236,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     /// <summary>(The carry window's right click) straight to this way of carrying.</summary>
     private void CarrySetKind(CarryOne one, int kind) {
         if(kind < 0 || kind >= CarryData.Poses.Length || kind == one.Kind) return;
-        if(!CarryKindOk(kind, Objects.LocalPlayer?.Address ?? 0, one.Target)) { Say($"[Slappy & Grabby] {CarryData.Names[kind]}: not with a Lalafell."); return; }
+        if(!CarryKindOk(kind, Objects.LocalPlayer?.Address ?? 0, one.Target)) { Say($"[Slappy & Grabby] {CarryData.Names[kind]} isn't available with Lalafell."); return; }
         one.Kind = kind;
         Say($"[Slappy & Grabby] {one.Name}: {CarryData.Names[one.Kind]}.");
     }
@@ -260,7 +260,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     internal bool NextCarryPose() {
         if(carries.Count == 0) {
             if(carriedByOwner == 0) return false;
-            Say("[Slappy & Grabby] the one carrying you picks how (/slappy carry gets you down).");
+            Say("[Slappy & Grabby] Only the person carrying you can change the pose (use /slappy carry to get down).");
             return true;
         }
         CarryNext(Targets.Target is { } target && CarryOf(target.Address) is { } aimed ? aimed : carries.OrderBy(c => c.Slot).First());
@@ -273,7 +273,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     internal Window MakeCarryWindow() => carryWindow = new CarryWindow(this);
     internal void CarriesCommand() {
         if(CarryCount > 0) carryWindow.Toggle();
-        else Say("[Slappy & Grabby] you aren't carrying anyone.");
+        else Say("[Slappy & Grabby] You aren't carrying anyone.");
     }
 
     // (a row can put someone down while the list is being drawn)
@@ -442,9 +442,9 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
                 ImGui.DragFloat(turnLabel, ref r, CarryDragStep(0.2f), -180f, 180f, "%.1f\u00b0");
                 keep |= ImGui.IsItemDeactivatedAfterEdit();
             }
-            Row("left / right##carrydevx", ref off.X, "tip fwd / back##carryrotx", ref turn.X);
-            Row("up / down##carrydevy", ref off.Y, "turn##carryroty", ref turn.Y);
-            Row("forward / back##carrydevz", ref off.Z, "roll##carryrotz", ref turn.Z);
+            Row("Left / right##carrydevx", ref off.X, "Tilt fwd / back##carryrotx", ref turn.X);
+            Row("Up / down##carrydevy", ref off.Y, "Turn##carryroty", ref turn.Y);
+            Row("Forward / back##carrydevz", ref off.Z, "Roll##carryrotz", ref turn.Z);
             ImGui.EndTable();
         }
         off = Vector3.Clamp(off, new Vector3(-2f), new Vector3(2f));
@@ -522,33 +522,33 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
             if(one.To.Length > 0 && !Presence.Has(one.Target) && byIdent.TryGetValue(one.To, out var again) && again != 0) one.Target = again;
             if(!Presence.Has(one.Target) || (one.To.Length > 0 && people.Pairs.For(one.Target) == null)) {
                 if(one.To.Length > 0 && one.GoneSince < 0) one.GoneSince = now;
-                if(one.To.Length == 0 || now - one.GoneSince > CarryGrace) CarryStopOne(one, "gone - not carried any more.");
+                if(one.To.Length == 0 || now - one.GoneSince > CarryGrace) CarryStopOne(one, "gone - carry ended.");
                 continue;
             }
             var wasGone = one.GoneSince >= 0;
             if(wasGone) { one.GoneSince = -1; one.BackAt = now; }
             // (on a mount - you, or them (the real one behind a copy): put down, as hand holding and leashes end - MountRelease.cs)
-            if(Mounted(self) || Mounted(people.RealOf(one.Target) is var real and not 0 ? real : one.Target)) { CarryStopOne(one, "on a mount - put down."); continue; }
+            if(Mounted(self) || Mounted(people.RealOf(one.Target) is var real and not 0 ? real : one.Target)) { CarryStopOne(one, "mounted - put down."); continue; }
             if(Root(self, out var here, out _, out _) && Root(one.Target, out var there, out _, out _)) {
                 if(Vector3.Distance(here, there) > 20f) {
                     if(one.FarSince < 0) one.FarSince = now;
-                    else if(now - one.FarSince > 2) { CarryStopOne(one, "too far apart - not carried any more."); continue; }
+                    else if(now - one.FarSince > 2) { CarryStopOne(one, "too far apart - carry ended."); continue; }
                 } else one.FarSince = -1;
             }
             if(one.To.Length == 0) one.On = true;   // (an NPC, your test copy: nobody to ask)
             else if(people.Pairs.For(one.Target) is { } theirs) {
                 if(theirs.Carry.Accepts.Contains(mine) && !theirs.Carry.TailOnly.Contains(mine)) {
-                    if(!one.WasOn) Say($"[Slappy & Grabby] {one.Name} said yes - you carry them: {CarryData.Names[one.Kind]}. /slappy cpose (them targeted) or their name in /slappy carries: another way.");
+                    if(!one.WasOn) Say($"[Slappy & Grabby] {one.Name} accepted - now carrying them ({CarryData.Names[one.Kind]}). Use /slappy cpose or click their name in /slappy carries to change pose.");
                     one.WasOn = true;
                     one.On = true;
                 } else if(one.WasOn && !theirs.Carry.Denies.Contains(mine) && now - one.BackAt < CarryGrace) { }   // (just taken up again, just back: their yes from before went, the one to this is on its way)
                 else if(one.WasOn) { CarryStopOne(one, "got down."); continue; }
-                else if(theirs.Carry.Denies.Contains(mine)) { CarryStopOne(one, "said no."); continue; }
+                else if(theirs.Carry.Denies.Contains(mine)) { CarryStopOne(one, "declined."); continue; }
             }
             var kindNow = one.Kind;
             if(one.On && kindNow == CarryData.UpsideDown && people.Pairs.For(one.Target) is { } asked && asked.Carry.NotThatWay.Contains(mine)) {
                 kindNow = 0;
-                if(!one.SaidNotSo) Say($"[Slappy & Grabby] asked {one.Name} about that way of carrying them - as a bride till they say yes.");
+                if(!one.SaidNotSo) Say($"[Slappy & Grabby] Asked {one.Name} about that way of carrying them - as a bride till they say yes.");
                 one.SaidNotSo = true;
             } else if(one.Kind != CarryData.UpsideDown) one.SaidNotSo = false;
             if(one.On) active.Add(new(self, one.Target, kindNow, one.Fit));
@@ -583,7 +583,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
                         active.Add(new(remote.Owner, self, lewd ? 0 : kind, theirFit));
                         if(!side.Said) {
                             side.Said = true;
-                            Say($"[Slappy & Grabby] {people.Pairs.NameOf(remote.Owner)} carries you. /slappy carry gets you down.");
+                            Say($"[Slappy & Grabby] {people.Pairs.NameOf(remote.Owner)} is carrying you. Use /slappy carry to get down.");
                         }
                         continue;
                     }

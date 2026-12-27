@@ -19,11 +19,11 @@ internal sealed class PluginLinks {
 
     // (none of them is needed for the rest to work. The sync plugins are in the overview, by what they answer)
     private static readonly (string Id, string Name, string What)[] LinkedPlugins = {
-        ("Penumbra", "Penumbra", "Leash looks, partial undressing and your mods on copies of you."),
-        ("Glamourer", "Glamourer", "Undressing, and your outfit on copies of you."),
-        ("CustomizePlus", "Customize+", "Your body's sizes on copies of you."),
-        ("SimpleHeels", "Simple Heels", "Lines you up with your partner before a DPS."),
-        (Plappy, "Plappy", "A library of partner animations to play with your pairs, by your Animation Sync permission."),
+        ("Penumbra", "Penumbra", "Custom leash styles, partial undressing, and mods on character copies."),
+        ("Glamourer", "Glamourer", "Undressing and applying your outfit to character copies."),
+        ("CustomizePlus", "Customize+", "Applies your body scaling to character copies."),
+        ("SimpleHeels", "Simple Heels", "Aligns you with your partner before DPS."),
+        (Plappy, "Plappy", "Library of partner animations for pairs (uses your Animation Sync permission)."),
         (Honorific, "Honorific", "Your stats as the title on your nameplate. Set it up in Basics, Honorific."),
     };
 

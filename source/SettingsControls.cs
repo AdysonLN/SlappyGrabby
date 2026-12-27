@@ -96,7 +96,7 @@ internal sealed partial class OptionsWindow {
             // (a swatch, in the middle of the switches' column)
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0, (width - ImGui.GetFrameHeight()) / 2));
             var picked = ImGui.ColorEdit3("##value", ref option.Colour!(c), ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoOptions);
-            if(ImGui.IsItemHovered()) PluginTip.Text("Right-click: back to the default.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Right-click to reset to default.");
             if(!ImGui.IsItemClicked(ImGuiMouseButton.Right)) return picked;
             option.Colour(c) = option.Colour(SettingsDefaults);
             return true;
@@ -188,7 +188,7 @@ internal sealed partial class OptionsWindow {
                 ImGui.SetNextItemWidth(width);
                 var sound = Math.Clamp(config.ConsentSound, 0, ConsentSounds.Length - 1);
                 if(ImGui.Combo("##requestSound", ref sound, ConsentSounds, ConsentSounds.Length)) { config.ConsentSound = sound; changed = true; PlayConsentSound(sound); }
-                if(ImGui.IsItemHovered()) PluginTip.Text("Plays as a request comes in.\nThe game's chat sounds, <se.1> to <se.16>. Picking one plays it.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("Plays when a request arrives.\nUses the game's chat sounds (<se.1> to <se.16>). Selecting one plays a preview.");
                 ImGui.Separator();
             }
         }

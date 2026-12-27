@@ -70,9 +70,9 @@ internal sealed class RemoteToyWindow : Window {
         if(PassedOut.Me || consents.DeclinesDps) { consents.RemoteToyEndFor(uid); return; }
         var name = pairs.NameOf(remote.Owner);
         var none = !Array.Exists(toys.MyRemoteGear(), g => g.On);
-        var answer = consents.ConsentPrompt("remotetoy", remote, name, none ? "wants the remote for your toys (you have none set up: /slappy remote, My toys)." : "wants the remote for your toys.", extra: AlwaysIsDps);
+        var answer = consents.ConsentPrompt("remotetoy", remote, name, none ? "wants remote control of your toys (none enabled yet - set them up in /slappy remote > My toys)." : "wants remote control of your toys.", extra: AlwaysIsDps);
         consents.RecordConsent(ConsentKind.RemoteToy, answer, uid, name);
-        if(answer is ConsentChoice.Always or ConsentChoice.Once) Say($"[Slappy & Grabby] {name} has the remote for your toys. /slappy remote, My toys: Stop ends it.");
+        if(answer is ConsentChoice.Always or ConsentChoice.Once) Say($"[Slappy & Grabby] {name} now controls your toys. Click Stop in /slappy remote > My toys to end it.");
     }
 
     // ---------------------------------------------------------------- the phone's screen
@@ -150,7 +150,7 @@ internal sealed class RemoteToyWindow : Window {
         var scale = UiScale;
         ImGui.Spacing();
         if(toys.Current() is not { } current) {
-            ImGui.TextWrapped("Buzz a pair's toys from your phone. Target them (a pair - or your test copy); nobody targeted: your own toys, to try it. They're asked first, as for a DPS.");
+            ImGui.TextWrapped("Control a pair's toys from your phone. Target a pair (or your test copy), or clear your target to test on your own toys. Pairs are asked for consent first, just like DPS.");
             ImGui.Spacing();
             var (who, label) = toys.RemoteTargetNow();
             ImGui.BeginDisabled(who == 0);
@@ -158,7 +158,7 @@ internal sealed class RemoteToyWindow : Window {
             ImGui.EndDisabled();
         } else {
             var (connected, name, gear) = current;
-            if(connected) ImGui.TextColored(new Vector4(0.45f, 0.9f, 0.45f, 1f), $"On {name}");
+            if(connected) ImGui.TextColored(new Vector4(0.45f, 0.9f, 0.45f, 1f), $"Connected to {name}");
             else ImGui.TextUnformatted($"Asking {name}...");
             var have = Enumerable.Range(0, RemoteToyCount).Where(i => gear[i] is { On: true }).ToList();
             ImGui.TextDisabled(have.Count == 0 ? "No toys set up." : string.Join(", ", have.Select(i => RemoteToyLabel(i, gear[i]!))));
@@ -171,7 +171,7 @@ internal sealed class RemoteToyWindow : Window {
             var speed = toys.Speed * 100f;
             if(ImGui.SliderFloat("Speed##remotespeed", ref speed, 25f, 300f, "%.0f%%")) toys.Speed = Math.Clamp(speed / 100f, 0.25f, 3f);
             var linked = toys.Linked;
-            if(UiToggle("All toys together##remotelinked", ref linked)) toys.Linked = linked;
+            if(UiToggle("Link all toys##remotelinked", ref linked)) toys.Linked = linked;
             if(linked) {
                 ImGui.SetNextItemWidth(-1);
                 var all = toys.Master * 100f;
@@ -189,7 +189,7 @@ internal sealed class RemoteToyWindow : Window {
             ImGui.Button("Hold to buzz##remoteburst", new Vector2(-1, ImGui.GetFrameHeight() * 2f));
             toys.HoldButton(connected && ImGui.IsItemActive());
             ImGui.PopStyleColor(3);
-            if(ImGui.IsItemHovered()) PluginTip.Text("Every toy at full while it's held.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Runs all toys at full strength while held.");
             if(ImGui.Button("All off##remotealloff")) toys.AllOff();
             ImGui.EndDisabled();
             ImGui.SameLine();
@@ -197,8 +197,8 @@ internal sealed class RemoteToyWindow : Window {
         }
         ImGui.Spacing();
         ImGui.Separator();
-        changed |= UiToggle("The phone in my hand while it's on##remotephone", ref config.RemoteToyPhone);
-        if(ImGui.IsItemHovered()) PluginTip.Text("Your phone comes out with the remote on it (pairs see it in your hand) and goes away after.");
+        changed |= UiToggle("Hold phone while active##remotephone", ref config.RemoteToyPhone);
+        if(ImGui.IsItemHovered()) PluginTip.Text("Holds out your phone with the remote screen while connected (visible to pairs) and puts it away when done.");
         return changed;
     }
 
@@ -209,7 +209,7 @@ internal sealed class RemoteToyWindow : Window {
         var changed = false;
         var scale = UiScale;
         ImGui.Spacing();
-        ImGui.TextWrapped("Your toys a pair's remote buzzes - Slappy's own, or something you wear standing in for one. Pairs are asked first, as for a DPS.");
+        ImGui.TextWrapped("Set up toys a pair can control with the remote - either Slappy's models or your own worn gear. Pairs must ask for consent first, just like DPS.");
         ImGui.Spacing();
         var gear = toys.MyRemoteGear();
         for(var i = 0; i < RemoteToyCount; i++) {
@@ -221,11 +221,11 @@ internal sealed class RemoteToyWindow : Window {
             if(ImGui.RadioButton($"Slappy's##remoteslappy{i}", own == 0)) { g.Own = false; changed = true; }
             ImGui.SameLine();
             if(ImGui.RadioButton($"My own item##remoteown{i}", own == 1)) { g.Own = true; changed = true; }
-            if(ImGui.IsItemHovered()) PluginTip.Text("Something you wear (a mod) is this toy: the remote buzzes it and you react to it as to this one.\nIt shakes on its own bones if its model has any - otherwise it moves with your body.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Uses a worn modded item as this toy: the remote activates it and your character reacts normally.\nShakes on its own bones if the model has any; otherwise moves with your body.");
             if(g.Own) {
                 ImGui.SetNextItemWidth(160 * scale);
                 var slot = Math.Clamp(g.Slot, 0, RemoteSlotNames.Length - 1);
-                if(ImGui.Combo($"Worn in##remoteslot{i}", ref slot, RemoteSlotNames, RemoteSlotNames.Length)) { g.Slot = slot; changed = true; }
+                if(ImGui.Combo($"Gear slot##remoteslot{i}", ref slot, RemoteSlotNames, RemoteSlotNames.Length)) { g.Slot = slot; changed = true; }
             } else {
                 ImGui.SetNextItemWidth(160 * scale);
                 var size = Math.Clamp(g.Size, 0.3f, 3f) * 100f;
@@ -246,7 +246,7 @@ internal sealed class RemoteToyWindow : Window {
                     if(ImGui.SliderFloat($"{names[2]}##remoteoz{i}", ref o.Z, zLow, zHigh, "%.1f cm")) { g.Offset.Z = o.Z / 100f; changed = true; }
                     var spin = g.Spin;
                     ImGui.SetNextItemWidth(160 * scale);
-                    if(ImGui.SliderFloat($"Turn##remotespin{i}", ref spin, -180f, 180f, "%.0f deg")) { g.Spin = spin; changed = true; }
+                    if(ImGui.SliderFloat($"Rotate##remotespin{i}", ref spin, -180f, 180f, "%.0f deg")) { g.Spin = spin; changed = true; }
                     if(ImGui.Button($"Reset##remoteposreset{i}")) { g.Offset = Vector3.Zero; g.Spin = 0f; changed = true; }
                     ImGui.TreePop();
                 }
@@ -254,11 +254,11 @@ internal sealed class RemoteToyWindow : Window {
             if(i == RemoteVibe) {
                 ImGui.SetNextItemWidth(160 * scale);
                 var spot = Math.Clamp(g.Spot, 0, 1);
-                if(ImGui.Combo($"In my##remotespot{i}", ref spot, RemoteSpotNames, RemoteSpotNames.Length)) { g.Spot = spot; changed = true; }
+                if(ImGui.Combo($"Placement##remotespot{i}", ref spot, RemoteSpotNames, RemoteSpotNames.Length)) { g.Spot = spot; changed = true; }
                 if(!g.Own) {
                     ImGui.SetNextItemWidth(160 * scale);
                     var depth = Math.Clamp(g.Depth, 0f, 1f) * 100f;
-                    if(ImGui.SliderFloat($"How deep##remotedepth{i}", ref depth, 0f, 100f, "%.0f%%")) { g.Depth = Math.Clamp(depth / 100f, 0f, 1f); changed = true; }
+                    if(ImGui.SliderFloat($"Depth##remotedepth{i}", ref depth, 0f, 100f, "%.0f%%")) { g.Depth = Math.Clamp(depth / 100f, 0f, 1f); changed = true; }
                 }
             }
             ImGui.Unindent();
@@ -270,20 +270,20 @@ internal sealed class RemoteToyWindow : Window {
         }
         ImGui.Spacing();
         var preview = toys.Preview;
-        if(UiToggle("Show them on me##remotepreview", ref preview)) toys.Preview = preview;
-        if(ImGui.IsItemHovered()) PluginTip.Text("Your toys on you as pairs would see them - nothing buzzing. Your screen only.");
+        if(UiToggle("Preview on character##remotepreview", ref preview)) toys.Preview = preview;
+        if(ImGui.IsItemHovered()) PluginTip.Text("Shows your enabled toys on your character without vibration (visible only to you).");
         ImGui.Spacing();
         ImGui.Separator();
-        ImGui.TextDisabled("When they buzz");
-        changed |= UiToggle("A hand goes to it when it's strong##remotehands", ref config.RemoteToyHands);
-        changed |= UiToggle("My body trembles##remoteshake", ref config.RemoteToyShake);
+        ImGui.TextDisabled("When buzzing");
+        changed |= UiToggle("Reach for toy at high intensity##remotehands", ref config.RemoteToyHands);
+        changed |= UiToggle("Body tremble##remoteshake", ref config.RemoteToyShake);
         if(config.RemoteToyShake) {
             ImGui.SameLine();
             ImGui.SetNextItemWidth(120 * scale);
             var shake = Math.Clamp(config.RemoteToyShakeStrength, 0f, 3f) * 100f;
             if(ImGui.SliderFloat("##remoteshakestrength", ref shake, 0f, 300f, "%.0f%%")) { config.RemoteToyShakeStrength = Math.Clamp(shake / 100f, 0f, 3f); changed = true; }
         }
-        ImGui.TextDisabled("Your face, moans and devices (the Devices tab's Remote row) go by their own settings.");
+        ImGui.TextDisabled("Expressions, moans, and devices (Devices tab > Remote) use their own settings.");
         // (who has your remote now - and ending it)
         using var lent = Spare.List(out List<string> drivers);
         toys.Drivers(Presence.MyIdent(), drivers);

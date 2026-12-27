@@ -978,19 +978,19 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
             config.LeashMode = config.LeashMode switch { 0 => 1, 1 => 2, _ => 0 };
             Save();
             if(leashes.LeashFree) {
-                Say("[Slappy & Grabby] leash: free mode - nobody's walked along or slowed down.");
+                Say("[Slappy & Grabby] Leash: free mode - no one is led or slowed down.");
                 Log.Information("[leash] mode free");
                 return;
             }
             var cuffs = leashes.HasCuffs
                 ? (leashes.LeashFront ? " (cuffed behind their back)" : " (cuffed in front)") : string.Empty;
-            Say((leashes.LeashFront ? "[Slappy & Grabby] leash: you walk them in front of you." : "[Slappy & Grabby] leash: you pull them along behind you.") + cuffs);
+            Say((leashes.LeashFront ? "[Slappy & Grabby] Leash: walking them in front of you." : "[Slappy & Grabby] Leash: leading them behind you.") + cuffs);
             Log.Information($"[leash] mode {(leashes.LeashFront ? "in front" : "behind")}");
             return;
         }
         // holding hands: the next way of holding them (HoldPoses.cs)
         if(holdPoses.Next()) return;
-        Say("[Slappy & Grabby] nothing to change the pose of right now (/slappy cpose works with a leash out, or holding hands).");
+        Say("[Slappy & Grabby] Nothing to change the pose of right now (/slappy cpose works while holding a leash or holding hands).");
     }
 
     /// <summary>/slappy leash: carrying one - put away; else the skins to pick from (picked: <see cref="ToggleLeash(string)"/>).
@@ -998,12 +998,12 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
     internal void LeashCommand(string? skin) {
         // (GPose: the leashes window - who holds one and who's on it picked there)
         if(Client.IsGPosing) { leashWindow.IsOpen = true; return; }
-        if(carrying.CarryCount > 0 && !leashes.Carrying) { Say("[Slappy & Grabby] no leash while you carry someone - put them down first (/slappy carry)."); return; }
+        if(carrying.CarryCount > 0 && !leashes.Carrying) { Say("[Slappy & Grabby] Can't use a leash while carrying someone - put them down first (/slappy carry)."); return; }
         if(leashes.Carrying) { ToggleLeash(null); return; }
         if(skin != null) {
             foreach(var (id, name, _) in LeashSkins)
                 if(id.Equals(skin, StringComparison.OrdinalIgnoreCase) || name.Equals(skin, StringComparison.OrdinalIgnoreCase)) { ToggleLeash(id); return; }
-            Say($"[Slappy & Grabby] no leash called {skin} - there's {string.Join(", ", Array.ConvertAll(LeashSkins, k => k.Id))}.");
+            Say($"[Slappy & Grabby] Unknown leash \"{skin}\". Available: {string.Join(", ", Array.ConvertAll(LeashSkins, k => k.Id))}.");
             return;
         }
         leashPickWindow.IsOpen = true;   // (the picker, every time)
@@ -1016,12 +1016,12 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
         if(!leashes.Carrying) PutPhoneAway();   // (the leash in both hands: the phone put away)
         if(leashes.Carrying) {
             leashes.Unequip();
-            Say(leashes.Count > 0 ? "[Slappy & Grabby] spare leash put away." : "[Slappy & Grabby] leash put away.");
+            Say(leashes.Count > 0 ? "[Slappy & Grabby] Spare leash put away." : "[Slappy & Grabby] Leash put away.");
             if(Leashes.Chainy(TypePart(leashes.CarrySkin))) soundPlayer.PlayOf("chain_rattle", 2, self.Position + Vector3.UnitY, 0.7f);
             Log.Information("[leash] put away");
             return;
         }
-        if(leashes.HandsFull) { Say("[Slappy & Grabby] six leashes is all your hands can hold."); return; }
+        if(leashes.HandsFull) { Say("[Slappy & Grabby] You can hold at most six leashes."); return; }
         if(leashes.Count == 0) {
             // your hand holds someone's hand: that hand takes a leash - they're on it
             foreach(var h in hands) {
@@ -1040,8 +1040,8 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
         leashes.Carry(leashes.PickedLook());
         if(Leashes.Chainy(TypePart(leashes.CarrySkin))) soundPlayer.PlayOf("chain_rattle", 2, self.Position + Vector3.UnitY, 0.8f);
         foreach(var h in hands) if(h is { Releasing: false }) h.LetGo(HandRelease.OtherUse);
-        Say(leashes.Count > 0 ? $"[Slappy & Grabby] another leash in hand ({leashes.Count} on) - clip it on someone too."
-            : "[Slappy & Grabby] leash in hand - hold the hold hands key, or Ctrl / Alt + click someone's throat, to clip it on.");
+        Say(leashes.Count > 0 ? $"[Slappy & Grabby] Another leash in hand ({leashes.Count} attached) - clip it onto someone."
+            : "[Slappy & Grabby] Leash in hand. Hold the Hold Hands key or Ctrl/Alt + click someone's throat to clip it on.");
         SayIfNoLeashMinion(self.Address, 0);
         Log.Information("[leash] out - carried");
     }
@@ -1052,18 +1052,18 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
         if(!ObjectAlive(who) || Objects.LocalPlayer is not { } self || leashes.MyLeashOn(who)) return;
         // (a balloon: Lalafell too - who doesn't want a balloon Lalafell)
         if(!balloon && DrawnLalafell(who)) return;   // (left out - like grabs; a minion drawn as one too)
-        if(!balloon && !IsCompanion(who) && SelfLalafell) { Say("[Slappy & Grabby] your leash only goes on a minion."); return; }
+        if(!balloon && !IsCompanion(who) && SelfLalafell) { Say("[Slappy & Grabby] Your leash can only be attached to minions."); return; }
         if(!consents.CheckLeashTarget(who)) return;
-        if(leashes.LeashedBy(who) && (!leashes.LeashFree || balloon || (leashes.Carrying && leashes.CarryBalloon))) { Say($"[Slappy & Grabby] {pairs.NameOf(who)} is leading you - get off their leash first."); return; }   // (each led by the other: neither would move)
+        if(leashes.LeashedBy(who) && (!leashes.LeashFree || balloon || (leashes.Carrying && leashes.CarryBalloon))) { Say($"[Slappy & Grabby] {pairs.NameOf(who)} is leading you - unclip from their leash first."); return; }   // (each led by the other: neither would move)
         side = leashes.HandForClip(side);
-        if(side < 0) { Say("[Slappy & Grabby] six leashes is all your hands can hold."); return; }
+        if(side < 0) { Say("[Slappy & Grabby] You can hold at most six leashes."); return; }
         foreach(var h in hands) if(h is { Releasing: false }) h.LetGo(HandRelease.OtherUse);
         balloon |= leashes.Carrying && leashes.CarryBalloon;   // (a balloon's string in your hand: clipped on, they float)
         var look = skin ?? (leashes.Carrying ? leashes.CarrySkin : leashes.PickedLook());
         if(balloon) { look = Leashes.BalloonCord(look); balloons.Retarget(who, who); companions.BalloonBack(who); }
         var added = leashes.Clip(who, side, look, balloon, ClosePicker);
         if(!consents.SayLeashWaiting(added))
-            Say($"[Slappy & Grabby] {pairs.NameOf(who)} is on your leash ({leashes.Count} on) - /slappy leash for another one.");
+            Say($"[Slappy & Grabby] {pairs.NameOf(who)} is on your leash ({leashes.Count} active). Use /slappy leash for another.");
         SayIfNoLeashMinion(self.Address, who);
         Log.Information($"[leash] clipped on - {names.Who(who)} ({(side == 0 ? "left" : "right")} hand)");
     }
@@ -1081,7 +1081,7 @@ internal sealed class LeashReach(Settings config, Leashes leashes, Leading leadi
         if(Objects.LocalPlayer is { } self && LeashApart(self.Position, who) > config.LeashReach) {
             if((DateTime.UtcNow - leashTooFarSaid).TotalSeconds > 3) {
                 leashTooFarSaid = DateTime.UtcNow;
-                Say($"[Slappy & Grabby] get closer to {people.Pairs.NameOf(who)} to clip the leash on.");
+                Say($"[Slappy & Grabby] Move closer to {people.Pairs.NameOf(who)} to clip the leash on.");
             }
             return;
         }
@@ -1247,7 +1247,7 @@ internal sealed partial class LeashRopes {
     internal void SayIfNoLeashMinion(nint holder, nint leashed) {
         if(!standInLooks.OwnFailed) return;   // (the plugin brings its own leash)
         if(LeashMinion(holder, leashed) != 0) return;
-        Say("[Slappy & Grabby] Penumbra isn't there to show the leash - one of you summons the Wind-Up Leviathan with the Slappy Leash mod on instead.");
+        Say("[Slappy & Grabby] Penumbra isn't available to show the leash. Summon Wind-Up Leviathan with the Slappy Leash mod enabled instead.");
     }
 
     // ------------------------------------------------------------------ the minion

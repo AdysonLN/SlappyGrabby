@@ -87,7 +87,7 @@ internal static class ToyKinds {
 
     internal static readonly string[] ToyPatternNames = { "Smooth", "Thrust", "Pound", "Tease", "Grind", "Build up", "Random" };
     internal static readonly string[] ToyPatternTips = {
-        "Even strokes, in and out.", "In quick, out slow.", "In hard, held deep a beat, out.", "Three shallow, then one all the way.",
-        "Kept deep, short strokes.", "Faster and deeper over a dozen strokes, then again.", "Each stroke its own depth and pace.",
+        "Steady, even strokes.", "Fast in, slow out.", "Hard thrust in, brief hold deep, then out.", "Three shallow strokes, then one deep.",
+        "Short strokes held deep.", "Builds speed and depth over 12 strokes, then repeats.", "Randomizes depth and pace on each stroke.",
     };
 }

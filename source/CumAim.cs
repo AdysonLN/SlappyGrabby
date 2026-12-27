@@ -44,7 +44,7 @@ internal sealed class CumAim(Scene scene, KeptOwners keptOwners, CumAim.Needs ne
         var me = self.Address;
         var draw = ImGui.GetForegroundDrawList();
         var mouse = ImGui.GetMousePos();
-        const string hint = "Click where to aim (Esc: cancel)";
+        const string hint = "Click to aim (Esc to cancel)";
         draw.AddText(mouse + new Vector2(19, 9), 0xE0000000, hint);
         draw.AddText(mouse + new Vector2(18, 8), 0xFFFFFFFF, hint);
         draw.AddCircle(mouse, 9 * UiScale, 0xFFFFFFFF, 24, 1.5f);

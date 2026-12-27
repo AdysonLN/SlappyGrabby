@@ -1782,7 +1782,7 @@ internal sealed partial class PhoneToolbar {
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, swatch / 2);
         if(ImGui.ColorButton("##phonecase", new Vector4(colour, 1), ImGuiColorEditFlags.NoTooltip, new Vector2(swatch, swatch))) ImGui.OpenPopup("##phonecasepick");
         ImGui.PopStyleVar();
-        if(ImGui.IsItemHovered()) PluginTip.Text("The case's colour");
+        if(ImGui.IsItemHovered()) PluginTip.Text("Case color");
         if(PluginTip.BeginPopup("##phonecasepick")) {
             if(ImGui.ColorPicker3("##phonecasecolour", ref colour, ImGuiColorEditFlags.NoSidePreview | ImGuiColorEditFlags.NoSmallPreview)) phoneCaseDraft = colour;
             PluginTip.EndPopup();

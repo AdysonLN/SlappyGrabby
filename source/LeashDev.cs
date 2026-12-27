@@ -17,7 +17,7 @@ internal sealed class LeashDevPage(Settings config, LeashYanks leashYanks, Leash
         changed |= UiToggle("Leash sounds", ref config.SoundLeash);
         ImGui.SameLine();
         ImGui.SetNextItemWidth(Width * 0.7f);
-        changed |= Percent("Volume##sound", ref config.SoundVolume, 0f, 2f, "On top of the game's own sound effects volume.");
+        changed |= Percent("Volume##sound", ref config.SoundVolume, 0f, 2f, "Relative to the game's sound effects volume.");
         ImGui.Spacing();
         ImGui.SetNextItemWidth(Width);
         changed |= Percent("Leash size", ref config.LeashSize, 0.5f, 2f, "The whole leash - chain, clip and handle - bigger or smaller (longer or shorter too).");
@@ -173,7 +173,7 @@ internal sealed class LeashDevPage(Settings config, LeashYanks leashYanks, Leash
         if(ImGui.IsItemHovered()) PluginTip.Text("The thumb bent on in over the fingers (negative: further out).");
         ImGui.Spacing();
         ImGui.SetNextItemWidth(Width);
-        changed |= ImGui.SliderFloat("Keeps off the body", ref config.LeashClearance, 0f, 0.5f, "%.3f m");
+        changed |= ImGui.SliderFloat("Body clearance", ref config.LeashClearance, 0f, 0.5f, "%.3f m");
         ImGui.SetNextItemWidth(Width);
         changed |= ImGui.SliderFloat("Clip forward", ref config.LeashClipForward, -0.05f, 0.2f, "%.3f m");
         ImGui.SetNextItemWidth(Width);
@@ -204,7 +204,7 @@ internal sealed class LeashSpotRows(Settings config, Leashes leashes, LeashMouse
         ImGui.SameLine();
         changed |= ImGui.RadioButton("Walked in front", ref config.LeashMode, 1);
         ImGui.SameLine();
-        changed |= ImGui.RadioButton("Free Mode", ref config.LeashMode, 2);
+        changed |= ImGui.RadioButton("Free mode", ref config.LeashMode, 2);
         if(ImGui.IsItemHovered()) PluginTip.Text("/slappy cpose switches between these. Each mode has its own spots - the ones below are the mode picked here.");
         var front = config.LeashMode == 1;
         var angles = front ? config.LeashFrontAngle : config.LeashSpotAngle;

@@ -45,7 +45,7 @@ internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors, ActorPenum
         if(self == 0 || !Presence.Has(actor.Address)) return;
         var mine = ((CharacterStruct*)self)->Timeline.TimelineSequencer.GetSlotTimeline(0);
         if(mine == 0) mine = ((CharacterStruct*)self)->Timeline.BaseOverride;   // (set there by a posing tool: that one)
-        if(mine == 0) { actor.Note = "No animation of yours to copy."; return; }
+        if(mine == 0) { actor.Note = "No active animation to copy."; return; }
         var chara = (CharacterStruct*)actor.Address;
         // (a look of its own: its own mods - yours for this animation lent to it first, so it's loaded as yours is)
         actor.AnimLent.Clear();

@@ -122,8 +122,8 @@ internal sealed class DevPanel(Settings config, OnlineCount onlineCount, SyncToo
             changed |= UiToggle("Slap with hands", ref config.HandSlaps);
             changed |= UiToggle("Hand preview for grabs", ref config.ShowHandPreview);
             changed |= UiToggle("Hand preview for pose adjust", ref config.ShowPosePreview);
-            changed |= ImGui.ColorEdit3("Preview colour", ref config.HandPreviewColor, ImGuiColorEditFlags.NoInputs);
-            changed |= ImGui.ColorEdit3("Out of reach colour", ref config.HandPreviewFarColor, ImGuiColorEditFlags.NoInputs);
+            changed |= ImGui.ColorEdit3("Preview color", ref config.HandPreviewColor, ImGuiColorEditFlags.NoInputs);
+            changed |= ImGui.ColorEdit3("Out of reach color", ref config.HandPreviewFarColor, ImGuiColorEditFlags.NoInputs);
         }
         ImGui.Spacing();
         ImGui.TextDisabled("Who");

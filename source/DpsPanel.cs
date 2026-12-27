@@ -112,7 +112,7 @@ internal sealed class DpsButtons(Settings config, DpsSession dps, DpsCommands dp
             ImGui.TextDisabled("Tits");
             var titjob = partPickBottom ? dps.ReceivingIn(DpsTits) : dps.GivingIn(DpsTits);
             if(ImGui.Selectable("Grab Tits##titsgrab", grabTits.GrabbingTits)) { grabTits.ToggleGrabTits(); ImGui.CloseCurrentPopup(); }
-            if(ImGui.IsItemHovered()) PluginTip.Text(grabTits.GrabbingTits ? "Let go." : "Both your hands on your target's breasts - nobody targeted: your own -\nsqueezing, rolling, pulling and lifting them.");
+            if(ImGui.IsItemHovered()) PluginTip.Text(grabTits.GrabbingTits ? "Let go." : "Place both hands on your target's breasts (or your own with no target)\nto squeeze, roll, pull, and lift them.");
             if(ImGui.Selectable("Titjob##titsjob", titjob)) { dpsCommands.DpsCommand(DpsTits, partPickBottom); ImGui.CloseCurrentPopup(); }
             PluginTip.EndPopup();
             return;
@@ -134,8 +134,8 @@ internal sealed class DpsButtons(Settings config, DpsSession dps, DpsCommands dp
             if(going != false) dpsCommands.DpsCommand(which, partPickBottom, false);
             ImGui.CloseCurrentPopup();
         }
-        if(tapPick && ImGui.IsItemHovered()) PluginTip.Text("Tapped with the hand instead of stroked.");
-        if(ImGui.Selectable($"Butthole##partback", going == true)) { if(going != true) dpsCommands.DpsCommand(which, partPickBottom, true); ImGui.CloseCurrentPopup(); }
+        if(tapPick && ImGui.IsItemHovered()) PluginTip.Text("Tap with your hand instead of stroking.");
+        if(ImGui.Selectable($"Anus##partback", going == true)) { if(going != true) dpsCommands.DpsCommand(which, partPickBottom, true); ImGui.CloseCurrentPopup(); }
         if(going != null) {
             ImGui.Separator();
             if(ImGui.Selectable("Stop##partstop")) { dpsCommands.DpsCommand(which, partPickBottom, going.Value); ImGui.CloseCurrentPopup(); }
@@ -153,7 +153,7 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
     private bool HeartRound(string id, float size) {
         var lit = hearts.HeartForced;
         var pressed = RoundTile("heart" + id, FontAwesomeIcon.Heart, null, size, lit, DpsPink, DpsPinkLit);
-        Tip(lit ? "The heart: away again (/slappy climax)" : "The heart, with its buttons - Cum, Clean up (/slappy climax)");
+        Tip(lit ? "Hide the climax heart controls (/slappy climax)" : "Show the climax heart controls: Cum, Clean up, and more (/slappy climax)");
         if(pressed) hearts.HeartToggle();
         return pressed;
     }
@@ -194,7 +194,7 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
         if(SelfLalafell) {
             dpsPick.Cancel();
             testToy.Drop();
-            ImGui.TextDisabled("The dynamic penetration system isn't available to Lalafell.");
+            ImGui.TextDisabled("The Dynamic Penetration System isn't available for Lalafell.");
             return false;
         }
         var draw = ImGui.GetWindowDrawList();
@@ -246,8 +246,8 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
                 var giving = fingers ? on == me : from == me;
                 var other = giving ? (fingers ? from : on) : (fingers ? on : from);
                 // (a posed hand: whose hand it is first - the one doing it)
-                var who = posed ? (from == on ? $"{dpsActors.ShownNameOf(from)}, on themselves" : DpsLink.Hand(which) || posedDps.DpsPoseRim(from, on, which) ? $"{dpsActors.ShownNameOf(on)}  →  {dpsActors.ShownNameOf(from)}" : $"{dpsActors.ShownNameOf(from)}  →  {dpsActors.ShownNameOf(on)}")
-                    : from == on ? "You, on yourself" : giving ? $"You  →  {dpsActors.ShownNameOf(other)}" : $"{dpsActors.ShownNameOf(other)}  →  You";
+                var who = posed ? (from == on ? $"{dpsActors.ShownNameOf(from)} (self)" : DpsLink.Hand(which) || posedDps.DpsPoseRim(from, on, which) ? $"{dpsActors.ShownNameOf(on)}  →  {dpsActors.ShownNameOf(from)}" : $"{dpsActors.ShownNameOf(from)}  →  {dpsActors.ShownNameOf(on)}")
+                    : from == on ? "You (self)" : giving ? $"You  →  {dpsActors.ShownNameOf(other)}" : $"{dpsActors.ShownNameOf(other)}  →  You";
                 Action<int>? sw = dps.CanSwitchDps(from, on, which) ? hole => dpsCommands.SwitchDps(from, on, which, hole) : null;
                 var (f, o, w) = (from, on, which);
                 if(DpsLink.Hand(which)) {
@@ -297,11 +297,11 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
                         ImGui.SetNextItemWidth(150 * Scale);
                         ImGui.DragFloat(label, ref value, Carrying.CarryDragStep(most > 10f ? 0.2f : 0.001f), -most, most, format);
                     }
-                    ImGui.TextDisabled("Carried one: moved");
+                    ImGui.TextDisabled("Position offset");
                     Slide("Left / right##scx", ref sc.Nudge.X, 2f, "%.3f m");
                     Slide("Up / down##scy", ref sc.Nudge.Y, 2f, "%.3f m");
                     Slide("Forward / back##scz", ref sc.Nudge.Z, 2f, "%.3f m");
-                    ImGui.TextDisabled("Turned");
+                    ImGui.TextDisabled("Rotation");
                     Slide("Tip fwd / back##scrx", ref sc.Turn.X, 180f, "%.1f\u00b0");
                     Slide("Turn##scry", ref sc.Turn.Y, 180f, "%.1f\u00b0");
                     Slide("Roll##scrz", ref sc.Turn.Z, 180f, "%.1f\u00b0");
@@ -348,9 +348,9 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
                     if(!ln.Balloon) {
                         var off = (int)MathF.Round(config.LeashClearance * 100);
                         ImGui.SetNextItemWidth(150 * Scale);
-                        if(ImGui.SliderInt("Keeps off the body##pclear", ref off, 0, 50, "%d cm")) config.LeashClearance = Math.Clamp(off / 100f, 0f, 0.5f);
+                        if(ImGui.SliderInt("Body clearance##pclear", ref off, 0, 50, "%d cm")) config.LeashClearance = Math.Clamp(off / 100f, 0f, 0.5f);
                         if(ImGui.IsItemDeactivatedAfterEdit()) save();
-                        ImGui.TextDisabled("Ctrl + click / drag on the leashed one: where it's clipped on.");
+                        ImGui.TextDisabled("Ctrl + click or drag on the leashed character to move the clip point.");
                     }
                 }
                 rows.Add(new($"{dpsActors.ShownNameOf(h)}  →  {dpsActors.ShownNameOf(l)}", Teal, -1, null, null, null, () => leashes.RemovePoseLeash(h, l), null, line.Balloon ? "Balloon" : "Leash") { Cog = Cog });
@@ -384,7 +384,7 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
                 var current = which;
                 if(DpsButtons.SpotCombo($"##dpsnowspot{i}", ref current) && current != which) doSwitch(current);
                 DpsComboStyle(false);
-                Tip("Switch to another spot - right away, as you are now");
+                Tip("Switch to another spot immediately.");
             } else if(rows[i].Pick is { } pick) {
                 // (not a DPS, with ways to it - carried, a hand held: which way)
                 DpsComboStyle(true);
@@ -416,7 +416,7 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
                 if(ImGui.InvisibleButton($"##dpsnowcog{cogId}", new Vector2(cog, cog))) ImGui.OpenPopup($"##dpsnowcogpop{cogId}");
                 if(ImGui.IsItemHovered()) draw.AddCircleFilled(cogAt + new Vector2(cog / 2, cog / 2), cog / 2, ImGui.GetColorU32(TileHover), 20);
                 IconText(draw, cogAt + new Vector2(cog / 2, cog / 2), FontAwesomeIcon.Cog, ImGui.IsItemHovered() ? White : Muted, 0.8f);
-                Tip("Settings for this one");
+                Tip("Settings");
                 ImGui.PushStyleVar(ImGuiStyleVar.PopupRounding, 8 * Scale);
                 ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, ImGui.GetFrameHeight() / 2);
                 ImGui.PushStyleVar(ImGuiStyleVar.GrabRounding, ImGui.GetFrameHeight() / 2);
@@ -431,7 +431,7 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
             if(ImGui.InvisibleButton($"##dpsnowend{i}", new Vector2(close, close))) end?.Invoke();
             if(ImGui.IsItemHovered()) draw.AddCircleFilled(closeAt + new Vector2(close / 2, close / 2), close / 2, ImGui.GetColorU32(TileHover), 20);
             IconText(draw, closeAt + new Vector2(close / 2, close / 2), FontAwesomeIcon.Times, ImGui.IsItemHovered() ? White : Muted, 0.8f);
-            Tip("End this one");
+            Tip("Stop");
             // (how deep - a bar and the centimetres - or how fast)
             var metricRight = closeAt.X - 12 * Scale;
             if(rows[i].Mode is { } modes && metricRight - x > 44 * Scale) {
@@ -445,7 +445,7 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
                 var current = modes.Current;
                 if(ImGui.Combo($"##dpsnowmode{i}", ref current, modes.Names, modes.Names.Length) && current != modes.Current) modes.Set(current);
                 DpsComboStyle(false);
-                Tip("What the hands do - Cycle: each in turn");
+                Tip("Choose hand motion (Cycle rotates through all modes).");
                 // (how fast: in the room left of the modes)
                 var speedRight = metricRight - comboWidth - 8 * Scale;
                 if(speedRight - x > 40 * Scale) {
@@ -551,7 +551,7 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
             ImGui.SetCursorScreenPos(new Vector2(left + width - heartSize, segAt.Y));
             HeartRound("dpswindow", heartSize);
             changed |= DpsSwitch("dpsautoalign", "Align", ref config.AutoAlign, new Vector2(left + inner, segAt.Y + (segment.Y - 18 * Scale) / 2));
-            Tip("Lined up on your partner before it starts - SimpleHeels moves you; animations synced with them.");
+            Tip("Align with your partner via SimpleHeels and sync animations before starting.");
             // (Toys: right after Give / Receive - lit while one's held, and there then with 18+ options out of sight too)
             var toysOut = toyboxWindow.IsOpen || toybox.Holds;
             var toysSize = new Vector2(ImGui.CalcTextSize("Toys").X + 36 * Scale, segment.Y);
@@ -568,7 +568,7 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
                 var stopX = MathF.Max(toysAt.X + toysSize.X + 6 * Scale, left + inner - alignWidth - 22 * Scale - stopSize.X);
                 ImGui.SetCursorScreenPos(new Vector2(stopX, segAt.Y + (segment.Y - stopSize.Y) / 2));
                 if(DpsPill("dpsstopall", "STOP", stopSize, Look.Stop)) { dpsCommands.DpsStopAll(); testToy.Drop(); }
-                Tip("Ends every one going on with you - yours, and anyone's");
+                Tip("Stop all active DPS interactions involving you.");
             }
             ImGui.SetCursorScreenPos(afterSwitch);
             ImGui.SetCursorScreenPos(new Vector2(left, segAt.Y + segment.Y + gap));
@@ -592,7 +592,7 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
             var spotRows = (spots.Length + across - 1) / across;
             ImGui.SetCursorScreenPos(new Vector2(left, spotsAt.Y + spotRows * (tileHeight + gap) + 3 * Scale));
             // (how fast you and your partner go - right-click: back to 100%)
-            changed |= buttons.DpsSpeedSlider(width, "How fast you and your partner go");
+            changed |= buttons.DpsSpeedSlider(width, "Playback speed for you and your partner");
             ImGui.SetCursorScreenPos(new Vector2(left, ImGui.GetCursorScreenPos().Y + 3 * Scale));
         } else {
             dpsPosePage.DpsPose();
@@ -619,7 +619,7 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
         if(pressed) { config.DpsSettingsOpen = !open; changed = true; }
         // (at the bar's right: whether a DPS starting brings this window up)
         changed |= DpsSwitch("dpsautoopen", "Auto open", ref config.DpsAutoOpen, new Vector2(left + width, barAt.Y + (barHeight - 18 * Scale) / 2));
-        Tip("Open this window when a DPS starts");
+        Tip("Open this window automatically when DPS starts.");
         // (between the two: everyone in a DPS around you started over together - as /slappy sync)
         {
             var syncLabel = "Sync Animations";
@@ -631,7 +631,7 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
                 if(compact) syncSize.X = barHeight;
                 ImGui.SetCursorScreenPos(new Vector2(from + (to - from - syncSize.X) / 2, barAt.Y));
                 if(ActionButton("##dpssyncanims", FontAwesomeIcon.Sync, compact ? null : syncLabel, syncSize, false, Sky, TileBg)) lineUps.SyncAll();
-                Tip("Start everyone's DPS animations around you over together - on your screen");
+                Tip("Restart nearby DPS animations together on your screen.");
             }
         }
         ImGui.SetCursorScreenPos(new Vector2(left, barAt.Y + barHeight + 4 * Scale));
@@ -656,11 +656,11 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
             var presetEnd = ImGui.GetCursorScreenPos();
             ImGui.SetCursorScreenPos(new Vector2(left + width - setupSize.X, rowAt.Y));
             if(ActionButton("##dpssetup", FontAwesomeIcon.SlidersH, setupLabel, setupSize, false, Amber, TileBg)) dpsConfigWindow.Toggle();
-            Tip("Where your spots are and how they're entered");
+            Tip("Configure spot positions and entry paths.");
             ImGui.SetCursorScreenPos(new Vector2(left + width - setupSize.X - gap - toySize.X, rowAt.Y));
             var toyOn = testToy.On;
             if(ToyButton("dpstoy", toyLabel, toySize, toyOn)) testToy.Toggle();
-            Tip(toyOn ? "Put the test toy away" : "A pink toy of your own, on your screen only, going in and out by itself - you react to it as to a pair's");
+            Tip(toyOn ? "Hide test toy" : "A test toy that moves by itself, visible only to you. You react to it as to a pair's.");
             ImGui.SetCursorScreenPos(new Vector2(left, MathF.Max(presetEnd.Y, rowAt.Y + pillHeight + 4 * Scale)));
         }
         optionsWindow.DpsSearchBox(width);

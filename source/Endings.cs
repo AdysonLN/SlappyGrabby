@@ -17,7 +17,7 @@ internal sealed class Endings(Func<LeftWhy, Endings.Stop[]> stops) {
 
     internal void TurnOffEverything() {
         StopAll(TurnedOff);
-        Say("[Slappy & Grabby] turned off - everything stopped, sync disconnected.");
+        Say("[Slappy & Grabby] Disabled - all interactions stopped and Sync disconnected.");
     }
 
     /// <summary>Logged out (to the title, a data centre visit...): everything that remembers a character let go of - none of

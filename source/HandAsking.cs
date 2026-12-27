@@ -74,7 +74,7 @@ internal sealed class HandAsking(Settings config, Pairs pairs, PairRoster roster
                 holdHandsKey.LetGoOf(remote.Owner);
                 // (your hold hands key asking them: off)
                 var real = pairs.RealOf(remote.Owner);
-                if(holdHandsKey.Stop(real)) Say($"[Slappy & Grabby] {pairs.NameOf(real)} said no to holding hands.");
+                if(holdHandsKey.Stop(real)) Say($"[Slappy & Grabby] {pairs.NameOf(real)} declined to hold hands.");
             }
         }
         remote.Consent.DeniesMe = denies;

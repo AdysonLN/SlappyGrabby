@@ -103,7 +103,7 @@ internal sealed class LegHandles(MouseOwner mouseOwner, HandleScreen handleScree
             held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
                 mouseOwner.BlockGrab();
-                showTip("Foot", null, [("Move", "LMB + drag"), ("Lift", "Wheel"), ("Turn", "RMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other leg", "Ctrl")]);
+                showTip("Foot", null, [("Move", "LMB + drag"), ("Lift", "Wheel"), ("Turn", "RMB + drag"), ("Reset to automatic", "Double-click"), ("Mirror other leg", "Ctrl")]);
                 var had = legPoses[side];
                 if(hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) SetLeg(side, had with { Foot = Vector3.Zero, Yaw = 0, Pitch = 0 });
                 else if(held && mouseOwner.Right) {

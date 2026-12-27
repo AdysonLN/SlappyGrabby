@@ -14,31 +14,31 @@ internal sealed partial class LeashCommands {
     /// <summary>/slappy balloon: your target made your balloon - on your retractable leash at once, no reaching for them
     /// (already on your leash: up it goes - again: back down). No target: everyone on your leash up, or all back down.</summary>
     internal void BalloonCommand() {
-        if(Client.IsGPosing) { Chat.Print("[Slappy & Grabby] balloon: not in GPose."); return; }
+        if(Client.IsGPosing) { Chat.Print("[Slappy & Grabby] Balloon isn't available in GPose."); return; }
         var self = SelfActor()?.Address ?? 0;
         var target = Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self ? t.Address : 0;
         if(target != 0) {
             if(leashes.LeashLineOf(target) is { } line) {
                 Leashes.SetBalloon(line, !line.Balloon);
-                Chat.Print($"[Slappy & Grabby] balloon: {pairs.NameOf(target)} {(line.Balloon ? "floats above your hand" : "comes back down")}.");
+                Chat.Print($"[Slappy & Grabby] Balloon: {pairs.NameOf(target)} {(line.Balloon ? "is now floating above your hand" : "came back down")}.");
                 return;
             }
-            if(carrying.CarryCount > 0) { Chat.Print("[Slappy & Grabby] balloon: put who you carry down first."); return; }
+            if(carrying.CarryCount > 0) { Chat.Print("[Slappy & Grabby] Balloon: put down everyone you're carrying first."); return; }
             if(leashes.Carrying) leashes.PutAway();
             AttachLeash(target, -1, leashes.PickedLook(), true);
-            if(leashes.LeashLineOf(target) is { Balloon: true }) Chat.Print($"[Slappy & Grabby] balloon: {pairs.NameOf(target)} on your leash - up they go. /slappy balloon again on them: back down.");
+            if(leashes.LeashLineOf(target) is { Balloon: true }) Chat.Print($"[Slappy & Grabby] Balloon: {pairs.NameOf(target)} is floating on your leash. Use /slappy balloon on them again to bring them down.");
             return;
         }
-        if(leashes.Count == 0) { Chat.Print("[Slappy & Grabby] balloon: target someone first - they go on your leash and float above your hand."); return; }
+        if(leashes.Count == 0) { Chat.Print("[Slappy & Grabby] Balloon: target someone first to put them on your leash and float them above your hand."); return; }
         var anyUp = leashes.HasBalloons;
         leashes.SetBalloons(!anyUp);
-        Chat.Print(anyUp ? "[Slappy & Grabby] balloon: everyone on your leash comes back down." : "[Slappy & Grabby] balloon: everyone on your leash floats above your hand.");
+        Chat.Print(anyUp ? "[Slappy & Grabby] Balloon: brought everyone on your leash back down." : "[Slappy & Grabby] Balloon: everyone on your leash is now floating above your hand.");
     }
 
     /// <summary>(The balloons window's + Add Balloon) your target made a balloon - none: a balloon's string in your hand,
     /// to clip on someone as a leash is.</summary>
     internal void BalloonAdd() {
-        if(BalloonTarget() == 0) { Chat.Print("[Slappy & Grabby] balloon: target someone first."); return; }
+        if(BalloonTarget() == 0) { Chat.Print("[Slappy & Grabby] Balloon: target someone first."); return; }
         BalloonCommand();
     }
 
@@ -53,7 +53,7 @@ internal sealed partial class LeashCommands {
         var self = SelfActor()?.Address ?? 0;
         if(Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self) BalloonCommand();
         else if(leashes.HasBalloons) balloonWindow.Toggle();   // (nobody targeted, some up: their window)
-        else Chat.Print("[Slappy & Grabby] balloon: target someone first.");
+        else Chat.Print("[Slappy & Grabby] Balloon: target someone first.");
     }
 }
 
