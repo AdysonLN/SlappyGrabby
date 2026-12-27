@@ -114,6 +114,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         public ArmWays Wants;           // the way it's still without...
         public SolvedArm From, To;      // ...from this arm (Over), to this one if none's held
         public ArmReach? Tips, Offer;   // it reaches out so now; ...and could with the lean that's been found
+        public float Past;              // ...and that far past the arm's length at most, a share of it
         public bool Alone, Leans;       // no lean to wait for: it may reach out by itself; ...your body's still on its way there
     }
 
@@ -243,7 +244,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         }
 
         /// <summary>How the hand reaches out for its spot with its fingertips where no arm lays its palm there: as it does already, as your lean was found
-        /// for, or as well as it can. Null: it doesn't.</summary>
+        /// for, or as well as it can. Null: it doesn't, or they're too far off.</summary>
         private ArmReach? Tips(in ArmQuestion q, in ArmFrame frame, PointSurface skin, ArmState palm) {
             if(q.Ask.Outward == default) return q.Tips;   // (the skin's facing not known this frame)
             if(asked.Fresh || Vector3.Distance(q.Ask.Spot, spotWas) > ArmTipsStill) (spotWas, still, tried) = (q.Ask.Spot, 0, 0);
@@ -255,13 +256,18 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
             if(palm == ArmState.Searching) return null;
             // (dragged, a palm that's held is only behind. It may take a few of these: not every frame)
             if(!q.Alone || palm == ArmState.Held && q is { Shows: true, Gone: false, Tips: null } && !(slide!.AtEdge && still > ArmTipsAfter) || tried++ % ArmTipsAgain != 0) return null;
-            return rig.Toward(frame, q.Ask, skin, q.Own, palm == ArmState.Held ? ArmTipsFrom : float.PositiveInfinity, out _);
+            return rig.Toward(frame, q.Ask, skin, q.Own, palm == ArmState.Held ? ArmTipsFrom : TipsMost(frame.Length, q.Past, false), out _);
 
             // (on your way to a lean your body may be in its way for a moment)
             bool Good(ArmReach how, in ArmFrame frame, in ArmQuestion q) =>
-                rig.Toward(frame, q.Ask, how, out var by) is { Reaches: true } arm && (by < ArmTipsMost || off > by) && (q.Leans || rig.Free(frame, arm, skin, q.Own, ArmTipsGive));
+                rig.Toward(frame, q.Ask, how, out var by) is { Reaches: true } arm && (by < ArmTipsMost || off > by) && by < TipsMost(frame.Length, q.Past, how == q.Tips) && (q.Leans || rig.Free(frame, arm, skin, q.Own, ArmTipsGive));
         }
     }
+
+    /// <summary>Metres the fingertips may be off their spot at most: past that the hand lets go, as any does whose hold is out of reach. To reach out
+    /// for it anew it has to be well inside that: no flickering at the edge.</summary>
+    /// <param name="past">A share of the arm's length (<see cref="ArmNeeds.HoldsPast"/>).</param>
+    internal static float TipsMost(float arm, float past, bool reaches) => MathF.Max(arm * (reaches ? past : past - .13f), ArmTipsMost);
 
     /// <summary>A hand's arm as it's shown, yours or a pair's (ArmTold.cs): on its way there or back, over from another one, or where it's held.</summary>
     private abstract class ArmMoves(ArmRig rig) {
@@ -805,7 +811,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
             Holds = holds, Start = mine.Start, Ask = mine.Ask, Reach = reach, Seconds = MathF.Min(mine.Since, ArmWorkMost), Own = (otherToCome ? ArmOwnBoth : ArmOwn)[side],
             Shows = mine.Pose != null, Gone = mine.Gone, Stands = !mine.Going.Moves, Out = mine.Weight > 0, Goal = mine.Goal, Shown = mine.Shown,
             Wants = wants, From = mine.From ?? default, To = mine.Pose ?? default,
-            Tips = mine.Tips, Offer = mine.Leant is { } leant && Vector3.Distance(leant.Spot, mine.Ask.Spot) < ArmLeantFor ? mine.Offer : null, Alone = alone && !hold.DpsRest, Leans = armTrunk.Share < 1,
+            Tips = mine.Tips, Offer = mine.Leant is { } leant && Vector3.Distance(leant.Spot, mine.Ask.Spot) < ArmLeantFor ? mine.Offer : null, Past = needs.HoldsPast(), Alone = alone && !hold.DpsRest, Leans = armTrunk.Share < 1,
         });
         (mine.Start, mine.Since, mine.For) = (null, 0, mine.Ask.Spot);
         return true;

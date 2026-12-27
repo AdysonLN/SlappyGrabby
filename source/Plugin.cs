@@ -440,7 +440,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Func<nint, AnimBy> animByOther = actor => animationSync!.AnimByOther(actor);
         dpsSpeeds = new DpsSpeeds(scene, pairs, actorSettings.StyleOf, animByOther);
         arms = new Arms(new() {
-            Free = (who, side) => armsTaken!.Free(who, side), MayLean = who => armsTaken!.MayLean(who), Kissing = kissing.InPose, Holding = who => armsTaken!.Holding(who), Riding = SelfRiding }, skinNow);
+            Free = (who, side) => armsTaken!.Free(who, side), MayLean = who => armsTaken!.MayLean(who), Kissing = kissing.InPose, Holding = who => armsTaken!.Holding(who), Riding = SelfRiding, HoldsPast = () => config.LetGoPast / 100 }, skinNow);
         emoteRecorder = new EmoteRecorder(scene, crouching, SelfActor, actor => holds.AnyHand || kissing.InPose(actor), () => (config.DangleParts & LooseAll) != 0);
         faceRecorder = new FaceRecorder(scene, SelfActor);
         capturedFaces = new FaceCapture(faces, heldFaces, SelfActor);

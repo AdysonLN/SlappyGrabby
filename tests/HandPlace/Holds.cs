@@ -14,6 +14,16 @@ internal static class Holds {
     private static Vector3 SafeNormal(Vector3 v, Vector3 fallback) => v.LengthSquared() > 1e-10f ? Vector3.Normalize(v) : fallback;
     private static float SmoothStep(float x) => x * x * (3 - 2 * x);
 
+    // ---- how far off it may be
+
+    [Fixture]
+    private static void LetsGo() {
+        var most = Headless.Kind("Arms")!.GetMethod("TipsMost", Headless.Any)!.CreateDelegate<Func<float, float, bool, float>>();
+        // (they walked off: an arm stayed stretched out after them, however far they were)
+        Require(most(.5f, .5f, true) == .25f && most(.5f, .5f, false) is > .18f and < .19f, "fingertips reach out for somebody only so far past the arm's length, then the hand lets go");
+        Require(most(.5f, 0, true) == .08f && most(.5f, 0, false) == .08f, "with nothing allowed past it, what's as good as touched stays held");
+    }
+
     // ---- which way the elbow goes
 
     private static (bool Self, Vector3 Reach, Vector3 Pole)[] Examples(string list) {
