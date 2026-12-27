@@ -61,6 +61,7 @@ internal static unsafe class Thrown {
         Headless.Set(mine, "DrawnTurn", Quaternion.Identity);
         h["propDoings.rpSaid"] = "";
         check(h.Call("RpLetFly", mine, new Vector3(3.5f, .3f, 0), Vector3.Zero, (nint)0, null, false) is true, "a can's thrown at two of a pair's");
+        check(h.Call("RpTumbleWaits", mine) is true, "...nothing said till it's known where it ends");
 
         var (things, falls, items) = ((IDictionary)h.Get("rpRun.Things")!, (IDictionary)h.Get("rpFalls")!, (IDictionary)h.Get("props.items")!);
         var step = Headless.PluginType.GetMethod("UpdateRpTumble", Headless.Any)!.CreateDelegate<Action>(h.Plugin);
@@ -72,6 +73,21 @@ internal static unsafe class Thrown {
         if(left.Length != 1) return;
         var id = Id(left[0]);
         check(!things.Contains(id) && !falls.Contains(id) && ((ICollection)h.Get("rpRunGone")!).Count == 0, "...that one's forgotten in the same frame, not moved on once more");
+
+        var fall = falls[Id(mine)]!;
+        var until = Of(fall, "SaidTill");
+        string Said() => (string)h.Call("propWords.RpSayMore", mine, 0L)!;
+        Headless.Set(fall, "SaidTill", double.PositiveInfinity);
+        var more = Said();
+        var heard = h.Call("propWords.RpReadMore", more[1..])!;
+        var lies = (string)Of(heard, "Lies");
+        var flies = (string)Of(heard, "Flies");
+        check(h.Call("RpTumbleWaits", mine) is false && lies.Length == 7 && flies.Length == 31, "...a pair hears how yours lies and how it got there");
+        Headless.Set(fall, "SaidTill", double.NegativeInfinity);
+        var later = Said();
+        check(later.EndsWith($";q{lies}", StringComparison.Ordinal) && more == later + $";v{flies}", "...later, only how it lies");
+        Headless.Set(fall, "SaidTill", until);
+
         // (as the pair's word for it does each frame)
         var back = stood + new Vector3(theirs.IndexOf(left[0]) * .075f, 0, 0);
         check(h.Call("RpTumbleHears", left[0], back, "", "") is false, "...the pair can put it straight back");

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Text;
 
 namespace GrabbySlappy.Tests;
 
@@ -147,11 +148,23 @@ internal static class Program {
         var hit = TumbleWords.SayHit(met);
         Check("somebody hit: there and back", TumbleWords.ReadHit(hit, out var m) && m.K == 40 && Vector3.Distance(m.Speed, met.Speed) < .005f && m.Hard == 5, m);
 
+        // (a pair on an older version still has to read it)
+        var resting = new StringBuilder();
+        TumbleWords.Say(resting, new(-.5f, .5f, -.5f, .5f));
+        var lies = resting.ToString();
+        var flies = TumbleWords.Say(62, 321, from + new Vector3(-2, 1, .5f), new(0, .6f, 0, .8f), smash.Speed, smash.Spin, from);
+        Check("q: how it lies", lies == "AL5pNsE", lies);
+        Check("v: how it flew", flies == "-BFA49P4fgDAcyOAQhHap1wjMGChIli", flies);
+        Check("y: when and how hard it hit", hit == "oAlWGeIPcP", hit);
+        Check("z: how it broke", broke == "NBjCirXUgAA-_PAghHap1wjMGChIliR", broke);
+
         // (what nobody says)
         var good = TumbleWords.Say(1, 2, from, Upright, default, default, from);
+        bool Lying(string s) => TumbleWords.Read(s, out _);
         bool Thrown(string s) => TumbleWords.Read(s, from, out _, out _, out _, out _, out _, out _);
         bool Everywhere(string s, Func<string, bool> taken) => Enumerable.Range(0, s.Length).Any(i => new[] { ' ', '+', '"', '\0', '\u624b' }.Any(c => taken(s[..i] + c + s[(i + 1)..])));
         Check("a wrong letter anywhere in it: refused", Thrown(good) && !Everywhere(good, Thrown));
+        Check("...in how it lies", Lying(lies) && !Everywhere(lies, Lying) && !Lying(lies[1..]) && !Lying(lies + "A"));
         Check("...in how it broke, whom it hit", !Everywhere(broke, s => TumbleWords.ReadBroke(s, out _)) && !Everywhere(hit, s => TumbleWords.ReadHit(s, out _)));
         Check("too short, too long, nothing: refused", !Thrown(good[1..]) && !Thrown(good + "A") && !Thrown("") && !TumbleWords.ReadBroke("", out _) && !TumbleWords.ReadHit(hit + "A", out _));
         Check("hit from no way at all: refused", !TumbleWords.ReadBroke(TumbleWords.SayBroke(smash with { Way = default }), out _));
