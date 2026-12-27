@@ -103,11 +103,11 @@ public sealed partial class Plugin {
     private IEnumerable<QuickAction> QuickProps() {
         foreach(var (_, _, icon, props) in RpGroups)
             foreach(var (type, name) in props)
-                if(!RpDevOnly(type) || IsDev()) yield return QuickProp(type, name, icon);
+                if(!RpDevOnly(type) || devKey.IsDev()) yield return QuickProp(type, name, icon);
     }
 
     private QuickAction? QuickPropFind(string id) {
-        if(QuickRest(id, "prop:") is not { } wanted || RpDevOnly(wanted) && !IsDev()) return null;
+        if(QuickRest(id, "prop:") is not { } wanted || RpDevOnly(wanted) && !devKey.IsDev()) return null;
         foreach(var (_, _, icon, props) in RpGroups)
             foreach(var (type, name) in props)
                 if(type == wanted) return QuickProp(type, name, icon);

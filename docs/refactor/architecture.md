@@ -2341,6 +2341,21 @@ Step 7.4b. Commits `67613ed6` to `420b92be`. Suites: `Contracts`, `FrameSteps`, 
 - **A new command:** about the body in `BodyCommands`, one that takes a name in `NamedCommands`, one of a feature in that feature.
 - **How far an elbow or shoulder goes** is changed in APE. `ArmsHeldBack.Room` is only how far past that an arm may be before it is held back.
 
+### 5.112 Dev, tuning, intro and statistics
+
+Step 7.3k. Commits `1c3a552b` to `9a41e5af`. Suites: `Contracts`, `PluginStarts`, `FrameSteps`. Not tried in the game.
+
+| Class | What |
+|---|---|
+| `DevKey` | Whether the dev key is in, whether tuning is allowed. Asked here, never of `Plugin` |
+| `DevWindow`, `DevPanel` | The window; its tabs |
+| `PhoneDevPage`, `SignsDevPage`, `TestCopyPage`, `LeashDevPage` | One feature's tab, in `<Feature>Dev.cs` beside the feature |
+| `TuningWindow`, `HandTuning` | A part's numbers; the hands' test mode |
+| `IntroWindow`, `StatsWindow` | As before, with the classes they use |
+
+- **A feature's dev tab** is a class in `<Feature>Dev.cs` that is given what it uses, and one line in `DevPanel`. No feature opens a field for the dev window.
+- **A new number of a part** is a row in `ZoneNumber.All` (`Physics.cs`). The tuning window draws it by itself.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:
