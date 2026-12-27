@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
 using System.Reflection;
+using System.Text;
+using System.Text.Json;
 using System.Threading;
 using Ape;
 
@@ -142,11 +144,44 @@ internal static class ArmAnew {
             if(!between || !model.AsSpan().SequenceEqual(plain) || hands.GetValue(Side) != null || Headless.HandValue(hold, "Grasp") is not false)
                 wrong.Add("didn't go over and stay plain");
         }
+        // Put a 4 cm ball of skin round the elbow. A new grip moves the solved elbow at once, ahead of the arm drawn.
+        (hold, hand, tube, show) = Take();
+        for(var i = 0; i < 240 && Draw() != ArmProgress.There; i++) { }
+        var grasp = (ArmGrasp)Of(hand, "grasp")!;
+        var blocked = (Matrix4x4[])rest.Clone();
+        blocked[Array.FindIndex(body.Bones.ToArray(), b => b.Name == "j_kao")] *=
+            Matrix4x4.CreateTranslation(0, -1.58f, 0) * Matrix4x4.CreateScale(.5f) * Matrix4x4.CreateTranslation(grasp.Pose.Joints(frame).Elbow);
+        ((ClearanceFrame)Of(scene, "Frame")!).Bind([new PoseInput(0, blocked, Vector3.One, Matrix4x4.Identity)]);
+        var replaced = false;
+        before = GC.GetAllocatedBytesForCurrentThread();
+        for(var i = 0; i < 240; i++) {
+            var elbow = grasp.Pose.Joints(frame).Elbow;
+            Draw();
+            if(grasp.State != ArmState.Held) break;
+            if(Vector3.Distance(elbow, grasp.Pose.Joints(frame).Elbow) > .03f) { replaced = true; break; }
+        }
+        bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        if(bytes != 0) wrong.Add($"{bytes} bytes changing grip");
+        if(!replaced) wrong.Add("the buried grip wasn't replaced while held");
+        else {
+            var sync = Headless.Kind("ArmSync")!;
+            var text = new StringBuilder("{\"s\":1");
+            sync.GetMethod("Write", Headless.Any)!.Invoke(null, [text, hold]);
+            using var sent = JsonDocument.Parse(text.Append('}').ToString());
+            var read = sync.GetMethod("Read", Headless.Any)!.Invoke(null, [sent.RootElement])!;
+            if(Of(read, "Item3") is not { } grip || sent.RootElement.GetProperty("ng").GetArrayLength() != 24) wrong.Add("missing grip or share");
+            else {
+                var told = (GraspTold)Of(grip, "Value")!;
+                var arm = ArmGrasp.Build(rigs[Side], frame, tube, grasp.Along, told);
+                if(!arm.Reaches || MathF.Abs(told.Along - grasp.Along) > .0001f || Vector3.Distance(arm.Joints(frame).Elbow, grasp.Pose.Joints(frame).Elbow) > .001f)
+                    wrong.Add("the pair didn't get the replacement grip");
+            }
+        }
         var stops = (Array)h.Call("Stops", Enum.Parse(Headless.Kind("LeftWhy")!, "Unloaded"))!;
         var leaving = stops.Cast<object>().Single(s => Of(s, "Name") is "who was there");
         ((Action)Of(leaving, "Do")!)();
         if(hands.GetValue(1 - Side) != null) wrong.Add("kept the grasp at unload");
-        check("a measured grasp reaches, follows a stroke and comes back", wrong, "both hands, short and long losses, refusal, release on the way, unload");
+        check("a measured grasp reaches, follows a stroke and comes back", wrong, "both hands, a regrip told to a pair, short and long losses, refusal, release on the way, unload");
     }
 
     /// <summary>The arm there in the end - after another hold of so many questions, let go of.</summary>

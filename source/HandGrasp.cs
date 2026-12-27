@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using Ape;
@@ -21,7 +22,8 @@ namespace GrabbySlappy;
 internal sealed partial class Arms {
     /// <summary>One hand of yours held this way.</summary>
     private sealed class GraspHand(HandHold hold, ArmScene scene, int side) {
-        private readonly ArmGrasp grasp = new(scene.Mine.Rigs[side]);
+        private readonly ArmGrasp grasp = new(scene.Mine.Rigs[side]) { Regrip = true };
+        private readonly ToldGrasp words = new(hold.Finger);
         private bool back;
         private float lost;
         public HandHold Hold => hold;
@@ -70,7 +72,8 @@ internal sealed partial class Arms {
                     Log.Information($"[grasp] your {new OurText(SideName[side])} hand {(hold.Finger ? "fingering" : "on the shaft")}: {state} ({grasp.Queries} questions, {grasp.Room * 1000:0.0} mm off the body)");
                 if(state == ArmState.Held) {
                     (hold.Arm.Grasp, hold.Arm.GraspWaited, hold.Away, lost) = (true, 0, false, 0);
-                    hold.Arm.GraspTold = ToldGrasp.Of(grasp.Tell(), hold.Arm.GraspTold);
+                    // A replacement is held too. Tell the new grip while the arm is still going over.
+                    hold.Arm.GraspTold = words.Of(grasp.Tell(), hold.Arm.GraspTold);
                 } else if(state == ArmState.Lost || state == ArmState.Searching && lost > 0) {
                     // APE keeps the same arm through the search after a loss.
                     lost += Math.Clamp(dt, 0f, 0.1f);
@@ -281,23 +284,37 @@ internal sealed partial class Arms {
         return true;
     }
 
-    /// <summary>A grasp as it's told, rounded as it's sent. Never changed: another one is another grasp.</summary>
+    /// <summary>A grasp as it's told, rounded as it's sent. A pair's stays as it came.</summary>
     internal sealed class ToldGrasp {
         public const int Count = 23;   // the five choices, the fingers in, five fingers' two bends, the hand's turn, its point; round a shaft one more: the share they were told at
-        private readonly float[] n;
-        public GraspTold Value { get; }
+        private readonly float[] n, other;
+        private int revision;
+        public GraspTold Value { get; private set; }
+
+        // Your hand: room for the next grip while the last one can still be sent.
+        public ToldGrasp(bool finger) {
+            n = new float[finger ? Count : Count + 1];
+            other = new float[n.Length];
+        }
 
         private ToldGrasp(float[] numbers) {
-            n = numbers;
+            n = other = numbers;
+            Value = From(numbers);
+        }
+
+        private float[] Numbers(int which) => (which & 1) == 0 ? n : other;
+
+        private static GraspTold From(float[] n) {
             var grip = new Grip();
             for(var i = 0; i < 5; i++) grip[i] = new(n[6 + i * 2], n[7 + i * 2]);
-            Value = new(new(n[0], n[1], n[2], n[3], n[4]), (int)n[5], grip, Quaternion.Normalize(new(n[16], n[17], n[18], n[19])), new(n[20], n[21], n[22]), n.Length > Count ? n[Count] : float.NaN);
+            return new(new(n[0], n[1], n[2], n[3], n[4]), (int)n[5], grip, Quaternion.Normalize(new(n[16], n[17], n[18], n[19])), new(n[20], n[21], n[22]), n.Length > Count ? n[Count] : float.NaN);
         }
 
         /// <summary>The one told last while it's as good as this (null: none could be made of it).</summary>
-        public static ToldGrasp? Of(in GraspTold g, ToldGrasp? last) {
+        public ToldGrasp? Of(in GraspTold g, ToldGrasp? last) {
             if(last != null && Near(g, last.Value)) return last;
-            var n = new float[float.IsFinite(g.Along) ? Count + 1 : Count];   // (round a shaft, the share too: the fingers made again round it as it is where the stroke has the hand there - APE 79f0000)
+            var next = revision + 1;
+            var n = Numbers(next);
             var s = g.Setting;
             if(n.Length > Count) n[Count] = Fine(Math.Clamp(g.Along, 0f, 1f));
             (n[0], n[1], n[2], n[3], n[4], n[5]) = (Tenth(s.Around), Tenth(s.Knuckle), Tenth(s.Swing), Tenth(s.Raise), Tenth(s.Forward), g.Inserted);
@@ -305,7 +322,9 @@ internal sealed partial class Arms {
             (n[16], n[17], n[18], n[19]) = (Fine(g.Turn.X), Fine(g.Turn.Y), Fine(g.Turn.Z), Fine(g.Turn.W));
             (n[20], n[21], n[22]) = (Fine(g.Hold.X), Fine(g.Hold.Y), Fine(g.Hold.Z));
             foreach(var v in n) if(!float.IsFinite(v)) return last;
-            return new(n);
+            Value = From(n);
+            Volatile.Write(ref revision, next);
+            return this;
             static float Tenth(float v) => MathF.Round(v * 10) / 10;
             static float Fine(float v) => MathF.Round(v * 10000) / 10000;
         }
@@ -318,6 +337,14 @@ internal sealed partial class Arms {
             Apart(a.Turn, b.Turn) < 1 && Vector3.Distance(a.Hold, b.Hold) < 0.0005f;
 
         public void Write(StringBuilder text) {
+            // The bone update can replace the grip while the UI is making the message.
+            Span<float> n = stackalloc float[this.n.Length];
+            int seen;
+            do {
+                seen = Volatile.Read(ref revision);
+                Numbers(seen).AsSpan().CopyTo(n);
+                Thread.MemoryBarrier();
+            } while(seen != Volatile.Read(ref revision));
             text.Append('[');
             for(var i = 0; i < n.Length; i++) {
                 if(i > 0) text.Append(',');
@@ -326,7 +353,7 @@ internal sealed partial class Arms {
             text.Append(']');
         }
 
-        public static bool Same(ToldGrasp? a, ToldGrasp? b) => a == b || a != null && b != null && a.n.AsSpan().SequenceEqual(b.n);
+        public static bool Same(ToldGrasp? a, ToldGrasp? b) => a == b || a != null && b != null && a.Numbers(a.revision).AsSpan().SequenceEqual(b.Numbers(b.revision));
 
         /// <summary>From a pair: null for anything that isn't a grasp - then the plain way shows the hand.</summary>
         public static ToldGrasp? Read(JsonElement hold) {
