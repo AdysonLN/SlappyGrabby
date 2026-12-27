@@ -288,18 +288,24 @@ public sealed partial class Plugin {
         // (only where there's something of it under the mouse: the empty room between them stays the game's)
         if(!bubbleInput) flags |= ImGuiWindowFlags.NoInputs;
         if(ImGui.Begin("##slappypropbubbles", flags)) {
-            const ImGuiHoveredFlags any = ImGuiHoveredFlags.AllowWhenBlockedByActiveItem;
             // (a menu of its own up: that has the mouse. The bubble's shut and still till it's gone - it folded in and out under it)
             bubbleMenu = bubbleMakes || bubbleMores || bubblePicks || ImGui.IsPopupOpen("##bubblemake") || ImGui.IsPopupOpen("##bubblemore") || ImGui.IsPopupOpen("##bubblecolour");
             if(bubbleMenu) bubblePress = null;
             // (over every other window, a menu's aside: under one that lay there it was gone, and not to be had again)
             var menu = bubbleMenu || ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopup);
             if(!menu) ImGuiP.BringWindowToDisplayFront(ImGuiP.GetCurrentWindow());
-            var free = ImGui.IsWindowHovered(any) || bubblePress != null || !menu && !ImGui.IsAnyItemActive() && (!ImGui.IsMouseDown(ImGuiMouseButton.Left) || ImGui.IsMouseClicked(ImGuiMouseButton.Left)) || menu && !ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | any | ImGuiHoveredFlags.AllowWhenBlockedByPopup);
+            var free = bubblePress != null || BubbleWindowFree(menu, static f => ImGui.IsWindowHovered(f)) ||
+                !menu && !ImGui.IsAnyItemActive() && (!ImGui.IsMouseDown(ImGuiMouseButton.Left) || ImGui.IsMouseClicked(ImGuiMouseButton.Left));
             BubbleFrame(me.Address, centre, k, now, Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f), free && !placedProps.IsPlacing && !bubbleMenu ? ImGui.GetMousePos() : new Vector2(-1e5f));
         }
         ImGui.End();
         ImGui.PopStyleVar(3);
+    }
+
+    // (with Effects open, both checks have to see the bubble or it turns its own input off every other frame)
+    private static bool BubbleWindowFree(bool menu, Func<ImGuiHoveredFlags, bool> hovered) {
+        const ImGuiHoveredFlags allow = ImGuiHoveredFlags.AllowWhenBlockedByActiveItem | ImGuiHoveredFlags.AllowWhenBlockedByPopup;
+        return hovered(allow) || menu && !hovered(allow | ImGuiHoveredFlags.AnyWindow);
     }
 
     private void BubbleFrame(nint me, Vector2 centre, float k, double now, float dt, Vector2 mouse) {

@@ -47,7 +47,26 @@ internal static class Program {
         Pieces.Look();
         FontAfterThrow();
         ZoomAfterThrow();
+        BubbleWithPopup();
         return failed == 0 ? 0 : 1;
+    }
+
+    private static void BubbleWithPopup() {
+        var free = Headless.PluginType.GetMethod("BubbleWindowFree", Headless.Any)!.CreateDelegate<Func<bool, Func<ImGuiHoveredFlags, bool>, bool>>();
+        // (the mouse stays over the bubble. Until it takes input its window has NoInputs)
+        var input = false;
+        var covered = false;
+        bool Hovered(ImGuiHoveredFlags flags) => (flags & ImGuiHoveredFlags.AllowWhenBlockedByPopup) != 0 &&
+            (covered ? (flags & ImGuiHoveredFlags.AnyWindow) != 0 : input);
+        var changes = 0;
+        for(var frame = 0; frame < 6; frame++) {
+            var next = free(true, Hovered);
+            if(next != input) changes++;
+            input = next;
+        }
+        Case("Effects open, the bubble takes input once and keeps it", input && changes == 1);
+        covered = true;
+        Case("Effects open, another window over the bubble keeps the mouse", !free(true, Hovered));
     }
 
     private static void FontAfterThrow() {
