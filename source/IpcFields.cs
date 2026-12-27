@@ -94,7 +94,7 @@ internal static class IpcFields {
 }
 
 // The lists themselves: they go by what each feature has to pick from.
-public sealed partial class Plugin {
+internal sealed partial class Ipc {
     // ---------------------------------------------------------------- an actor's GPose settings
 
     private IpcField<Settings>[]? ipcProfileFields;
@@ -103,7 +103,7 @@ public sealed partial class Plugin {
     /// <summary>What an actor's own settings hold, in the settings' own units, ranged as the DPS window's sliders. Not in it:
     /// what's the whole scene's or only ever yours (the speed, auto align, the test toy, Grab Tits, the climax UI, the DPS
     /// sounds...), and the spots clicked on a body.</summary>
-    internal static IpcField<Settings>[] MakeIpcProfileFields() {
+    private static IpcField<Settings>[] MakeIpcProfileFields() {
         var list = new List<IpcField<Settings>>();
         var group = string.Empty;
         // (a key: the setting's name, its first letter small)
@@ -329,7 +329,7 @@ public sealed partial class Plugin {
 
     private static readonly string[] HandMotionNames = { "By itself", "Always stroked", "Always tapped" };
 
-    internal static HandStroke[] HandStrokesIn(Settings s) {
+    private static HandStroke[] HandStrokesIn(Settings s) {
         if(s.HandStrokes is not { Length: 2 } || s.HandStrokes[0] == null || s.HandStrokes[1] == null)
             s.HandStrokes = new[] { s.HandStrokes?.ElementAtOrDefault(0) ?? new HandStroke(), s.HandStrokes?.ElementAtOrDefault(1) ?? new HandStroke() };
         return s.HandStrokes;
@@ -349,7 +349,7 @@ public sealed partial class Plugin {
         _ => IpcNoFields,
     };
 
-    internal static IpcField<GposeLink>[] MakeIpcCarryFields() {
+    private static IpcField<GposeLink>[] MakeIpcCarryFields() {
         const string group = "Carry";
         IpcField<GposeLink> Slide(string key, string label, float most, float step, Func<GposeLink, float> get, Action<GposeLink, float> set) =>
             IpcNumber(group, key, label, -most, most, step, get, set);

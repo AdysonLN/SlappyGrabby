@@ -6,6 +6,7 @@ using System.Text.Json;
 using Dalamud.Plugin.Ipc;
 using static GrabbySlappy.GposeLinks;
 using static GrabbySlappy.IpcFields;
+using static GrabbySlappy.IpcObjects;
 using SpotPoints = (System.Numerics.Vector3? Mid, System.Numerics.Vector3? Inside);
 
 namespace GrabbySlappy;
@@ -27,7 +28,7 @@ internal sealed class IpcSettingsChanges {
 // own settings, its crouch, coming, the presets - so another plugin can set a scene up in its own window. Actors by their
 // object table index; an action by its place in that list. Out of GPose, or with something that can't be: the safe answer,
 // nothing done (from another thread than the game's too: IpcGates.cs).
-public sealed partial class Plugin {
+internal sealed partial class Ipc {
     private ICallGateProvider<object>? ipcChanged;
 
     private void RegisterGposeIpc() {
@@ -83,7 +84,7 @@ public sealed partial class Plugin {
     private nint IpcGposeActor(int index) => Client.IsGPosing && IpcActorAt(index) is var actor and not 0 && gposeActors.SceneActorsOffered(actor) ? actor : 0;
     private nint IpcActorToChange(int index) => IpcGposeReady ? IpcGposeActor(index) : 0;
 
-    internal static bool IpcActionOk(int action) => action >= 0 && action < GposeActions.PoseActions.Length;
+    private static bool IpcActionOk(int action) => action >= 0 && action < GposeActions.PoseActions.Length;
 
     // ---------------------------------------------------------------- the links
 
@@ -211,17 +212,16 @@ public sealed partial class Plugin {
 
     private int ipcSceneWas;          // (the links and how they're set, the crouches - as last told)
     private int? ipcSettingsWere;     // (...the actors' settings, the presets)
-    private readonly IpcSettingsChanges ipcSettingsChanges = new();
     private double ipcSaveAt = -1;
 
     /// <summary>(A setting of yours set over IPC) saved once it's stopped moving - not on every step of a slider.</summary>
     private void IpcSaveSoon() => ipcSaveAt = clock.Elapsed.TotalSeconds + 1;
 
     /// <summary>(Every frame) what's changed since the last - here or over IPC: told once.</summary>
-    private void IpcGposeTick() {
+    internal void IpcGposeTick() {
         var posing = Client.IsGPosing;
         externalTiming.TimingGposeTick(posing);
-        if(ipcSaveAt >= 0 && clock.Elapsed.TotalSeconds >= ipcSaveAt) { ipcSaveAt = -1; Save(); }
+        if(ipcSaveAt >= 0 && clock.Elapsed.TotalSeconds >= ipcSaveAt) { ipcSaveAt = -1; save(); }
         var changed = false;
         // (nobody listening: not looked through - whoever starts to is told if it's another by then)
         var scene = !posing ? 0 : ipcChanged?.SubscriptionCount > 0 ? IpcSceneHash() : ipcSceneWas;

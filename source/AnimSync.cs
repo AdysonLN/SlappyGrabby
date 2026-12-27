@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Dalamud.Plugin.Ipc;
+using static GrabbySlappy.IpcObjects;
 
 namespace GrabbySlappy;
 

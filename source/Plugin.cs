@@ -54,6 +54,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly SignHandles signHandles;
     private readonly ExternalTiming externalTiming;
     private readonly AnimationSync animationSync;
+    private readonly IpcSettingsChanges ipcSettingsChanges = new();
+    private readonly Ipc ipc;
     private readonly Fight fight;
     private readonly FightWindow fightWindow;
     private readonly ToyRemote toyRemote;
@@ -151,8 +153,6 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PoseExport poseExport;
     private readonly GposeStyles actorStyles;
     private readonly GposeSession gposeSession;
-    private readonly GposeLinks gposeLinks;
-    private readonly GposeActors gposeActors;
     private readonly GposeHandPoser gposeHandPoser;
     private readonly GposeWindow gposeWindow;
     private readonly FacePoseExport facePose;
@@ -703,10 +703,12 @@ public sealed partial class Plugin : IDalamudPlugin {
             grabbing, tailDrag, new(() => gposeWindow.GposeWindowsEnter(dpsWindow, hearts, actorsPanel), () => gposeWindow.GposeWindowsLeave(dpsWindow, hearts),
                 () => gposeWindow.IsOpen = false),
             new(() => handLock, on => handLock = on), NameOf);
-        gposeLinks = new GposeLinks(mainConfig, posedDps, carrying, holds, holdPoses, leashes);
-        gposeActors = new GposeActors(dpsActors, actorSettings, actorStyles, measuredSpots, holeSpots, climaxes, crouching);
+        var gposeLinks = new GposeLinks(mainConfig, posedDps, carrying, holds, holdPoses, leashes);
+        var gposeActors = new GposeActors(dpsActors, actorSettings, actorStyles, measuredSpots, holeSpots, climaxes, crouching);
         dpsFrame = new DpsFrame(scene, actorSettings, dps, posedDps, dpsCommands, consents, dpsPick, dpsBender, openMouths, dpsRecording, shafts, breastShape,
             remotes, dpsPeople, dpsBody, dpsWindow, dpsProfiles, () => NoFollowHere, new(gposeSession.RememberDpsBeforeGpose, () => phoneUp));
+        ipc = new Ipc(actorSettings, ipcSettingsChanges, gposeActors, gposeLinks, posedDps, externalTiming, animationSync, dpsPresets,
+            sceneAligns, crouching, hearts, dpsCommands, dpsFrame, Save);
         remoteToyWindow = new RemoteToyWindow(toyRemote, mainConfig, consents, remotes, NameOf, RemotePhoneAt, Save);
         windows.AddWindow(remoteToyWindow);
         timelineWindow = new TimelineWindow(timeline, sequence, copyForTests, playing);
@@ -820,7 +822,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         if(CrashNote.Now?.ClosedDrawing == true) picture.TurnOff("the game closed while Slappy was drawing in it, or had just begun to.");
         renderOrder.HookRender(clock.Elapsed.TotalSeconds);
         walker.StartHook();
-        StartIpc();
+        ipc.StartIpc();
         NamePlates.OnNamePlateUpdate += characterStatus.Write;   // (first: a hidden one shows none)
         hiddenNamePlates.Listen();
         targetCircle.Listen();

@@ -1,15 +1,32 @@
 using System;
 using System.Collections.Generic;
+using static GrabbySlappy.IpcObjects;
 
 namespace GrabbySlappy;
+
+internal static class IpcObjects {
+    /// <summary>The object at that table index - 0 if there's none.</summary>
+    internal static nint IpcActorAt(int index) => index >= 0 && index < Objects.Length ? Objects[index]?.Address ?? 0 : 0;
+
+    internal static nint IpcCharacterAt(int index) =>
+        IpcActorAt(index) is var actor and not 0 && Objects[index] is Dalamud.Game.ClientState.Objects.Types.ICharacter ? actor : 0;
+
+    internal static Dictionary<nint, int> IpcActorIndexes() {
+        var index = new Dictionary<nint, int>();
+        foreach(var obj in Objects) index.TryAdd(obj.Address, obj.ObjectIndex);
+        return index;
+    }
+}
 
 // IPC: another plugin (a timeline, say) sets who's posed into whom in GPose - as the DPS tab does by hand. Characters
 // by their object table index; spots as DpsNames (0-4). Calls come on the framework / draw thread. (Version 1 - version
 // 2, everything the DPS tab does in GPose: IpcGpose.cs, IpcFields.cs, IpcAlign.cs.)
-public sealed partial class Plugin {
+internal sealed partial class Ipc(ActorSettings actorSettings, IpcSettingsChanges ipcSettingsChanges, GposeActors gposeActors, GposeLinks gposeLinks,
+    PosedDps posedDps, ExternalTiming externalTiming, AnimationSync animationSync, DpsPresets dpsPresets, SceneAligns sceneAligns, Crouching crouching,
+    ClimaxHearts hearts, DpsCommands dpsCommands, DpsFrame dpsFrame, Action save) {
     private readonly IpcGates ipcGates = new();
 
-    private void StartIpc() {
+    internal void StartIpc() {
         // (it failing: the plugin still loads - only the other plugin can't reach it)
         try { RegisterIpc(); } catch(Exception ex) { Log.Error(ex, "IPC couldn't be registered."); }
     }
@@ -20,7 +37,7 @@ public sealed partial class Plugin {
         ipcGates.Add("IsEnabled", () => actorSettings.Yours().Enabled, false, anyThread: true);
         ipcGates.Add("Dps.IsOn", () => actorSettings.Yours().DpsOn, false, anyThread: true);
         // (DPS only - the whole plugin's switch stays the player's own)
-        ipcGates.AddAction("Dps.TurnOn", () => { actorSettings.Yours().DpsOn = true; Save(); });
+        ipcGates.AddAction("Dps.TurnOn", () => { actorSettings.Yours().DpsOn = true; save(); });
         ipcGates.AddList("Dps.Pose.Pairs", IpcDpsPosePairs);
         ipcGates.Add<int, int, int, bool>("Dps.Pose.Add", IpcDpsPoseAdd, false);
         ipcGates.Add<int, int, int, bool>("Dps.Pose.Remove", IpcDpsPoseRemove, false);
@@ -30,22 +47,10 @@ public sealed partial class Plugin {
         RegisterLiveIpc();
     }
 
-    private void StopIpc() {
+    internal void StopIpc() {
         ipcGates.Stop();
         externalTiming.SetExternalTiming(false);
-        if(ipcSaveAt >= 0) { ipcSaveAt = -1; Save(); }
-    }
-
-    /// <summary>The object at that table index - 0 if there's none.</summary>
-    internal static nint IpcActorAt(int index) => index >= 0 && index < Objects.Length ? Objects[index]?.Address ?? 0 : 0;
-
-    private static nint IpcCharacterAt(int index) =>
-        IpcActorAt(index) is var actor and not 0 && Objects[index] is Dalamud.Game.ClientState.Objects.Types.ICharacter ? actor : 0;
-
-    private static Dictionary<nint, int> IpcActorIndexes() {
-        var index = new Dictionary<nint, int>();
-        foreach(var obj in Objects) index.TryAdd(obj.Address, obj.ObjectIndex);
-        return index;
+        if(ipcSaveAt >= 0) { ipcSaveAt = -1; save(); }
     }
 
     private List<(int Giver, int Receiver, int Spot)> IpcDpsPosePairs() {

@@ -38,6 +38,7 @@
   ILogGate
   Instead
   IpcGates
+  IpcObjects
   JsonNumbers
   KeyList
   KissShape
@@ -861,6 +862,7 @@
   HolePresets
   HoleSeeThrough
   HonorificPage
+  Ipc
   IpcFields
   IpcSettingsChanges
   JiggleSync
@@ -927,11 +929,6 @@
   DevWindow.cs
   DpsSearch.cs
   IntroWindow.cs
-  Ipc.cs
-  IpcAlign.cs
-  IpcFields.cs
-  IpcGpose.cs
-  IpcLive.cs
   OptionsWindow.cs
   PhoneBarParts.cs
   PluginLinks.cs

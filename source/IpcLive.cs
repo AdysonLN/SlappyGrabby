@@ -1,11 +1,12 @@
 using System.Collections.Generic;
+using static GrabbySlappy.IpcObjects;
 
 namespace GrabbySlappy;
 
 // IPC: another plugin that plays a partner animation starts a DPS with it, between you and a pair of yours - never between
 // two others - and ends it with it. Theirs is asked as always, by their own DPS permission: having let the animation is no
 // yes to this. You aren't lined up: where you stand is that plugin's.
-public sealed partial class Plugin {
+internal sealed partial class Ipc {
     private void RegisterLiveIpc() {
         // (why not, from another thread than the game's too: it looks at that itself)
         ipcGates.Add<int, int, bool, bool, string>("Dps.Live.Start", IpcDpsLiveStart, "Slappy & Grabby couldn't start it.", anyThread: true);
