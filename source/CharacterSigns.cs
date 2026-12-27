@@ -29,7 +29,7 @@ internal static partial class SignTables {
     }
 }
 
-internal sealed class SignSelection(Func<bool> IsDev) {
+internal sealed class SignSelection(Settings config, Func<bool> IsDev) {
     private volatile SignChoice characterSign = new();
     private int mySign;                                    // (0: none; 1..8 - SignKeys[n - 1])
 
@@ -39,7 +39,9 @@ internal sealed class SignSelection(Func<bool> IsDev) {
     internal int PhoneSign => mySign;
     internal void LowerPhoneSign() => mySign = 0;
 
-    internal bool SignShown(Gesture kind) => !DevOnlySign(kind) || IsDev();
+    internal bool SignKnown(Gesture kind) => !DevOnlySign(kind) || IsDev();
+    /// <summary>One the lists offer: the 18+ ones only with 18+ options shown. (A command makes one either way)</summary>
+    internal bool SignShown(Gesture kind) => SignKnown(kind) && (!SuggestiveSign(kind) || AdultOptions.AdultShown(config));
     internal static bool SignAllowed(nint actor, Gesture kind) {
         if(!SuggestiveSign(kind)) return true;
         if(actor == 0 || LalaGuard(actor)) return false;

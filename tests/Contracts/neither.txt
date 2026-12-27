@@ -26,7 +26,7 @@ HideLockNote HideMirrorNote StatusNoteWays NotesLocked NoteX NoteY CarryKey Leas
 TailDragKey MilkKey ClimaxKey CumKey CumAimKey HeartHideWithUi HugKey CrouchKey
 LipKissKey KissKey DpsSectionOpen DpsSettingsOpen HeartAt DpsAutoOpen SectionOrder QuickBar
 SettingsPage HideSettingsOverview ClosedSettingsChapters FavoriteSettings CharacterCollapsed CompactBottom WindowZooms LastWindowZoom
-PairListRows ToyMotionKey FightBarAt PhoneAimKey ServerInfoBar ShowStatuses ShowAdultStatuses ToysStopKey
+PairListRows ToyMotionKey FightBarAt PhoneAimKey ServerInfoBar ShowStatuses ShowAdultStatuses ShowNsfwOptions ToysStopKey
 
 # Statistics and titles belong to the player.
 StatsOn StatSlapsGiven StatSlapsTaken StatHandsHeld StatLeashesClipped StatTimesLeashed StatKissesGiven StatKissesTaken

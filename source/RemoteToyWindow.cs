@@ -68,7 +68,7 @@ internal sealed class RemoteToyWindow : Window {
 
     private void DrawRemoteToyPrompt(string uid) {
         if(!remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) return;
-        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { consents.RemoteToyEndFor(uid); return; }
+        if(PassedOut.Me || consents.DeclinesDps) { consents.RemoteToyEndFor(uid); return; }
         var name = nameOf(remote.Owner);
         var none = !Array.Exists(toys.MyRemoteGear(), g => g.On);
         var answer = consents.ConsentPrompt("remotetoy", remote, name, none ? "wants the remote for your toys (you have none set up: /slappy remote, My toys)." : "wants the remote for your toys.", extra: AlwaysIsDps);

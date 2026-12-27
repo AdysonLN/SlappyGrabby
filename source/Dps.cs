@@ -509,6 +509,9 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
     /// <summary>Whether something's in that spot of yours right now (0 pussy, 1 butthole, 2 mouth).</summary>
     internal bool ReceivingIn(int which) => SelfActor() is { } me && scene.Dps.Takes(me.Address, which);
 
+    /// <summary>Whether there's any with you in it: yours, asked for or begun - or a pair's.</summary>
+    internal bool AnyWithYou => myDps.Count > 0 || SelfActor() is { } me && scene.Dps.Has(me.Address);
+
     /// <summary>One going on with you ended: yours stopped - or theirs told no for a while (their game ends it).</summary>
     internal void End(nint from, nint on, int which) {
         var me = SelfActor()?.Address ?? 0;
@@ -906,7 +909,7 @@ internal sealed partial class DpsFrame(Scene scene, ActorSettings settings, DpsS
     private void DrawDpsPrompt(string uid, int dpsAskingHole, bool dpsAskingBottom) {
         if(!remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) return;
         var name = people.NameOf(remote.Owner);
-        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { consents.DenyConsent(ConsentKind.Dps, uid); return; }
+        if(PassedOut.Me || consents.DeclinesDps) { consents.DenyConsent(ConsentKind.Dps, uid); return; }
         string message;
         var spotName = DpsNames[Math.Clamp(dpsAskingHole, 0, DpsNames.Length - 1)];
         // (the mouth, a hand on the butthole)

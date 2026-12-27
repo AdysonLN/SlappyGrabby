@@ -44,14 +44,16 @@ internal static class SoundOptions {
         ImGui.Unindent();
         changed |= UiToggle("Slap sounds##snd", ref config.SoundSlaps);
         changed |= UiToggle("Kiss sounds##snd", ref config.SoundKiss);
-        changed |= UiToggle("DPS (18+) sounds##snd", ref config.SoundDps);
-        if(ImGui.IsItemHovered()) PluginTip.Text("Moans, impacts, sucks and gags.");
-        ImGui.Indent();
-        ImGui.BeginDisabled(!config.SoundDps);
-        changed |= UiToggle("Other people's DPS sounds##snd", ref config.SoundDpsOthers);
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("The DPS sounds of other pairs' DPS near you - ones you're not part of.\nOff: only the scene you're in is heard - you, the ones in a DPS with you, and the ones in a DPS with them.");
-        ImGui.EndDisabled();
-        ImGui.Unindent();
+        if(AdultOptions.AdultShown(config)) {
+            changed |= UiToggle("DPS (18+) sounds##snd", ref config.SoundDps);
+            if(ImGui.IsItemHovered()) PluginTip.Text("Moans, impacts, sucks and gags.");
+            ImGui.Indent();
+            ImGui.BeginDisabled(!config.SoundDps);
+            changed |= UiToggle("Other people's DPS sounds##snd", ref config.SoundDpsOthers);
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("The DPS sounds of other pairs' DPS near you - ones you're not part of.\nOff: only the scene you're in is heard - you, the ones in a DPS with you, and the ones in a DPS with them.");
+            ImGui.EndDisabled();
+            ImGui.Unindent();
+        }
         ImGui.Spacing();
         ImGui.SetNextItemWidth(220 * Scale);
         var percent = (int)MathF.Round(config.SoundVolume * 100);
@@ -311,11 +313,14 @@ internal sealed partial class OptionsWindow : Window {
             var width = ImGui.GetContentRegionAvail().X;
             var gap = ImGui.GetStyle().ItemSpacing.X;
             var half = (width-gap)/2;
-            if(ToolButton("SFW",FontAwesomeIcon.HandHoldingHeart,half,PageColour(Page.Walking),active: !showAdultStats)) showAdultStats = false;
-            ImGui.SameLine();
-            if(ToolButton("NSFW",FontAwesomeIcon.Fire,half,PageColour(Page.DPS),active: showAdultStats)) showAdultStats = true;
+            var both = AdultOptions.AdultShown(c);
+            if(both) {
+                if(ToolButton("SFW",FontAwesomeIcon.HandHoldingHeart,half,PageColour(Page.Walking),active: !showAdultStats)) showAdultStats = false;
+                ImGui.SameLine();
+                if(ToolButton("NSFW",FontAwesomeIcon.Fire,half,PageColour(Page.DPS),active: showAdultStats)) showAdultStats = true;
+            }
 
-            var rows = showAdultStats ? StatsWindow.nsfw : StatsWindow.sfw;
+            var rows = both && showAdultStats ? StatsWindow.nsfw : StatsWindow.sfw;
             var draw = ImGui.GetWindowDrawList();
             var labelWidth = 0f;
             var numberWidth = 0f;

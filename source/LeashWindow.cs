@@ -57,8 +57,9 @@ internal sealed partial class LeashCommands {
             ImGui.TextUnformatted("Type");
             var typeColumn = 0;
             foreach(var (typeId, typeName) in LeashTypes) {
-                if(typeColumn++ % 3 != 0) ImGui.SameLine();
+                if(!AdultOptions.LeashTypeOffered(config, typeId, KnownType(config.LeashType))) continue;
                 var on = typeId == KnownType(config.LeashType);
+                if(typeColumn++ % 3 != 0) ImGui.SameLine();
                 if(on) ImGui.PushStyleColor(ImGuiCol.Button, ImGui.GetColorU32(ImGuiCol.ButtonActive));
                 if(ImGui.Button($"{typeName}##type{typeId}", new Vector2(98 * scale, 0))) { config.LeashType = typeId; Save(); }
                 if(on) ImGui.PopStyleColor();
@@ -206,7 +207,7 @@ internal sealed partial class LeashCommands {
                 ImGui.SetNextItemWidth(190 * scale);
                 if(ImGui.BeginCombo("Type##poseleash", LeashTypeName(poseSkin))) {
                     foreach(var (typeId, typeName) in LeashTypes)
-                        if(ImGui.Selectable(typeName, typeId == TypePart(poseSkin))) poseSkin = KnownSkin(LookKey(typeId, SkinPart(poseSkin), HandlePart(poseSkin)));
+                        if(AdultOptions.LeashTypeOffered(config, typeId, TypePart(poseSkin)) && ImGui.Selectable(typeName, typeId == TypePart(poseSkin))) poseSkin = KnownSkin(LookKey(typeId, SkinPart(poseSkin), HandlePart(poseSkin)));
                     ImGui.EndCombo();
                 }
                 ImGui.SetNextItemWidth(190 * scale);
@@ -383,7 +384,7 @@ internal sealed partial class LeashCommands {
                                 }
                                 if(!balloons && ImGui.BeginMenu($"Type: {LeashTypeName(line.Skin)}")) {
                                     foreach(var (typeId, typeName) in LeashTypes)
-                                        if(ImGui.MenuItem(typeName, string.Empty, typeId == TypePart(line.Skin)))
+                                        if(AdultOptions.LeashTypeOffered(config, typeId, TypePart(line.Skin)) && ImGui.MenuItem(typeName, string.Empty, typeId == TypePart(line.Skin)))
                                             Leashes.SetType(line, typeId);
                                     ImGui.EndMenu();
                                 }

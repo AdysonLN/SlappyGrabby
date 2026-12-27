@@ -265,18 +265,26 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
         var togetherWide = TileRowWidth(tiles, true);
         var funWide = TileRowWidth(fun, true);
         var footer = 56 * Scale + (devWindow.DrawConditions() ? 6 : 5) * 30 * Scale + 70 * Scale + 30 * Scale;
-        var least = MathF.Max(MathF.Max(footer, DpsRowWidth(false)), MathF.Max(MathF.Max(TileRowWidth(tiles, false), TileRowWidth(fun, false)), 330 * Scale));
+        var least = MathF.Max(MathF.Max(footer, DpsListed ? DpsRowWidth(false) : 0f), MathF.Max(MathF.Max(TileRowWidth(tiles, false), TileRowWidth(fun, false)), 330 * Scale));
 
         var sideWide = MathF.Max(togetherWide + BlockGap + funWide, least);
         return new(Math.Clamp(available, least, sideWide), least, sideWide, togetherWide, funWide);
     }
+
+    // (with 18+ options out of sight: only while there's one to stop)
+    private bool DpsListed => AdultOptions.AdultShown(config) || dpsButtons.AnyOn;
 
     private bool DrawSections(float left, Widths widths) {
         var layout = widths.Layout;
         if(!MainLayout.Valid(config.SectionOrder)) config.SectionOrder = MainLayout.Default();
         var changed = draftOrder != null && EditBar(layout);
         var editing = draftOrder != null;
-        var order = draftOrder ?? config.SectionOrder;
+        var whole = draftOrder ?? config.SectionOrder;
+        var order = DpsListed ? whole : MainLayout.Without(whole, MainSection.Dps);
+        if(order.Length != sectionsShown) {
+            draggingSection = -1;   // (one more or less of them now: what's dragged is another)
+            sectionsShown = order.Length;
+        }
         var origin = editing ? ImGui.GetCursorScreenPos() : default;
         Span<float> edges = stackalloc float[order.Length + 1];
         var moving = draggingSection;
@@ -356,9 +364,9 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
         }
         if(editing) {
             ImGui.SetCursorScreenPos(origin + new Vector2(0, edges[^1]));
-            if(nudgeFrom >= 0) MainLayout.Move(order, nudgeFrom, nudgeFrom + nudgeBy);
+            if(nudgeFrom >= 0) MainLayout.Move(whole, order[nudgeFrom], order[nudgeFrom + nudgeBy]);
             if(moving >= 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
-                if(ImGui.IsMouseReleased(ImGuiMouseButton.Left)) MainLayout.Move(order, moving, target);
+                if(ImGui.IsMouseReleased(ImGuiMouseButton.Left)) MainLayout.Move(whole, order[moving], order[target]);
                 draggingSection = -1;
             }
         }
@@ -530,7 +538,7 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
 
     private MainSection[]? draftOrder;
 
-    private int draggingSection = -1;
+    private int draggingSection = -1, sectionsShown;
     private float grabOffset;
     private readonly float[] editHeight = new float[(int)MainSection.Sync + 1];
     private readonly float[] editY = new float[(int)MainSection.Sync + 1];
@@ -1192,6 +1200,7 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
 
     internal bool DrawKeys() {
         var changed = false;
+        var adult = AdultOptions.AdultShown(config);
         if(keys.UpdateKeyCapture(config)) save();
         {
             ImGui.TextUnformatted("Show keybind status");
@@ -1247,7 +1256,7 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
                 changed |= KeyRow(KeyList.LipKiss, "Target lip kiss", "Hold it: you kiss your target on the lips - no click (nobody targeted: whoever's nearest). Let go: the kiss ends.\nToggle: press once to kiss, again to end it. Kissing mode on or not.");
                 changed |= KeyRow(KeyList.Hug, "Hug", "Your arms round your target, from wherever you stand by them. Press again: let go.  (/slappy hug)");
                 changed |= KeyRow(KeyList.Crouch, "Crouch", "Hold it and turn the mouse wheel: down you go, a notch at a time - and back up.");
-                changed |= KeyRow(KeyList.Undress, "Undress", "With a hand on someone: what they wear where your last-placed hand is comes off\n(head, top, gloves, legs, shoes) - through Glamourer; what it becomes is in the cog's Undress tab. A pair is asked first, and it's their game that does it.\nYourself: at once. /slappy redress puts everything back.");
+                if(adult) changed |= KeyRow(KeyList.Undress, "Undress", "With a hand on someone: what they wear where your last-placed hand is comes off\n(head, top, gloves, legs, shoes) - through Glamourer; what it becomes is in the cog's Undress tab. A pair is asked first, and it's their game that does it.\nYourself: at once. /slappy redress puts everything back.");
             ImGui.EndTable();
         }
         if(Group("Together", "##keystogether")) {
@@ -1257,7 +1266,7 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
                 changed |= KeyRow(KeyList.Leash, "Leash", "The leash menu.");
             ImGui.EndTable();
         }
-        if(Group("DPS", "##keysdps")) {
+        if(adult && Group("DPS", "##keysdps")) {
                 changed |= KeyRow(KeyList.Climax, "Climax", "As the climax heart: you come - in a DPS it's built up to, everyone in it going faster. The others come by their own.  (/slappy dps climax)");
                 changed |= KeyRow(KeyList.Cum, "Cum", "As the heart's Cum: just you come.  (/slappy cum)");
                 changed |= KeyRow(KeyList.CumAim, "Aimed cum", "As the heart's Aimed cum: then click where it goes.  (/slappy cum aim)");
