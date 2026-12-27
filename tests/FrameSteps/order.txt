@@ -135,7 +135,7 @@ UiFirst | status notes | statusNotes.UpdateStatusNotes | () => { statusNotes.Clo
 UiFirst | statuses | characterStatus.Tick
 UiFirst | honorific title | honorificTitle.UpdateHonorificTitle | honorificTitle.TakeTitleOff
 UiTurnOff | reset character effects | () => interactionStop.ResetCharacterEffects(false)
-UiTurnOff | turn off | TurnOffEverything
+UiTurnOff | turn off | endings.TurnOffEverything
 UiTurnOff | restore DPS speed | () => dpsSpeeds.Restore(mainConfig)
 UiOff | sync while off | () => { if(frames.OffFor < 1.5) serverLink.UpdateSync(); else if(serverLink.Active) serverLink.StopSync(); }
 UiOff | gpose settings over | () => { if(! Client.IsGPosing) gposeSession.UpdateGposeProfiles(); }

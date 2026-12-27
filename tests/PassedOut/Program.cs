@@ -265,7 +265,7 @@ internal static class Program {
         Check("awake: nothing's refused", Stage == "Awake" && !Out(Me) && !Guarded(Me) && !Guarded(Pal) && Said() == "", $"{Stage} {Said()}");
 
         // ---- turned off, logged out, or the step failed, while out
-        foreach(var (why, how) in new (string, Action)[] { ("turned off", () => h.Call("TurnOffEverything")), ("logged out", () => h.Call("OnLogout", 0, 0)), ("the step failed", () => Do("Clear|PassOutClear")) }) {
+        foreach(var (why, how) in new (string, Action)[] { ("turned off", () => h.Call("endings.TurnOffEverything")), ("logged out", () => h.Call("endings.OnLogout", 0, 0)), ("the step failed", () => Do("Clear|PassOutClear")) }) {
             Start();
             Hears("{\"v\":1,\"h\":[],\"rpo\":[2,1,0,10,0.2]}");
             Drunk();

@@ -837,7 +837,6 @@
   WornIdle
   Wrecks
 4 Features, not yet:
-  LeashSkins.cs
 5 Edges:
   ActorsPanel
   ArmSync
@@ -972,6 +971,7 @@
   SignHandles
   SignsDevPage
   SignsWindow
+  SlashCommands
   SoundOptions
   StateIn
   StateList
@@ -1007,9 +1007,8 @@
   ZoomDrag
   ZoomWindow
 5 Edges, not yet:
-  Commands.cs
-  RpWindow.cs
 6 Plugin:
+  Endings
   FrameLists
   Frames
   FrameWatch

@@ -236,7 +236,7 @@ namespace GrabbySlappy.Tests {
             h["StatSlapsGiven"] = 5;
             h.Call("Save");
             Check("saved: not written by whoever saves", !File.Exists(h.SettingsFile) || Kept(h).Value<int>("StatSlapsGiven") != 5);
-            h.Call("OnLogout", 0, 0);
+            h.Call("endings.OnLogout", 0, 0);
             Check("logged out: written", File.Exists(h.SettingsFile) && Kept(h).Value<int>("StatSlapsGiven") == 5);
 
             // (another character: what the last one's pairs had changed is in its own file, which is what counts when it's back)

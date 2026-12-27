@@ -184,7 +184,7 @@ public sealed partial class Plugin {
                 new("honorific title", honorificTitle.UpdateHonorificTitle, honorificTitle.TakeTitleOff)),   // (so too - HonorificTitle.cs)
             UiTurnOff: List(CrashNote.Phase.Ui, false,
                 new("reset character effects", () => interactionStop.ResetCharacterEffects(false)),
-                new("turn off", TurnOffEverything),
+                new("turn off", endings.TurnOffEverything),
                 new("restore DPS speed", () => dpsSpeeds.Restore(mainConfig))),
             UiOff: List(CrashNote.Phase.Ui, false,
                 new("sync while off", () => { if(frames.OffFor < 1.5) serverLink.UpdateSync(); else if(serverLink.Active) serverLink.StopSync(); }),   // (the let go sent first)

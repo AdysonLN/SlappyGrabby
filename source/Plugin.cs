@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
 using FFXIVClientStructs.Havok.Animation.Rig;
@@ -35,6 +34,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly WarmUp warmUp;
     private readonly FrameWatch frameWatch;
     private readonly Frames frames;
+    private readonly Endings endings;
     private readonly FrameStart frameStart;
     private readonly DrawnDeltas drawnDeltas = new();
     // Whether anything may be drawn in the game's picture, and what went wrong with it (OverlayGate.cs). And all that's drawn there (Overlay.cs).
@@ -284,6 +284,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly NamedCommands namedCommands;
     private readonly SwitchCommands switchCommands;
     private readonly CommandKeys commandKeys;
+    private readonly SlashCommands slashCommands;
     private readonly PerfScene perfScene;
     private readonly Moaning moaning;
     private readonly GrabCircles grabCircles;
@@ -361,7 +362,6 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Dangles dangles;
     private readonly Cages cages;
     private readonly Knots knots;
-    private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
 
     public Plugin(IDalamudPluginInterface pluginInterface) {
         // ---- the services, the settings, who's a pair
@@ -914,7 +914,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             quickBarWindow!, quickBar!,
             dpsButtons.Value, hearts!, dpsCommands!, pluginLinks, animationSync,
             pairListView!, syncToolbar!, pairs.All, onlineCount!, serverLink!, Save));
-        settingsWindow = new SettingsWindow(mainPanel, () => frames.Lists?.Resting, () => hookProblem);
+        settingsWindow = new SettingsWindow(mainPanel, () => frames.Lists?.Resting, () => renderOrder.Problem);
         windows.AddWindow(settingsWindow);
         var pairMenu = new PairSettingsMenu(mainConfig, pairList, pairSounds, consents, animationSync,
             (ref Settings.EmotePolicy policy, float width) => optionsWindow!.EmoteSwitch(ref policy, width, true),
@@ -1118,6 +1118,14 @@ public sealed partial class Plugin : IDalamudPlugin {
         commandKeys = new CommandKeys(keys, hearts, carrying, tailDrag, leashCommands, hugging);
         frameStart = new FrameStart(mainConfig, mouseOwner, leashMouse, perf, perfWindow, keys, phone, hearts, devWindow, tuningWindow, settingsWindow, optionsWindow, introWindow);
 
+        slashCommands = new SlashCommands(
+            new(settingsWindow, optionsWindow, introWindow, dangleWindow, faceWindow, signsWindow, rpWindow, quickBarWindow, dpsWindow, gposeWindow, remoteToyWindow),
+            new(devKey, devWindow, tuningWindow, perfWindow, faceCaptureWindow, timelineWindow, dpsDevWindow, handDemoWindow, perf, propBench, shots, propModels, floorDebug, bodyView,
+                faceRecorder, emoteRecorder, climaxCapture, frames.StepCommand, rest => PoseRecorder.Command(rest, scene, filesAhead, holds, dpsActors)),
+            actorSettings, bodyCommands, namedCommands, switchCommands, dpsCommands, leashCommands, leashYanks, hearts, cumGroup, jets, interactionStop, statusNotes, characterStatus, quickBar,
+            phone, phoneSnap, signs, undressing, undressControls, ownToys, fight, tumbling, throwing, tipsiness, holdHandsKey, carrying, tailDrag, kissControls, lineUps, hugging, grabTits);
+        endings = new Endings(Stops);
+
         // ---- told by the game, Dalamud and each other from here on
         // Dalamud hides plugin drawing in GPose by default - and the grab / slap overlay is drawing, so keep it on there
         Interface.UiBuilder.DisableGposeUiHide = true;
@@ -1131,15 +1139,11 @@ public sealed partial class Plugin : IDalamudPlugin {
         warmUp.Start();   // (all our code compiled ahead - Warm.cs)
         actorAnimations.Listen();   // (your animation mods, as they're loaded - for an actor copying your animation)
         PluginStarts.Listen();
-        Client.Logout += OnLogout;
+        Client.Logout += endings.OnLogout;
         ContextMenu.OnMenuOpened += pairPermissions.OnPairMenuOpened;
-        Interface.UiBuilder.OpenMainUi += OpenSettings;
-        Interface.UiBuilder.OpenConfigUi += OpenSettings;
-        foreach(var name in CommandNames)
-            Commands.AddHandler(name, new CommandInfo((_, args) => OnCommand(args)) {
-                HelpMessage = "Open Slappy & Grabby settings. /slappy on | off: the whole plugin. /slappy stop (or letgo): let go of everything. /slappy clean: wipe all the cum around away (clean me: just you). /slappy climax: the heart's buttons out (again: away). /slappy cum: climax now. /slappy soft | hard: your penis (/slappy penis 0-100: how hard). /slappy flood (extreme) (pussy | anus): let it out. /slappy unleash: slip off a pair's leash. /slappy move: drag the status notes where you want them.",
-                ShowInHelp = name == CommandNames[0],
-            });
+        Interface.UiBuilder.OpenMainUi += settingsWindow.Open;
+        Interface.UiBuilder.OpenConfigUi += settingsWindow.Open;
+        slashCommands.Listen();
         PresenceStart();
         Presence.Gone += actorSettings.StopEditing;
         Presence.Gone += mouseOwner.Gone;
@@ -1238,11 +1242,28 @@ public sealed partial class Plugin : IDalamudPlugin {
         props.Forgot += who => { propEffects.Forget(who); propFaces.Forget(who); propHands.RpForgetArms(who); };
     }
 
-    private void OpenSettings() => settingsWindow.IsOpen = true;
     /// <summary>Your settings have changed: written in a moment (SettingsStore.cs).</summary>
     internal void Save() {
         consents.AutoPrefsFollow();   // (a default changed: the auto pairs it wasn't changed for go along - ConsentRules.cs)
         ipcSettingsChanges.Touch();   // (IPC: whether they're other than they were, told - IpcGpose.cs)
         store.Changed();
     }
+
+    // ---- saved by name: a settings file says "GrabbySlappy.Plugin+LeashSkinLook" and "GrabbySlappy.Plugin+RpKeptMix" of what's in it. Under any other name they'd be lost
+
+    /// <summary>One skin's look: the metal (colour, roughness, how metal, how bright its shine, a little glow), the leather.</summary>
+    public sealed class LeashSkinLook {
+        public Vector3 Metal;
+        public float MetalRough, Metalness = 1, Shine = 1, Glow;
+        public Vector3 Leather;
+        public float LeatherRough = 0.65f;
+        public Vector3 LeatherGlow;
+        // (a Toybox toy's own colour-table rows, in place of the skin's - never saved)
+        [Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore] public float[]? LeatherRow, MetalRow, PlasticRow, LiningRow;
+
+        public LeashSkinLook Copy() => (LeashSkinLook)MemberwiseClone();
+    }
+
+    /// <summary>What someone's mixed and kept: a name, how it looks, how strong.</summary>
+    public sealed class RpKeptMix { public string Name = string.Empty; public Vector3 Colour; public float Strength, Wakes; }
 }

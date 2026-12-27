@@ -312,20 +312,20 @@ internal static class BuiltPlugin {
         Case("turned off with an actor and the test copy out: both taken away", h => {
             ActorAndCopy(h);
             (inSlot[10], inSlot[11]) = (Ours, OursToo);
-            h.Call("TurnOffEverything");
+            h.Call("endings.TurnOffEverything");
             return deleted.Order().SequenceEqual([10, 11]) && Count(h, "actors") == 0 && Count(h, "actorsShown") == 0 && h.TestCopy == 0;
         });
         Case("...somebody else in the actor's slot by then: left alone", h => {
             ActorAndCopy(h);
             (inSlot[10], inSlot[11]) = (Theirs, OursToo);
-            h.Call("TurnOffEverything");
+            h.Call("endings.TurnOffEverything");
             return deleted.SequenceEqual([11]) && Count(h, "actors") == 0;
         });
         Case("logged out with those and a leash's stand-in out: all taken away", h => {
             ActorAndCopy(h);
             h.Put("standIns.ours", new object[] { Ours, 0 }, Headless.New("StandIns+StandIn", ("Own", Made(h, 12, Theirs)), ("Stage", 2)));
             (inSlot[10], inSlot[11], inSlot[12]) = (Ours, OursToo, Theirs);
-            h.Call("OnLogout", 0, 0);
+            h.Call("endings.OnLogout", 0, 0);
             return deleted.Order().SequenceEqual([10, 11, 12]) && Count(h, "actors") == 0 && Count(h, "standIns.ours") == 0 && h.TestCopy == 0;
         });
         Case("unloading: every copy of ours there still is, nobody else's", h => {

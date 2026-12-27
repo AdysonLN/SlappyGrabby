@@ -29,6 +29,8 @@ internal sealed class RenderOrder(Func<RenderHook, nint, nint, nint, int, nint> 
 
     /// <summary>We're on the bone update.</summary>
     internal bool Hooked => renderHook != null;
+    /// <summary>What's told of it in the main window. Empty: nothing's wrong.</summary>
+    internal string Problem => Hooked ? string.Empty : "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
 
     /// <summary>One more of ours put on, over all that's there. False: not now (GameHook.Ready).</summary>
     internal bool HookRender(double now) {
