@@ -622,7 +622,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             dpsSpeeds, dpsBender, dpsSounds, oral, openHoles, bellies, skinNow, shots, shotHits, cumAim, cumGroup, keptFluid, flood, drips, jets, strings, tits, grabbedBreasts, milkKey,
             new(RemoteFor, dpsFingers.HandFingers, Count, CountClimax, climaxCapture.ClearCaptureTargets, climaxCapture.CaptureThis, () => grabTits!.GrabTitsState()));
         dpsHands = new HandDps(actorSettings, scene, holds, handPoser, dps, dpsRates, dpsFingers, holeSpots, testToy, patHands, shafts, springs, climaxes,
-            oral, openMouths, voices, tally, ownToys, names, remotes.Values, dpsPeople, handPlans.HandForTheirs, handGrips.TargetFor);
+            oral, openMouths, voices, tally, ownToys, names, remotes.Values, dpsPeople, handPlans, handGrips);
         toybox = new Toybox(() => config, Save, remotes, props, toyPosing, new(RemoteFor, IdentOf, localOne, dpsFingers.Fingered, penisModes.PenisModeOf, NameOf), consents, keys);
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
         propHands = MakePropHands();
@@ -647,15 +647,15 @@ public sealed partial class Plugin : IDalamudPlugin {
         tipsyScreen = new TipsyScreen(mainConfig, tipsiness, passedOut, dpsSounds, overlay, picture, new(() => SelfActor()?.Address ?? 0, () => phoneUp && phoneCam != 2, () => GameGui.GameUiHidden && InCutscene), Ghosts.GhostHostReady, () => RpClock);
         grabbing = new Grabbing(config, holds, mouseOwner, handleScreen, handleGhost, freeArms, actorSettings, remotes.Values,
             () => UiScale, ComboLabel, PluginTip.Show, perf, names, tipsyScreen, propDoings, grabCircles, grabMesh, handPreview, slapImpacts, springs, looseChains,
-            new(() => handModes.Locked, () => GrabPhoneHand, SayGrabKeyUp, Save),
+            handModes, handPlans, handGrips, handGrabs, slapBack, dpsHands, walker, leadPeople,
+            new(() => GrabPhoneHand, SayGrabKeyUp, Save),
             new(GrabAllowed, consents.TouchRefused, consents.HairRefused),
             new(SkinTarget, SkinHidesCircle, SkinReady), new(LeanInstead, AimAtSurface),
-            new(ReachForGrab, handGrips.DragGrip, (t, button) => tailDrag!.Clicked(t, button)),
-            new(SlapSpotNow, TrySwingHands, BeginSlapSwing));
-        tailDrag = new TailDrag(mainConfig, holds, carrying, carryPoser, carryPeople, leashes, leading, looseChains, grabbing, handActions,
-            handGrips.TargetFor, () => handPlans.GrabStretch, consents.TouchRefused, consents.TailDragAccepted);
-        following = new Following(mainConfig, walker, holds, holdHandsKey, leading, leadPeople, companions, carrying, leashes, grabbing, names, remotes,
-            new(IsDev, () => NoFollowHere, consents.HandsAgreed, Count, () => SaveStats()));
+            (t, button) => tailDrag!.Clicked(t, button));
+        tailDrag = new TailDrag(mainConfig, holds, carrying, carryPoser, carryPeople, leashes, leading, looseChains, grabbing, handPlans, handGrips,
+            consents.TouchRefused, consents.TailDragAccepted);
+        following = new Following(mainConfig, walker, holds, holdHandsKey, leading, leadPeople, companions, carrying, leashes, grabbing, names, remotes, consents,
+            new(IsDev, () => NoFollowHere, Count, () => SaveStats()));
         walkSync = new WalkSync(following, leading, leadPeople, ledAnimation, holds, holdHandsKey, consents);
         propOffers = new PropOffers(mainConfig, props, propDoings, propSharing, propHands, standing, tipsyScreen, flameDrag, mouseOwner.BlockGrab, Image);
         passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);

@@ -68,17 +68,14 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
     Func<float> uiScale, Func<int, string> comboLabel, Grabbing.ShowTip showTip, Perf perf, Names names, TipsyScreen tipsyScreen,
     PropDoings propDoings, GrabCircles grabCircles, GrabMesh grabMesh, HandPreview handPreview, SlapImpacts slapImpacts,
     Springs springs, LooseChains looseChains,
+    HandModes handModes, HandPlans handPlans, HandGrips handGrips, HandGrabs handGrabs, SlapBack slapBack, HandDps dpsHands, Walker walker, Leading.People people,
     Grabbing.Controls controls, Grabbing.Permissions permissions, Grabbing.SkinPicks skinPicks, Grabbing.Surfaces surfaces,
-    Grabbing.HandActions handActions, Grabbing.Swings swings) {
-    internal sealed record Controls(Func<bool> HandLocked, Func<int?> PhoneHand, Action SayGrabKeyUp, Action Save);
+    Func<Target, ImGuiMouseButton, bool> tailDragClicked) {
+    internal sealed record Controls(Func<int?> PhoneHand, Action SayGrabKeyUp, Action Save);
     internal sealed record Permissions(Func<bool> GrabAllowed, Func<nint, bool> TouchRefused, Func<nint, bool> HairRefused);
     internal sealed record SkinPicks(HandPreview.FindSkinTarget SkinTarget, Func<nint, ZoneKind, bool> SkinHidesCircle, Func<nint, ZoneKind, bool> SkinReady);
     internal delegate bool PreferSurface(Vector2 mouse, in Target target, int vertex);
     internal sealed record Surfaces(PreferSurface LeanInstead, Action<Vector2, bool> AimAtSurface);
-    internal sealed record HandActions(Func<Press, float, (GrabReach Result, string Why)> ReachForGrab,
-        Action<HandHold, Target, Vector2, Vector2> DragGrip, Func<Target, ImGuiMouseButton, bool> TailDragClicked);
-    internal sealed record Swings(Func<Target, int, Target> SlapSpotNow, Func<SlapQueue.Click, (HandHold? Left, HandHold? Right)?> TrySwingHands,
-        Action<int, HandHold, HandHold?, Action?> BeginSlapSwing);
 
     private Press? press;                                  // (of whoever the mouse works for now)
     private Press? otherPress;                             // (put by meanwhile: yours while an actor's is worked out, the actor's the rest of the time)
@@ -415,7 +412,7 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
         // (with hands too: the part follows the mouse and the hand follows the part - except the penis in a hand:
         // there the hand moves, strokes along it and pulls it about)
         if(press.Hands && PressHand(press) is { Grip.HasChain: true } gripHold)
-            handActions.DragGrip(gripHold, press.Target, mouse, press.StartMouse);
+            handGrips.DragGrip(gripHold, press.Target, mouse, press.StartMouse);
         else if(press.Target.Zone != ZoneDef.SkinZone) Drag(press, mouse, upDownMirror);   // (resting on the skin: nothing to pull)
     }
 
@@ -423,7 +420,7 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
 
     private void StartGrab(Press p) {
         p.Grabbing = true;
-        var reach = handActions.ReachForGrab(p, 1f).Result;
+        var reach = ReachForGrab(p, 1f).Result;
         p.Hands = reach == GrabReach.Hold;
         if(p.Hands) HandsStarted(p);
         if(reach == GrabReach.Walk) {
@@ -447,7 +444,7 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
             if(t.Actor == walking.Target.Actor && t.Zone == walking.Target.Zone && t.Lock == walking.Target.Lock) { walking.Target = t; walking.ActorAtPress = ActorAt(t.Actor); break; }
         // (a little inside your reach - 10% - not at its very edge; got there and still not: as far as it does reach)
         var factor = walking.ArrivedAt is { } got && (DateTime.UtcNow - got).TotalSeconds > 0.6 ? 1f : 0.9f;
-        var (reach, why) = handActions.ReachForGrab(walking, factor);
+        var (reach, why) = ReachForGrab(walking, factor);
         if(reach == GrabReach.Hold) {
             walking.Hands = true;
             walking.Approaching = false;
@@ -464,6 +461,26 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
             walking.Approaching = false;   // (right up to them and still not: the normal grab)
             Log.Trace("hands", $"can't reach it from here ({why}) - the normal grab");
         }
+    }
+
+    /// <summary>Try the hand of the button you clicked with, or both for a group grab. On the way over, keep trying
+    /// unless a hand DPS has taken that hand.</summary>
+    private (GrabReach Result, string Why) ReachForGrab(Press p, float reachFactor) {
+        var t = p.Target;
+        var zone = ZoneDef.All[t.Zone];
+        if((p.Approaching || config.UseHands || zone.Kind == ZoneKind.Hand && people.IsPair(t.Actor)) &&
+            handGrabs.TryStartHands(t, p.Pair, p.Pair == null ? p.Side : null, p.Vertex, reachFactor, p.Hit))
+            return (GrabReach.Hold, string.Empty);
+        if(p.Approaching) return (dpsHands.DpsHasHandFor(p) ? GrabReach.Drag : GrabReach.Walk, handPlans.MissWhy);
+
+        var acting = holds.ActingNow;
+        if(acting.Self is { } why)
+            Log.Trace("hands", $"no hand on {names.Who(t.Actor)}'s {new OurText(zone.Name)}: hands {config.UseHands}, walk over {config.GrabApproach}, " +
+                $"movement hook {walker.IsOn}, hands grab it {HandPlans.HandsGrab(zone)}, riding {SelfRiding()}, " +
+                $"{FlatDistance(ActorAt(t.Actor), why.Position):0.0} m away - {handPlans.MissWhy}");
+        var walk = !dpsHands.DpsHasHandFor(p) && config.UseHands && config.GrabApproach && walker.IsOn && acting.Self is { } approacher &&
+            t.Actor != approacher.Address && HandPlans.HandsGrab(zone) && !SelfRiding() && FlatDistance(ActorAt(t.Actor), approacher.Position) < 12f;
+        return (walk ? GrabReach.Walk : GrabReach.Drag, handPlans.MissWhy);
     }
 
     private void GrabWheel(Vector2 mouse) {
@@ -605,26 +622,6 @@ public sealed partial class Plugin {
         if(!RpPlaceByGrab(mouse) && grabOn) LeanHover(mouse);
     }
 
-    /// <summary>Try the hand of the button you clicked with, or both for a group grab. On the way over, keep trying
-    /// unless a hand DPS has taken that hand.</summary>
-    private (Grabbing.GrabReach Result, string Why) ReachForGrab(Press p, float reachFactor) {
-        var t = p.Target;
-        var zone = ZoneDef.All[t.Zone];
-        if((p.Approaching || config.UseHands || zone.Kind == ZoneKind.Hand && IsPair(t.Actor)) &&
-            handGrabs.TryStartHands(t, p.Pair, p.Pair == null ? p.Side : null, p.Vertex, reachFactor, p.Hit))
-            return (Grabbing.GrabReach.Hold, string.Empty);
-        if(p.Approaching) return (dpsHands.DpsHasHandFor(p) ? Grabbing.GrabReach.Drag : Grabbing.GrabReach.Walk, handPlans.MissWhy);
-
-        var acting = holds.ActingNow;
-        if(acting.Self is { } why)
-            Log.Trace("hands", $"no hand on {Who(t.Actor)}'s {new OurText(zone.Name)}: hands {config.UseHands}, walk over {config.GrabApproach}, " +
-                $"movement hook {walker.IsOn}, hands grab it {HandPlans.HandsGrab(zone)}, riding {SelfRiding()}, " +
-                $"{FlatDistance(ActorAt(t.Actor), why.Position):0.0} m away - {handPlans.MissWhy}");
-        var walk = !dpsHands.DpsHasHandFor(p) && config.UseHands && config.GrabApproach && walker.IsOn && acting.Self is { } approacher &&
-            t.Actor != approacher.Address && HandPlans.HandsGrab(zone) && !SelfRiding() && FlatDistance(ActorAt(t.Actor), approacher.Position) < 12f;
-        return (walk ? Grabbing.GrabReach.Walk : Grabbing.GrabReach.Drag, handPlans.MissWhy);
-    }
-
     private bool MayPickPlayer(nint actor) => IsPair(actor) || StrangersTest || ownActors.IsLocal(actor);   // (test: anyone; your test copy)
 
     private void DropUnusedGrabBody(nint actor, Body body) {
@@ -635,10 +632,6 @@ public sealed partial class Plugin {
         if(grabbing.PressedPart?.Actor != actor && hands[0]?.Actor != actor && hands[1]?.Actor != actor && !RemoteHolds(actor) &&
             !Follows(actor) && body.Pre == null) bodies.Remove(actor);
     }
-
-    /// <summary>What was clicked, where that is by now: they may be walking.</summary>
-    private Target SlapSpotNow(Target t, int vertex) =>
-        t.Lock == null && float.IsNaN(t.Along) && (t.Zone == ZoneDef.SkinZone ? SkinTarget(t.Actor, vertex, out var here) : handGrips.TargetFor(t.Actor, t.Zone, out here)) ? here : t;
 }
 
 internal sealed class GrabCircles(Settings config, Companions companions, LooseChains looseChains, Func<Nearby> NearYou, Func<nint, bool> MayPickPlayer,
@@ -905,10 +898,10 @@ internal sealed partial class Grabbing {
         var t = press.Target;
         var spring = springs.Of(BodyFor(t.Actor), t.Zone);
         if(press.Hands) {
-            holds.ReleaseHands(holds.ActingNow, controls.HandLocked());
+            handModes.ReleaseHands();
             controls.Save();   // keeps a hand distance changed with the wheel
         }
-        if(press.Grabbing && press.Hands && controls.HandLocked()) {
+        if(press.Grabbing && press.Hands && handModes.Locked) {
             // hand lock: it stays where it's held (and pulled) - only the lock key lets go
             press = null;
             return;
@@ -919,7 +912,7 @@ internal sealed partial class Grabbing {
             if(press.Pair is { } both) springs.Of(BodyFor(both.Actor), both.Zone).LetGo();
         }
         // (a click on the tail you drag them by, with that hand's button: it lets go - TailDrag.cs)
-        else if(handActions.TailDragClicked(t, press.Button)) { press = null; return; }
+        else if(tailDragClicked(t, press.Button)) { press = null; return; }
         var brief = MeantAsSlap(press, now);
         if(!press.Grabbing || brief) SlapClicked(t, press.Pair, press.Side, press.Vertex, press.Hit, brief, now);
         press = null;
@@ -952,7 +945,7 @@ internal sealed partial class Grabbing {
     private void SlapOther(Press p, Target t, int vertex, SurfaceHit hit, double now) {
         var side = 1 - p.Side;
         var button = side == 1 ? ImGuiMouseButton.Right : ImGuiMouseButton.Left;
-        if(!propDoings.RpFullPress(side) && !handActions.TailDragClicked(t, button)) SlapClicked(t, null, side, vertex, hit, false, now);
+        if(!propDoings.RpFullPress(side) && !tailDragClicked(t, button)) SlapClicked(t, null, side, vertex, hit, false, now);
     }
 
     /// <summary>A click: a slap - now, or as soon as that hand's last one has landed.</summary>
@@ -977,8 +970,12 @@ internal sealed partial class Grabbing {
     internal void SlapsWaitingTick(double now) {
         for(var side = 0; side < 2; side++)
             if(slaps.Waiting(side) is { } click && slaps.Next(side, SlapsSwinging, SlapStillMeant(click), now) != null)
-                SlapNow(click with { Target = swings.SlapSpotNow(click.Target, click.Vertex), Pair = click.Pair is { } both ? swings.SlapSpotNow(both, -1) : null }, now);
+                SlapNow(click with { Target = SlapSpotNow(click.Target, click.Vertex), Pair = click.Pair is { } both ? SlapSpotNow(both, -1) : null }, now);
     }
+
+    /// <summary>What was clicked, where that is by now: they may be walking.</summary>
+    private Target SlapSpotNow(Target t, int vertex) =>
+        t.Lock == null && float.IsNaN(t.Along) && (t.Zone == ZoneDef.SkinZone ? skinPicks.SkinTarget(t.Actor, vertex, out var here) : handGrips.TargetFor(t.Actor, t.Zone, out here)) ? here : t;
 
     /// <summary>Not for somebody else's hands meanwhile (an actor's, yours again), nor with one that's grabbing now, has something in it, or has taken
     /// hold of what it didn't have at the click.</summary>
@@ -1007,7 +1004,7 @@ internal sealed partial class Grabbing {
     /// it's straight back. False: no free hand / out of reach (the slap's done without one).</summary>
     private bool HandSlap(SlapQueue.Click click, Action hit) {
         if(ZoneDef.All[click.Target.Zone].Kind is not (ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Penis or ZoneKind.Skin or ZoneKind.Balls)) return false;
-        if(swings.TrySwingHands(click) is not { } was) return false;
+        if(TrySwingHands(click) is not { } was) return false;
         var first = true;
         for(var s = 0; s < 2; s++) {
             var before = s == 0 ? was.Left : was.Right;
@@ -1015,10 +1012,24 @@ internal sealed partial class Grabbing {
             swung.Slap = true;
             swung.Strike.SlapId = ++slapCounter;   // (pairs see it too: RemoteHands.cs)
             swung.Strike.SlapGroup = click.Pair != null;
-            swings.BeginSlapSwing(s, swung, before, first ? hit : null);
+            HandPoser.SlapAfter(swung, before);
+            slapBack.SlapLeaves(s, before);
+            if(first) swung.Strike.SlapImpact = hit;
+            handGrips.SlapShaftSide(swung);
             first = false;
         }
         return !first;
+    }
+
+    /// <summary>What the hands held just before the swing, which may have changed while the click waited.</summary>
+    private (HandHold? Left, HandHold? Right)? TrySwingHands(SlapQueue.Click click) {
+        int? side = click.Pair == null ? click.Side : null;
+        // (a hand that's holding on to something: off that for it, and back after - SlapBack.cs. Not a leash, a tail, what isn't by the mouse)
+        if(side is { } one ? !slapBack.SlapMay(hands[one]) : !slapBack.SlapMay(hands[0]) || !slapBack.SlapMay(hands[1])) return null;
+        var (left, right) = (hands[0], hands[1]);
+        SlapBack.SlapKeeps(left);
+        SlapBack.SlapKeeps(right);
+        return handGrabs.TryStartHands(click.Target, click.Pair, side, click.Vertex, clickedHit: click.Hit) ? (left, right) : null;
     }
 
     /// <summary>The mouse is your other hand's, sliding along a table or a wall - or hasn't moved since: the hand resting on skin stays where it is.</summary>
@@ -1038,7 +1049,7 @@ internal sealed partial class Grabbing {
 
     internal void EndGrab() {
         mouseOwner.End(MouseOwner.Kind.HoldElbow);
-        if(press is { Hands: true }) holds.ReleaseHands(holds.ActingNow, controls.HandLocked());
+        if(press is { Hands: true }) handModes.ReleaseHands();
         LetPartsGo(ref press);
         // (one with a hand waits for its button: that lets the hand go)
         if(otherPress is { Hands: false }) LetPartsGo(ref otherPress);
@@ -1283,24 +1294,6 @@ public sealed partial class Plugin {
         if(now ? statsDirty || tally.Waiting : statsDirty && (DateTime.UtcNow - statsSavedAt).TotalSeconds >= 60) WriteCounts(now);
         // (unloading: in the settings as well - an older version run next knows only those, and whether the file could be written nobody waits to hear)
         if(countsFailed || now && countsAhead) { countsFailed = countsAhead = false; Save(); }
-    }
-
-    /// <summary>What the hands held just before the swing, which may have changed while the click waited.</summary>
-    private (HandHold? Left, HandHold? Right)? TrySwingHands(SlapQueue.Click click) {
-        int? side = click.Pair == null ? click.Side : null;
-        // (a hand that's holding on to something: off that for it, and back after - SlapBack.cs. Not a leash, a tail, what isn't by the mouse)
-        if(side is { } one ? !slapBack.SlapMay(hands[one]) : !slapBack.SlapMay(hands[0]) || !slapBack.SlapMay(hands[1])) return null;
-        var (left, right) = (hands[0], hands[1]);
-        SlapBack.SlapKeeps(left);
-        SlapBack.SlapKeeps(right);
-        return handGrabs.TryStartHands(click.Target, click.Pair, side, click.Vertex, clickedHit: click.Hit) ? (left, right) : null;
-    }
-
-    private void BeginSlapSwing(int side, HandHold swung, HandHold? before, Action? hit) {
-        HandPoser.SlapAfter(swung, before);
-        slapBack.SlapLeaves(side, before);
-        if(hit != null) swung.Strike.SlapImpact = hit;
-        handGrips.SlapShaftSide(swung);
     }
 }
 

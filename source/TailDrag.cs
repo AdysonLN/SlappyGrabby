@@ -20,10 +20,8 @@ namespace GrabbySlappy;
 //   - Sent with the hand ("td", and its "g"): their screen knows it's a drag, not a plain hold - they're walked after you
 //     (WalkWithPair.cs). An older client takes it as a plain hold on the tail: nobody walks.
 internal sealed class TailDrag(Settings config, Holds holds, Carrying carrying, CarryPoser carryPoser, CarryPeople people,
-    Leashes leashes, Leading leading, LooseChains looseChains, Grabbing grabbing, Leading.HandActions grip,
-    TailDrag.FindTarget targetFor, Func<float> grabStretch, Func<nint, bool> touchRefused, Func<string, bool> tailDragAccepted) {
-    internal delegate bool FindTarget(nint actor, int zone, out Target target);
-
+    Leashes leashes, Leading leading, LooseChains looseChains, Grabbing grabbing, HandPlans handPlans, HandGrips handGrips,
+    Func<nint, bool> touchRefused, Func<string, bool> tailDragAccepted) {
     private Holds.Slots hands => holds.ActingNow.Hands;
 
     private sealed class TailDragOne {
@@ -99,14 +97,14 @@ internal sealed class TailDrag(Settings config, Holds holds, Carrying carrying, 
                 anyFree = true;
                 if(!TailDragReaches(self.Address, side, shown, along, out var at)) continue;
                 hold = HandHold.ForTail(side, shown, LooseChains.TailZone, at, hands[side]?.Weight ?? 0);
-                if(targetFor(shown, LooseChains.TailZone, out var t)) {
+                if(handGrips.TargetFor(shown, LooseChains.TailZone, out var t)) {
                     hold.Part.OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation));
                     hold.Part.UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation));
                     hold.Part.Size = t.Size;
                 }
                 if(hands[side] is { } before) before.LetPartGo();
                 hands.Take(side, hold);
-                grip.StartGrip(hold, at);
+                handGrips.StartGrip(hold, at);
                 hold.Grip.GripT = hold.Grip.StartT = along;
                 looseChains.GripFromPose(hold);
                 break;
@@ -205,8 +203,8 @@ internal sealed class TailDrag(Settings config, Holds holds, Carrying carrying, 
     /// the tail bends to meet the hand, so a bit out of reach is fine.</summary>
     private bool TailDragReaches(nint self, int side, nint actor, float along, out Vector3 at) {
         if(!looseChains.PointWorld(actor, ZoneDef.All[LooseChains.TailZone], along, out at, out var lineLength)) return false;
-        grip.HandReaches(self, side, at, out var reach, out var distance);
+        handPlans.HandReaches(self, side, at, out var reach, out var distance);
         var takenAgain = reach * (1 + config.LetGoPast / 100f - 0.13f);
-        return reach > 0 && (distance - lineLength * along * 0.8f <= MathF.Min(reach + 0.06f, takenAgain) || distance <= MathF.Min(reach * grabStretch() + 0.06f, takenAgain));
+        return reach > 0 && (distance - lineLength * along * 0.8f <= MathF.Min(reach + 0.06f, takenAgain) || distance <= MathF.Min(reach * handPlans.GrabStretch + 0.06f, takenAgain));
     }
 }
