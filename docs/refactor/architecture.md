@@ -1745,7 +1745,7 @@ Step 7.3a. Commits `0734e535` to `5f812799`. Suites: `ToyStrokes` (a made-up key
 
 - **Ask `keys.Down(combo)`,** which minds typing and the switch for shortcuts, and `keys.Typing` and `keys.Capturing` for the rest. `PanicKeyDown` is for the toys' stop, which works while others don't.
 - **A new shortcut is a row in `KeyList`.** Numbers are never used again: they name a shortcut between two windows.
-- **Only the seven command keys remember what was held** while you typed. The others that act once at a press still fire when typing ends with the key held ([fixes.md](fixes.md#sound-settings-prompts)).
+- **A key that acts once at a press is asked by `keys.Pressed(KeyList.X)`,** every frame and from one place (`671934f6`). Held since you typed, since it was set, or since shortcuts were off counts as used up until it comes up. A key that acts while it is held asks `keys.Down`.
 
 ### 5.77 KeptFluidSync: liquids that stay, with pairs
 
@@ -2159,6 +2159,33 @@ Step 6.9a, and `Interaction.cs` split. Commits `44d24d9d` to `6c6ec2e4`. Suites:
 - **`SlapSwing` moves its own time on,** nobody else sets it. `UntilHit` says how long until it lands.
 - The notes that say that hands are locked or mirrored: [5.82](#582-statusnotes-and-serverinfobar).
 
+### 5.101 The settings window
+
+Step 7.3i. Commits `d3d23607` to `ef88438c`. Suites: `Contracts` (settings and their names), `SettingsStore`, `ModOptions`, `PluginStarts`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `OptionsWindow` | `OptionsWindow.cs`, `SettingsBrowser.cs`, `SettingsCatalog.cs`, `PluginLinks.cs` | The window: the list of settings, the search, what one row looks like |
+| `DpsPages`, `DpsDropdowns` | `OptionsWindow.cs` | The DPS sections, one method each, and which of them is open. The window for a hand's DPS shares the second |
+| `DpsShaftPage`, `DpsSpotPage`, `DpsPosePage` | `OptionsWindow.cs` | The editors for the shaft, the spots and GPose |
+| `UndressPage`, `Wearables` | `OptionsWindow.cs` | Undressing; what clothes there are, also for warming up and for cages |
+| `FaceRows` | `OptionsWindow.cs` | The rows for faces |
+| `DpsProfiles`, `HoleSeeThrough` | `DpsWindows.cs` | Whose DPS settings are edited; seeing through to a hole meanwhile |
+| `PluginLinks` (`pluginLinks`) | `PluginLinks.cs` | Which other plugins are there |
+
+- **No page knows `Plugin`.** Each is handed what it shows and changes.
+- **A new DPS section** is a method in `DpsPages` and a row in its table (`DpsSections`), with its number, its title and what resets it. The numbers stay as they are: the catalogue goes by them.
+- Setting a key and drawing it are still `SettingsWindow`'s.
+
+### 5.102 LetGoOfAll
+
+Step 6.3n, `9bff8fb6`. Suite: `StopAll`, which holds the order. Not tried in the game.
+
+`LetGoOfAll` (`letGo`, `LetGoOfAll.cs`) is what the let go key, `/slappy stop`, Stop All, switching off and logging out run. It has the key, the count that pairs are told, and the two seconds in which you walk with nobody.
+
+- **Something new that goes on with you gets a `letGo.Add` line** in `Plugin`'s constructor, at its place in the order, and a line in `tests/StopAll/order.txt`.
+- One that fails is logged and doesn't keep the others from letting go, nor pairs from being told.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:
@@ -2550,6 +2577,9 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `Hands.cs`: `ApplyHands`, `RefreshHands`, `HandsDetail`, `HandsAfterKiss`; `KeepOrLetGo`; `NoteHand`, `DrawHandDebug`; `handsPosedNow`, `StartAfterHands`, `RememberAfterHands` | `LiveHands`; `HandReach`; `HandOverlay`; `HandFrame` (`6e957484`) |
 | `Interaction.cs`: `Target`, `Press`, `Grabbing`, `GrabCircles`, `GrabMesh`, `GrabMath`, `SlapImpacts` | A file each, of that name (`297072df`) |
 | `BreastGrips` | `HandGrips` and `HandGrabs` themselves (`0f7982cd`) |
+| `LetGoOfEverything`, `letGoCount`, `letGoWas`, `letGoUntil` | `LetGoOfAll`: `Now(why)`, `Count`, `JustNow` (`9bff8fb6`): 5.102 |
+| `ShaftGrip.BendWorld`, `StartBend`, `LastBend` | Gone: nothing ever set the first (`6146efe1`) |
+| `OptionsWindow` inside `Plugin`, `DrawDroolPick`, the DPS pages | Classes of their own (`d3d23607` to `ef88438c`): 5.101 |
 | `Body.PreSkeleton` | `Body.PreRig` (`e5a2e855`) |
 | `RemoteToyProps.cs`: `remoteToyRests`, `toyShakes`, `toyRandom`, `ownToyWritten`, `toyStandInsAsked`, `ringSkins`, `toyNippleRest`, `vibeSoundNext`, `toyTrembleAt` and the rest | Inside `ToysOnBodies`, `toysOnBodies` (`ce1c7b68`): 5.32 |
 | `Bodies.cs`: `outCold`, `outColdMe`; `RpPassOut.cs`: `PassedOut(who)`, `OutNow` | `PassedOut.Is(who)`, `PassedOut.Me` (`43943868`): 5.39 |

@@ -606,6 +606,9 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 57. **Partial undressing goes by the outfit that was clicked** (`da59bc7a`). If you change or are redrawn while it looks or asks, nothing comes off and the chat says so. While a temporary collection draws you, no option of your own collection is switched: the whole piece comes off.
 58. **A redraw no longer mixes two outfits** (`e856ecfc`, `70d52363`). What was read of the one before is thrown away, for minions too. The same clothes after a redraw are there without a new reading, and a mod's file replaced without a redraw is noticed.
 59. **The ghost's bare hands come from the mod that is worn,** and the timeline recorder names the mod's file of an animation (`e731d48b`, `6eeb5883`). Penumbra was asked under a name it doesn't have.
+60. **A key held while you type or while you set it does nothing** until it is pressed anew (`671934f6`): hand lock, mirror, hold hands, let go, undress, kiss, toy motion and the keys in a fight. Setting a key for one of the commands used to run it at once.
+61. **Letting go of everything goes on when one thing fails** (`9bff8fb6`). The rest used to stay, and pairs weren't told.
+62. **A no to a fight is forgotten once its 15 seconds are over** (`81ece9d4`), and when the plugin is turned off. The list only ever grew.
 
 What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
 
@@ -719,7 +722,6 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 - What keeps names out of the support log are about 85 places that call a text ours (`OurText`). The suite checks how they are written, not what a caller hands to them.
 - A setting missing from the list in `SupportSettings.cs` isn't in the export, and no suite says so. A missing command word fails the suite.
 - Setting a shortcut for one of the seven command keys runs that command at once: the key is still held as the setting ends (`CommandKeys.cs`). Older than the refactor. By reading.
-- The other keys that act once at a press (mirror, hand lock, hold hands, let go, undress, lip kiss, toy motion) still fire when you stop typing with the key held. Older than the refactor. By reading.
 - A fight's refusals to pairs count for 15 s but are never taken out of their list (`ConsentRules.cs`): one entry for each pair you refused.
 
 

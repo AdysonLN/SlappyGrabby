@@ -240,6 +240,9 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Which hand, a grab begun, hands posed | `HandPlans`, `HandGrips`, `HandGrabs`; `LiveHands`, `HandReach`, `HandFrame`, `HandOverlay`, all in `Hands.cs` |
 | Slaps, resting hands, a held shaft | `SlapSwing`, `SlapBack`, `RestingHands` (`DpsRestHands.cs`), `StrokeFollow` |
 | What was in `Interaction.cs` | `Target`, `Press`, `Grabbing`, `GrabCircles`, `GrabMesh`, `GrabMath`, `SlapImpacts`, a file each. What is `Plugin`'s own is still there |
+| The settings window and its DPS pages | `OptionsWindow` (no longer in `Plugin`), `DpsPages`, `DpsShaftPage`, `DpsSpotPage`, `DpsPosePage`, `UndressPage`, `FaceRows` |
+| Letting go of everything | `LetGoOfAll`: a `letGo.Add` line in `Plugin`'s constructor. `LetGoOfEverything(why)` is `letGo.Now(why)` |
+| A key that acts once at a press, `xKeyWasDown` | `keys.Pressed(KeyList.X)` |
 | Notes of modes, count of pairs | `StatusNotes`, `ServerInfoBar` |
 | Signs | `Signs` (`HandSigns.cs`, `CharacterSigns.cs`, `SocialSigns.cs`, `SignFaces.cs`), `SignSelection`, `SignsWindow` |
 | Leading, leashes, balloons | `Leading` (`LeadWalk.cs`, `HandHolding.cs`, `LeadSwap.cs`, `Watchers.cs`, `MountRelease.cs`, `PairBreak.cs`), `LedAnimation`, `PairHolds`; `Leashes`, `LeashCommands`, `LeashYanks`, `LeashReach`, `Balloons` (`Leash.cs`, `LeashGPose.cs`, `LeashWindow.cs`, `Balloon.cs`) |
