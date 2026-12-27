@@ -996,7 +996,7 @@ All in `RpSurface.cs`. `SurfaceLook` asks `Overlay` for a look at the scene's de
 - **`SpotFor` each frame while something is being put down or slid, then `Drop`.** With Shift, or while looking rests after a failure (`Rests`), it goes by the game's collision instead.
 - **A look is gone through once**, for one prop: the same look for the same prop gives the same spot. Its places are copied into one array that is kept.
 - **"Not on someone" counts for 100 ms and for 1 cm round**: people walk, and a look wavers by a few mm with the mouse at rest. Before, it was asked each frame, with a list of all bones of everybody within 4 m.
-- The leaning hands (`SurfaceHands.cs`) share the look: they ask `HowFar` and `Rests`, and tell what they saw with `Saw`. Planned: 6.4n.
+- The leaning hands (`SurfaceHands.cs`, 5.103) share the look: they ask `HowFar` and `Rests`, and tell what they saw with `Saw`.
 - Each frame still makes one `SurfaceWish`, which is handed to the graphics hook.
 
 ### 5.31 Lining up, how fast a DPS goes, a scene lined up
@@ -1156,7 +1156,7 @@ Suite `tests/PassedOut`. Commits `eebcaabb` (the test, before), `43943868`, `cd6
 
 - **`PassedOut.Is(who)` and `PassedOut.Me`** are static and may be asked on any thread: both are read from one object that is never changed, only replaced. `LalaGuard` asks them, `LalaOnly` doesn't, so an arm isn't placed otherwise because somebody passes out.
 - **`Clear` empties that too.** It runs when the plugin is turned off, at a logout, at unloading and when the step fails; else hands, kisses and DPS stay refused.
-- **What ends as you go down** is a list, `EndsPassedOut` in `Watchers.cs`, beside `LetGoOfEverything`. Each row is guarded by itself and logs `[out] ... couldn't be ended`. Something new that goes on with you gets a row there. Planned: 4.6 and 6.6 put their own methods in.
+- **What ends as you go down** is a list, `EndsPassedOut` in `Watchers.cs`, apart from who lets go when everything is let go of (`LetGoOfAll`: `letGo.Add` in `Plugin`'s constructor, in the order it runs). Each row is guarded by itself and logs `[out] ... couldn't be ended`. Something new that goes on with you gets a row there. Planned: 4.6 and 6.6 put their own methods in.
 - **The body is posed with its own scratch,** no longer the kiss's.
 - **Keys:** a movement key is kept from the game while you're out, unless Alt, Ctrl or Shift is held; Space always is (`Stops`). `WalkDetour` stops the walking either way. The fight has its own rule (`FightKeysTick`).
 - For what draws a face, a swaying body or the screen: `Lids(who)` (null: not out), `Wave(who)`, `Screen`. Planned: 6.4g asks them.
@@ -1745,7 +1745,7 @@ Step 7.3a. Commits `0734e535` to `5f812799`. Suites: `ToyStrokes` (a made-up key
 
 - **Ask `keys.Down(combo)`,** which minds typing and the switch for shortcuts, and `keys.Typing` and `keys.Capturing` for the rest. `PanicKeyDown` is for the toys' stop, which works while others don't.
 - **A new shortcut is a row in `KeyList`.** Numbers are never used again: they name a shortcut between two windows.
-- **Only the seven command keys remember what was held** while you typed. The others that act once at a press still fire when typing ends with the key held ([fixes.md](fixes.md#sound-settings-prompts)).
+- **A key that acts once at a press is asked by `keys.Pressed(KeyList.X)`,** every frame and from one place (`671934f6`). Held since you typed, since it was set, or since shortcuts were off counts as used up until it comes up. A key that acts while it is held asks `keys.Down`.
 
 ### 5.77 KeptFluidSync: liquids that stay, with pairs
 
@@ -1916,7 +1916,11 @@ APE works out how somebody squats, kneels or goes up on their toes. `Stances` (`
 - **Start from the bones as the game posed them**: `StanceReach.StartBone`. A paused pose still has our last frame in it; read from there, a body sinks a little more each frame.
 - **Between two ways of being down** (a kiss to the wheel, the wheel to tiptoe) it eases from what was shown. No joint may go more than 40 mm in a frame at 60 fps beyond what the animation does; `legs` checks it.
 - **The knees are given a distance** (`Stances.KneeWidth`): .185 across upright, .265 sat back on the heels, straight between by the sit, twice its spread for a lick (size one). It follows from the posture alone, so a kept posture keeps it.
-- **Known:** upright on the knees, on an idle with the weight on one leg, one knee lands up to 23 cm ahead of the other. To be mended in APE.
+- **On the knees the hips come level** (`Stances.LevelHips`, APE's `KneelTarget.LevelHips`), as both knees take the weight, and the back turns the other way so that the chest stays upright. On an idle with the weight on one leg one knee landed up to 235 mm ahead of the other, upright; now 12 mm at most on ten recorded idles. Chest and head sit up to 31 mm from where they were.
+- **`HipsLevel` keeps that turn** for the moments a kneel can't be worked out: running off, a stride that lifts a foot too high, a reach the wheel takes over before the knees are down. There `PlaceHips` only puts the hips somewhere, and they'd tilt back in one frame. With a hand on something, or drunk, `StandingBody.LegsToPins` has the same knees' distance and level hips.
+- **The wheel up from the knees:** first both soles down, then the hips rise, over the same 1.35 s as down. Both at once had the feet catching up with hips that were leaving, at up to 49 mm a frame on the recorded idles. Now it's 36 at most, on the way down.
+- **A hand put on something while down** takes the wheel's stance over from where it is (`LeanTakesLegs`). The knees come up, the feet step to it, and it kneels again there. Onto the knees only from the deep squat (`Crouching.SquatDrop`), at any height they are to have there: from anywhere else `Kneel` begins at another height than the one shown. The feet get 1.35 s to come back under the hips, as on the wheel. `Swaying` holds joints to 40 mm and the hips' turn to 2 degrees a frame, from five heights, onto a table, off it and up.
+- **Out of GPose** the legs go back onto you in the bone update in which the copy is gone (`GposeSession.StanceMovesRun`), not when the windows are next gone through: by then they had been let go of.
 - **A kiss shared between two** is worked out by APE as well. `Kissing.KissShare` looks for where the two mouths meet: each spot is tried on a copy of both poses (`Stances.KissTrial`), and the least strain on the two together is taken. The posture found goes to each one's stance as `Lean.Shared`. The side-on solver, `LegSolver`, is gone (`32af2a5e`, `4488e421`).
 
 To compare two builds on recorded idles, one recording a run:
@@ -2073,7 +2077,7 @@ Steps L12 and L13. Commits `8be528cf` to `28a34a6e`, `0a32f752`. Suite `Leaning`
 
 - **Where two mouths meet is worked out for both at once** by APE, with both chosen stances kept. The lips end 2 to 5 mm apart, at every height that was tried from 0.6 to 1.6.
 - `Stances` (`KissLegs.cs`) holds each body's posture over the frames; `KissShape` has the sums that are only about a kiss. `LegSolver` is gone.
-- **Knees on the floor keep a set width:** 185 mm upright, 265 mm sitting on the heels, times your size.
+- **Knees on the floor keep a set width:** 185 mm upright, 265 mm sitting on the heels, times your size. The hips are level over them, also on an idle with the weight on one leg (5.87).
 
 ### 5.99 Skins: one reading for everybody
 
@@ -2120,7 +2124,7 @@ What somebody wears is opened once, by APE's reader. Points, surface, ghost, mou
 - **A model file can supply several pieces.** Go by the slot, not by the file's name: each slot has its own hidden parts.
 - **A hold keeps the skin it was clicked on** (`Spot.ClickedCloud`), also once there's another. For the spot on today's skin take the nearest point to the clicked one's `Rest` and `RestNormal` (`Arms.SkinNearest`), as `ArmTold` and `PointUnder` (`PartialUndress.cs`) do.
 
-Not measured yet: how far each kept point moved with the new shaping. `tests/Contracts` does it with `skin <folder>` on recorded outfits.
+How far each kept point moved with the new shaping, measured on 36 recorded outfits (`tests/Contracts`, `skin <folder>`): on 31 no point by more than 1 mm, on the other five at most 3.1 mm.
 
 ### 5.100 The hands
 
@@ -2161,6 +2165,53 @@ Step 6.9a, and `Interaction.cs` split. Commits `44d24d9d` to `6c6ec2e4`. Suites:
 - **Hands put off until after a kiss are for this frame only.** The step before the hands clears them (`ForgetWaiting`), also while the hands rest after an error.
 - **`SlapSwing` moves its own time on,** nobody else sets it. `UntilHit` says how long until it lands.
 - The notes that say that hands are locked or mirrored: [5.82](#582-statusnotes-and-serverinfobar).
+
+### 5.101 The settings window
+
+Step 7.3i. Commits `d3d23607` to `ef88438c`. Suites: `Contracts` (settings and their names), `SettingsStore`, `ModOptions`, `PluginStarts`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `OptionsWindow` | `OptionsWindow.cs`, `SettingsBrowser.cs`, `SettingsCatalog.cs`, `PluginLinks.cs` | The window: the list of settings, the search, what one row looks like |
+| `DpsPages`, `DpsDropdowns` | `OptionsWindow.cs` | The DPS sections, one method each, and which of them is open. The window for a hand's DPS shares the second |
+| `DpsShaftPage`, `DpsSpotPage`, `DpsPosePage` | `OptionsWindow.cs` | The editors for the shaft, the spots and GPose |
+| `UndressPage`, `Wearables` | `OptionsWindow.cs` | Undressing; what clothes there are, also for warming up and for cages |
+| `FaceRows` | `OptionsWindow.cs` | The rows for faces |
+| `DpsProfiles`, `HoleSeeThrough` | `DpsWindows.cs` | Whose DPS settings are edited; seeing through to a hole meanwhile |
+| `PluginLinks` (`pluginLinks`) | `PluginLinks.cs` | Which other plugins are there |
+
+- **No page knows `Plugin`.** Each is handed what it shows and changes.
+- **A new DPS section** is a method in `DpsPages` and a row in its table (`DpsSections`), with its number, its title and what resets it. The numbers stay as they are: the catalogue goes by them.
+- Setting a key and drawing it are still `SettingsWindow`'s.
+
+### 5.102 LetGoOfAll
+
+Step 6.3n, `9bff8fb6`. Suite: `StopAll`, which holds the order. Not tried in the game.
+
+`LetGoOfAll` (`letGo`, `LetGoOfAll.cs`) is what the let go key, `/slappy stop`, Stop All, switching off and logging out run. It has the key, the count that pairs are told, and the two seconds in which you walk with nobody.
+
+- **Something new that goes on with you gets a `letGo.Add` line** in `Plugin`'s constructor, at its place in the order, and a line in `tests/StopAll/order.txt`.
+- One that fails is logged and doesn't keep the others from letting go, nor pairs from being told.
+
+### 5.103 Hands on tables and walls
+
+Step 6.4n. Commits `912ceb4f` to `f69ef1fb`. Suites: `LeanPreview`, `Leaning`, `Swaying`, `LegsDrawn`, `SurfaceLook`, `SlapQueue`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Leans` (`leans`) | `SurfaceHands.cs` | Which hands rest on something, yours, an actor's and pairs', and what of it is sent |
+| `LeanHand` | `SurfaceHands.cs` | One resting hand. It alone changes its state: held, sliding, let go of |
+| `LeanPicker` (`leanPicker`) | `SurfaceHands.cs` | What the mouse points at, and the click that puts a hand there |
+| `LeanPlans` | `SurfaceHands.cs` | Whether and how a hand gets there, tried beside the frame |
+| `LeanPoses` | `SurfaceHands.cs` | The hand's shape on a table, a wall or a rail |
+| `LeanView`, `LeanPreview`, `LeanHandles` | `SurfaceHands.cs` | What the depth picture shows; the ghost; the handles to turn and move it by |
+| `LeanFrame` | `SurfaceHands.cs` | The step `leans and tipsy`: slides, lets go of what is out of reach |
+| `LeanAgain` | `LeanAgain.cs` | A leaning hand that goes to a cup, a lighter or a slap and comes back |
+| `LegHandles`, `LegPose` | `LegHandle.cs` | The handles for feet and knees |
+
+- **`Leans` knows no pickers, plans or windows.** They ask it, and tell it through its methods. What ends the mouse's drag is `MouseOwner.HandLetGo`.
+- **A hand is slid for the one whose hand it is.** `LeanFrame` asks who the drag belongs to, which can be an actor. An actor's hand stays where it was put when the button comes up.
+- **The bends of the fingers on a sampled surface** (`LeanFingers`) and the elbow clear of a table's edge (`LeanElbow`) are still worked out here. They go to APE.
 
 ## 6. The arms now
 
@@ -2553,6 +2604,9 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `Hands.cs`: `ApplyHands`, `RefreshHands`, `HandsDetail`, `HandsAfterKiss`; `KeepOrLetGo`; `NoteHand`, `DrawHandDebug`; `handsPosedNow`, `StartAfterHands`, `RememberAfterHands` | `LiveHands`; `HandReach`; `HandOverlay`; `HandFrame` (`6e957484`) |
 | `Interaction.cs`: `Target`, `Press`, `Grabbing`, `GrabCircles`, `GrabMesh`, `GrabMath`, `SlapImpacts` | A file each, of that name (`297072df`) |
 | `BreastGrips` | `HandGrips` and `HandGrabs` themselves (`0f7982cd`) |
+| `LetGoOfEverything`, `letGoCount`, `letGoWas`, `letGoUntil` | `LetGoOfAll`: `Now(why)`, `Count`, `JustNow` (`9bff8fb6`): 5.102 |
+| `ShaftGrip.BendWorld`, `StartBend`, `LastBend` | Gone: nothing ever set the first (`6146efe1`) |
+| `OptionsWindow` inside `Plugin`, `DrawDroolPick`, the DPS pages | Classes of their own (`d3d23607` to `ef88438c`): 5.101 |
 | `Body.PreSkeleton` | `Body.PreRig` (`e5a2e855`) |
 | `RemoteToyProps.cs`: `remoteToyRests`, `toyShakes`, `toyRandom`, `ownToyWritten`, `toyStandInsAsked`, `ringSkins`, `toyNippleRest`, `vibeSoundNext`, `toyTrembleAt` and the rest | Inside `ToysOnBodies`, `toysOnBodies` (`ce1c7b68`): 5.32 |
 | `Bodies.cs`: `outCold`, `outColdMe`; `RpPassOut.cs`: `PassedOut(who)`, `OutNow` | `PassedOut.Is(who)`, `PassedOut.Me` (`43943868`): 5.39 |

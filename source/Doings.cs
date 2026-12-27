@@ -88,7 +88,7 @@ public sealed partial class Plugin {
     /// <param name="summary">The settings' own, as "Copy summary" copies it.</param>
     internal string SupportHeader(string summary) {
         var changed = SupportSettings.Changed(mainConfig, SettingsDefaults);
-        return $"{summary}\n{SupportVersions()}\n{PluginsSaid()}\nPairs: {config.SyncPairs.Count}, near you: {remotes.Values.Count(r => r.Owner != 0)}\n\n" +
+        return $"{summary}\n{SupportVersions()}\n{pluginLinks.PluginsSaid()}\nPairs: {config.SyncPairs.Count}, near you: {remotes.Values.Count(r => r.Owner != 0)}\n\n" +
             $"Settings that aren't the defaults (sync key, codes, pairs, folders and anything typed are never in here):\n{(changed.Count == 0 ? "none" : string.Join("\n", changed))}";
     }
 }

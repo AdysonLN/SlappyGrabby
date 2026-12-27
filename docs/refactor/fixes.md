@@ -600,18 +600,26 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 51. **A hand that pats after another one stroked** no longer keeps the old stroke (`713fe510`). Voices wait until fingers are really in (`d0caebf7`).
 52. **Mouths meet in a shared kiss,** 2 to 5 mm apart at any two heights tried. They missed each other by up to 65 mm (`f826df30`, `28a34a6e`).
 53. **Kneeling knees keep a set width** (`0a32f752`), up to 37 cm apart before on an idle with the weight on one leg.
-54. **Touch points lie on the skin as the game draws it** also where a piece was made for another race (`83fd71f0`, `bb9687a1`). By the models they were up to 17 mm off on Miqo'te and Au Ra women, 15 mm on Viera women, and up to 185 mm on bones the race's table doesn't list. Lalafell weren't measured by themselves. Saved spots stay where they were put.
+54. **Touch points lie on the skin as the game draws it** also where a piece was made for another race (`83fd71f0`, `bb9687a1`). By the models they were up to 17 mm off on Miqo'te and Au Ra women, 15 mm on Viera women, and up to 185 mm on bones the race's table doesn't list. On 36 ordinary outfits, two for each race, the points somebody can touch moved by at most 3 mm, on 31 of them not at all. Saved spots stay where they were put.
 55. **Hidden parts aren't felt.** A shaft that is wholly hidden gives hands no thickness any more (`9fefb304`), and where one mod file supplies several pieces, each has its own hidden parts (`ecb49d45`).
 56. **The hand lock stays off when its key is pressed in combat** (`44d24d9d`). It let go and locked again at once. A key still held when combat ends does nothing until it is pressed anew.
 57. **Partial undressing goes by the outfit that was clicked** (`da59bc7a`). If you change or are redrawn while it looks or asks, nothing comes off and the chat says so. While a temporary collection draws you, no option of your own collection is switched: the whole piece comes off.
 58. **A redraw no longer mixes two outfits** (`e856ecfc`, `70d52363`). What was read of the one before is thrown away, for minions too. The same clothes after a redraw are there without a new reading, and a mod's file replaced without a redraw is noticed.
 59. **The ghost's bare hands come from the mod that is worn,** and the timeline recorder names the mod's file of an animation (`e731d48b`, `6eeb5883`). Penumbra was asked under a name it doesn't have.
-60. **Asked to undress twice without moving the hand, the same part comes off** (`f6438bbb`). Once your skin had been read again, the second ask, and your own key, went for the whole piece. Both wait up to 3 s while it is being read; if it isn't there by then, it is the whole piece as before.
-61. **A skin that can't be read isn't tried again in every frame** (`aab04d2e`), but after 15 s or a redraw.
-62. **Somebody redrawn in the same clothes can be touched again** also when they were measured first (`de9d43e1`). They had no skin then till they wore something else.
-63. **A mod's model that couldn't be opened for a moment** comes in by itself within some seconds (`bdfab530`). It was missing till a redraw.
-64. **A shaft keeps its measured thickness over a redraw** in the same clothes (`6484cb88`), where the thickness setting was used till it was measured again.
-65. **Skins of a crowd take 256 MB at most** beyond those in use (`40e5f0a0`).
+60. **A key held while you type or while you set it does nothing** until it is pressed anew (`671934f6`): hand lock, mirror, hold hands, let go, undress, kiss, toy motion and the keys in a fight. Setting a key for one of the commands used to run it at once.
+61. **Letting go of everything goes on when one thing fails** (`9bff8fb6`). The rest used to stay, and pairs weren't told.
+62. **A no to a fight is forgotten once its 15 seconds are over** (`81ece9d4`), and when the plugin is turned off. The list only ever grew.
+63. **The hips are level on both knees** (`33ae75ef`). On an idle with the weight on one leg one knee landed up to 235 mm ahead of the other, upright; now 12 mm at most.
+64. **Coming up from the knees with the wheel** the soles go down first and the hips rise after (`33ae75ef`). Hips and feet went over 40 mm in a frame at 60 fps.
+65. **Out of GPose you are still down on your knees** (`c9b149b8`). You were drawn standing and knelt down again over 1.3 seconds. The same for pairs.
+66. **An actor's hand on a table or a wall can be slid** with the mouse (`f69ef1fb`). The drag ended a frame after it began. Your own hand and foot handles are hidden meanwhile.
+67. **A hand put on something while you kneel or crouch by the wheel** no longer stands you up in one frame (`cbfcbdfc`). Head and knees went up to 775 mm, and the hips tilted 10 degrees at once. You now come up, step to it and go down again there, 40 mm a frame at most. Knees by a table are level and side by side as anywhere else.
+68. **Asked to undress twice without moving the hand, the same part comes off** (`f6438bbb`). Once your skin had been read again, the second ask, and your own key, went for the whole piece. Both wait up to 3 s while it is being read; if it isn't there by then, it is the whole piece as before.
+69. **A skin that can't be read isn't tried again in every frame** (`aab04d2e`), but after 15 s or a redraw.
+70. **Somebody redrawn in the same clothes can be touched again** also when they were measured first (`de9d43e1`). They had no skin then till they wore something else.
+71. **A mod's model that couldn't be opened for a moment** comes in by itself within some seconds (`bdfab530`). It was missing till a redraw.
+72. **A shaft keeps its measured thickness over a redraw** in the same clothes (`6484cb88`), where the thickness setting was used till it was measured again.
+73. **Skins of a crowd take 256 MB at most** beyond those in use (`40e5f0a0`).
 
 What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
 
@@ -725,7 +733,6 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 - What keeps names out of the support log are about 85 places that call a text ours (`OurText`). The suite checks how they are written, not what a caller hands to them.
 - A setting missing from the list in `SupportSettings.cs` isn't in the export, and no suite says so. A missing command word fails the suite.
 - Setting a shortcut for one of the seven command keys runs that command at once: the key is still held as the setting ends (`CommandKeys.cs`). Older than the refactor. By reading.
-- The other keys that act once at a press (mirror, hand lock, hold hands, let go, undress, lip kiss, toy motion) still fire when you stop typing with the key held. Older than the refactor. By reading.
 - A fight's refusals to pairs count for 15 s but are never taken out of their list (`ConsentRules.cs`): one entry for each pair you refused.
 
 

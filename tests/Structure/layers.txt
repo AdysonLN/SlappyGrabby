@@ -485,8 +485,22 @@
   LeadInfo
   Leading
   Lean
+  LeanAgain
+  LeanFingers
+  LeanFrame
+  LeanHand
+  LeanHandles
   Leaning
   LeanMath
+  LeanPicker
+  LeanPlans
+  LeanPoses
+  LeanPreview
+  Leans
+  LeanSaid
+  LeanSpot
+  LeanSpots
+  LeanView
   LeashArms
   Leashes
   LeashLine
@@ -497,6 +511,9 @@
   LeashYanks
   LedAnimation
   LedOne
+  LegHandles
+  LegPose
+  LetGoOfAll
   LineUps
   Lips
   LiveHands
@@ -567,6 +584,7 @@
   PlainModels
   Plaps
   Playing
+  PluginLinks
   Posable
   Pose
   PosedDps
@@ -779,6 +797,7 @@
   WatchPeople
   WatchPoses
   WeaponFollow
+  Wearables
   WornFace
   WornIdle
 4 Features, not yet:
@@ -792,9 +811,7 @@
   Interaction.cs
   LeadSwap.cs
   LeadWalk.cs
-  LeanAgain.cs
   LeashSkins.cs
-  LegHandle.cs
   PairEmotes.cs
   PartialUndress.cs
   Phone.cs
@@ -846,15 +863,21 @@
   DpsConfigWindow
   DpsDevFluids
   DpsDevWindow
+  DpsDropdowns
   DpsFrame
+  DpsPages
   DpsPick
+  DpsPosePage
   DpsPresets
   DpsProfiles
   DpsReset
+  DpsShaftPage
   DpsSoundRows
+  DpsSpotPage
   DpsSync
   DpsWindow
   FaceCaptureWindow
+  FaceRows
   FightWindow
   GposeStyles
   GposeWindow
@@ -872,6 +895,7 @@
   NearbyPairs
   NoteStyle
   OnlineCount
+  OptionsWindow
   PairAudioUi
   PairList
   PairListView
@@ -894,6 +918,7 @@
   RemoteToyWindow
   ServerInfoBar
   ServerLink
+  SettingsConnection
   ShaftTipPick
   SharpFonts
   SignHandles
@@ -920,6 +945,7 @@
   Toggles
   UiTidy
   UndressControls
+  UndressPage
   WalkSync
   WindowScale
   Zoom
@@ -928,16 +954,13 @@
 5 Edges, not yet:
   Commands.cs
   DevWindow.cs
-  DpsSearch.cs
   IntroWindow.cs
   Ipc.cs
   IpcAlign.cs
   IpcFields.cs
   IpcGpose.cs
   IpcLive.cs
-  OptionsWindow.cs
   PhoneBarParts.cs
-  PluginLinks.cs
   QuickBar.cs
   QuickBarCatalog.cs
   QuickBarTypes.cs
@@ -945,10 +968,6 @@
   RemoteHands.cs
   RpMake.cs
   RpWindow.cs
-  SettingsBrowser.cs
-  SettingsCatalog.cs
-  SettingsControls.cs
-  SettingsOverview.cs
   SettingsWindow.cs
   StatsWindow.cs
   TuningWindow.cs

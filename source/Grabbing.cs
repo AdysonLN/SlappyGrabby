@@ -66,7 +66,6 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
     private void HandsStarted(Press p) {
         if(PressHand(p) is { } started) {
             started.Grip.StartT = started.Grip.GripT;
-            started.Grip.StartBend = started.Grip.BendWorld;
         }
         if(p.Target.Zone == ZoneDef.SkinZone)
             foreach(var h in hands) if(h is { Releasing: false, Slap: false } && h.Zone == ZoneDef.SkinZone && h.Actor == p.Target.Actor && h.Spot.ClickedVertex == p.Vertex) p.Touch = h;

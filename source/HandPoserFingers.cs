@@ -363,12 +363,12 @@ internal sealed unsafe partial class HandPoser {
                 // (/slappy hand demo - resting on the skin with the open hand: the thumb laid level with the palm, that far
                 // out from the fingers' way; from there it drops onto the skin (or lifts out of it) and its tip bends over it.
                 // As it came - the skeleton's rest - it stood wherever that left it, with only the one bend to reach the skin)
-                thumbLaid = handDemo.Thumb && onSkin && !round && hold.Zone == ZoneDef.SkinZone && !(handDemo.Shapes && hold.Spot.ShapeNow != null);
+                thumbLaid = handDemo.Now.Thumb && onSkin && !round && hold.Zone == ZoneDef.SkinZone && !(handDemo.Now.Shapes && hold.Spot.ShapeNow != null);
                 if(thumbLaid) {
                     var dirNow = SafeNormal(pivotB - pivotA, f);
                     var level = dirNow - n * Vector3.Dot(dirNow, n);
                     var outWay = SafeNormal(level - f * Vector3.Dot(level, f), hinge);   // (across the palm, the thumb's side)
-                    var want = SafeNormal(f * MathF.Cos(handDemo.ThumbSpread * rad) + outWay * MathF.Sin(handDemo.ThumbSpread * rad), dirNow);
+                    var want = SafeNormal(f * MathF.Cos(handDemo.Now.ThumbSpread * rad) + outWay * MathF.Sin(handDemo.Now.ThumbSpread * rad), dirNow);
                     RotateSubtree(body, pose, a, pivotA, FromTo(dirNow, want), touched);
                     Read(pose, b, out pivotB, out _);
                 }

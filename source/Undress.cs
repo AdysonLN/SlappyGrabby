@@ -256,17 +256,13 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
     }
 
     private const int UndressRedress = 99;    // (sent in the slot's place: not a piece off - everything back on)
-    private bool undressKeyWas;
     private int undressCount;                 // (sent: a new one is a new ask)
     private string undressTo = string.Empty;  // whose (their character's hash)
     private int undressSlot;
 
     /// <summary>Every frame: the undress key.</summary>
     internal void UpdateUndressKey() {
-        var down = config.UndressKey != 0 && keys.Capturing == 0 && keys.Down(config.UndressKey);
-        var pressed = down && !undressKeyWas;
-        undressKeyWas = down;
-        if(!pressed || !config.Enabled || inPvPMatch() || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]) return;
+        if(!keys.Pressed(KeyList.Undress) || !config.Enabled || inPvPMatch() || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]) return;
         if(Objects.LocalPlayer is not { } self) return;
         var last = holds.LastPlaced();
         if(last == null) { Say("[Slappy & Grabby] put a hand where the clothes should come off first."); return; }

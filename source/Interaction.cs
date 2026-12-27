@@ -66,7 +66,7 @@ public sealed partial class Plugin {
         var group = CapturingKey == 0 && keys.Down(config.GroupKey);
         var grabOn = keys.Down(config.Key);
         var kissKey = CapturingKey == 0 && config.KissKey != 0 && keys.Down(config.KissKey);
-        kissControls.KissKeyPress(mouth, kissKey);
+        kissControls.KissKeyPress(mouth, keys.Pressed(KeyList.Kiss));
         var held = GrabAllowed() && CapturingKey == 0 && (grabOn || group || kissKey) && !(SelfLalafell && kissKey);
         // (the kiss key held - or, kissing on, the group key: the mouse is the lips'; the grab key still grabs)
         {
@@ -84,7 +84,7 @@ public sealed partial class Plugin {
 
     private void AimAtSurface(Vector2 mouse, bool grabOn) {
         // The group key alone can still put a prop down.
-        if(!RpPlaceByGrab(mouse) && grabOn) LeanHover(mouse);
+        if(!RpPlaceByGrab(mouse) && grabOn) leanPicker.LeanHover(mouse);
     }
 
     private bool MayPickPlayer(nint actor) => IsPair(actor) || StrangersTest || ownActors.IsLocal(actor);   // (test: anyone; your test copy)
