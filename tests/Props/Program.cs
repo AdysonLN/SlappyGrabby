@@ -186,7 +186,8 @@ internal static unsafe class Program {
         heads();
         hands();
     }
-    private static void Frames(int many) { for(var i = 0; i < many; i++) { Pose(); ui(); } }
+    // (the UI gets the arms ready too: none is posed before its skeleton is known)
+    private static void Frames(int many) { for(var i = 0; i < many; i++) { Pose(); h.Call("PreparePlacedArms"); ui(); } }
     /// <summary>Until it's so - how a hand has it is worked out beside the frames.</summary>
     private static void Till(string what, Func<bool> so) {
         var since = Stopwatch.StartNew();

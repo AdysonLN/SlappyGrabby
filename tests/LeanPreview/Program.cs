@@ -305,7 +305,7 @@ internal static unsafe class Program {
         ((IDictionary)Of(cloud, "Rest"))["j_te_l"] = (Vector3.Zero, Quaternion.Identity, Vector3.One);
         var meshes = Array.CreateInstance(Headless.Kind("GhostHandMesh")!, 1);
         meshes.SetValue(Headless.New("GhostHandMesh", ("Bones", new[] { "j_te_l" })), 0);
-        var hands = (Array)Of(cloud, "GhostHand");
+        var hands = (Array)Of(Of(cloud, "Ghosts"), "Hand");
         hands.SetValue(meshes, 0);
         object Taken(Vector3 at) {
             capture.Invoke(hand, [cloud, body, pose, at, Quaternion.Identity, Vector3.One]);
