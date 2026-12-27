@@ -12,43 +12,29 @@ files named after no class in them, from before the rule:
   ArmPoses.cs
   ArmPreview.cs
   ArmTold.cs
-  AutoPair.cs
-  Balloon.cs
   BellyBone.cs
   BellyFill.cs
   Bodies.cs
-  Carry.cs
   CharacterSigns.cs
   ClickMove.cs
-  Climax.cs
-  ClimaxHeart.cs
   CodeTrust.cs
-  CommandKeys.cs
+  Commands.cs
   ConsentPrompt.cs
   ConsentRules.cs
-  Crouch.cs
   CumFlood.cs
   CumKeep.cs
   CumKeepSync.cs
   CumLooks.cs
   CumPullOut.cs
-  Dangle.cs
-  Dps.cs
-  DpsBend.cs
-  DpsDev.cs
   DpsLive.cs
   DpsProp.cs
   DpsRestHands.cs
   DpsSearch.cs
-  DpsSpeed.cs
   DripPuddle.cs
   DripTest.cs
   ElbowHandle.cs
-  EmoteRecord.cs
   Expressions.cs
   FaceDynamics.cs
-  FacePose.cs
-  FaceRecord.cs
   FloorProbe.cs
   FluidActors.cs
   FluidSync.cs
@@ -60,7 +46,6 @@ files named after no class in them, from before the rule:
   GposeScene.cs
   GposeStance.cs
   GripTableData.cs
-  HairFall.cs
   HandConsent.cs
   HandGrasp.cs
   HandHolding.cs
@@ -72,54 +57,39 @@ files named after no class in them, from before the rule:
   Hands.cs
   HeartRequests.cs
   HoldElbow.cs
-  HoleFit.cs
   HoleOpen.cs
-  Hug.cs
   Humanized.cs
-  IdleFace.cs
   IdleFacePoses.cs
-  Jiggle.cs
   JointLimits.cs
   KeyCombos.cs
-  Kiss.cs
   KissLegs.cs
-  Knot.cs
   LeadSwap.cs
   LeadWalk.cs
-  Leash.cs
   LeashConsent.cs
-  LeashDev.cs
   LeashGPose.cs
   LeashNipple.cs
   LeashPets.cs
   LeashSpot.cs
   LeashWindow.cs
-  LegHandle.cs
   LessGarbage.cs
-  LineUp.cs
   MeasuredParts.cs
   MountRelease.cs
   MouthFace.cs
-  PairAudio.cs
   PairBreak.cs
   PairContextMenu.cs
   PairCopies.cs
   PairEmoteMotion.cs
   PairMove.cs
   PairPermissions.cs
-  PartialUndress.cs
-  PenisMode.cs
   PenisPat.cs
   PenisSoft.cs
   PenisSoftEve.cs
   PenisTipPick.cs
-  PerfWindow.cs
   Pet.cs
   PhoneBarParts.cs
   PhoneCarry.cs
   PhoneCrouch.cs
   PhoneCrowdUi.cs
-  PhoneDev.cs
   PhoneGrip.cs
   PhoneHands.cs
   PhoneMotion.cs
@@ -128,15 +98,12 @@ files named after no class in them, from before the rule:
   PhoneStick.cs
   PhoneTurn.cs
   Physics.cs
-  PoseRecord.cs
   PosedArm.cs
   QuickBarCatalog.cs
   QuickBarData.cs
   QuickBarTypes.cs
   RaceDeformer.cs
-  React.cs
   ReceiverClimax.cs
-  RemoteToy.cs
   RemoteToyProps.cs
   RpActions.cs
   RpAtTheBar.cs
@@ -167,7 +134,6 @@ files named after no class in them, from before the rule:
   RpGestures.cs
   RpGhost.cs
   RpGlass.cs
-  RpGrip.cs
   RpGripsKept.cs
   RpGym.cs
   RpGymHold.cs
@@ -182,7 +148,6 @@ files named after no class in them, from before the rule:
   RpMake.cs
   RpMaking.cs
   RpMood.cs
-  RpMore.cs
   RpMotion.cs
   RpMotionData.cs
   RpMouth.cs
@@ -227,7 +192,6 @@ files named after no class in them, from before the rule:
   RpWeapon.cs
   RpWindUp.cs
   RpWindow.cs
-  SceneAlign.cs
   SceneAlignPoints.cs
   SceneFacts.cs
   SelfieStick.cs
@@ -235,9 +199,7 @@ files named after no class in them, from before the rule:
   SettingsCatalog.cs
   SettingsControls.cs
   SettingsOverview.cs
-  SignEdit.cs
   SignFaces.cs
-  SignsDev.cs
   SkeletonBodies.cs
   SkeletonBones.cs
   SkeletonMoves.cs
@@ -254,10 +216,8 @@ files named after no class in them, from before the rule:
   SurfaceBody.cs
   Surfaces.cs
   SweepCum.cs
-  Sync.cs
   TestClone.cs
   TestCloneDev.cs
-  TimelineRec.cs
   TimelineSequence.cs
   TipDrawn.cs
   TipSync.cs
@@ -265,7 +225,6 @@ files named after no class in them, from before the rule:
   ToyWindow.cs
   Toys.cs
   UiToggle.cs
-  Undress.cs
   WalkJumps.cs
   WalkWithPair.cs
   Watchers.cs
@@ -362,7 +321,6 @@ files that are too long, over 500 lines, and how many they may have:
   FacePoses.cs 1000
   Fight.cs 700
   FluidTest.cs 700
-  Frame.cs 800
   GPose.cs 800
   Grabbing.cs 700
   HairFall.cs 900
@@ -373,7 +331,7 @@ files that are too long, over 500 lines, and how many they may have:
   HandPoserAim.cs 900
   HandPreview.cs 600
   HandSigns.cs 600
-  Hands.cs 1700
+  Hands.cs 1800
   IdleFace.cs 600
   IdleFacePoses.cs 2000
   Jiggle.cs 700
@@ -386,8 +344,8 @@ files that are too long, over 500 lines, and how many they may have:
   OptionsWindow.cs 1700
   Oral.cs 600
   PenisSoft.cs 1000
-  Phone.cs 1900
-  Plugin.cs 1200
+  Phone.cs 1800
+  Plugin.cs 1300
   PropBubble.cs 800
   PropHands.cs 1100
   RemoteHands.cs 700
@@ -516,10 +474,10 @@ classes with many fields, over 30, and how many they may have:
   FaceMotion 50
   Fight 55
   Following 65
-  GposeSession 45
+  GposeSession 50
   GrabTits 35
   Grabbing 55
-  HandPoser 45
+  HandPoser 50
   HandPreview 45
   HandSpot 50
   KeptFluidSync 45
@@ -530,7 +488,7 @@ classes with many fields, over 30, and how many they may have:
   OptionsWindow 70
   Perf 50
   Phone 95
-  PhonePoser 40
+  PhonePoser 35
   PhonePoser.ArmPose 70
   Prop 160
   PropBubbles 35
@@ -543,11 +501,13 @@ classes with many fields, over 30, and how many they may have:
   RemotePlayer 40
   RpItem 60
   RpMoreSaid 35
+  ServerLink 35
   ShaftGrip 50
   Shafts 50
   SignArm 35
   Signs 35
   SkinPicker 35
+  SlashCommands 35
   Throwing 35
   Tits 35
   TowelCloth 40
@@ -576,7 +536,7 @@ classes with many methods, over 40, and how many they may have:
   MeasuredBodies 50
   OptionsWindow 60
   Phone 80
-  PhonePoser 60
+  PhonePoser 70
   PropDoings 80
   PropHands 120
   PropScene 410

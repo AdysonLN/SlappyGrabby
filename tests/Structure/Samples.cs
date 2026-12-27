@@ -314,7 +314,7 @@ internal static class Samples {
             var saw = string.Join(" / ", Found(files).Select(f => $"{f.Rule}: {f.Name} {f.Count}"));
             Program.Check(what, saw == says, saw);
         }
-        Is("a file named after its class, after the class it has a part of, with small ones beside it, a part of Plugin", "", ("Hand.cs", Class("Hand", 61) + Class("Finger", 60) + "enum Side { Left } record Spot(int X);"), ("ArmWay.cs", Class("Arm", 5)), ("Frame.cs", Class("Plugin", 5)));
+        Is("a file named after its class, after the class it has a part of, with small ones beside it, a part of Plugin", "", ("Hand.cs", Class("Hand", 61) + Class("Finger", 60) + "enum Side { Left } record Spot(int X);"), ("ArmWay.cs", Class("Arm", 5)), ("Leg.cs", Class("Legs", 5)), ("Frame.cs", Class("Plugin", 5)));
         Is("...after none of them: said", "files named after no class in them: Grip.cs 1", ("Grip.cs", Class("Hand", 5) + Class("Arm", 5)));
         Is("two classes over 60 lines in one file", "files with several classes of their own: Hand.cs 2", ("Hand.cs", Class("Hand", 61) + Class("Arm", 61)));
         Is("...one of them within the other", "", ("Hand.cs", Class("Hand", 200, Class("Arm", 80))));
@@ -329,7 +329,7 @@ internal static class Samples {
         string Wrong(IReadOnlyList<Shaped> found, params string[] lines) => string.Join(" / ", Shape.Against(lines, found).Where(c => !c.Ok && c.What != "how files and classes are cut").Select(c => $"{c.What.Split('.')[0]}: {$"{c.Saw}".Split(' ', ',')[0]}"));
         Program.Check("old ones listed: pass, and what's gone is only told", Wrong(old, list) == "" && Shape.Against(list, old).Any(c => c.Ok && $"{c.Saw}".StartsWith("1 of its lines")), Wrong(old, list));
         Program.Check("...one that isn't, one that grew: said", Wrong(old, [.. list.Where(l => l != "  Grip.cs").Select(l => l.Replace("800", "700"))]) == "files named after no class in them, a new one: Grip.cs / files that are too long, an old one that grew: Grip.cs", Wrong(old, [.. list.Where(l => l != "  Grip.cs").Select(l => l.Replace("800", "700"))]));
-        Program.Check("...the message says what to do instead, and where that's written", Shape.Against([], old).Where(c => !c.Ok && c.Saw is not null).Take(2).All(c => c.What.Contains("class") && c.What.Contains("architecture.md")));
+        Program.Check("...the message says what to do instead, and where that's written", Shape.Against([], old).Where(c => !c.Ok && c.Saw is not null).Take(2).All(c => c.What.Contains("class") && c.What.Contains("testing.md, section")));
         Program.Check("...no such rule, under no rule, not a line, twice", Wrong([], "  Early.cs", "files too wide, for a test:", "  Grip.cs 5 5", "files that are too long, for a test:", "  Grip.cs 800", "  Grip.cs 900") .Split(" / ").Length == 3, Wrong([], "  Early.cs", "files too wide, for a test:", "  Grip.cs 5 5", "files that are too long, for a test:", "  Grip.cs 800", "  Grip.cs 900"));
         var lowered = Shape.Lowered([.. list.Select(l => l.Replace("800", "1200  # it's tables"))], old);
         Program.Check("lower takes down what fell, takes off what's gone, and keeps why", lowered.SequenceEqual([.. list.Take(4), "  Grip.cs 800  # it's tables"]), string.Join(" / ", lowered));

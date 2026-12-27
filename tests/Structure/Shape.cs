@@ -15,7 +15,7 @@ internal sealed record Shaped(string Rule, string Name, int Count, string At);
 // that only falls. The lines are where nine of ten were when this was written (671 files, half of them under 200 lines): what's beyond is
 // what was hard to work with, and nobody has to write a new one so. The numbers in shape.txt are rounded up a little, so that a small mend in an old
 // file isn't a matter for the list.
-// - a file's name begins with that of a class in it: HandPoserAim.cs may hold a part of HandPoser
+// - a file's name begins with that of a class in it, or the other way round: HandPoserAim.cs may hold a part of HandPoser, Dangle.cs Dangles
 // - a class of its own: over 60 lines, whatever it is. Smaller ones, records, enums may stand beside their owner
 // - fields: what a class keeps for each of it, properties that keep something and what a primary constructor is handed included; what's made
 //   once for all (const, static readonly) not. Plain data (layers.txt) may have any number, Plugin has its own number in limits.txt
@@ -33,23 +33,24 @@ internal static class Shape {
         (Fields, 30, 5, "It does more than one thing: take out some of the fields, with the methods that use them, into a class of their own"),
         (Methods, 40, 10, "It does more than one thing: take out the methods that share some of its fields into a class of their own"),
     ];
-    private const string Docs = "(docs/refactor/architecture.md, sections 7 and 8)";
+    private const string Docs = "(docs/refactor/testing.md, section 5, How files and classes are cut)";
 
     public static List<Shaped> All(IReadOnlyList<(string Path, SyntaxTree Tree)> files, IReadOnlySet<string> plain) {
         var all = new List<Shaped>();
         foreach(var (path, tree) in files) {
             var types = tree.GetRoot().DescendantNodes(n => n is not BaseTypeDeclarationSyntax).OfType<BaseTypeDeclarationSyntax>().ToList();
+            var file = Path.GetFileNameWithoutExtension(path);
             // (Plugin's own files are listed in layers.txt, by what they'll be)
-            if(types.Count > 0 && !types.Any(t => Path.GetFileNameWithoutExtension(path).StartsWith(t.Identifier.Text)) && types.Any(t => t.Identifier.Text != "Plugin")) all.Add(new(Named, path, 1, $"{path}, with {string.Join(", ", types.Select(t => t.Identifier.Text).Distinct().Take(6))}"));
+            if(types.Count > 0 && !types.Any(t => t.Identifier.Text is var name && (file.StartsWith(name) || name.StartsWith(file))) && types.Any(t => t.Identifier.Text != "Plugin")) all.Add(new(Named, path, 1, $"it has {string.Join(", ", types.Select(t => t.Identifier.Text).Distinct().Take(6))}"));
             var own = types.Where(t => Counter.Lines(t) > OwnClass).Select(t => t.Identifier.Text).Distinct().ToList();
-            all.Add(new(Several, path, own.Count, $"{path}, with {string.Join(", ", own)}"));
-            all.Add(new(Long, path, tree.GetText().Lines.Count, path));
+            all.Add(new(Several, path, own.Count, $"it has {string.Join(", ", own)}"));
+            all.Add(new(Long, path, tree.GetText().Lines.Count, "lines"));
         }
         foreach(var one in files.SelectMany(f => f.Tree.GetRoot().DescendantNodes().OfType<TypeDeclarationSyntax>().Select(t => (f.Path, Type: t))).GroupBy(t => FullName(t.Type)).Where(g => g.Key != "Plugin")) {
             var parts = one.Select(p => p.Path).Distinct().ToList();
-            all.Add(new(Spread, one.Key, parts.Count, string.Join(", ", parts.Take(6))));
-            if(!plain.Contains(one.Key)) all.Add(new(Fields, one.Key, one.Sum(p => FieldsOf(p.Type)), parts[0]));
-            all.Add(new(Methods, one.Key, one.Sum(p => p.Type.Members.OfType<MethodDeclarationSyntax>().Count()), parts[0]));
+            all.Add(new(Spread, one.Key, parts.Count, $"{string.Join(", ", parts.Take(6))}{(parts.Count > 6 ? " and more" : "")}"));
+            if(!plain.Contains(one.Key)) all.Add(new(Fields, one.Key, one.Sum(p => FieldsOf(p.Type)), $"in {parts[0]}"));
+            all.Add(new(Methods, one.Key, one.Sum(p => p.Type.Members.OfType<MethodDeclarationSyntax>().Count()), $"in {parts[0]}"));
         }
         return all.Where(s => s.Count > Rules.Single(r => r.Rule == s.Rule).Most).ToList();
     }
