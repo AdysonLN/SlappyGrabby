@@ -234,7 +234,7 @@ public sealed partial class Plugin {
 
     private void GposeCommand() {
         dpsWindow.IsOpen = true;
-        gposeDrawerOpen = true;
+        OpenGposeDrawer();
     }
 
     private void UnleashCommand() {

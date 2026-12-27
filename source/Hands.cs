@@ -1362,7 +1362,7 @@ public sealed partial class Plugin {
 
     // The preview and the hands must agree which arms will leave their animated pose this frame.
     private void PrepareHands() {
-        if(!gposeHandAsks.IsEmpty) GposeHandAsksRun();   // (GPose's Action list: a hand held - GposeActions.cs)
+        GposeHandAsksRun();   // (GPose's Action list: a hand held - GposeActions.cs)
         MarkWaitingArms();
     }
 

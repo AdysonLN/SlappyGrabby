@@ -98,13 +98,12 @@ public sealed partial class Plugin {
         foreach(var one in posedDps.All) {
             var (giver, receiver, hole) = one;
             // (a hand, a rimjob: the list has the one it's done to first)
-            if(DpsLink.Hand(hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 1, hole == DpsLeftHand ? 0 : 1, dpsPoseKinds.GetValueOrDefault(one));
+            if(DpsLink.Hand(hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 1, hole == DpsLeftHand ? 0 : 1, posedDps.KindOf(one));
             else if(DpsPoseRim(giver, receiver, hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 6);
             else Add(new IpcLink { Doer = giver, Other = receiver, Dps = one }, 0, hole);
         }
         foreach(var c in carrying.SceneCarries) Add(new IpcLink { Doer = c.Carrier, Other = c.Carried, Carry = c, Kind = c.Way }, 2);
-        // (a hand just asked for: there already - it's taken at the next bone update)
-        foreach(var (giver, receiver) in GposeHandHolds().Select(h => (h.Giver, h.Receiver)).Concat(gposeHandAsks).Distinct().ToList())
+        foreach(var (giver, receiver) in GposeHandPairs())
             Add(new IpcLink { Doer = giver, Other = receiver, Kind = holdPoses.SceneHoldPick(giver, receiver) }, 3);
         foreach(var (holder, line) in leashes.Posed) Add(new IpcLink { Doer = holder, Other = line.Actor, Line = line, Kind = line.Balloon ? 0 : IpcLeashLookOf(line) }, line.Balloon ? 5 : 4);
         return links;
@@ -140,7 +139,7 @@ public sealed partial class Plugin {
         switch(act.Type) {
             case 0 or 1 or 6:
                 var pair = act.Type == 0 ? (doer, other, act.Hole) : (other, doer, act.Type == 6 ? 2 : act.Hole == 0 ? DpsLeftHand : DpsRightHand);
-                dpsPoseKinds.Remove(pair);   // (the same two the other way, a rimjob for a mouth: not still that)
+                posedDps.ForgetKind(pair);   // (the same two the other way, a rimjob for a mouth: not still that)
                 if(act.Type == 0) posedDps.Add(doer, other, act.Hole);
                 else if(act.Type == 1) DpsPoseAddHand(doer, other, act.Hole, act.Kind);
                 else DpsPoseAddRim(doer, other);
@@ -180,12 +179,8 @@ public sealed partial class Plugin {
         switch(link.Type) {
             case 0 or 1 or 6: posedDps.Remove(link.Dps); break;
             case 2: carrying.SceneCarryRemove(link.Doer, link.Other); break;
-            case 3:
-                // (asked for and not taken yet: not taken)
-                for(var n = gposeHandAsks.Count; n > 0 && gposeHandAsks.TryDequeue(out var ask); n--) if(ask != (link.Doer, link.Other)) gposeHandAsks.Enqueue(ask);
-                foreach(var (giver, receiver, hold) in GposeHandHolds()) if(giver == link.Doer && receiver == link.Other) hold.LetGo(HandRelease.GPose);
-                break;
-            default: GposeLeashRemove(link.Doer, link.Other); break;
+            case 3: GposeHandLetGo(link.Doer, link.Other); break;
+            default: leashes.RemovePoseLeash(link.Doer, link.Other); break;
         }
     }
 

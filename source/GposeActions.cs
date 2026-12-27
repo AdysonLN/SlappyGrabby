@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
@@ -27,11 +28,11 @@ public sealed partial class Plugin {
         if(doer == 0 || other == 0 || doer == other) return;
         // (as the list has a mouth's: the one licked first, then whose mouth it is)
         posedDps.Add(other, doer, 2);
-        if(posedDps.Contains((other, doer, 2))) dpsPoseKinds[(other, doer, 2)] = 2;
+        posedDps.MarkAnal((other, doer, 2));
     }
 
     /// <summary>(The rows) a posed mouth that's on the butthole.</summary>
-    internal bool DpsPoseRim(nint from, nint on, int which) => which == 2 && dpsPoseKinds.TryGetValue((from, on, which), out var kind) && kind == 2;
+    internal bool DpsPoseRim(nint from, nint on, int which) => which == 2 && posedDps.KindOf((from, on, which)) == 2;
 
     // ---------------------------------------------------------------- a hand held
 
@@ -44,12 +45,24 @@ public sealed partial class Plugin {
         gposeHandAsks.Enqueue((giver, receiver));
     }
 
+    // (a hand just asked for counts already, though it's taken at the next bone update)
+    private List<(nint Giver, nint Receiver)> GposeHandPairs() =>
+        GposeHandHolds().Select(h => (h.Giver, h.Receiver)).Concat(gposeHandAsks).Distinct().ToList();
+
+    private void GposeHandLetGo(nint giver, nint receiver) {
+        for(var n = gposeHandAsks.Count; n > 0 && gposeHandAsks.TryDequeue(out var ask); n--)
+            if(ask != (giver, receiver)) gposeHandAsks.Enqueue(ask);
+        foreach(var hand in GposeHandHolds())
+            if(hand.Giver == giver && hand.Receiver == receiver) hand.Hold.LetGo(HandRelease.GPose);
+    }
+
     /// <summary>(With the hands, each frame.) The hands asked for: taken.</summary>
     private unsafe void GposeHandAsksRun() {
+        if(gposeHandAsks.IsEmpty) return;
         while(gposeHandAsks.TryDequeue(out var ask)) {
             var (giver, receiver) = ask;
             if(!Client.IsGPosing || !ObjectAlive(giver) || !ObjectAlive(receiver) || Pose(giver, out _) == null || Pose(receiver, out _) == null) continue;
-            var set = giver == (SelfActor()?.Address ?? 0) ? hands : holds.KeepFor(giver);
+            var set = giver == (SelfActor()?.Address ?? 0) ? holds.ActingNow.Hands : holds.KeepFor(giver);
             var from = (GameObjectStruct*)giver;
             var to = (GameObjectStruct*)receiver;
             var side = SideToward(from->Position, from->Rotation, to->Position);
@@ -82,9 +95,5 @@ public sealed partial class Plugin {
         if(!Client.IsGPosing || holder == 0 || leashed == 0 || holder == leashed) return;
         if(!balloon && (DrawnLalafell(holder) || DrawnLalafell(leashed))) return;
         leashes.PoseLeashAdd(holder, leashed, balloon);
-    }
-
-    internal void GposeLeashRemove(nint holder, nint leashed) {
-        leashes.RemovePoseLeash(holder, leashed);
     }
 }

@@ -39,7 +39,7 @@ internal static class Copies {
                 var there = now is nint address ? posed.Prepend(pal).Prepend(me).FirstOrDefault(p => p.Address == address)?.ObjectIndex ?? 0 : (now as IGameObject)?.ObjectIndex ?? 0;
                 if(there != wanted) wrong.Add($"{what}: {of} is {there}, not {wanted}");
             }
-            Is("your copy", h.Call("GposeSelfCopy"), mine);
+            Is("your copy", h.Call("actorSettings.GposeSelfCopy"), mine);
             Is("you", h.Call("SelfActor"), mine);
             Is("whose toy it is", h.Call("ownToys.ToySelf"), mine);
             Is("your copy by address", h.Call("GposeCopyOf", me.Address), mine);

@@ -1489,7 +1489,7 @@ public sealed partial class Plugin {
                             ImGui.TextDisabled("Ctrl + click / drag on the leashed one: where it's clipped on.");
                         }
                     };
-                    rows.Add(($"{plugin.dpsActors.ShownNameOf(h)}  →  {plugin.dpsActors.ShownNameOf(l)}", Teal, -1, null, null, null, () => plugin.GposeLeashRemove(h, l), null, line.Balloon ? "Balloon" : "Leash"));
+                    rows.Add(($"{plugin.dpsActors.ShownNameOf(h)}  →  {plugin.dpsActors.ShownNameOf(l)}", Teal, -1, null, null, null, () => plugin.leashes.RemovePoseLeash(h, l), null, line.Balloon ? "Balloon" : "Leash"));
                 }
             }
             for(var i = 0; i < rows.Count; i++) {

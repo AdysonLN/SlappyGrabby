@@ -598,7 +598,7 @@ public sealed partial class Plugin {
     private void UpdateCrouch() {
         if(Objects.LocalPlayer is not { } self || !config.Enabled || InPvPMatch) { crouching.Stand(); phoneMouse.WheelForCrouch(false); return; }
         var who = SelfActor()?.Address ?? 0;
-        crouching.Whose(self.Address, who, Client.IsGPosing ? GposeSelfCopy()?.Address ?? 0 : 0);
+        crouching.Whose(self.Address, who, Client.IsGPosing ? actorSettings.GposeSelfCopy()?.Address ?? 0 : 0);
         // (the wheel: taken from the game's window itself while the key's held - never the camera's then)
         var held = keys.Capturing == 0 && config.CrouchKey != 0 && keys.Down(config.CrouchKey);
         phoneMouse.WheelForCrouch(held);
@@ -622,7 +622,7 @@ public sealed partial class Plugin {
     private void CrouchBeforeHands() {
         crouching.Begin();
         stances.BeginStances();   // (whose legs are posed this frame: listed again as they are - KissLegs.cs)
-        if(!stanceMoves.IsEmpty) StanceMovesRun();   // (into GPose / out: the legs as they were, onto the actors - GposeStance.cs)
+        StanceMovesRun();   // (into GPose / out: the legs as they were, onto the actors - GposeStance.cs)
         static bool Stroking(Holds.Slots? set) { if(set != null) foreach(var h in set) if(h is { Stroking: true, Releasing: false }) return true; return false; }
         var you = SelfActor()?.Address ?? 0;
         if(you != 0 && Stroking(hands)) crouching.First(you, crouching.Yours);

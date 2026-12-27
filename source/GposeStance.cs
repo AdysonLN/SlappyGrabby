@@ -29,7 +29,7 @@ public sealed partial class Plugin {
         }
         // (the copies turn up a moment after going in: looked for a few seconds)
         if(!gposing || Environment.TickCount64 > gposeStanceUntil) return;
-        if(Objects.LocalPlayer is { } self && !gposeStanceMoved.ContainsKey(self.Address) && GposeSelfCopy() is { } me && me.Address != self.Address) {
+        if(Objects.LocalPlayer is { } self && !gposeStanceMoved.ContainsKey(self.Address) && actorSettings.GposeSelfCopy() is { } me && me.Address != self.Address) {
             gposeStanceMoved[self.Address] = me.Address;
             stanceMoves.Enqueue((self.Address, me.Address));
         }
@@ -45,6 +45,7 @@ public sealed partial class Plugin {
 
     /// <summary>(With the bones, each frame.) The legs handed over - and a mouth's own going, by who it's between.</summary>
     private void StanceMovesRun() {
+        if(stanceMoves.IsEmpty) return;
         while(stanceMoves.TryDequeue(out var move)) {
             var (from, to) = move;
             if(from == 0 || to == 0 || from == to) continue;

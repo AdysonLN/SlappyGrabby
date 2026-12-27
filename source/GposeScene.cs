@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Game.ClientState.Objects.Types;
 
 namespace GrabbySlappy;
 
@@ -18,7 +17,7 @@ public sealed partial class Plugin {
     private readonly List<(nint Giver, nint Receiver, int Hole)> gposeSceneLast = new();        // (GPose's list, as it was last there)
     private nint gposeSelfLast;                                                                // (...and who you were in it)
 
-    private IGameObject? GposeSelfCopy() => actorSettings.GposeSelfCopy();
+    private void RememberDpsBeforeGpose(DpsLinks links) => dpsBeforeGpose = links;
 
     private void GposeSceneEnter() {
         var real = Objects.LocalPlayer?.Address ?? 0;
@@ -38,7 +37,7 @@ public sealed partial class Plugin {
             return;
         }
         // (as it is there now: what comes back out with you)
-        if(GposeSelfCopy() is not { } me) return;
+        if(actorSettings.GposeSelfCopy() is not { } me) return;
         gposeSelfLast = me.Address;
         gposeSceneLast.Clear();
         gposeSceneLast.AddRange(posedDps.All);
@@ -47,7 +46,7 @@ public sealed partial class Plugin {
     /// <summary>True: done - everyone in it found there (or, the last try, whoever was).</summary>
     private bool GposeSceneTake(bool last) {
         var real = Objects.LocalPlayer?.Address ?? 0;
-        if(GposeSelfCopy() is not { } me) return false;   // (your own actor turns up a moment after going in)
+        if(actorSettings.GposeSelfCopy() is not { } me) return false;   // (your own actor turns up a moment after going in)
         var waited = 4f - gposeSceneFor;
         var missing = false;
         nint There(nint who) {
@@ -75,7 +74,7 @@ public sealed partial class Plugin {
         posedDps.Enter(there);
         animationSync.ReleaseTimedByIpc();   // (another plugin has the timing already: these too)
         // (a mouth or a hand that was on the butthole: on it still - not round the front)
-        foreach(var one in behind) if(posedDps.Contains(one)) dpsPoseKinds[one] = 2;
+        foreach(var one in behind) posedDps.MarkAnal(one);
         Log.Event("gpose", $"{there.Count} of {gposeSceneIn.Length} DPS going taken into GPose");
         return true;
     }

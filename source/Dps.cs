@@ -77,6 +77,8 @@ internal sealed class PosedDps(HoleSpots holeSpots, ActorSettings settings, Scen
     internal void Clear() => dpsPose.Clear();
     internal void ClearWithKinds() { Clear(); dpsPoseKinds.Clear(); }
     internal int KindOf((nint Giver, nint Receiver, int Hole) link) => dpsPoseKinds.GetValueOrDefault(link);
+    internal void ForgetKind((nint Giver, nint Receiver, int Hole) link) => dpsPoseKinds.Remove(link);
+    internal void MarkAnal((nint Giver, nint Receiver, int Hole) link) { if(Contains(link)) dpsPoseKinds[link] = 2; }
 
     internal bool AutoAlign => settings.Yours().AutoAlign;
     internal void SetAutoAlign(bool on) { settings.Yours().AutoAlign = on; save(); }

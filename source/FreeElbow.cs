@@ -28,7 +28,7 @@ public sealed partial class Plugin {
     private (float Left, float Right) preGposeSwing;     // (yours as you went into GPose: so for your pairs meanwhile, and for you after)
     private readonly HashSet<nint> freeSwung = new();
 
-    private nint FreeElbowYou() => (Client.IsGPosing ? GposeSelfCopy() : null)?.Address ?? Objects.LocalPlayer?.Address ?? 0;
+    private nint FreeElbowYou() => (Client.IsGPosing ? actorSettings.GposeSelfCopy() : null)?.Address ?? Objects.LocalPlayer?.Address ?? 0;
 
     /// <summary>(The bone update) whose arms the mouse has - yours, whoever you pose as in GPose, or an actor's (Actor Hands) - and what they hold.</summary>
     private nint FreeElbowMouse(out Holds.Slots? held) {
