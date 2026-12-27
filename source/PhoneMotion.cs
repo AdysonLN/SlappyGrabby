@@ -13,6 +13,7 @@ internal sealed class PhoneHolder {
     internal float Since;                                                  // (seconds since it changed hands)
     internal float Hips;                                                   // (turned toward the lens, radians, + to the left, eased)
     internal float? Twist;                                                 // (the chest's turn, hips included. Even at zero the hand needs the chest's middle)
+    internal (float Yaw, float Pitch)? Face;                               // (off the chest)
     internal Rig? Rig;
     internal Dictionary<int, (Vector3 At, Quaternion Turn)> Shown = new(), OldShown = new();   // (each bone of it as posed - all the way up -, off the chest)
     internal (Vector3 At, Quaternion Turn)? Phone, OldPhone;               // (the phone as drawn: the body's frame)

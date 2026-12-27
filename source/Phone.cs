@@ -669,7 +669,12 @@ internal sealed partial class PhoneBodies {
     internal bool InPhonePose(nint who) => holders.ContainsKey(who);
     internal float? Weight(nint who) => holders.TryGetValue(who, out var holder) ? holder.Whole.At : null;
     internal Dictionary<nint, PhoneHolder>.KeyCollection Holders => holders.Keys;
-    internal PhoneHolder Want(nint who) => holders.TryGetValue(who, out var holder) ? holder : holders[who] = new();
+    internal PhoneHolder Want(nint who) {
+        if(holders.TryGetValue(who, out var holder)) return holder;
+        // Looking at our camera when they take theirs out: ease from that turn, even if they're posed late.
+        return holders[who] = new() { Face = crowdFaces.Remove(who, out var face) ? face : null };
+    }
+
     internal void Forget(nint who) => holders.Remove(who);
 }
 
@@ -754,7 +759,6 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
 
     private void ForgetPhone(nint who) {
         phoneBodies.Forget(who);
-        phoneFace.Remove(who);
         phoneRound.Remove(who);
     }
 

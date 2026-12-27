@@ -27,11 +27,26 @@ internal sealed partial class PhoneBodies {
         if(scene.Dps.Has(who, handsToo)) return true;
         return scene.Mouths.Has(who);
     }
+
+    private readonly Dictionary<nint, (float Yaw, float Pitch)> crowdFaces = ByAddress.Map<(float, float)>();
+
+    internal (float Yaw, float Pitch)? FaceTurn(nint who) {
+        if(holders.TryGetValue(who, out var holder)) return holder.Face;
+        return crowdFaces.TryGetValue(who, out var face) ? face : null;
+    }
+
+    internal void NoteFaceTurn(nint who, (float Yaw, float Pitch) face) {
+        if(holders.TryGetValue(who, out var holder)) holder.Face = face;
+        else {
+            ByAddress.MakeRoom(crowdFaces, 64, who);
+            crowdFaces[who] = face;
+        }
+    }
+
+    internal void ForgetCrowdFace(nint who) => crowdFaces.Remove(who);
 }
 
 internal sealed partial class PhonePoser {
-    private readonly Dictionary<nint, (float Yaw, float Pitch)> phoneFace = ByAddress.Map<(float Yaw, float Pitch)>();   // (...and their face, off the chest)
-
     /// <summary>The whole body turned round at the hips, and each foot put back where it was, turned a little with it.</summary>
     internal unsafe bool TurnHips(Body body, hkaPose* pose, int hips, float turn, HashSet<int> touched) {
         // A turn easing out can outlast the frame the legs were free.
@@ -84,11 +99,6 @@ internal sealed partial class PhonePoser {
         return found;
     }
 
-    internal void ForgetPhoneFace(nint who) {
-        // The crowd skips a holder every frame. Their own phone still needs the last turn.
-        if(!phoneBodies.InPhonePose(who)) phoneFace.Remove(who);
-    }
-
     /// <summary>The neck and the head turned, off the chest as it's been left, for the face to be square to the lens.</summary>
     internal unsafe void FaceLens(nint actor, Body body, hkaPose* pose, int neck, int head, Vector3 lens, Quaternion chest, HashSet<int> touched, float share = 1f) {
         if(!Read(pose, head, out var headAt, out _)) return;
@@ -105,12 +115,11 @@ internal sealed partial class PhonePoser {
             want = Want(neckAt + Vector3.Transform(headAt - neckAt, neckGoes * Quaternion.Inverse(neckTurn)));
         }
         // (eased: a lens going over the top, a side it's on changing - no snap)
-        if(phoneFace.TryGetValue(actor, out var was)) {
+        if(phoneBodies.FaceTurn(actor) is { } was) {
             var k = 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 14);
             want = (was.Yaw + (want.Yaw - was.Yaw) * k, was.Pitch + (want.Pitch - was.Pitch) * k);
         }
-        ByAddress.MakeRoom(phoneFace, 64, actor);
-        phoneFace[actor] = want;
+        phoneBodies.NoteFaceTurn(actor, want);
         if(share <= .001f) return;   // (a kiss, a DPS has the head)
         Quaternion Some(Quaternion turn) => share >= .999f ? turn : Quaternion.Slerp(Quaternion.Identity, turn, share);
         if(neck >= 0 && Read(pose, neck, out var pivot, out var neckNow))

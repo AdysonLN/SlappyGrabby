@@ -370,7 +370,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 TurnFace = (actor, body, pose, neck, head, lens, chest, touched, share) => phonePoser!.FaceLens(actor, body, pose, neck, head, lens, chest, touched, share),
                 TurnEyes = (actor, at, weight, held, skull, restHead) => phonePoser!.LookEyesAt(actor, at, weight, held, skull, restHead),
                 Turned = phoneBodies.NotePhoneTurn,   // (a hand on them: put on them as they're turned - PhoneHands.cs)
-                Forget = who => phonePoser!.ForgetPhoneFace(who),
+                Forget = phoneBodies.ForgetCrowdFace,
             });
         }
         fluidPick = new FluidPick(skinNow, whose, Save, SkinPointsNow);
