@@ -667,6 +667,11 @@ public sealed partial class Plugin {
         if(kissing.PoseKisses(soundPlayer)) headWatch.Trace("kiss");
         using(Time("kiss: oral")) oral.Apply(new(sequence.Now?.MouthPace, stances, dpsBender, mouthSounds));
         headWatch.Trace("oral");
+        stances.MouthsDone();
+        using(var lent = Spare.List(out List<nint> readied)) {
+            liveHands.ReadyLeft(readied);
+            foreach(var who in readied) kissBones.MarkDone(who);
+        }
         using(Time("kiss: crouch")) CrouchAfterKisses();
         headWatch.Trace("crouch");
         using(Time("kiss: tits")) tits.ApplyTits();   // (after the crouch: its bob on top of it - the crouch would set the back and head again)

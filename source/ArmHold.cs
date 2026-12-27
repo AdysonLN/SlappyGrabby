@@ -59,7 +59,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         public required Quaternion[] Change;               // ...and Customize+'s turn on each
         public required int[] Hung;                        // which of the main ones the others go with (the head, the hips) - -1: a main one
         public required Spine Spine;                       // to put a lean on Model, and take it off again
-        public int ReadFrame = -1;                         // (someone else's: the frame Model is of)
+        public int ReadFrame = int.MinValue;                         // (someone else's: the frame Model is of)
         public long UsedAt;
         private HashSet<string>? goes;
         /// <summary>Whether this bone goes along when the upper body leans.</summary>
@@ -1027,10 +1027,11 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
     private unsafe bool ReadThem(nint who, ArmBody theirs, nint actor, ref PoseInput input) {
         var pose = PoseOfThem(who, theirs);
         if(pose == null || !Root(who, out var at, out var turn, out var scale) || !Root(actor, out var myAt, out var myTurn, out _)) return false;
-        if(theirs.ReadFrame != renderFrame) {
+        var read = BodyFor(who).AsPosed ? -renderFrame : renderFrame;   // (again once a mouth's done with them)
+        if(theirs.ReadFrame != read) {
             if(pose->ModelInSync == 0) pose->GetSyncedPoseModelSpace();
             ReadArmBody(theirs, who, HandBody(who), pose);
-            theirs.ReadFrame = renderFrame;
+            theirs.ReadFrame = read;
         }
         var undo = Quaternion.Inverse(myTurn);
         input = new(1, theirs.Model, scale, Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(undo * turn)) * Matrix4x4.CreateTranslation(Vector3.Transform(at - myAt, undo)));
@@ -1058,7 +1059,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         static Matrix4x4 Of(in hkQsTransformf t) => ToMatrix(ToVector(t.Translation), TurnOf(t), ToVector(t.Scale));
         var other = only < 0 && actor != Objects.LocalPlayer?.Address;
         var last = other && same && record.KissPosedFrame >= renderFrame - 2 && record.Drawn?.Length == made.Main &&
-            record.ClimaxPosedFrame != renderFrame ? record.Drawn : null;
+            !record.AsPosed ? record.Drawn : null;
         var holding = other && drawn != null && needs.Holding(actor);
         var parents = pose.Skeleton->ParentIndices;
         int first = 0, end = made.Main;

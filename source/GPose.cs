@@ -402,11 +402,12 @@ internal sealed class GposeHandPoser(Holds holds, Actors ownActors, HandPoser ha
             if(!ObjectAlive(who) || (set[0] == null && set[1] == null)) { (done ??= new()).Add(who); continue; }
             // (the actor whose hands the mouse has - Actor Hands: posed as yours are, as its own)
             if(who == ownActors.HandsShown && ownActors.HandsObject is { } asActor && asActor.Address == who) {
-                if(liveHands.WaitForKiss(who, set, true)) continue;
+                if(liveHands.WaitForKiss(who, set, true, followed)) continue;
                 handPoser.ApplyActorHands(who, new(set, asActor), followed, afterKiss: false);
                 continue;
             }
             // (anyone else's kept there - an actor's of yours, let go of the mouse: the body still leans and turns to the reach)
+            if(liveHands.WaitForKiss(who, set, false, followed)) continue;
             handPoser.ApplyHandSet(who, set, false, followed, true);
         }
         if(done != null) foreach(var who in done) holds.ForgetOther(who);

@@ -158,6 +158,8 @@ internal sealed class Oral(Scene scene, ActorSettings actorSettings, Kissing kis
 
     internal bool PosedOn(nint who) => oralPosedOn.Contains(who);
 
+    internal bool Any => oralRuns.Count > 0;
+
     // The phone and the head's turn wait through the easing out too.
     internal bool By(nint who) {
         foreach(var key in oralRuns.Keys) if(key.On == who) return true;

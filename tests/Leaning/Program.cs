@@ -883,21 +883,15 @@ internal static partial class Program {
 
         // ---- the hands on something
         var holds = new Two();
-        var palm = At(-.15f, 1.1f, .35f);
-        var hold = Headless.New("HandHold", ("Actor", Pal.Address), ("TargetWorld", palm));
-        ((Array)h.Get(Headless.OwnHands)!).SetValue(hold, 1);
-        Vector3 Hangs() => holds.Mine.At("j_te_l") - holds.Mine.At("j_ude_a_l");
-        Vector3 hung = default;
-        Through("a hand on something, reached for again", holds, t => {
-            hung = Hangs();
-            Headless.Set(hold, "TargetFrame", h.Get("renderFrame"));
+        ((Array)h.Get(Headless.OwnHands)!).SetValue(Headless.New("HandHold", ("Actor", Pal.Address), ("TargetWorld", At(-.15f, 1.1f, .35f))), 1);
+        Vector3 Hangs(string side) => holds.Mine.At($"j_te_{side}") - holds.Mine.At($"j_ude_a_{side}");
+        Vector3 left = default, right = default;
+        // (the hand on it goes there after the mouths: tests/KissHands)
+        Through("a hand on something, left to its own step", holds, t => {
+            (left, right) = (Hangs("l"), Hangs("r"));
             t.Lean(new(At(0, 1.2f, .35f), back, Legs: false));
-        }, then: w => {
-            Held($"{w}: the hand's at it", Vector3.Distance(holds.Mine.At("j_te_r"), palm) < .12f, $"{Vector3.Distance(holds.Mine.At("j_te_r"), palm) * 1000:0} mm");
-            Held($"{w}: the other arm hangs as it did", Vector3.Distance(Hangs(), hung) < .002f, $"{Vector3.Distance(Hangs(), hung) * 1000:0.0} mm");
-        });
-        Headless.Set(hold, "TargetFrame", -1);
-        Through("a hand kept where it is", holds, t => t.Lean(new(At(0, 1.2f, .35f), back, Legs: false)), 20);
+        }, then: w => Held($"{w}: both arms hang as they did", Vector3.Distance(Hangs("l"), left) < .002f && Vector3.Distance(Hangs("r"), right) < .002f,
+            $"{Vector3.Distance(Hangs("l"), left) * 1000:0.0} and {Vector3.Distance(Hangs("r"), right) * 1000:0.0} mm"));
 
         // ---- mouth to mouth
         foreach(var (what, mine, theirs, legs) in new[] { ("two as tall as each other kiss", 1f, 1f, true), ("a tall one kisses a small one", 1.12f, .88f, true), ("a small one kisses a tall one", .88f, 1.12f, true), ("two kiss, no legs", 1f, .9f, false) }) {
