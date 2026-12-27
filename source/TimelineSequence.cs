@@ -249,6 +249,7 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
         if(part != last.Part) {
             seqHoldFrom = time * TimelineFps;
             seqHoldTo = SequenceTarget(timeline.SequenceRecording(who, frames), seqHoldFrom, frames, p.Mode == 2);
+            current = playing;   // (first: a peak that fails isn't come to again the next frame)
             if(p.Mode == 2) Peak(playing.Group, playing.Since);
         }
         var (at, seconds) = SequenceHold(part, into, seqHoldFrom, seqHoldTo, frames, climaxes.Mine.ReceiverT(clock.Elapsed.TotalSeconds));
@@ -281,6 +282,11 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
                 if(seqSpeeds.TryGetValue(pointer, out var saved) && rate == null) {
                     if(saved.Actor == actor && saved.Binding == binding) continue;
                     seqSpeeds.Remove(pointer);
+                    // (another animation in a control that still goes at the speed we gave it: that isn't its own)
+                    if(saved.Actor == actor && Now is { } last && (c->PlaybackSpeed == 0f || c->PlaybackSpeed == AnimPace.From(rate, saved.Speed) * last.Speed)) {
+                        seqSpeeds[pointer] = saved with { Binding = binding };
+                        continue;
+                    }
                 }
                 if(rate != null || (float.IsFinite(c->PlaybackSpeed) && c->PlaybackSpeed > 0))
                     seqSpeeds[pointer] = new(actor, binding, AnimPace.Own(rate, dpsSpeeds.OwnSpeed(pointer, c->PlaybackSpeed)));

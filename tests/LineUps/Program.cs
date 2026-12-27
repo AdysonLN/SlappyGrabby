@@ -275,6 +275,22 @@ internal static unsafe class Program {
             Near(wrong, "the partner", pal.Body->PlaybackSpeed, 1.5f);
             Near(wrong, "the new animation", me.Face->PlaybackSpeed, 0);
         });
+        foreach(var on in new[] { false, true })
+            Case($"another animation in a control the sequence holds still: {(on ? "goes on and " : "")}ends at its own speed", (h, wrong) => {
+                Dps(h, (pal, me, Pussy));
+                pal.Body->PlaybackSpeed = 1.5f;
+                h.Call("SequenceStart", (nint)0, false);
+                Later(h, 5);
+                Step(h, "UiOn", "timeline sequence");
+                Later(h, 9);
+                Step(h, "UiOn", "timeline sequence");
+                Near(wrong, "held", pal.Body->PlaybackSpeed, 0);
+                pal.Body->hkaAnimationControl.Binding.ptr = third.Body->hkaAnimationControl.Binding.ptr;
+                Step(h, "UiOn", "timeline sequence");
+                if(on) { Later(h, 6.5); Step(h, "UiOn", "timeline sequence"); Step(h, "UiOn", "timeline sequence"); }
+                Stop(h, "TurnedOff", "sequence");
+                Near(wrong, "the partner", pal.Body->PlaybackSpeed, 1.5f);
+            });
         foreach(var stop in new[] { false, true })
             Case($"partner dropped: their own speed again {(stop ? "on stop" : "the next frame")}", (h, wrong) => {
                 Dps(h, (pal, me, Pussy));
