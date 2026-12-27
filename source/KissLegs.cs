@@ -83,6 +83,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
 
     private struct LegBones {
         public int Thigh, Knee, Ankle, Toe;
+        public float HipY, ThighLength;
     }
 
     private (Vector3 Knee, Vector3 Ankle)? wantedLeft;
@@ -96,7 +97,6 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         public HashSet<int> Touched;
         public Span<LegBones> Legs;
         public int Hara, Back1, Back2, Neck, Head;
-        public KissSide Side;
         public float Unit, All, Glide;
         public Vector3 HaraAt;
         public StanceReach Reach;
@@ -189,7 +189,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
                 wantedLeft = (knee, ankle);
         }
         if((stance.Choice.Posture != null || stance.Running && stance.Spot != null) && SelfActor() is { } me && me.Address == actor)
-            TellWheel(p.Side, stance, stance.To.Sit);
+            TellWheel(p, stance);
         if(!stance.Running && (stance.To.Kneel || stance.Transfer > 0f))
             stance.Knelt = (p.All, stance.HingeDone, stance.HaraShown, Foot(p, legs[0]), Foot(p, legs[1]));
         MatchDrawnHeight(p, stance, feet, dt);
@@ -232,13 +232,10 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         if(hara < 0 || back1 < 0 || back2 < 0 || neck < 0 || head < 0 || hara >= count) return false;
         (p.Hara, p.Back1, p.Back2, p.Neck, p.Head) = (hara, back1, back2, neck, head);
 
-        // the body at rest, side on, at size 1
-        var b = new KissSide { Hara = KissFlat(pose, unit, hara), Hip = KissFlat(pose, unit, p.Legs[0].Thigh), Knee = KissFlat(pose, unit, p.Legs[0].Knee), Ankle = KissFlat(pose, unit, p.Legs[0].Ankle) };
-        b.Thigh = Vector2.Distance(b.Hip, b.Knee); b.Shin = Vector2.Distance(b.Knee, b.Ankle);
-        b.Aside = MathF.Abs(RestTransform(pose, p.Legs[0].Thigh).At.X) / unit;
-        if(b.Thigh < 0.05f || b.Shin < 0.05f || !float.IsFinite(b.Thigh) || !float.IsFinite(b.Shin)) return false;
-        p.Side = b;
-        return true;
+        var knee = KissFlat(pose, unit, p.Legs[0].Knee);
+        var thigh = Vector2.Distance(KissFlat(pose, unit, p.Legs[0].Thigh), knee);
+        var shin = Vector2.Distance(knee, KissFlat(pose, unit, p.Legs[0].Ankle));
+        return thigh >= .05f && shin >= .05f && float.IsFinite(thigh) && float.IsFinite(shin);
     }
 
     private unsafe bool ReadReach(ref LegBody p) {
@@ -246,6 +243,12 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         var frame = p.Reach.Frame(MotionTransform.Identity, p.Unit);
         if(!frame.Valid) return false;
         p.HaraAt = frame.Model[p.Hara].Position;
+        // The wheel takes over without the kiss's pelvic tilt.
+        foreach(ref var leg in p.Legs) {
+            var hip = frame.Model[leg.Thigh].Position;
+            leg.HipY = hip.Y;
+            leg.ThighLength = Vector3.Distance(hip, frame.Model[leg.Knee].Position);
+        }
         var left = frame.Model[p.Legs[0].Ankle];
         var right = frame.Model[p.Legs[1].Ankle];
         p.LeftFoot = new(left.Position, left.Rotation);
@@ -655,14 +658,8 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             var height = squat.Hips.Y + stance.CompKneel - stance.CompSquat;
             target = target with { KneeAhead = null, HipY = height };
             if(seat > 0f || mix < 1f) {
-                const float most = Crouching.KneelSitMost * MathF.PI / 180f;
-                var from = most;
-                foreach(var leg in p.Legs) {
-                    var hip = frame.Model[leg.Thigh].Position;
-                    var thigh = Vector3.Distance(hip, frame.Model[leg.Knee].Position);
-                    from = MathF.Min(from, ApeReach.SitForHeight(hip.Y + height - p.HaraAt.Y, p.Ground + KissKneeUp * p.Unit, thigh, 0f, most));
-                }
-                target = target with { HipY = null, Sit = float.Lerp(from, most, seat) };
+                var from = WheelSit(p, height, frame.Model);
+                target = target with { HipY = null, Sit = float.Lerp(from, MostSit, seat) };
             }
             if(mix < 1f) {
                 // Ask APE where the open knee would land. With KneeAhead zero the hips
@@ -686,22 +683,33 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         return ApeReach.Kneel(frame, target, moves, stance.Pins);
     }
 
-    // (yours, got down by a kiss, a mouth's DPS, a grab - not by hand: how far down that is on the crouch key's own
-    // wheel - as low as this, squatting, or sat back as far on the knees: the wheel takes it on from there, not from
-    // standing - Crouch.cs)
-    private void TellWheel(in KissSide b, KissStance stance, float sitNow) {
+    private const float MostSit = Crouching.KneelSitMost * MathF.PI / 180f;
+
+    // Whichever thigh runs out of height first sets the seat, as in APE's Kneel.
+    private static float WheelSit(in LegBody p, float height, ReadOnlySpan<MotionTransform> tipped = default) {
+        var sit = MostSit;
+        foreach(var leg in p.Legs) {
+            var hip = tipped.IsEmpty ? leg.HipY : tipped[leg.Thigh].Position.Y;
+            sit = MathF.Min(sit, ApeReach.SitForHeight(hip + height - p.HaraAt.Y, p.Ground + KissKneeUp * p.Unit, leg.ThighLength, 0f, MostSit));
+        }
+        return sit;
+    }
+
+    // A squat drops from the animation, a kneel rests on the floor. Match the height
+    // shown even when the idle has one hip low or a lick has the knees wide apart.
+    private void TellWheel(in LegBody p, KissStance stance) {
         float asLevel;
         if(!stance.To.Kneel) asLevel = MathF.Max(stance.To.Drop, 0f) / Crouching.SquatDrop * Crouching.Squat;
         else {
-            var thighHere = SideThigh(b, stance.To.Spread);
-            var lower = b.Hip.Y - (KissKneeUp + thighHere * MathF.Cos(sitNow));
-            asLevel = lower / Crouching.SquatDrop * Crouching.Squat;
+            var start = p.HaraAt.Y + stance.CompKneel - stance.CompSquat;
+            var drop = Crouching.SquatDrop * p.Unit;
+            asLevel = (start - stance.HaraShown.Y) / drop * Crouching.Squat;
             // (on the knees, higher than the deepest squat: risen on them - they stay on their knees)
             if(asLevel <= Crouching.Squat) asLevel = Crouching.Risen + Math.Clamp(Crouching.Squat - asLevel, 0f, Crouching.KneelUp);
             else {
-                const float most = Crouching.KneelSitMost * MathF.PI / 180f;
-                var from = ApeReach.SitForHeight(b.Hip.Y - Crouching.SquatDrop, KissKneeUp, thighHere, 0f, most);
-                asLevel = Crouching.Squat + Math.Clamp((sitNow - from) / MathF.Max(most - from, 0.01f), 0f, 1f) * (Crouching.Sat - Crouching.Squat);
+                var from = WheelSit(p, start - drop);
+                var sit = WheelSit(p, stance.HaraShown.Y);
+                asLevel = Crouching.Squat + Math.Clamp((sit - from) / MathF.Max(MostSit - from, 0.01f), 0f, 1f) * (Crouching.Sat - Crouching.Squat);
             }
         }
         crouching.LegsAt(float.IsFinite(asLevel) ? (stance.W >= 0.5f ? Math.Clamp(asLevel, 0f, Crouching.Top) : 0f) : 0f);

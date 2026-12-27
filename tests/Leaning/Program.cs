@@ -64,6 +64,8 @@ internal static partial class Program {
         LickSway();
         Wheel();
         SquatWidth();
+        KissHeight();
+        WheelHeight();
         WheelFromReach();
         PausedLegs();
         var was = File.ReadAllLines(file);
@@ -300,6 +302,38 @@ internal static partial class Program {
         Check("squatting with toes turned in keeps the knees hip width apart",
             MathF.Abs(height - .4f) < .001f && MathF.Abs(width - .17f) < .01f && slip < .001f,
             $"hips at {height}, knees {width * 1000:F1} mm apart, toes moved {slip * 1000:F1} mm");
+    }
+
+    private static void KissHeight() {
+        var two = new Two(1.12f, .88f);
+        two.Mine.Lower = .04f;
+        two.Go(150, t => {
+            // Lower moves the body. The face has its own skeleton.
+            t.Mine.Mouth(-Vector3.UnitY * t.Mine.Lower);
+            h.Call("KissPose", t.Mine.Address, t.Theirs.Address, -2, MathF.Min(1, t.Time * 3), Vector2.Zero, true);
+        });
+        var gap = Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip());
+        Check("two mouths meet with the taller one idling low", gap < .03f, $"{gap * 1000:F1} mm apart");
+    }
+
+    private static void WheelHeight() {
+        // A kneel left by a kiss, above and below the last squat notch.
+        foreach(var sit in new[] { .65f, 1.05f }) {
+            var two = new Two();
+            two.Mine.Lower = .04f;
+            object choice = default(ReachState);
+            Headless.Set(choice, "Posture", new ReachPosture(Sit: sit, KneeAhead: .12f));
+            h.Put("stances.kissStances", Me.Address, Headless.New("KissStance", ("Choice", choice), ("Held", true), ("At", Here)));
+            two.Go(KneelFrames + 10, _ => h.Call("stances.KissStancesHold"));
+            var held = two.Mine.At("n_hara").Y;
+            var level = (float)h.Get("crouching.legsLevel")!;
+            Crouch(level);
+            two.Go(150, t => h.Call("stances.LegsByHand", t.Mine.Address, level, false));
+            var wheel = two.Mine.At("n_hara").Y;
+            Check($"the wheel takes over a kneel at the same height on a low idle, sit {sit}",
+                (sit < 1 ? level > 2f : level is > 1f and < 1.4f) && MathF.Abs(wheel - held) < .001f,
+                $"level {level}, hips moved {(wheel - held) * 1000:F1} mm");
+        }
     }
 
     private static unsafe void WheelFromReach() {
