@@ -14,6 +14,7 @@ internal sealed class PhoneHolder {
     internal Rig? Rig;
     internal Dictionary<int, (Vector3 At, Quaternion Turn)> Shown = new(), OldShown = new();   // (each bone of it as posed - all the way up -, off the chest)
     internal (Vector3 At, Quaternion Turn)? Phone, OldPhone;               // (the phone as drawn: the body's frame)
+    internal readonly PutArm Put = new();                                  // (PosedArm.cs)
     internal readonly HandLife Life = new();
     internal bool Up;
     internal Vector3? Offset, Stick, Look;                                 // (where it last was, the stick's end, what was looked at: off the head, the body's way round - it's let down from there)

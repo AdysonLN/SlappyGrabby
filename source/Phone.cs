@@ -755,7 +755,6 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
 
     private void ForgetPhone(nint who) {
         phoneBodies.Forget(who);
-        phonePuts.Remove(who);
         phoneHips.Remove(who);
         phoneTwist.Remove(who);
         phoneFace.Remove(who);
@@ -825,8 +824,6 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
         }
         return grip;
     }
-
-    private readonly Dictionary<nint, PutArm> phonePuts = ByAddress.Map<PutArm>();   // (PosedArm.cs)
 
     // Both stock (A/B) and extended (A/B/C) finger rigs. Keep the four pads
     // against the back, curl the ends around the edge and oppose the thumb.
@@ -1295,7 +1292,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
             var elbowWay = PhoneArmSolver.ElbowWay(SafeNormal(Own(wristGoes - swingFrom), Vector3.UnitZ), swing);
             pole = lateral * elbowWay.X + armUp * elbowWay.Y + ahead * elbowWay.Z;
         }
-        handPoser.PlaceArm(body, pose, phoneSide, wristGoes, fit != null ? gripTop : top, fit != null ? gripPalm : screen, pole, 0, PutArmOf(phonePuts, actor), touched);
+        handPoser.PlaceArm(body, pose, phoneSide, wristGoes, fit != null ? gripTop : top, fit != null ? gripPalm : screen, pole, 0, rising.Put, touched);
         if(sticking) leashArms.LeashGripFingers(body, pose, phoneSide, touched);
         else if(fit != null)
             handPoser.PoseSignFingers(body, pose, phoneSide, BoneIndex(body, pose, $"iv_hito_c_{s}") >= 0 ? fit.Fingers : fit.FingersTwo, touched);
