@@ -1272,10 +1272,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A hand of yours with nothing else to do (LeanCan) - or it's on somebody, and can go from there straight to something else. (Not a leash, a hand that's held, what isn't by the mouse.)</summary>
-    private bool LeanMay(nint me, int side) => LeanCan(me, side) || props.Held(me, side) == null && toybox.HeldIn(side) < 0 && !(phoneUp && PhoneHandSide == side) && SlapMay(hands[side]) && hands[side] is { } on && ZoneDef.All[on.Zone].Kind != ZoneKind.Hand;
+    private bool LeanMay(nint me, int side) => LeanCan(me, side) || props.Held(me, side) == null && toybox.HeldIn(side) < 0 && !(phoneUp && PhoneHandSide == side) && slapBack.SlapMay(hands[side]) && hands[side] is { } on && ZoneDef.All[on.Zone].Kind != ZoneKind.Hand;
     /// <summary>What it held on somebody, let go of.</summary>
     private void LeanLeaves(int side) {
-        slapBack[side] = null;
+        slapBack.Forget(side);
         if(hands[side] is not { } on) return;
         on.LetGo(HandRelease.Lean);
     }
@@ -1285,7 +1285,7 @@ public sealed partial class Plugin {
     // Letting go of the handle leaves it there. Taken by the hand's own button it goes, whatever ended that - but an actor's stays put: the
     // mouse only slides yours.
     private void LeanReleased(MouseOwner.Handle up) {
-        if(up.Kind == MouseOwner.Kind.Lean && !handLock && up.Who == leanMe && leans.TryGetValue((up.Who, up.Side), out var lean)) lean.Going = true;
+        if(up.Kind == MouseOwner.Kind.Lean && !handModes.Locked && up.Who == leanMe && leans.TryGetValue((up.Who, up.Side), out var lean)) lean.Going = true;
     }
 
     private nint leanMe;

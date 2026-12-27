@@ -161,12 +161,23 @@ public sealed partial class Plugin {
                 // (before the hands: a hand on a soft shaft holds it where it hangs)
                 new("soft", () => { shafts.ApplyPenisSoft(toyPosing.Taken(), toysOnBodies); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }),
                 new("holds gone", holds.DropGoneHolds),
-                new("waiting arms", PrepareHands),
+                // The preview and the hands must agree which arms will leave their animated pose this frame.
+                new("waiting arms", () => {
+                    holds.GposeHandAsksRun();   // (GPose's Action list: a hand held - GPose.cs)
+                    MarkWaitingArms();
+                }),
                 new("hand preview", handPreview.DrawHandPreviewRender),
                 new("lean ghost", LeanGhost),
-                new("hands before", () => { held.Begin(); ForgetHandsPosed(); }),   // (each frame, also while the hands themselves are left out)
+                new("hands before", () => {   // (each frame, also while the hands themselves are left out)
+                    held.Begin();
+                    strokeFollow.Clear();
+                    liveHands.ForgetWaiting();
+                    handsWithPhone.Clear();
+                    handsAfterPhones.Clear();
+                    handFrame.ClearPosed();
+                }),
                 new("pose record", () => PoseRecorder.Now?.Before()),
-                new(HandsStep, ApplyHands),
+                new(HandsStep, liveHands.ApplyHands),
                 new("trace: hands", () => { jitterWatch.LegTrace("hands"); headWatch.Trace("hands"); }),
                 new("leash", () => leashRopes.ApplyLeashes(held, leashes.CrotchPicked)),
                 new("phones", () => ApplyPhones(held)),
@@ -204,9 +215,9 @@ public sealed partial class Plugin {
                 new("trace: jiggle", () => headWatch.Trace("jiggle")),
                 // Finish this frame's body motion and shaft lift before sampling any
                 // attachments. Both hands see the same final pose, including pulses.
-                new("climax pose", () => { climaxes.ApplyReceiverClimax(); LiftHeldShafts(); climaxes.PoseClimaxShafts(); }),
-                new("finger follow", ApplyFingerFollow),
-                new("stroke grips", FollowStrokeGrips),
+                new("climax pose", () => { climaxes.ApplyReceiverClimax(); strokeFollow.LiftHeldShafts(climaxes); climaxes.PoseClimaxShafts(); }),
+                new("finger follow", () => { if(config.Enabled) handPoser.ApplyFingerFollow(climaxes, remotes.Values); }),
+                new("stroke grips", () => strokeFollow.FollowStrokeGrips(climaxes)),
                 new("leash: tied", leashRopes.TieLeashes),              // (last: the hands and collars as they've ended up)
                 new("trace: finger-follow", () => headWatch.Trace("finger-follow")),
                 new("expression capture", expressionCapture.Capture),   // (dev: your face as posed, taken before ours goes on it)
@@ -325,7 +336,7 @@ public sealed partial class Plugin {
                 new("tail drag", tailDrag.Tick),
                 new("kiss", () => kissControls.UpdateKiss(ownActors.Shown)),
                 new("hug", hugging.Update),
-                new("dps rest hands", UpdateDpsRest),
+                new("dps rest hands", restingHands.UpdateDpsRest),
                 new("crouch", UpdateCrouch),
                 new("tits crouch", tits.UpdateTitsCrouch),
                 new("command keys", UpdateCommandKeys),
@@ -333,8 +344,8 @@ public sealed partial class Plugin {
                 new("hold hands key", holdHandsKey.Tick),
                 new("hold pose", holdPoses.Tick),
                 new("hold hands window", holdHandsWindow.Tick),
-                new("parked hands", ParkedHandsTick),
-                new("slap back", SlapBackTick),
+                new("parked hands", () => holds.ParkedHandsTick(hands)),
+                new("slap back", slapBack.SlapBackTick),
                 new("gpose", gposeSession.GposeTick),
                 new("late hands", following.LateHandsTick),
                 // (it failed: nothing of a moment ago goes on steering you / holding your keys)
@@ -343,7 +354,7 @@ public sealed partial class Plugin {
                 new("watching pairs", leading.UpdateWatchers),
                 new("target circle", targetCircle.Update),
                 new("C+ undo (draw)", UndoDeltas),
-                new("refresh hands", () => { holds.DropGoneHolds(); RefreshHands(); }),
+                new("refresh hands", () => { holds.DropGoneHolds(); liveHands.RefreshHands(); gposeHandPoser.RefreshGposeHands(); }),
                 new("arm body", UpdateArmBody),
                 new("leash reach", leashReach.UpdateLeashReach),
                 new("leash window", leashCommands.UpdateLeashWindow),
@@ -367,18 +378,18 @@ public sealed partial class Plugin {
                 new("rp tumble", UpdateRpTumble, RpTumbleClear),   // (on its own: one bad throw doesn't take everybody's props)
                 new("leans and tipsy", () => { UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); }, () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }),
                 new("passed out", passedOut.Update, passedOut.Clear),
-                new("sign handles", () => { handleGhost.BeginHandles(); signHandles.Draw(phoneUp, phoneCam); handDpsEdit.DrawDpsHandGizmos(); DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }),
+                new("sign handles", () => { handleGhost.BeginHandles(); signHandles.Draw(phoneUp, phoneCam); handDpsEdit.DrawDpsHandGizmos(); handDemoWindow.DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }),
                 new("prop bubbles", DrawPropBubbles, () => bubbles.Clear()),
                 new("prop offers", propOffers.DrawRpOffers),
                 new("passed out bubble", passedOutBubble.Draw),
                 new("face pose export", facePose.Update),
                 new("interaction", () => {
-                    selfTargeting = Targets.Target != null || Targets.SoftTarget != null;
-                    if(!fight.Down && !PassedOut.Me && !drool.UpdateDroolPick() && !mouseOwner.BlocksGrab && !dpsPick.UpdateDpsPick(mainConfig) && !shaftTipPick.UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !kissControls.UpdateLipsPick() && !cumAim.UpdateCumAim() && !leashMouse.Update(grabOverlayUp)) ownActors.UpdateInteractionAs(handLock, kissControls.Mine);
+                    handFrame.NoteTarget(Targets.Target != null || Targets.SoftTarget != null);
+                    if(!fight.Down && !PassedOut.Me && !drool.UpdateDroolPick() && !mouseOwner.BlocksGrab && !dpsPick.UpdateDpsPick(mainConfig) && !shaftTipPick.UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !kissControls.UpdateLipsPick() && !cumAim.UpdateCumAim() && !leashMouse.Update(grabOverlayUp)) ownActors.UpdateInteractionAs(handModes.Locked, kissControls.Mine);
                     else if(mouseOwner.ByHand) UpdateHandButtons();   // (even over another picker the hand can let go)
                 }, grabbing.EndGrab),
                 new("zoom lock", leashMouse.UpdateZoomLock),
-                new("hand debug", DrawHandDebug),
+                new("hand debug", () => { leading.DrawLeadDebug(); leashMouse.DrawLeashSpots(); handOverlay.DrawHandDebug(); }),
                 new("action watch", WatchActions, () => ActionWatch.Now?.Forget()),   // (what goes on this frame, for the support log - Doings.cs)
                 new("draw skin dots", DrawSkin)),
             UiLast: List(CrashNote.Phase.Ui, false,
@@ -672,7 +683,7 @@ public sealed partial class Plugin {
                 try { carryPoser.HandsAfterKiss(kissBones.Moved, changed); }
                 finally { foreach(var who in changed) kissBones.MarkDone(who); }   // (keep the ones done even if a later pair failed)
             }
-            HandsAfterKiss();
+            liveHands.HandsAfterKiss();
         }
         headWatch.Trace("hands-after");
         using(Time("kiss: record")) kissBones.KissRecord();

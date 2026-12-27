@@ -527,7 +527,7 @@ What a liquid is drawn with goes one way since `e207ed9a` to `4621796f` (offline
 | `StateOut`, `StateText`, `StateList` | `StateOut.cs`, `StateText.cs` (`ac00ed40`, `48c69c13`) | Your state put together and sent: see 5.11. `text.Number(v)` writes a number as pairs are told it, `StateList` a list that isn't there while it is empty. No game in them |
 | `StandardMovement` | `StandardMovement.cs` | The only switch between legacy and standard movement. Reasons: `StandardWhy`. `LegacyWasOnOf` remembers what to put back |
 | `SharedClimax`, `FightSparring` | same names | Rules without the game in them, tested offline |
-| `SlapQueue` | `SlapQueue.cs` (`0773371`) | Which click's slap goes when: each hand waits for its own last one, one click waits per hand. What may be slapped is asked in `Interaction.cs`: `GrabAllowed`, `SlapAllowed`, `SlapStillMeant`. Which of your own arms the mouse goes through: `ArmsNotThere`, for both ways of picking |
+| `SlapQueue` | `SlapQueue.cs` (`0773371`) | Which click's slap goes when: each hand waits for its own last one, one click waits per hand. What may be slapped is asked in `Grabbing.cs`: `SlapAllowed`, `SlapStillMeant` (and `GrabAllowed` in `Interaction.cs`). Which of your own arms the mouse goes through: `ArmsNotThere`, for both ways of picking |
 | `CharacterStatus`, `StatusLine` | same names (`42e9fb2`) | A status over a name: see 5.12 |
 | `DrawnBone`, `LegsDrawn`, `ShaftsDrawn`, `SoftSpacing`, `SweptSpots` | same names | Geometry without the game in it. For a shaft's joints as drawn, ask `ShaftJoints` |
 | `PoseRecorder`, `PoseFile` | `PoseRecord.cs`, `PoseFile.cs` | Pose recordings |
@@ -1940,7 +1940,6 @@ Step 6.5m. Commits `8e844d13` to `55184ace`. Suites: `DpsBend`, `Contracts`, `Fr
 
 - **Each frame** `UpdateBreastHands` (`Frame.cs`) runs the three one after another: the key adds its squeeze to what the hands have done.
 - **A delayed climax is kept for each one it is for.** Two at once both come, and a second press adds nothing.
-- `BreastGrips` is what they still ask of `Plugin`'s hands. It goes with 6.9a.
 - `Climaxes` asks `Tits`; `Tits` asks whether somebody is coming through a function, `GrabTits` is asked for its state by one. As classes they would need each other.
 
 ### 5.89 Grabbing: the mouse, circles, the preview, slaps
@@ -1949,11 +1948,11 @@ Step 4.6. Commits `8bb65382` to `07d4aad2`. Suites: `SlapQueue`, `HandleScreen`,
 
 | Class | File | What |
 |---|---|---|
-| `Grabbing` (`grabbing`) | `Interaction.cs`, `ElbowHandle.cs`, `HoldElbow.cs` | The press, the hand buttons, the overlay while the grab key is held, the drag, the slaps that wait, the elbow taken by the mouse |
-| `GrabCircles` | `Interaction.cs` | What can be taken hold of, and where its circle is |
-| `GrabMesh` (`grabMesh`) | `Interaction.cs` | The skin under the mouse, kept for a moment, and a hand slid along it |
-| `SlapImpacts` | `Interaction.cs` | A slap as it lands: spring, flesh, sound, ring |
-| `GrabMath` | `Interaction.cs` | Strength, directions, which zone belongs with which. No state |
+| `Grabbing` (`grabbing`) | `Grabbing.cs`, `ElbowHandle.cs`, `HoldElbow.cs` | The press, the hand buttons, the overlay while the grab key is held, the drag, the slaps that wait, the elbow taken by the mouse |
+| `GrabCircles` | `GrabCircles.cs` | What can be taken hold of, and where its circle is |
+| `GrabMesh` (`grabMesh`) | `GrabMesh.cs` | The skin under the mouse, kept for a moment, and a hand slid along it |
+| `SlapImpacts` | `SlapImpacts.cs` | A slap as it lands: spring, flesh, sound, ring |
+| `GrabMath` | `GrabMath.cs` | Strength, directions, which zone belongs with which. No state |
 | `MouseOwner` (`mouseOwner`) | `MouseOwner.cs` | Which handle has the mouse. One at a time, or one drag for each hand's button |
 | `HandPreview` (`handPreview`), `HandPreviewPlan`, `HandPreviewMeshes` | `HandPreview*.cs` | The ghost of a hand before you click |
 | `HandleGhost` (`handleGhost`) | `HandleGhost.cs` | A hand that lights up as its handle |
@@ -1966,7 +1965,7 @@ Step 4.6. Commits `8bb65382` to `07d4aad2`. Suites: `SlapQueue`, `HandleScreen`,
 - **`Grabbing` has the actor's press as well as yours**, one of the two put by (`SwapPress`). What a pull hangs on asks `MouseOn` or `MousePulls`: those look at both.
 - **The preview plans with the same code as a click** (`HandPreviewPlan`, `HandPoser`), on skin of its own.
 - Its meshes go round: three of each, a new one only when a reader still has all of them (`HandPreviewMeshes`).
-- **Functions still handed in** ask for skin under the mouse (until 4.7), leaning hands (6.4n), a hand's start and end (6.9a). They go when those are classes.
+- **Functions still handed in** ask for skin under the mouse (until 4.7) and leaning hands (6.4n). They go when those are classes.
 
 ### 5.90 A hand round a shaft, measured
 

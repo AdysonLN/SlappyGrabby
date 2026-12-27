@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-	<!-- A hand busy in a hand DPS and the mouse (HandDps.cs, Hands.cs, Interaction.cs, SlapBack.cs, Actors.cs): the built dll outside the game (tests/Contracts/Headless.cs). dotnet run, after a Debug build of source. No game. -->
+	<!-- A hand busy in a hand DPS and the mouse (HandDps.cs, Hands.cs, Grabbing.cs, SlapBack.cs, Actors.cs): the built dll outside the game (tests/Contracts/Headless.cs). dotnet run, after a Debug build of source. No game. -->
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>
 		<TargetFramework>net10.0-windows</TargetFramework>

@@ -95,7 +95,7 @@ public sealed partial class Plugin {
         // your hands that hold something (white): where the bone update left their skin (already worked out there)
         var white = ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.85f));
         for(var side = 0; side < 2; side++)
-            if(handDebug[side] is { Valid: true, DrawnHand: { } drawnHand })
+            if(handOverlay.At(side) is { Valid: true, DrawnHand: { } drawnHand })
                 foreach(var world in drawnHand) if(GameGui.WorldToScreen(world, out var held)) draw.AddCircleFilled(held, 1.4f, white);
         // where to show the skin: round each hand's spot, and round the spot under the mouse - that part's skin
         var focus = new List<(nint Actor, ZoneKind Kind, Vector3 World)>();
@@ -462,7 +462,7 @@ public sealed partial class Plugin {
     private long pickPatchesAll, pickPatchesNear;
     private long pickPointsSeen, pickBodiesSeen, pickCalls;   // (for the timing log: how much a pick looks at)
 
-    /// <summary>The hand whose button is pressed now (0 left, 1 right - as a press takes it, Interaction.cs); none: -1.</summary>
+    /// <summary>The hand whose button is pressed now (0 left, 1 right - as a press takes it, Grabbing.cs); none: -1.</summary>
     private int PickHandNow => grabbing.HandClicked(1) || (grabbing.HandDown(1) && !grabbing.HandDown(0)) ? 1 : grabbing.HandClicked(0) || grabbing.HandDown(0) ? 0 : -1;
 
     /// <param name="hit">Where on a surface it was picked (SkinSurfaceGame.cs): default when not on one - the points' pick,
@@ -551,13 +551,13 @@ public sealed partial class Plugin {
             if(!any) continue;
             pickPointsSeen += pickScratch.Count;
             using var onScreen = Time("pick: on screen");
-            // (your own arm and hand that's reaching or resting somewhere, or slapping: Interaction.cs, ArmsNotThere)
+            // (your own arm and hand that's reaching or resting somewhere, or slapping: Grabbing.cs, ArmsNotThere)
             var ownBody = who == pickSelf;
             var resting = ownBody && !grabbing.GrabOnSkin ? LeanArms(who) : 0;
             // (/slappy hand demo: an upright wall through the hips, turned to the camera - only the skin on the camera's side)
             var wallOn = false;
             Vector3 wallAt = default, wallWay = default;
-            if(handDemoPick >= 2) wallOn = HandDemoWall(who, at, turn, scale, camera, out wallAt, out wallWay, out _, out _);
+            if(handDemo.Pick >= 2) wallOn = HandDemo.HandDemoWall(who, at, turn, scale, camera, out wallAt, out wallWay, out _, out _);
             var gone = ownBody ? grabbing.ArmsNotThere(pickHand) : 0;
             for(var i = 0; i < pickScratch.Count; i++) {
                 var (model, point) = pickScratch[i];
@@ -578,7 +578,7 @@ public sealed partial class Plugin {
                 // points are far apart on the screen: none right by the cursor to cover a far one that is, and a hand
                 // slid over the tummy jumped to the back. Not the thin parts - hair, ears, a tail are seen from both sides)
                 if(wallOn && Vector3.Dot(world - wallAt, wallWay) < -0.02f * MathF.Max(scale.Y, 0.3f)) continue;
-                if(handDemoPick is 0 or 3 && partKind is not (ZoneKind.Hair or ZoneKind.Ears or ZoneKind.Tail) && point.Area != TouchArea.Hair) {
+                if(handDemo.Pick is 0 or 3 && partKind is not (ZoneKind.Hair or ZoneKind.Ears or ZoneKind.Tail) && point.Area != TouchArea.Hair) {
                     var facingModel = PickFacing(point, state);
                     if(facingModel != Vector3.Zero &&
                        Vector3.Dot(SafeNormal(Vector3.Transform(facingModel, turn), Vector3.Zero), SafeNormal(camera - world, Vector3.Zero)) < -0.15f) continue;

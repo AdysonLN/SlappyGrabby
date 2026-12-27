@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 // the cleavage - found from the breasts' skin as it's drawn - and runs up between them (Dps.cs). A second one on the
 // same shaft: from the other side, the shaft bent into the first one's.
 internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsBender dpsBender, HoleSpots holeSpots, DpsSpeeds dpsSpeeds,
-    Crouching crouching, Leaning leaning, Kissing kissing, Oral oral, HandPoser handPoser, Holds holds, BreastGrips grips, Springs springs, OwnToys ownToys,
+    Crouching crouching, Leaning leaning, Kissing kissing, Oral oral, HandPoser handPoser, Holds holds, HandGrips grips, Springs springs, OwnToys ownToys,
     Func<nint, RemotePlayer?> RemoteFor, Func<nint, double, bool> TitsComingFor) {
     // (bobs a minute at 100% DPS speed; how far up the shaft the cleavage's bottom goes - from, to, of its length;
     // s to ease in and out, knelt: longer; the breasts' own push with each stroke, degrees)
@@ -658,11 +658,4 @@ internal sealed partial class BreastShape(Scene scene, ActorSettings actorSettin
         }
         return vertex >= 0;
     }
-}
-
-internal sealed class BreastGrips {
-    internal delegate bool Find(nint actor, int zone, out Target target);
-    internal required Find TargetFor { get; init; }
-    internal required Action<HandHold, Vector3> StartGrip { get; init; }
-    internal required Func<Target, Target?, int?, int, bool> TryStartHands { get; init; }
 }
