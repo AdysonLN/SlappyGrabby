@@ -31,6 +31,7 @@ internal static class Program {
         Slapped();
         OfAnActor();
         Over();
+        StrokeThenPat();
         Posed();
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
         return failed;
@@ -171,6 +172,24 @@ internal static class Program {
         h["handLock"] = true;
         h.Call("LetGoOfEverything", "test");
         Check("...with the hand lock on: too", Going(stroking));
+    }
+
+    private static void StrokeThenPat() {
+        const int leftDps = 3, rightDps = 4;
+        Fresh();
+        void Count(int which, double now) {
+            h.Going("Dps", "dpsNow", [new object[] { other.Address, me.Address, which, Headless.New("DpsHole") }]);
+            h.Call("dpsHands.CountStrokes", me.Address, (nint)0, 0.016f, now);
+        }
+        var history = (IDictionary)h.Get("dpsHands.handStrokeSeen")!;
+        Headless.Set(stroking, "PatMode", 1);
+        Count(rightDps, 1);
+        Check("the right hand's stroke is remembered", history.Contains((other.Address, me.Address, rightDps)));
+        var pat = Hold(Left, "Penis");
+        Headless.Set(pat, "PatMode", 2);
+        Hands(pat, null);
+        Count(leftDps, 1.016);
+        Check("the right lets go as the left starts patting: no stroke left", (bool)Headless.HandValue(pat, "Pat")! && history.Count == 0);
     }
 
     /// <summary>What GPose's list puts there, as it's published for everybody (source/Scene.cs): a mouth and a hand said to be on the butthole, one said

@@ -568,7 +568,8 @@ internal sealed partial class HandDps {
     }
 
     private void KeepStrokes(HashSet<(nint, nint, int)> seen) {
-        if(handStrokeSeen.Count > seen.Count) foreach(var k in handStrokeSeen.Keys) if(!seen.Contains(k)) handStrokeSeen.Remove(k);
+        // Pats are in seen too, so equal counts can still hide a hand that let go.
+        if(handStrokeSeen.Count > 0) foreach(var k in handStrokeSeen.Keys) if(!seen.Contains(k)) handStrokeSeen.Remove(k);
     }
 }
 
