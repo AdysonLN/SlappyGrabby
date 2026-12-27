@@ -322,6 +322,7 @@
   CumStrand
   CumStyle
   Dangles
+  Doings
   DpsActors
   DpsBender
   DpsFingers
@@ -559,19 +560,26 @@
   PassedOut
   PatHands
   PenisModes
+  Phone
   PhoneArmSolver
+  PhoneBodies
   PhoneCamera
   PhoneCrowd
   PhoneCaption
   PhoneCollision
+  PhoneControls
   PhoneFaces
   PhoneFlipCamera
   PhoneGlide
   PhoneHeadSolver
+  PhoneHolder
   PhoneLight
+  PhoneModel
   PhoneMouse
+  PhonePoser
   PhoneSaid
   PhoneShape
+  PhoneShot
   PhoneSnap
   PhotoKey
   PlacedHand
@@ -709,7 +717,6 @@
   SkinDots
   SkinLanding
   SkinSpotPicker
-  SlapArm
   SlapBack
   SlapImpacts
   SlapKind
@@ -738,6 +745,7 @@
   Strings
   StrokeFollow
   StrokeSettings
+  SupportSessions
   SurfaceLook
   SurfaceSpots
   Sweeps
@@ -808,7 +816,6 @@
   Wrecks
 4 Features, not yet:
   ArmAnswers.cs
-  Doings.cs
   FaceFacts.cs
   Forward/Names.cs
   Forward/Perf.cs
@@ -819,23 +826,11 @@
   LeashSkins.cs
   PairEmotes.cs
   PartialUndress.cs
-  Phone.cs
-  PhoneBack.cs
-  PhoneCarry.cs
-  PhoneCrouch.cs
-  PhoneFraming.cs
-  PhoneGrip.cs
-  PhoneHands.cs
-  PhoneMotion.cs
-  PhoneStick.cs
-  PhoneToolbar.cs
-  PhoneTurn.cs
   PropDoings.cs
   PropsMade.cs
   RemoteToy.cs
   RpAtTheBar.cs
   RpPhone.cs
-  SelfieStick.cs
   SurfaceHands.cs
   WalkWithPair.cs
   Watchers.cs
@@ -909,6 +904,7 @@
   PerfWindowView
   PhoneButtons
   PhonePoseBar
+  PhoneToolbar
   PickList
   KeyBindings
   KeyConditions
@@ -969,7 +965,6 @@
   Commands.cs
   DevWindow.cs
   IntroWindow.cs
-  PhoneBarParts.cs
   QuickBar.cs
   QuickBarCatalog.cs
   QuickBarTypes.cs
@@ -1072,6 +1067,7 @@ plain data, handed from one to another:
   PartialLookup
   PeerInfo
   PerfGraphics
+  PhoneHolder
   RemoteToySide
   Press
   PropBubble

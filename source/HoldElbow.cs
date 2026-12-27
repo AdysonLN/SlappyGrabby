@@ -132,7 +132,7 @@ internal sealed partial class Grabbing {
             if(press != null) press.StartMouse += moved;   // (what's held: pulled no further by this)
             if(!free && held.Room == null) holdElbowPulls.Kept(held.Swing);
             if(holdElbowPulls.Goes(moved != Vector2.Zero))
-                SetElbow(mine, free, holdElbowPulls.Pulled(held, mouse, at => Screen(World(at)), EyeIn(rootAt, rootTurn, rootScale), scale, ImGui.GetIO().DeltaTime), false, input.Group);
+                SetElbow(mine, free, ElbowPulled(holdElbowPulls, held, held.Swing, mouse, rootAt, rootTurn, rootScale, scale, ImGui.GetIO().DeltaTime), false, input.Group);
             holdElbowLight = (me.Address, mine, 0, true, true);
             if(!lit[mine] || !handleGhost.HandleSeen(me.Address, mine, PosePart.Elbow)) Circle(at2[mine], 2);
             return true;

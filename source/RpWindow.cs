@@ -249,7 +249,7 @@ internal sealed partial class PropDoings {
 // The RP Props window: a hand, what goes in it, what to do with it. Laid out as Signs and Toys are.
 internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack, Props allProps, PropDoings propDoings, HeldThings heldThings,
     PlacedProps placedProps, PropOffers propOffers, PropMenus menus, Toybox toybox, Tipsiness tipsiness, Func<bool> IsDev, Action Save,
-    Func<int> PhoneHand, Action PutPhoneAway, PropsWindow.Bar barKeys, BallGame ballGame, Throwing throwing, Tumbling tumbling)
+    Phone phone, PropsWindow.Bar barKeys, BallGame ballGame, Throwing throwing, Tumbling tumbling)
     : CharacterListWindow("RP Props (Experimental)###GrabbySlappyRpProps") {
     internal sealed record Bar(Func<bool> Dragging, Func<string, bool> Source);
 
@@ -351,7 +351,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
         if(hand == 2 && lips == null || hand == 3 && worn == null) hand = 1;
         RpItem? InIt() => hand == 3 ? heldThings.RpWorn(me.Address) : hand == 2 ? propDoings.RpInMouth(me.Address) : allProps.Has(me.Address, hand);
         var item = InIt();
-        var phoneHand = PhoneHand();
+        var phoneHand = phone.IsOut ? phone.HandSide : -1;
         // (the phone come into the hand picked here: the other one, where what it held is)
         if(phoneHand != phoneWas) {
             if(phoneHand == hand) { hand = 1 - phoneHand; item = InIt(); }
@@ -368,7 +368,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
             if(Look.ActionButton(side == 0 ? "##rpleft" : side == 1 ? "##rpright" : side == 2 ? "##rplips" : "##rpworn", spots > 2 ? null : side == 0 ? FontAwesomeIcon.HandPointLeft : FontAwesomeIcon.HandPointRight,
                 $"{SideNames[side]}: {(held != null ? RpName(held.P.Type) : side == phoneHand ? "Phone" : "empty")}", big, hand == side, Look.PanelAccent, Look.PanelSelection)) { hand = side; seek = true; propDoings.Say(string.Empty); }
             Outline(hand == side);
-            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { if(held != null) allProps.LetGo(held.P.Id); else if(side == phoneHand) PutPhoneAway(); }
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { if(held != null) allProps.LetGo(held.P.Id); else if(side == phoneHand) phone.PutAway(); }
             if(!ImGui.IsItemHovered()) continue;
             if(side == 2) PluginTip.Show("Between your lips", null, ("Select", "LMB"), ("Put away", "RMB"));
             else if(side == 3) PluginTip.Show(held?.P.Worn == 3 ? "Round your neck" : "Over your shoulder", null, ("Select", "LMB"), ("Put away", "RMB"));

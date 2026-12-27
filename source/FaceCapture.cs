@@ -209,13 +209,13 @@ internal sealed class FaceCapture(Faces faces, HeldFaces heldFaces, Func<IGameOb
     }
 }
 
-internal sealed class FaceCaptureWindow(FaceCapture capture, HeldFaces heldFaces, Func<bool> phoneUp)
+internal sealed class FaceCaptureWindow(FaceCapture capture, HeldFaces heldFaces, Phone phone)
     : ZoomWindow("Face Capture###GrabbySlappyFaceCapture", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
     public override void OnOpen() => capture.FaceCaptureStart();
 
     public override void OnClose() {
         capture.FaceCaptureStop();
-        if(!phoneUp()) heldFaces.Stop();   // (the face let go: the game's own back)
+        if(!phone.IsOut) heldFaces.Stop();   // (the face let go: the game's own back)
     }
 
     protected override void DrawBody() {

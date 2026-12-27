@@ -47,6 +47,7 @@ internal sealed class SupportLog : IDisposable {
     private readonly Dictionary<(string Kind, object Who), string> people = new();
     private readonly Dictionary<string, int> peopleOf = new();
     private (string Header, Action<string?, Exception?> Done)? export;
+    private DateTime nextFileTime;
     private long second;
     private int thisSecond, dropped, marks;
     private bool urgent, stopping;
@@ -70,15 +71,23 @@ internal sealed class SupportLog : IDisposable {
     }
 
     /// <summary>A file of its own from here on, and everybody numbered anew. Returns its name.</summary>
-    internal string NewSession(string header) {
+    internal string NewSession(string header, DateTime? started = null) {
         lock(gate) {
-            var name = FormattableString.Invariant($"session-{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_{Environment.ProcessId}.log");
+            // Names sort by second. The last file may still be queued, or already there after a reload.
+            var now = started ?? DateTime.Now;
+            if(now > nextFileTime) nextFileTime = now;
+            string name;
+            do {
+                name = FormattableString.Invariant($"session-{nextFileTime:yyyy-MM-dd_HH-mm-ss}_{Environment.ProcessId}.log");
+                nextFileTime = nextFileTime.AddSeconds(1);
+            } while(System.IO.File.Exists(Path.Combine(folder, name)));
             LoggedOut = false;
+            full = false;
             places.Clear();
             people.Clear();
             peopleOf.Clear();
             (marks, dropped) = (0, 0);
-            Put(new(DateTime.Now, Kind.Event, null, header, null, name), true);
+            Put(new(now, Kind.Event, null, header, null, name), true);
             return File = name;
         }
     }
@@ -187,7 +196,11 @@ internal sealed class SupportLog : IDisposable {
         text.Clear();
         file.Write(bytes);
         written += bytes.Length;
-        if(before <= Full && written > Full) { full = true; file.Write("(this session's file is full: only warnings and errors from here)\n"u8); }
+        if(before <= Full && written > Full) {
+            // The next session may already be taking lines while we finish this file.
+            lock(gate) if(File == Path.GetFileName(file.Name)) full = true;
+            file.Write("(this session's file is full: only warnings and errors from here)\n"u8);
+        }
         if(written > Stop) file.Write("(nothing more from here)\n"u8);
         file.Flush();   // (Windows has it: there after a crash)
     }
@@ -198,7 +211,6 @@ internal sealed class SupportLog : IDisposable {
         // (not to be deleted while it's open: by another game on this PC)
         file = new FileStream(Path.Combine(folder, name), FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
         written = 0;
-        full = false;
         foreach(var old in Sessions().SkipLast(Keep)) try { System.IO.File.Delete(old); } catch(Exception) { }
     }
 
@@ -265,4 +277,25 @@ internal sealed class SupportLog : IDisposable {
         }
         writer.Join(TimeSpan.FromSeconds(5));
     }
+}
+
+internal static partial class SupportSessions {
+    /// <summary>From here on it's kept.</summary>
+    internal static void Start(string folder, string versions, GatedLog log) {
+        SupportLog.Now = new(Path.Combine(folder, "support_log"), versions);
+        ActionWatch.Now = new((area, line) => log.Act(area, $"{new OurText(line)}"));
+    }
+
+    internal static void Stop() {
+        ActionWatch.Now = null;
+        var log = SupportLog.Now;
+        SupportLog.Now = null;
+        log?.Dispose();
+    }
+
+    /// <summary>What an export says first. Only what's listed here goes in: no names, codes, paths, or anything typed.</summary>
+    /// <param name="summary">The settings' own, as "Copy summary" copies it.</param>
+    internal static string Header(string summary, string versions, string plugins, int pairs, int nearby, List<string> changed) =>
+        $"{summary}\n{versions}\n{plugins}\nPairs: {pairs}, near you: {nearby}\n\n" +
+        $"Settings that aren't the defaults (sync key, codes, pairs, folders and anything typed are never in here):\n{(changed.Count == 0 ? "none" : string.Join("\n", changed))}";
 }

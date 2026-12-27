@@ -51,14 +51,14 @@ public sealed partial class Plugin {
     private PropHands MakePropHands() => new(props, propFaces, propEffects, faces, leaning, tipsiness, grips, handPoser, placedHands, toyPosing, () => standing, () => config,
         new(leans, leanPoses, leanView, LeanElbow),
         (who, side) => throwing.RpFollows(who, side),
-        new(RpStowed, flameDrag.RpDraggedBy, PhoneIn, RpCarryPhone, StartAfterPhone, RememberAfterPhone, scene.Posed.Has, handPoser.PoseSignFingers, CurrentTransform,
+        new(RpStowed, flameDrag.RpDraggedBy, PhoneIn, RpCarryPhone, phonePoser.StartAfterPhone, phonePoser.RememberAfterPhone, scene.Posed.Has, handPoser.PoseSignFingers, CurrentTransform,
             (who, cloud, points, keep, which) => SkinPointsNow(who, cloud, points, which: which, keep: keep)));
 
     private PropDoings MakePropDoings() => new(props, toybox, propWaits, propModels, propHands, drinkColour, grips, () => config, Save,
         new(item => propOwners.RpAdopt(item), placedProps),
         new(() => standing, leans, leanView, (me, side) => leanAgain.Remember(me, side), (me, side) => leanAgain.Can(me, side),
             (me, side, arm, lean, spot) => leanPlans.LeanPut(me, side, arm, lean, spot)),
-        new(() => phoneUp, () => PhoneHandSide, HandBusy, () => propsFrame.KeepNone(), type => throwing.RpSmokeOf(type), item => throwing.RpTossIt(item),
+        new(() => phone.IsOut, () => phone.HandSide, holds.HandBusy, () => propsFrame.KeepNone(), type => throwing.RpSmokeOf(type), item => throwing.RpTossIt(item),
             item => throwing.RpAimThrow(item), scene => throwing.RpTossStep(scene), id => throwing.FromSix(id),
             (item, use, target, does) => propSharing.RpUpToThem(item, use, target, does), dt => propSharing.RpSharingStep(dt)));
 
@@ -82,11 +82,11 @@ public sealed partial class Plugin {
     private bool RpHeadTaken(nint who) => faces.Busy(who) || scene.CarryMoved(who);
 
     /// <summary>A phone has turned them to its lens this frame.</summary>
-    private bool RpOnLens(nint who) => phoneTurnedAt.TryGetValue(who, out var turned) && turned == renderFrame;
+    private bool RpOnLens(nint who) => phoneBodies.PhoneTurned(who, thisFrame: true);
 
     /// <summary>Their face is somebody else's to say: a face picked for a phone, one that's captured or shown as an example.</summary>
     private bool RpFaceElsewhere(nint who) => !config.Enabled || who == faces.Demo.Actor ||
-        (SelfActor()?.Address == who ? phoneUp && heldFaces.Mine != 0 || capturedFaces.Running : RemoteFor(who) is { Phone.PhoneUp: true } remote && remote.Expression.Face != 0);
+        (SelfActor()?.Address == who ? phone.IsOut && heldFaces.Mine != 0 || capturedFaces.Running : RemoteFor(who) is { Phone.PhoneUp: true } remote && remote.Expression.Face != 0);
 
     /// <summary>What a swallow asks, and how the neck is written: as the mouth is.</summary>
     private unsafe PropThroats.Others RpThroatOthers => new(openMouths.ThroatBusy, FarFromCamera, PosedBones.PutBack, PosedBones.Write);

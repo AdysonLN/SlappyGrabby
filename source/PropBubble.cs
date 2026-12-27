@@ -70,7 +70,7 @@ internal sealed partial class PropDoings {
 // it, holding it down goes on with that, and hovering it brings out up to six little ones round it - its own on top, Put down, More and
 // Put away under it. What two of them do together has one between them. Drag it to move it.
 internal sealed class PropBubbles(Settings config, Props props, PropDoings propDoings, PlacedProps placedProps, PropOffers propOffers,
-    PropSharing propSharing, PropsWindow window, PropMenus menus, Action Save, Throwing throwing) {
+    PropSharing propSharing, PropsWindow window, PropMenus menus, Action Save, Throwing throwing, Phone phone) {
     private const float BubbleSize = 64, BubbleLips = 48, BubbleTiny = 25, BubbleLink = 30, BubbleReach = 58, BubbleGap = 18;
     private static readonly Vector2[] BubbleWays = Array.ConvertAll(new[] { -150f, -90, -30, 150, 90, 30 }, a => { var (s, c) = MathF.SinCos(a * MathF.PI / 180); return new Vector2(c, s); });
     private static readonly Vector3[] BubbleHues = { new(1, .30f, .43f), new(1, .82f, .30f), new(.36f, .84f, .42f), new(.30f, .80f, 1), new(.61f, .43f, 1), new(1, .40f, .85f) };
@@ -275,8 +275,8 @@ internal sealed class PropBubbles(Settings config, Props props, PropDoings propD
     }
 
     /// <summary>(The UI, every frame.)</summary>
-    internal void Draw(bool phoneUp) {
-        if(!config.Enabled || !config.RpBubble || GameGui.GameUiHidden || phoneUp || SelfActor() is not { } me || props.Scene == null || props.Count == 0 && bubbles.Count == 0) { bubbles.Clear(); bubblePress = null; bubbleInput = false; return; }
+    internal void Draw() {
+        if(!config.Enabled || !config.RpBubble || GameGui.GameUiHidden || phone.IsOut || SelfActor() is not { } me || props.Scene == null || props.Count == 0 && bubbles.Count == 0) { bubbles.Clear(); bubblePress = null; bubbleInput = false; return; }
         var now = clock.Elapsed.TotalSeconds;
         BubbleGather(me.Address, now);
         if(bubbles.Count == 0) { bubblePress = null; bubbleInput = false; return; }
