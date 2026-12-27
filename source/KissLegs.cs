@@ -690,13 +690,8 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         for(var i = 0; i < count; i++) {
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return false;
-            kissBefore[i] = StartOf(body, i, *bone);
+            kissBefore[i] = StanceReach.StartBone(body, i, bone, fromStart);
         }
-        if(fromStart)
-            for(var i = 0; i < count; i++) {
-                var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
-                if(bone != null) *bone = kissBefore[i];
-            }
         kissTouched.Clear();
         return true;
     }
@@ -842,10 +837,13 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         int reachSide = -1, firstSide = -1;   // (the shoulder of the hand that can't reach - else of the first that holds)
         var rootScaleless = KissUnit(body, pose, count);
         if(rootScaleless <= 0f) return;
+        var stance = Of(actor);
         for(var side = 0; side < 2; side++) {
             var hold = hands[side];
             if(hold == null || hold.Leash || hold.Slap || hold.Releasing || hold.DpsRest || hold.Actor == 0 || hold.Actor == actor || hold.Part.SurfaceWorld == Vector3.Zero) continue;   // (resting on them in a DPS: never worth leaving it for)
             if(hold.Zone >= 0 && hold.Zone < ZoneDef.All.Length && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand) continue;   // (a hand held - walking hand in hand: not something to crouch to)
+            // Measure from the shoulder as it was before last frame's tiptoe lifted it.
+            if(held == 0 && stance != null && !StanceStart(body, pose, count)) return;
             var s = SideName[side];
             int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
             if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wrist, out _)) continue;
@@ -861,7 +859,6 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             sum += spot;
             held++;
         }
-        var stance = Of(actor);
         if(!crouches) need = false;   // (off: nobody's taken down to a grab - legs that are down already (a kiss) are still put there first, below)
         if(held == 0) { HandsBowOut(actor, body, pose, count); return; }
         if(!need && stance == null) { handsBowLast.Remove(actor); return; }
@@ -873,7 +870,6 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         var oral = contacts.OralLegWeight(actor, renderFrame - 1);
         var kiss = contacts.KissWeightOf(actor);
         if(stance != null && stance.KissedFrame >= renderFrame - 1 && (kiss != null || oral != null || contacts.KissTakesLegs(actor))) {
-            if(!StanceStart(body, pose, count)) return;
             ArmsNote(body, pose, count);
             var kissHead = BoneIndex(body, pose, "j_kao");
             Quaternion? kissHeadWas = kissHead >= 0 && kissHead < count && Read(pose, kissHead, out _, out var kissHeadTurn) ? kissHeadTurn : null;
@@ -905,7 +901,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         if(!crouches) {
             // (off: nothing's asked of the legs for a grab - down on the knees still from a kiss, they're put there as they
             // are, here, before the arms)
-            if(stance == null || !StanceStart(body, pose, count)) return;
+            if(stance == null) return;
             ArmsNote(body, pose, count);
             KissLegsApply(actor, body, pose, count, unit, default, kissTouched, out var heldHang);
             ArmsPutBack(body, pose, count, heldHang);
@@ -916,7 +912,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         var goal = sum / held;
         var within = 0.9f * armLong;
         var shoulderOf = reachSide >= 0 ? reachSide : firstSide;
-        if(!StanceStart(body, pose, count)) return;
+        if(stance == null && !StanceStart(body, pose, count)) return;
         // (the head: not hung down with the back - held up most of the way to how it was)
         var head = BoneIndex(body, pose, "j_kao");
         var headWas = Quaternion.Identity;

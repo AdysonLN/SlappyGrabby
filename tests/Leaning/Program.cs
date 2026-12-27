@@ -62,6 +62,7 @@ internal static partial class Program {
         LickSway();
         Wheel();
         WheelFromReach();
+        PausedLegs();
         var was = File.ReadAllLines(file);
         for(var i = 0; i < Math.Min(was.Length, said.Count); i++)
             Check(said[i].Split(" | ")[0], Near(Compare(i, was[i]), Compare(i, said[i])), $"{said[i]}, and was {was[i]}");
@@ -270,6 +271,46 @@ internal static partial class Program {
                 worst <= .04f && GlideOf(two.Mine).Progress == 0 && there,
                 $"{down.Posture} to {level}, hips at {height}, {worst * 1000:F1} mm at {where}");
         }
+    }
+
+    private static unsafe void PausedLegs() {
+        static void Steady(string what, Two two, Action<Two> apply, bool toes = false) {
+            two.Go(200, apply);
+            string[] watch = ["n_hara", "j_asi_b_l", "j_asi_b_r", "j_asi_d_l", "j_asi_d_r", "j_asi_e_l", "j_asi_e_r"];
+            var start = watch.Select(two.Mine.At).ToArray();
+            var height = start[0].Y - Here.Y;
+            var drift = 0f;
+            two.Go(30, t => {
+                apply(t);
+                for(var i = 0; i < watch.Length; i++)
+                    drift = MathF.Max(drift, Vector3.Distance(t.Mine.At(watch[i]), start[i]));
+            }, posed: false);
+            var there = toes ? height is > .96f and < 1f : MathF.Abs(height - .62f) < .001f;
+            Check($"{what} stays put on a paused pose", there && drift < .0001f, $"hips at {height}, drift {drift * 1000:F3} mm");
+        }
+
+        var wheel = new Two();
+        Crouch(.6f);
+        Steady("a squat", wheel, t => h.Call("stances.LegsByHand", t.Mine.Address, .6f, false));
+        var lean = new Two();
+        Crouch(.6f);
+        var kiss = new Ask(At(0, 1f, .35f), -Vector3.UnitZ);
+        Steady("a squat under a kiss", lean, t => t.Lean(kiss));
+        lean.Go(1, t => {
+            h.Call("stances.LegsByHand", t.Mine.Address, .6f, false);
+            var hips = t.Mine.At("n_hara");
+            t.Lean(kiss);
+            Check("a kiss keeps this frame's squat", t.Leant && t.Mine.At("n_hara") == hips, $"{hips} to {t.Mine.At("n_hara")}");
+        }, posed: false);
+
+        var high = new Two();
+        h["GrabCrouchOn"] = true;
+        var body = h.Call("HandBody", Me.Address);
+        var pose = Pointer.Box(high.Mine.Pose, typeof(hkaPose*));
+        var hands = (Array)h.Get(Headless.OwnHands)!;
+        // Just beyond reach. Measuring from the raised shoulder would lose the lift.
+        hands.SetValue(Headless.New("HandHold", ("Actor", Pal.Address), ("Zone", -1), ("SurfaceWorld", At(.14f, 1.86f, -.03f))), 0);
+        Steady("tiptoe", high, _ => h.Call("stances.HandsLegs", Me.Address, body, pose, hands, Here, Quaternion.Identity, Vector3.One), true);
     }
 
     private static void KeepKneeling() {
