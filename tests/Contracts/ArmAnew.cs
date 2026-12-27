@@ -35,6 +35,80 @@ internal static class ArmAnew {
             }
         }
         check("a hand taken anew ends as the first one does", wrong, $"{held} spots, each after {spots.Length * 8} other holds");
+        Grasp(body, check);
+    }
+
+    private delegate ArmProgress ShowGrasp(in ArmFrame frame, in Matrix4x4 metres, bool otherToCome, float share, in GraspOpening opening, float depth, float deepest, float dt);
+
+    private static void Grasp(BodyData body, Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Headless.Start();
+        var rest = body.Bones.ToArray().Select(b => b.Reference).ToArray();
+        var model = (Matrix4x4[])rest.Clone();
+        var rigs = new ArmRig[] { new(body, true), new(body, false) };
+        var made = Headless.New("ArmBody", ("Data", body), ("Rigs", rigs), ("Rest", rest), ("Model", model));
+        var scene = Headless.New("ArmScene", ("mine", made), ("on", (nint)1));
+        ((System.Collections.IDictionary)h.Get("arms.armScenes")!)[(nint)1] = scene;
+        var hands = (Array)h.Get("arms.graspHands")!;
+        var hold = Headless.New("HandHold", ("Actor", (nint)1), ("Stroking", true));
+        h.Call("arms.PrepareGrasp", Side, hold);
+        var hand = hands.GetValue(Side)!;
+        var tube = (GraspTube)Of(hand, "Tube")!;
+        var show = hand.GetType().GetMethod("Show", Headless.Any)!.CreateDelegate<ShowGrasp>(hand);
+        var frame = rigs[Side].Read(rest, Matrix4x4.Identity);
+        var wrist = Array.FindIndex(body.Bones.ToArray(), b => b.Name == "j_te_r");
+        ArmProgress Draw(float at = .45f, float away = 0, bool missing = false) {
+            rest.CopyTo(model, 0);
+            tube.Clear();
+            if(missing) return show(default, Matrix4x4.Identity, false, 0, default, 0, 0, 1 / 60f);
+            tube.Add(new(0, .86f, .1f + away), .018f);
+            tube.Add(new(0, .9f, .28f + away), .018f);
+            return show(frame, Matrix4x4.Identity, false, at, default, 0, 0, 1 / 60f);
+        }
+
+        // Release while the arm is still on its way, even if the ordinary blend has run out.
+        for(var i = 0; i < 120 && Vector3.Distance(model[wrist].Translation, rest[wrist].Translation) < .03f; i++) Draw();
+        if(Of(hand, "State") is not ArmState.Held || model[wrist] == rest[wrist]) wrong.Add("never reached out");
+        Headless.Set(hold, "Releasing", true);
+        if(Draw() != ArmProgress.Moving || Headless.HandValue(hold, "Grasp") is not true) wrong.Add("dropped on the way back");
+        for(var i = 0; i < 120 && Draw() != ArmProgress.Home; i++) { }
+        if(!model.AsSpan().SequenceEqual(rest) || Headless.HandValue(hold, "Grasp") != null) wrong.Add("didn't finish at home");
+
+        Headless.Set(hold, "Releasing", false);
+        for(var i = 0; i < 300; i++) Draw();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for(var i = 0; i < 60; i++) Draw();
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        if(bytes != 0) wrong.Add($"{bytes} bytes in a second at rest");
+        var last = (Matrix4x4[])model.Clone();
+        if(Draw(away: 1) != ArmProgress.Moving || Of(hand, "State") is not ArmState.Lost || !model.AsSpan().SequenceEqual(last))
+            wrong.Add("a frame out of reach changed the arm");
+        Draw();
+        if(Of(hand, "State") is not ArmState.Held || Headless.HandValue(hold, "GraspTold") is not { } words) wrong.Add("didn't take hold again");
+        else {
+            var contact = ((GraspTold)Of(words, "Value")!).Hold;
+            var (centre, axis, _) = tube.At(.45f);
+            float low = float.MaxValue, high = float.MinValue;
+            for(var i = 0; i < 120; i++) {
+                Draw(.45f + .06f / tube.Length * MathF.Sin(MathF.Tau * 4 * i / 60));
+                if(i < 60) continue;
+                var along = Vector3.Dot(Vector3.Transform(contact, model[wrist]) - centre, axis);
+                low = MathF.Min(low, along);
+                high = MathF.Max(high, along);
+            }
+            if(!(high - low >= .114f)) wrong.Add($"12 cm stroke at 4 Hz drawn as {(high - low) * 100:0.0} cm");
+        }
+        if(Draw(missing: true) != ArmProgress.Moving) wrong.Add("the arm vanished with the body");
+        for(var i = 0; i < 120 && Draw(missing: true) != ArmProgress.Home; i++) { }
+        if(!model.AsSpan().SequenceEqual(rest)) wrong.Add("kept reaching for a missing body");
+        h.Call("arms.PrepareGrasp", Side, null);
+        h.Call("arms.PrepareGrasp", 1 - Side, hold);
+        if(hands.GetValue(Side) != null || hands.GetValue(1 - Side) is not { } other || Of(other, "Shown") is not false) wrong.Add("the other hand took the arm too");
+        var stops = (Array)h.Call("Stops", Enum.Parse(Headless.Kind("LeftWhy")!, "Unloaded"))!;
+        var leaving = stops.Cast<object>().Single(s => Of(s, "Name") is "who was there");
+        ((Action)Of(leaving, "Do")!)();
+        if(hands.GetValue(1 - Side) != null) wrong.Add("kept the grasp at unload");
+        check("a measured grasp reaches, follows a stroke and comes back", wrong, "both hands, one lost frame, release on the way, unload");
     }
 
     /// <summary>The arm there in the end - after another hold of so many questions, let go of.</summary>

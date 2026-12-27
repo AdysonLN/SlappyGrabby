@@ -14,6 +14,7 @@ public sealed partial class Plugin {
         armBodiesWanted.Clear();
         if(me != 0) WantArmBodies(me);
         arms.UpdateArmBodies(me, armBodiesWanted, lastPick is { } pick && (DateTime.UtcNow - lastPickAt).TotalMilliseconds < ArmPointIdle ? pick.Actor : 0);
+        for(var side = 0; side < 2; side++) arms.PrepareGrasp(side, me != 0 && config.MeasuredSpots ? hands[side] : null);
     }
 
     /// <summary>Ready before the first reach, also in GPose where there's no measured body.</summary>
@@ -118,6 +119,6 @@ public sealed partial class Plugin {
     /// plain way alone knows. Settled false once it's been refused.</summary>
     internal bool GraspFor(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
         hold.Arm.Grasp != false && config.MeasuredSpots && !afterKiss && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
-        (grip && hold.Stroking && !hold.Finger && testToy.ShaftOf(hold.Actor) == null || fingering && hold.Grip.FingerHole is { } hole && MeasuredSpots.LeftAlone(hole, hold.Grip.FingerWhich)) &&
+        (hold.Releasing && hold.Arm.Grasp == true || grip && hold.Stroking && !hold.Finger && testToy.ShaftOf(hold.Actor) == null || fingering && hold.Grip.FingerHole is { } hole && MeasuredSpots.LeftAlone(hole, hold.Grip.FingerWhich)) &&
         !LalaOnly(actor) && !LalaOnly(hold.Actor);
 }

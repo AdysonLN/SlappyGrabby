@@ -170,7 +170,7 @@ public sealed partial class Plugin {
         new("action watch", () => ActionWatch.Now?.Forget(), TurnedOff, LoggedOut),
 
         // ---- last
-        new("who was there", () => Presence.Leave(why), Unloaded, TurnedOff, LoggedOut),   // (logged out: what's kept of them, ByAddress.cs - after the hands on them)
+        new("who was there", () => { if(why != TurnedOff) arms.DropGrasps(); Presence.Leave(why); }, Unloaded, TurnedOff, LoggedOut),   // (logged out: what's kept of them, ByAddress.cs - after the hands on them)
         new("support log's session", () => { if(SupportLog.Now is { } log) log.LoggedOut = true; }, LoggedOut),   // (the next character: another - Doings.cs)
         new("settings written", () => store.Flush(), LoggedOut),
         new("background work", BackgroundEnds, Unloaded),   // (after the last that begins any: files deleted, counts written)

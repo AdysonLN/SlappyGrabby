@@ -8,7 +8,6 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using Ape;
 using SolvedArm = Ape.ArmPose;
-using ArmPath = Ape.ArmWay;
 
 namespace GrabbySlappy;
 
@@ -21,17 +20,59 @@ namespace GrabbySlappy;
 //  - the pairs are told the choices (GraspTold), and make the hand again on their own measure of the shaft or the opening.
 internal sealed partial class Arms {
     /// <summary>One hand of yours held this way.</summary>
-    private sealed class GraspHand(ArmScene scene, int side) {
-        public ArmScene Scene = scene;
-        public readonly ArmGrasp Grasp = new(scene.Mine.Rigs[side]);
-        public readonly ArmPath Way = new(scene.Mine.Rigs[side]);
-        public readonly GraspTube Tube = new(MeasuredRingsMost + 2);
-        public readonly Part[] Left = new Part[3];
-        public HandHold? Hold;
-        public SolvedArm? Pose;     // the held arm, or the last one on its way back
-        public ArmState State;
-        public int Frame = -10, Looked;
-        public float Weight, Lost;
+    private sealed class GraspHand(HandHold hold, ArmScene scene, int side) {
+        private readonly ArmGrasp grasp = new(scene.Mine.Rigs[side]);
+        private bool back;
+        private float lost;
+        public HandHold Hold => hold;
+        public ArmScene Scene { get; private set; } = scene;
+        public GraspTube Tube { get; } = new(MeasuredRingsMost + 2);
+        public ArmState State => grasp.State;
+        public float Along => grasp.Along;
+        public bool Shown => grasp.Driver.Shown.Reaches;
+        public bool Lost => lost > GraspLostFor;
+
+        // A new reading of their body doesn't change the arm that holds it.
+        public ArmScene On(ArmScene? ready) {
+            if(ready != null && ready.Mine == Scene.Mine) Scene = ready;
+            return Scene;
+        }
+
+        // The frame is empty when the measurement is missing. Show keeps the last arm a moment, fingers and all.
+        public ArmProgress Show(in ArmFrame frame, in Matrix4x4 metres, bool otherToCome, float share, in GraspOpening opening, float depth, float deepest, float dt) {
+            var surface = Scene.Surface;
+            if(hold.Releasing || hold.OwnerOut) {
+                if(!back) grasp.Release();
+                back = true;
+                surface.Rebind();
+            } else {
+                back = false;
+                // (your arm, the other one if it's still to be posed, and the shaft's own skin: the tube stands for that)
+                Span<Part> left = stackalloc Part[3];
+                left[0] = new(0, 0, side + 1);
+                if(otherToCome) left[1] = new(0, 0, 2 - side);
+                var own = otherToCome ? 2 : 1;
+                if(!hold.Finger) left[own] = new(Scene.Theirs == null ? 0 : 1, 0, BodyData.Shaft);
+                var count = hold.Finger ? own : own + 1;
+                surface.Rebind(left[..count]);
+                var was = grasp.State;
+                var state = hold.Finger
+                    ? grasp.Finger(frame, opening, depth, deepest, GraspFingers, surface, left[..own], dt)
+                    : grasp.Tube(frame, Tube, share, !hold.Grip.ThumbToBase, surface, left[..own], left[own..count], dt);
+                if(state != was && (state is ArmState.Held or ArmState.Refused or ArmState.Lost) && LoggingOn)
+                    Log.Information($"[grasp] your {new OurText(SideName[side])} hand {(hold.Finger ? "fingering" : "on the shaft")}: {state} ({grasp.Queries} questions, {grasp.Room * 1000:0.0} mm off the body)");
+                if(state == ArmState.Held) {
+                    (hold.Arm.Grasp, hold.Arm.GraspWaited, hold.Away, lost) = (true, 0, false, 0);
+                    hold.Arm.GraspTold = ToldGrasp.Of(grasp.Tell(), hold.Arm.GraspTold);
+                } else if(state == ArmState.Lost) lost += Math.Clamp(dt, 0f, 0.1f);
+            }
+            var progress = grasp.Show(frame, Scene.Mine.Model, metres, dt, surface);
+            // Weight still eases what goes with the hand. Only the driver knows when the arm is back.
+            if(!Shown) hold.Weight = 0;
+            else if(progress == ArmProgress.There) hold.Weight = 1;
+            if(back && progress == ArmProgress.Home) (hold.Arm.Grasp, hold.Arm.GraspTold) = (null, null);
+            return progress;
+        }
     }
 
     private readonly GraspHand?[] graspHands = new GraspHand?[2];
@@ -41,6 +82,20 @@ internal sealed partial class Arms {
     internal const float GraspRubDepth = 0.005f, GraspInDepth = 0.027f;   // m past the entry, her size: rubbing her, and in - the finger's own stroke, the hand stays
     private const float GraspLostFor = 0.5f;                         // seconds a held arm that can't follow keeps its last pose before it goes the plain way
     private const int GraspFingers = 0b10;                           // the middle finger in, as the old pose has it
+
+    /// <summary>UI, after the hands have been chosen. The search and its driver belong to this hold alone.</summary>
+    internal void PrepareGrasp(int side, HandHold? hold) {
+        var mine = graspHands[side];
+        if(hold == null || hold.Arm.Grasp == false || !(hold.Stroking || hold.Finger) || hold.Pat || hold.Slap) {
+            graspHands[side] = null;
+            return;
+        }
+        if(mine?.Hold != hold) graspHands[side] = mine = null;
+        if(hold.Releasing || !armScenes.TryGetValue(hold.Actor, out var scene) || mine?.Scene.Mine == scene.Mine) return;
+        graspHands[side] = new(hold, scene, side);
+    }
+
+    internal void DropGrasps() => Array.Clear(graspHands);
 
     /// <summary>A pair's hand DPS to be made from the grasp they told.</summary>
     internal static bool GoesToldGrasp(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
@@ -57,79 +112,37 @@ internal sealed partial class Arms {
     internal unsafe bool PoseGrasp(HandHold hold, int side, bool otherToCome, nint actor, Body body, hkaPose* pose, bool fingering, float depth, float deepest, float fit,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
         var tree = Subtree(body, pose, ArmRoot(body, pose, side));
-        var scene = SceneFor(hold, actor, pose);
-        if(scene == null || !ArmBodyFresh(actor, scene.Mine) || scene.Theirs is { } them && !ArmBodyFresh(hold.Actor, them))
-            return GraspWaits(hold, side, pose, tree, blendFrom, dt, "the bodies aren't prepared", armMaking is { IsCompleted: false });
         var mine = graspHands[side];
-        if(mine == null || mine.Scene.Mine != scene.Mine) graspHands[side] = mine = new(scene, side);
-        // (another hold, or their body made anew: looked for afresh. A frame or a few not posed this way - a kiss, say: held on)
-        if(mine.Hold != hold || mine.Scene != scene) {
-            mine.Grasp.Release();
-            mine.Way.Release();
-            (mine.Pose, mine.State, mine.Looked, mine.Weight, mine.Lost) = (null, ArmState.None, 0, 0, 0);
-        }
-        (mine.Hold, mine.Scene, mine.Frame) = (hold, scene, renderFrame);
-        armHandsFrame = renderFrame;   // (kept while it's used: DropArmHands)
+        if(mine == null || mine.Hold != hold || !SkeletonOf(mine.Scene.Mine, pose))
+            return GraspWaits(hold, side, pose, tree, blendFrom, dt, "the bodies aren't prepared", armMaking is { IsCompleted: false });
+        var current = SceneFor(hold, actor, pose);
+        var scene = mine.On(current);
         var made = scene.Mine;
-        var rig = made.Rigs[side];
         foreach(var index in tree)
             if(blendFrom.TryGetValue(index, out var from) && BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) *bone = from;
         ReadArmBody(made, actor, body, pose);
         var metres = Matrix4x4.CreateScale(rootScale);
-        var frame = rig.Read(made.Model, metres);
+        var frame = made.Rigs[side].Read(made.Model, metres);
         scene.Input[0] = new(0, made.Model, rootScale, Matrix4x4.Identity);
-        if(scene.Theirs is { } theirs && !ReadThem(scene, theirs, actor)) return GraspWaits(hold, side, pose, tree, blendFrom, dt, "they're not drawn", false);
-        // (your arm, the other one if it's still to be posed, and the shaft's own skin: the tube stands for that)
-        var count = 0;
-        mine.Left[count++] = new(0, 0, side + 1);
-        if(otherToCome) mine.Left[count++] = new(0, 0, 2 - side);
-        var own = count;
-        if(!fingering) mine.Left[count++] = new(hold.Actor == actor ? 0 : 1, 0, BodyData.Shaft);
-        ReadOnlySpan<Part> left = mine.Left.AsSpan(0, count);
-        var bound = scene.Frame.Bind(scene.Input, renderFrame);
-        if(bound) scene.Surface.Rebind(left);
-        if(!hold.Releasing && bound) {
-            var state = ArmState.None;
-            var asked = false;
-            if(fingering) {
-                if(asked = MeasuredGraspOpening(hold.Actor, hold.Grip.FingerWhich, rootAt, rootTurn, out var opening))
-                    state = mine.Grasp.Finger(frame, opening, depth, deepest, GraspFingers, scene.Surface, left[..own], dt);
-            } else if(asked = MeasuredShaftTube(hold.Actor, mine.Tube, rootAt, rootTurn, fit, hold.Grip.StrokeThick, hold.Grip.GripPointWorld, out var share))
-                state = mine.Grasp.Tube(frame, mine.Tube, share, !hold.Grip.ThumbToBase, scene.Surface, left[..own], left[own..], dt);
-            // (not measured this frame: the held arm stays as it was)
-            if(!asked && mine.Pose == null) return GraspWaits(hold, side, pose, tree, blendFrom, dt, fingering ? "her opening isn't measured" : "the shaft isn't measured", false);
-            if(asked) {
-                if(state != mine.State && (state is ArmState.Held or ArmState.Refused or ArmState.Lost) && LoggingOn)
-                    Log.Information($"[grasp] your {new OurText(SideName[side])} hand {(fingering ? "fingering" : "on the shaft")}: {state} ({mine.Grasp.Queries} questions, {mine.Grasp.Room * 1000:0.0} mm off the body)");
-                mine.State = state;
-                if(state == ArmState.Held) {
-                    (mine.Pose, hold.Arm.Grasp, hold.Arm.GraspWaited, hold.Away, mine.Lost) = (mine.Grasp.Pose, true, 0, false, 0);
-                    hold.Arm.GraspTold = ToldGrasp.Of(mine.Grasp.Tell(), hold.Arm.GraspTold);
-                } else if(state == ArmState.Refused) return GraspNot(hold, side, "no arm holds it");
-                // (past its reach or its joints for a moment: the last pose stays - only for good does it go the plain way)
-                else if(state == ArmState.Lost && (mine.Lost += Math.Clamp(dt, 0f, 0.1f)) > GraspLostFor) return GraspNot(hold, side, "its arm can't follow");
-            }
-        }
-        if(mine.Pose is not { } arm || !frame.IsValid) return GraspWaits(hold, side, pose, tree, blendFrom, dt, "still looking", false);
-        if(mine.Way.Found && mine.Weight > 0) hold.Weight = mine.Weight;   // (on its way: as far as that one's own pace has taken it - WayGoes)
-        if(hold.Weight >= 1 && !hold.Releasing) {
-            mine.Way.Release();
-            mine.Looked = 0;
-            arm.Write(rig, frame, made.Model, metres);
-        } else {
-            // (it stays where it is while its way is looked for - a few frames)
-            if(!mine.Way.Found && mine.Looked < ArmWayFrames) {
-                mine.Looked++;
-                if(bound) mine.Way.Find(frame, made.Model, metres, arm, scene.Surface, left, ArmWayQueries);
-                if(mine.Looked >= ArmWayFrames) mine.Way.Take(frame, made.Model, metres, arm);
-                hold.Weight = mine.Weight;
-            }
-            WayGoes(hold, mine.Way, mine.Weight, false, dt, frame, made.Model, metres, arm);
-            mine.Way.Write(hold.Weight, frame, arm, made.Model, metres);
-        }
-        mine.Weight = hold.Weight;
-        WriteArmBones(made, pose, tree, touched);
-        if(fingering) GraspFingerNote(hold, mine.Grasp.Along, depth, mine.State == ArmState.Held);
+        var ready = scene == current && ArmBodyFresh(actor, made) &&
+            (scene.Theirs is not { } theirs || ArmBodyFresh(hold.Actor, theirs) && ReadThem(scene, theirs, actor));
+        // (redrawn: their last pose still gives the arm a way back)
+        var bound = (scene.Theirs == null || scene.Input[1].Model != null) && scene.Frame.Bind(scene.Input, renderFrame);
+        var share = 0f;
+        GraspOpening opening = default;
+        var back = hold.Releasing || hold.OwnerOut;
+        var measured = ready && bound && (hold.Finger
+            ? !back && fingering && MeasuredGraspOpening(hold.Actor, hold.Grip.FingerWhich, rootAt, rootTurn, out opening)
+            : MeasuredShaftTube(hold.Actor, mine.Tube, rootAt, rootTurn, fit, hold.Grip.StrokeThick, hold.Grip.GripPointWorld, out share));
+        if(!measured) mine.Tube.Clear();
+        var progress = mine.Show(measured || back ? frame : default, metres, otherToCome, share, opening, depth, deepest, dt);
+        if(mine.State == ArmState.Refused) return GraspNot(hold, side, "no arm holds it");
+        if(mine.Lost && !back) return GraspNot(hold, side, "its arm can't follow");
+        if(progress == ArmProgress.Home && !back && mine.State != ArmState.Held)
+            return GraspWaits(hold, side, pose, tree, blendFrom, dt, !ready ? "the bodies aren't prepared" : measured ? "still looking" :
+                fingering ? "her opening isn't measured" : "the shaft isn't measured", !ready && armMaking is { IsCompleted: false });
+        if(mine.Shown) WriteArmBones(made, pose, tree, touched);
+        if(hold.Finger) GraspFingerNote(hold, mine.Along, depth, mine.State == ArmState.Held && mine.Shown);
         return true;
     }
 
@@ -152,7 +165,6 @@ internal sealed partial class Arms {
     private bool GraspNot(HandHold hold, int side, string why) {
         if(LoggingOn) Log.Information($"[grasp] your {new OurText(SideName[side])} hand goes the plain way: {new OurText(why)}");
         (hold.Arm.Grasp, hold.Arm.GraspTold) = (false, null);
-        if(graspHands[side] is { } mine && mine.Hold == hold) (mine.Hold, mine.Pose) = (null, null);
         return false;
     }
 
