@@ -114,19 +114,23 @@ internal sealed partial class Climaxes {
         Vector3 headWas = default;
         Quaternion headTurnWas = Quaternion.Identity;
         var headKnown = kao >= 0 && Read(pose, kao, out headWas, out headTurnWas);
+        // (carried, or carrying somebody: the two hold on to each other's bodies, so neither recoils. A mouth on a spot: it stays there,
+        // so the back does, and the hips beside it are still free)
+        var free = scene.InCarryPose(me) ? 1f - scene.Carries.Share(me) : 1f;
+        var back = free * (1f - body.MouthTaken);
         // the body: recoiling back a little with each wave - the hips drawn back and up, the back arching, breathing
         var hips = BoneIndex(body, pose, "j_kosi");
         if(hips >= 0) {
-            var recoil = new Vector3(0f, 0.006f * wave, -0.018f * wave - 0.005f * tension);
+            var recoil = new Vector3(0f, 0.006f * wave, -0.018f * wave - 0.005f * tension) * free;
             foreach(var index in Subtree(body, pose, hips)) {
                 var bone = BoneAt(pose, index, FFXIVClientStructs.Havok.Animation.Rig.hkaPose.PropagateOrNot.DontPropagate);
                 if(bone == null) continue;
                 bone->Translation.X += recoil.X; bone->Translation.Y += recoil.Y; bone->Translation.Z += recoil.Z;
             }
         }
-        Turn("j_kosi", Vector3.UnitX, (2.5f * wave + 1f * tension + Shake(1f)) * deg);
-        Turn("j_sebo_b", Vector3.UnitX, (-2.5f * tension - 5f * wave + 1.2f * breath + Shake(2f)) * deg);
-        Turn("j_sebo_c", Vector3.UnitX, (-1.5f * wave + 0.8f * breath) * deg);
+        Turn("j_kosi", Vector3.UnitX, (2.5f * wave + 1f * tension + Shake(1f)) * free * deg);
+        Turn("j_sebo_b", Vector3.UnitX, (-2.5f * tension - 5f * wave + 1.2f * breath + Shake(2f)) * back * deg);
+        Turn("j_sebo_c", Vector3.UnitX, (-1.5f * wave + 0.8f * breath) * back * deg);
         // the toes curling (down, under) and the fingers a little, tighter with each wave
         var curl = 0.35f * tension + 0.65f * MathF.Min(1f, wave * 1.4f);
         Turn("j_asi_e_l", Vector3.UnitX, 28f * curl * deg);

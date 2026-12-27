@@ -12,15 +12,15 @@ internal static unsafe partial class Program {
     private static readonly string[] Feet = ["j_asi_d_l", "j_asi_d_r"], Knees = ["j_asi_b_l", "j_asi_b_r"], Hands = ["j_te_l", "j_te_r"], Head = ["j_kao"], Back = ["j_sebo_a", "j_sebo_b", "j_sebo_c", "j_kao"];
 
     /// <summary>Someone posed anew each frame, then moved: how far the bones watched go from where they were before that (m).</summary>
-    private static float[] Moved(Two two, bool alone, object?[] hands, Action<Two>? pose, string[][] watch, double from = 0, double? till = null) {
+    private static float[] Moved(Two two, bool alone, object?[] hands, Action<Two>? pose, string[][] watch, Action<Two>? seen = null) {
         double Time(string of) => Convert.ToDouble(Headless.Kind("ClimaxTimes")!.GetField(of, Headless.Any)!.GetRawConstantValue());
-        double build = Time("SoloBuild"), length = Time("ReceiverLength"), all = till ?? (alone ? Time("SoloLength") : length);
+        double build = Time("SoloBuild"), length = Time("ReceiverLength"), all = alone ? Time("SoloLength") : length;
         var far = new float[watch.Length];
         var start = two.Frame;
-        two.Go((int)((all - from) / Dt), t => {
+        two.Go((int)(all / Dt), t => {
             pose?.Invoke(t);
             var was = watch.Select(some => some.Select(t.Mine.At).ToArray()).ToArray();
-            var at = from + (t.Frame - start) * (double)Dt;
+            var at = (t.Frame - start) * (double)Dt;
             if(alone) h.Call("SoloBuildBody", Me.Address, hands, at);
             var coming = alone ? at - build : at;
             if(coming >= 0 && coming < length) h.Call("ReceiverBody", Me.Address, hands, coming, false);
@@ -29,6 +29,7 @@ internal static unsafe partial class Program {
                     var by = Vector3.Distance(was[i][j], t.Mine.At(watch[i][j]));
                     if(!(by <= far[i])) far[i] = by;
                 }
+            seen?.Invoke(t);
         });
         return far;
     }
@@ -78,6 +79,35 @@ internal static unsafe partial class Program {
         var kept = 0f;
         foreach(var alone in new[] { false, true }) kept = MathF.Max(kept, Moved(new(), alone, own, Posed(3, .1f), [Feet])[0]);
         Check("...with a hand going along with the hips too", kept < .0001f, $"{kept * 1000:0.00} mm");
+
+        // (their mouth on a spot)
+        foreach(var share in new[] { .5f, 1f }) {
+            Scene($"a mouth on a spot, {share:0.0} of the way");
+            Vector3 lips = default;
+            float mouth = 0, hips = 0;
+            foreach(var alone in new[] { false, true }) {
+                void Leant(Two t) {
+                    var off = lips == default || t.Frame == 0 ? 0 : Vector3.Distance(lips, t.Mine.Lip());
+                    mouth = MathF.Max(mouth, off);
+                }
+                var two = new Two();
+                var far = Moved(two, alone, Empty, t => { t.Lean(new(At(.05f, 1.35f, .3f), -Vector3.UnitZ, share, Legs: false)); lips = t.Mine.Lip(); }, [Head, ["j_kosi"], Feet], seen: Leant);
+                hips = MathF.Max(hips, alone ? 0 : far[1]);
+            }
+            Check($"{share * 100:0}% on a spot, the mouth stays there and the hips still go", share < 1 ? mouth is > .01f and < .06f : mouth < .001f && hips > .015f, $"the mouth {mouth * 1000:0.00} mm, the hips {hips * 1000:0.0} mm");
+        }
+
+        // (one carried by the other)
+        foreach(var weight in new[] { .5f, 1f }) {
+            Scene($"carrying, {weight:0.0} of the way");
+            var far = Moved(new(), false, Empty, _ => {
+                h.Going("Carries", "no such field", (object)new object?[] { Me.Address, Pal.Address, 0, weight, .4f, 1f, false, Vector3.Zero, Quaternion.Identity, false, null });
+                h.Call("carryPoser.ApplyCarry");
+            }, [["j_kosi"], Back]);
+            h.Going("Carries", "no such field");
+            h.Call("scene.BeginCarryPose");
+            Check($"carrying somebody, {weight * 100:0}% of the way", weight < 1 ? far[0] is > .005f and < .02f : MathF.Max(far[0], far[1]) < .0005f, $"the hips {far[0] * 1000:0.00} mm, the back {far[1] * 1000:0.00} mm");
+        }
 
         // (down on their knees)
         foreach(var level in new[] { 1.1f, 1.4f, 2f }) {
