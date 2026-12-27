@@ -86,7 +86,7 @@ public sealed partial class Plugin {
                 case Verb.Skeletons: SkeletonFinder.Command(); return;
                 case Verb.HandDemo: handDemoWindow.Toggle(); return;
                 case Verb.Redress: undressing.RedressCommand(); return;
-                case Verb.DressTarget: RedressTargetCommand(); return;
+                case Verb.DressTarget: undressControls.RedressTargetCommand(); return;
                 case Verb.Toys: if(ownToys.ToysCommand(rest)) return; continue;
                 case Verb.Remote: remoteToyWindow.RemoteToyCommand(rest); return;
                 case Verb.Dps: if(dpsCommands.DpsCommandText(rest)) return; continue;

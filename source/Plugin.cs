@@ -99,6 +99,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly KissControls kissControls;
     private readonly Hugging hugging;
     private readonly Undressing undressing;
+    private readonly UndressControls undressControls;
     internal readonly Oral oral;
     private readonly PropPack propPack;
     private readonly Props props;
@@ -365,6 +366,12 @@ public sealed partial class Plugin : IDalamudPlugin {
             remotes.Values, byIdent, () => InPvPMatch, PickForKiss, Save);
         hugging = new Hugging(mainConfig, holds, companions, names, IdentOf, Allowed, () => InPvPMatch, Count);
         undressing = new Undressing(mainConfig, skinNow, SlidOnto, Count, PutPartsBack);
+        undressControls = new UndressControls(mainConfig, keys, holds, undressing, consents, participants, remotes, () => InPvPMatch, new() {
+            Looking = () => partialSelf is { Done: false },
+            Start = (slot, hand) => (partialSelf = StartPartial(slot, hand)) != null,
+            AnyOff = () => partialSwitches.Count != 0,
+            Agreed = PartialAgreed, Waiting = PartialWaiting, TakeOff = TakePartOff, Found = PartialFor,
+        });
         phoneCamera = new PhoneCamera(mainConfig, SelfieAimedWay, cameraZoom.LetGo);
         phoneFlipCamera = new PhoneFlipCamera(mainConfig, FlipSelfie);
         phoneShape = new PhoneShape(mainConfig);

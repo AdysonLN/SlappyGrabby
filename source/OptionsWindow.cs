@@ -1453,7 +1453,7 @@ public sealed partial class Plugin {
             if(ImGui.Button("Get dressed again")) plugin.undressing.RedressCommand();
             if(ImGui.IsItemHovered()) PluginTip.Text("Same as /slappy redress: what you wore before the first piece came off, back on.");
             ImGui.SameLine();
-            if(ImGui.Button("Redress target")) plugin.RedressTargetCommand();
+            if(ImGui.Button("Redress target")) plugin.undressControls.RedressTargetCommand();
             if(ImGui.IsItemHovered()) PluginTip.Text("Same as /slappy dress target: your target (a pair) is asked to put back on what they wore before it came off.\nIt's their game that does it - they're asked first, unless they've ticked Undress for you.");
             return changed;
         }

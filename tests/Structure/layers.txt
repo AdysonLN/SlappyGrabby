@@ -815,7 +815,6 @@
   SurfaceHands.cs
   TailDrag.cs
   TouchPresets.cs
-  Undress.cs
   WalkWithPair.cs
   Watchers.cs
 5 Edges:
@@ -901,6 +900,7 @@
   ToySettings
   Toggles
   UiTidy
+  UndressControls
   WindowScale
   Zoom
   ZoomDrag

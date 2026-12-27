@@ -301,7 +301,7 @@ public sealed partial class Plugin {
                 new("floor to copies", companions.CopyFloorToCopies),
                 new("being led", UpdateBeingLed),
                 new("let go key", UpdateLetGoKey),
-                new("undress", () => { UpdateUndressKey(); UpdateUndressConsent(); }),
+                new("undress", () => { undressControls.UpdateUndressKey(); UpdatePartialUndress(); undressControls.UpdateUndressConsent(); }),
                 new("fight", fightWindow.UpdateFight),
                 new("lineup", () => lineUps.Update(config, sequence.SequencedActors(), WorldSteady(), !NoFollowHere)),
                 new("dps", dpsFrame.UpdateDps),
