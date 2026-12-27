@@ -493,8 +493,8 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(UiToggle("Thigh jiggle bones", ref config.ThighJiggleBones)) { if(config.ThighJiggleBones) config.Thighs = false; changed = true; }
             if(ImGui.IsItemHovered()) PluginTip.Text("The soft bones inside the thighs (iv_daitai_phys) instead of the thigh bone.");
-            if(plugin.missingBones.Count > 0)
-                ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "Not in the skeleton (can't move): " + string.Join(", ", plugin.missingBones));
+            if(plugin.springs.MissingBones.Count > 0)
+                ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "Not in the skeleton (can't move): " + string.Join(", ", plugin.springs.MissingBones));
             return changed;
         }
 

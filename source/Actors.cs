@@ -55,11 +55,10 @@ public sealed partial class Plugin {
         public float Turn;                    // (turned: degrees)
         public ushort Anim;                   // (the animation it's locked into - 0: its own)
         public float Crouch;                  // (down as the crouch key has you: 0 standing - Crouching.Most)
-        // (Actor Hands: the mouse's grabs, slaps and kisses are this one's - its own hands, its own kiss, what the mouse
-        // was doing with them last; none of it is yours, none of it is sent)
+        // (Actor Hands: the mouse's grabs, slaps and kisses are this one's - its own hands, its own kiss; none of it is
+        // yours, none of it is sent)
         public bool HandsOn;
         public readonly Holds.Slots Hands = new();
-        public Press? Press;
         internal Lips Lips { get; } = new();
         public float Lift;                    // (a clone of you: drawn this much above where it stands - as your heels had you when it was made, m)
         public int AnimHold;                  // (frames left out of it: started over once they're up)
@@ -111,7 +110,11 @@ public sealed partial class Plugin {
         Dalamud.Game.ClientState.Objects.Types.IGameObject? obj = null;
         if(a != null) foreach(var o in Objects) if(o.Address == a.Address && o is Dalamud.Game.ClientState.Objects.Types.ICharacter) { obj = o; break; }
         if(obj == null) a = null;
-        if(actorHandsLast != null && actorHandsLast != a) { if(!handModes.Locked) ActorHandsDrop(actorHandsLast); actorHandsLast = null; }
+        if(actorHandsLast != null && actorHandsLast != a) {
+            grabbing.ForgetActorPress();   // (the hand lock keeps its hands, not the mouse on it)
+            if(!handModes.Locked) ActorHandsDrop(actorHandsLast);
+            actorHandsLast = null;
+        }
         if(a == null || obj == null) {
             if(actorHandsShown != 0) { actorHandsShown = 0; actorHandsObject = null; }
             UpdateInteraction(new(holds.Own), kissControls.Mine);
@@ -120,11 +123,11 @@ public sealed partial class Plugin {
         actorHandsObject = obj;
         actorHandsShown = a.Address;
         actorHandsLast = a;
-        SwapPress(ref a.Press);
+        grabbing.SwapPress();
         holds.ActorHandsTogether(a);
         try { UpdateInteraction(new(a.Hands, obj), a.Lips); }
         finally {
-            (press, a.Press) = (a.Press, press);
+            grabbing.SwapPress();
             holds.KeepActorHands(a);
         }
     }
@@ -132,7 +135,7 @@ public sealed partial class Plugin {
     /// <summary>An actor's own hands and kiss let go of (Actor Hands unticked with the hand lock off, the actor gone). Not a hand DPS's: it ends by itself.</summary>
     private void ActorHandsDrop(ActorOne a) {
         holds.DropActorHands(a);
-        a.Press = null;
+        if(a == actorHandsLast) grabbing.ForgetActorPress();
         a.Lips.End(releaseMouse: true);
     }
 

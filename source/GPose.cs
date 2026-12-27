@@ -182,7 +182,7 @@ public sealed partial class Plugin {
                 gposeDrawerOpen = true;
                 actorDrawerOpen = true;   // (...and the actors' panel)
                 gposeLockWas = handModes.Locked;
-                TailDragStop("GPose - you let go of their tail.");   // (not taken in: its hand lets go - TailDrag.cs)
+                tailDrag.Stop("GPose - you let go of their tail.");   // (not taken in: its hand lets go - TailDrag.cs)
                 handModes.SetLock(true); GposeSaveHands(); GposeSceneEnter();
             } else {
                 if(gposeOpenedDps) dpsWindow.IsOpen = false;   // (up only for GPose: away with it)
@@ -213,7 +213,7 @@ public sealed partial class Plugin {
         gposePuppet = want;
         var now = SelfActor()?.Address ?? 0;
         holds.TakeTarget(now, hands);
-        ForgetGrabPress();
+        grabbing.ForgetGrabPress();
         if(now != was) kissControls.Mine.End();   // (the same one still - your own actor, named as the target: its kiss stays)
         Log.Trace("gpose", $"your hands are {(now == 0 ? "nobody's" : NameOf(now))} now");
     }
@@ -385,7 +385,7 @@ public sealed partial class Plugin {
         holds.ClearOthers();
         exportAsked.Clear();
         hands.Clear();
-        ForgetGrabPress();
+        grabbing.ForgetGrabPress();
     }
 
     /// <summary>The other actors' kept grabs, posed.</summary>

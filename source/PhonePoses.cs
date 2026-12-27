@@ -9,9 +9,7 @@ namespace GrabbySlappy;
 
 /// <summary>What you do for the shot: a hand sign of the hand the phone leaves free, and whose face is shown - the sign's own, the one you wear or
 /// one of the game's. Gone with the phone.</summary>
-/// <param name="shown">A sign that's in the lists.</param>
-/// <param name="handsFree">Your hands do nothing else: one being moved about is let go of, one of the old signs lowered.</param>
-internal sealed class PhoneFaces(Settings mine, WornFace worn, HeldFaces held, Func<Gesture, bool> shown, Action save, Action handsFree) {
+internal sealed class PhoneFaces(Settings mine, WornFace worn, HeldFaces held, SignSelection selection, SignEdits edits, Action save) {
     private volatile SignChoice sign = new();
 
     /// <summary>The game's own faces are what's picked from.</summary>
@@ -35,7 +33,7 @@ internal sealed class PhoneFaces(Settings mine, WornFace worn, HeldFaces held, F
 
     /// <summary>One that was up as the phone came out goes on, if one hand can make it.</summary>
     internal void TakeUp(SignChoice raised) {
-        if(raised is { Kind: not Gesture.None, Duo: null } && PhoneGesture(raised.Kind) && shown(raised.Kind))
+        if(raised is { Kind: not Gesture.None, Duo: null } && PhoneGesture(raised.Kind) && selection.SignShown(raised.Kind))
             sign = sign with { Kind = raised.Kind, Animate = raised.Animate, Face = raised.Face, Tongue = raised.Tongue };
     }
 
@@ -46,10 +44,11 @@ internal sealed class PhoneFaces(Settings mine, WornFace worn, HeldFaces held, F
     }
 
     /// <summary>One hand can make it, and it's one for them.</summary>
-    internal bool Offered(nint actor, Gesture kind) => PhoneGesture(kind) && shown(kind) && SignAllowed(actor, kind);
+    internal bool Offered(nint actor, Gesture kind) => PhoneGesture(kind) && selection.SignShown(kind) && SignAllowed(actor, kind);
 
     internal void Pick(Gesture kind) {
-        handsFree();
+        edits.SignOver();
+        selection.LowerPhoneSign();
         sign = Sign with { Kind = kind };
         if(kind != Gesture.None && sign.Face) { held.Stop(); Vanilla = false; }
     }
@@ -111,8 +110,7 @@ internal sealed class PhoneFaces(Settings mine, WornFace worn, HeldFaces held, F
 }
 
 /// <summary>On the phone's bar: your sign and your face, each a list between two arrows.</summary>
-/// <param name="resetHand">The hand of that sign back where it was before you moved it.</param>
-internal sealed class PhonePoseBar(Settings mine, PhoneFaces faces, WornFace worn, HeldFaces held, PickList lists, DroolPicking drool, Window faceWindow, Action<Gesture> resetHand, Action save) {
+internal sealed class PhonePoseBar(Settings mine, PhoneFaces faces, WornFace worn, HeldFaces held, PickList lists, DroolPicking drool, Window faceWindow, SignEdits edits, Action save) {
     internal void Draw(float height) {
         var choice = faces.Settled();
         var active = choice.Kind != Gesture.None;
@@ -125,8 +123,8 @@ internal sealed class PhonePoseBar(Settings mine, PhoneFaces faces, WornFace wor
         if(PickList.Begin("##phoneSign", active ? SignIcon(choice.Kind) : FontAwesomeIcon.HandPeace, active ? GestureNames[(int)choice.Kind] : "Hand signs",
             boxes, active)) {
             var was = choice;
-            var moved = active && (mine.SignEdits.ContainsKey(SignEditKey(choice.Kind, 0, true)) || mine.SignEdits.ContainsKey(SignEditKey(choice.Kind, 1, true)));
-            if(PickList.SignOptions(ref choice, moved)) resetHand(choice.Kind);
+            var moved = active && edits.Has(choice.Kind, phone: true);
+            if(PickList.SignOptions(ref choice, moved)) edits.Reset(choice.Kind, phone: true);
             if(choice != was) faces.Make(choice);
             var actor = SelfActor()?.Address ?? 0;
             if(lists.Signs(choice.Kind, kind => faces.Offered(actor, kind)) is { } picked) faces.Pick(picked);

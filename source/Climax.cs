@@ -39,7 +39,7 @@ internal sealed class ShaftOpening(Cages cages, PenisModes penisModes, ShaftTips
             if(points.Count < 2) continue;
             var length = 0f;
             for(var i = 1; i < points.Count; i++) length += Vector3.Distance(points[i - 1], points[i]);
-            if(length < 0.01f || !ShaftCurveAt(points, 1f, out var end, out var way)) continue;
+            if(length < 0.01f || !ShaftCurve.At(points, 1f, out var end, out var way)) continue;
             // (the bone update: read before Customize+ & co change the shaft - so moved to where it's really drawn, as
             // measured on the last frame; the UI reads it as drawn already)
             if(drawn && OnBoneThread) {

@@ -432,8 +432,8 @@ internal sealed unsafe partial class HandPoser {
         var pose = set.Pose;
         var (hold, side) = (solve.Hold, solve.Side);
         // (a stroking hand: the shaft as posed this very frame)
-        if(hold.Stroking && old.StrokeShaftNow(hold.Actor, hold.Grip.ChainIndex, solve.StrokeT, out solve.StrokePoint, out solve.StrokeDir, out solve.StrokeChain))
-            old.SmoothStroke(hold, solve.StrokePoint, solve.StrokeDir, dt);
+        if(hold.Stroking && StrokeShaftNow(hold.Actor, hold.Grip.ChainIndex, solve.StrokeT, out solve.StrokePoint, out solve.StrokeDir, out solve.StrokeChain))
+            SmoothStroke(hold, solve.StrokePoint, solve.StrokeDir, dt);
         // the shaft where the hand is (it follows the hand: see the chain posing)
         var gripPoint = Vector3.Transform(hold.Grip.GripPointWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
         var z = SafeNormal(Vector3.Transform(hold.Grip.ShaftDirWorld, Quaternion.Inverse(rootTurn)), Vector3.UnitZ);
@@ -624,7 +624,7 @@ internal sealed unsafe partial class HandPoser {
             // her pussy opened a little round them (HoleOpen.cs) - by the one hand in her, never as well as a DPS into it
             // (nor the test toy in your own: DpsProp.cs opens it then) - and only once they're really in her, as deep as
             // they are (last frame's: measured once posed, below)
-            if(old.FingersIn(hold) && holds.FingerHandOn(hold.Actor, hold.Grip.FingerWhich) == hold && !old.HoleTaken(hold.Actor, hold.Grip.FingerWhich) && !(testToy.Working == 0 && hold.Actor == (SelfActor()?.Address ?? 0)))
+            if(FingersIn(hold) && holds.FingerHandOn(hold.Actor, hold.Grip.FingerWhich) == hold && !scene.Dps.Takes(hold.Actor, hold.Grip.FingerWhich) && !(testToy.Working == 0 && hold.Actor == (SelfActor()?.Address ?? 0)))
                 openHoles.Note(hold.Actor, hold.Grip.FingerWhich, MathF.Max(hold.Grip.FingerDepth, 0f), FingerOpen * SmoothStep(hold.Weight), 1f);
         }
     }
@@ -719,8 +719,8 @@ internal sealed unsafe partial class HandPoser {
                 meetShape = null;
                 meetElbow = null;
                 solve.Met = meetFacing
-                    ? old.FaceMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), set.Pose.Stance, out meetPalm, out meetFace, out meetFingers, out meetLead)
-                    : old.HandMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead);
+                    ? HandInHand.FaceMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), set.Pose.Stance, out meetPalm, out meetFace, out meetFingers, out meetLead)
+                    : HandInHand.HandMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead);
             }
         }
         if(solve.Met) {

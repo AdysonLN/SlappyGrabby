@@ -52,11 +52,11 @@ public sealed partial class Plugin {
             case 0: return Job(AlignPart.Shaft, act.Hole == 0 ? AlignPart.Pussy : AlignPart.Anus, act.Hole);
             case 1:
                 // (a stroke, no shaft there: it fingers - as the hand itself does)
-                var finger = act.Kind == 2 ? AlignPart.Anus : act.Kind == 1 || HandFingers(other, doer, act.Hole, false) == true ? AlignPart.Pussy : AlignPart.Shaft;
+                var finger = act.Kind == 2 ? AlignPart.Anus : act.Kind == 1 || dpsHands.HandFingers(other, doer, act.Hole, false) == true ? AlignPart.Pussy : AlignPart.Shaft;
                 return Job(Hand(act.Hole), finger);
             case 3:
                 var from = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)doer;
-                var side = SideToward(from->Position, from->Rotation, ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)other)->Position);
+                var side = HoldHandsKey.SideToward(from->Position, from->Rotation, ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)other)->Position);
                 return Job(Hand(side), Hand(1 - side));
             case 6: return Job(AlignPart.Mouth, AlignPart.Anus, level: oral.SetOf(doer).Lick);
             default: return null;

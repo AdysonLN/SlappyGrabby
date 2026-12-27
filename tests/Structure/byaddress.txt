@@ -6,7 +6,6 @@ filled anew each frame, or each time it's worked out:
   KeptDrawing.bodyLooks
   KeptDrawing.held
   KeptDrawing.perBody
-  Plugin.stepAlive
   Presence.copies
   Scene.carryPosed
   Scene.carryCarriers
@@ -49,14 +48,13 @@ filled anew each frame, or each time it's worked out:
   Leading.watchedNow
   PairEmotes.duoSigns
   Climaxes.soloPace
-  Plugin.moanStrokeRates
+  HandDps.moanStrokeRates
   FirstTouch.touched
   PropSight.were
   RagAround.had
 
 another one takes its place each time, whole:
   AutoPairs.autoHandledFound
-  Plugin.fingersInNow
   Leading.tailLedNow
   Voices.activity
   Cold.who

@@ -111,7 +111,7 @@ public sealed partial class Plugin {
 
     internal void PutPhoneAway() {
         if(!phoneUp) return;
-        EndSignDrag();
+        signEdits.SignOver();
         if(selfieStickDirty) { selfieStickDirty = false; Save(); }
         phoneFaces.Forget();
         phoneUp = false;

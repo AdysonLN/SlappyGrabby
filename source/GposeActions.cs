@@ -52,7 +52,7 @@ public sealed partial class Plugin {
             var set = giver == (SelfActor()?.Address ?? 0) ? hands : holds.KeepFor(giver);
             var from = (GameObjectStruct*)giver;
             var to = (GameObjectStruct*)receiver;
-            var side = SideToward(from->Position, from->Rotation, to->Position);
+            var side = HoldHandsKey.SideToward(from->Position, from->Rotation, to->Position);
             var hold = HandHold.TakeHand(side, receiver, (Vector3)to->Position);
             set.Take(side, hold);
             handGrips.StartGrip(hold, hold.Part.SurfaceWorld);
