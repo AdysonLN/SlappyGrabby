@@ -25,8 +25,7 @@ internal sealed partial class Holds {
 }
 
 // The characters being touched: their springs, and writing them onto the bones every frame.
-internal sealed class Springs(Settings config, Holds holds, PlacedHands placedHands, LooseChains looseChains,
-    Func<nint, int, bool> mousePulls, Func<nint, int, HandHold?> anyHandOn) {
+internal sealed class Springs(Settings config, Holds holds, PlacedHands placedHands, LooseChains looseChains, Func<nint, int, bool> mousePulls) {
     // the bounce slider's 100% is 1.5x the parts' own spring speeds (it used to be the 150% setting)
     private const float BounceScale = 1.5f;
     private readonly HashSet<string> missingBones = new();
@@ -72,7 +71,7 @@ internal sealed class Springs(Settings config, Holds holds, PlacedHands placedHa
             for(var z = 0; z < body.Springs.Length; z++) {
                 if(body.Springs[z] is not { } spring) continue;
                 if(dt > 0) {
-                    if(spring.Zone.Chains != null && anyHandOn(actor, z) != null) spring.FollowHand(dt);
+                    if(spring.Zone.Chains != null && holds.AnyHandOn(actor, z) != null) spring.FollowHand(dt);
                     else spring.Step(dt, config.Bounce * BounceScale);
                 }
                 // ears, tail, hair: their bones are in the other skeletons (face, tail, hair...)
@@ -153,7 +152,7 @@ internal sealed class Springs(Settings config, Holds holds, PlacedHands placedHa
         }
         var moving = !driver.Resting || driver.Held;
         // held in a hand: the shaft up to the hand follows the hand, the rest wiggles on past it
-        var grip = anyHandOn(body.Actor, zone);
+        var grip = holds.AnyHandOn(body.Actor, zone);
         var gripBend = Vector3.Zero;   // the bend (axis * angle) the part up to the hand needs
         var gripLinks = 0f;            // how far along (in links) the hand is
         var chain0Length = chains[0].Length;

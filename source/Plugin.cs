@@ -473,10 +473,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         var leadPeople = new Leading.People(RemoteFor, IsPair, localOne, IdentOf, NameOf, IsPlayer, () => StrangersTest, WalkAgreedWith,
             WalkAgreed, consents.LeashCrossed, () => following!.Owner);
         handPlans = new HandPlans(mainConfig, holds, previewPlan, looseChains, side => propDoings!.RpHandFull(side));
-        var handActions = new Leading.HandActions((hold, at) => handGrips!.StartGrip(hold, at), holds.ParkedOn, real => holdHandsKey!.Stop(real),
-            looseChains.PointWorld, handPlans.HandReaches, () => tailDrag!.Dragged, why => tailDrag!.Stop(why));
+        var handActions = new Leading.HandActions((hold, at) => handGrips!.StartGrip(hold, at), real => holdHandsKey!.Stop(real),
+            handPlans.HandReaches, () => tailDrag!.Dragged, why => tailDrag!.Stop(why));
         leading = new Leading(mainConfig, holds, holdPoses, carrying, companions, heldPlayers, ledAnimation, perf, remotes, byIdent, leadPeople, handActions,
-            leashes, () => LeashPlaceNowOn);
+            leashes, looseChains, () => LeashPlaceNowOn);
         walker = new Walker(mainConfig, Save, new(() => config, () => grabbing!.GrabApproaching(), leading.ClaimLead), ledAnimation.SelfSwim, companions.CloneSay);
         measuredSpots = new MeasuredSpots(() => config.MeasuredSpots, (actor, which) => holeSpots!.For(actor, which),
             (nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 mid, out Vector3 inside, out Vector3 midBy, out Vector3 insideBy) =>
@@ -499,12 +499,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         jiggles = new Jiggles(whose, new Reactions(whose, JiggleRandom), plaps, voices, tally, mouthSounds,
             new(ownToys.ToyDepthNote, ownToys.ToyStrokeNote, ownToys.ToyHitNote), actor => toyPosing!.IsStandIn(actor), who => shaftWear.Of(who).BulgeBone, CarryLooseWithin);
         placedHands = new PlacedHands(handFrame, NoteLowered);
-        springs = new Springs(config, holds, placedHands, looseChains, (actor, zone) => grabbing!.MousePulls(actor, zone), holds.AnyHandOn);
+        springs = new Springs(config, holds, placedHands, looseChains, (actor, zone) => grabbing!.MousePulls(actor, zone));
         grabCircles = new GrabCircles(config, companions, looseChains, NearYou, MayPickPlayer, consents.HairRefused, DropUnusedGrabBody);
         grabMesh = new GrabMesh(config, perf, () => UiScale, MeshPick, SkinTarget);
         var slapsFelt = new System.Collections.Concurrent.ConcurrentQueue<Action>();   // (felt in the bone update, with the rest that jiggles)
-        slapImpacts = new SlapImpacts(config, holds, jiggles, slapsFelt, ownToys, sounds.Clips, soundPlayer, springs,
-            (nint actor, int zone, out Target target) => handGrips!.TargetFor(actor, zone, out target), Count);
         bellies = new Bellies(jiggles.JiggleFill);
         propEffects = MakePropEffects();
         breastShape = new BreastShape(scene, whose, (actor, cloud, points, only, which) => SkinPointsNow(actor, cloud, points, only, which: which));
@@ -543,6 +541,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         ghostPoser = new HandPoser(this, holds, holdPoses, looseChains, arms, ghostSkin, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts,
             handDemo, strokeFollow, handFrame, handReach, handOverlay, new MeasuredGlance()) { Elbows = freeArms };
         handGrips = new HandGrips(mainConfig, grabCircles, testToy, holeSpots, patHands, springs, looseChains, handPoser);
+        slapImpacts = new SlapImpacts(config, holds, jiggles, slapsFelt, ownToys, sounds.Clips, soundPlayer, springs, handGrips, Count);
         handPreview = new HandPreview(config, perf, Ghosts, overlay, picture, arms, ghostSkin, ghostPoser, previewPlan,
             SkinTarget, handPlans.TryPlanHands, handGrips.NewPlannedHold, who => SelfActor() is { } self && self.Address == who ? self :
                 ownActors!.HandsObject is { } actor && actor.Address == who ? actor : null, () => previewLandingCloud = null);
@@ -586,7 +585,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(RemoteFor, IdentOf, NameOf, PairUidHere),
             new(consents.RemoteToyAccepted, consents.RemoteToyEndFor, consents.ExpireRemoteToyDenials, consents.ClearRemoteToyConsent, consents.RemoteToyRequest),
             new(() => phoneUp, TakeOutRemotePhone, PutPhoneAway, PhoneSideOf),
-            new(handGrips.TargetFor, SkinTarget, (target, side, vertex) => handGrabs.TryStartHands(target, null, side, vertex)), () => NoFollowHere, Save);
+            handGrips, handGrabs, SkinTarget, () => NoFollowHere, Save);
         toysOnBodies = MakeToysOnBodies();
         surfaceLook = new SurfaceLook(overlay, picture, Ghosts.GhostHostReady, RpSpotUnder, IsStandIn);
         handleScreen = new HandleScreen(PhoneLensNow);
