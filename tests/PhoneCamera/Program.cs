@@ -245,6 +245,18 @@ internal static unsafe class Program {
             Is(wrong, "the one that's gone left alone", Limits(first), selfie);
         });
 
+        Case("tapping back to your face while the camera's pitch limits are reversed", wrong => {
+            var phone = new One("PhoneCamera", plugin.Settings, null, (Action)(() => { }));
+            var c = NewCamera();
+            var camera = Pointer.Box(c, typeof(Camera*));
+            (c->DirVMin, c->DirVMax) = (.5f, -.5f);
+            phone.Do("TurnBackToFace", camera, .7f, .8f);
+            Is(wrong, "only the horizontal turn", (c->DirH, c->DirV), (0f, -.2f));
+            (c->DirVMin, c->DirVMax) = (-.5f, .5f);
+            phone.Do("TurnBackToFace", camera, 0f, .8f);
+            Is(wrong, "pitch limited again", c->DirV, .5f);
+        });
+
         Case("the phone's camera let go of: the game's look-at height back, once", wrong => {
             var c = NewCamera();
             ref var lift = ref *(float*)((byte*)c + 0x234);

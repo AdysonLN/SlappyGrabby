@@ -138,7 +138,8 @@ internal sealed class PhoneCamera(Settings config, Func<Vector3, Vector3?> held,
             var back = WrapPi(cameraTurnSign * -selfieAimYaw);
             camera->DirH = WrapPi(camera->DirH + back);
             lastDirH = WrapPi(lastDirH + back);   // (not your turn: nothing learnt from it)
-            camera->DirV = Math.Clamp(camera->DirV + selfieAimPitch, camera->DirVMin, camera->DirVMax);
+            var (min, max) = (camera->DirVMin, camera->DirVMax);
+            if(min <= max) camera->DirV = Math.Clamp(camera->DirV + selfieAimPitch, min, max);
         }
     }
 
