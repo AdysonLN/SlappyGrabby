@@ -260,8 +260,10 @@ namespace GrabbySlappy.Tests {
             Check("the peace sign's placement is saved", saved["peace"]?.Value<float>("Dist") == .125f);
 
             h = Headless.Start(File.ReadAllText(h.SettingsFile));
-            Check("the saved placement is used", (float)Of(h.Call("MySignPlace", 3)!, "Dist")! == .125f);
-            Check("the flex uses its default", (float)Of(h.Call("MySignPlace", 8)!, "Bulge")! == .2f);
+            Headless.Set(h.Call("MySignPlace", 3)!, "Dist", .5f);
+            Headless.Set(h.Call("MySignPlace", 8)!, "Bulge", .5f);
+            Check("an unsaved edit leaves the saved placement alone", (float)Of(h.Call("MySignPlace", 3)!, "Dist")! == .125f);
+            Check("an unsaved edit leaves the flex default alone", (float)Of(h.Call("MySignPlace", 8)!, "Bulge")! == .2f);
             h.Call("Save");
             Flush(h);
             Check("reading signs adds nothing to the file", JToken.DeepEquals(saved, Kept(h)["SignPlaces"]));

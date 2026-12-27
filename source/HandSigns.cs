@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
@@ -33,10 +34,15 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
         signWeight.Remove(who); signShown.Remove(who); signLastOf.Remove(who); signPlaceShown.Remove(who); signPlaceOf.Remove(who);
     }
 
-    internal SignPlace MySignPlace(int sign) {
-        if(sign < 1 || sign > SignKeys.Length) return SignDefault(1);
-        return config.SignPlaces.TryGetValue(SignKeys[sign - 1], out var place) ? place : SignDefault(sign);
+    private static readonly SignPlace[] defaults = Enumerable.Range(1, SignKeys.Length).Select(SignDefault).ToArray();
+
+    private SignPlace PlaceForPose(int sign) {
+        if(sign < 1 || sign > SignKeys.Length) return defaults[0];
+        return config.SignPlaces.TryGetValue(SignKeys[sign - 1], out var place) ? place : defaults[sign - 1];
     }
+
+    // The sliders change their copy before deciding whether to save it.
+    internal SignPlace MySignPlace(int sign) => PlaceForPose(sign).Copy();
 
     internal void SetMySignPlace(int sign, SignPlace place) {
         if(sign >= 1 && sign <= SignKeys.Length) config.SignPlaces[SignKeys[sign - 1]] = place;
@@ -52,7 +58,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
             return config.Enabled && !fight.Active && sign.Kind != Gesture.None && SelfActor() is { } me && SignAllowed(me.Address, sign.Kind)
                 ? CharacterSignState(sign) + edits.State(sign) + PointState(sign) : string.Empty;
         }
-        return PhoneSignState(selection.PhoneSign, MySignPlace(selection.PhoneSign));
+        return PhoneSignState(selection.PhoneSign, PlaceForPose(selection.PhoneSign));
     }
 
     internal static void ReceiveSign(RemotePlayer remote, System.Text.Json.JsonElement d) {
@@ -68,7 +74,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
     internal unsafe void ApplySigns() {
         using var lent1 = Spare.List(out List<(nint Who, int Sign, SignPlace Place)> wanted);
         if(selection.PhoneSign != 0 && !selection.SignOffered(selection.PhoneSign)) selection.LowerPhoneSign();
-        if(SelfActor() is { } self && phone.Up() && selection.PhoneSign != 0) wanted.Add((self.Address, selection.PhoneSign, MySignPlace(selection.PhoneSign)));
+        if(SelfActor() is { } self && phone.Up() && selection.PhoneSign != 0) wanted.Add((self.Address, selection.PhoneSign, PlaceForPose(selection.PhoneSign)));
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && remote.Phone.PhoneUp && remote.Signs.Sign != 0 && remote.Signs.SignHeld != null && ObjectAlive(remote.Owner))
                 wanted.Add((remote.Owner, remote.Signs.Sign, remote.Signs.SignHeld));
@@ -97,7 +103,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
             var k = 1 - MathF.Exp(-dt * 12);
             if(!signShown.TryGetValue(who, out var shown) || shown.Length != shape.Length) signShown[who] = shown = (float[])shape.Clone();
             else for(var i = 0; i < shown.Length; i++) shown[i] += (shape[i] - shown[i]) * k;
-            var placeTo = last == target ? item.Place : SignDefault(last);
+            var placeTo = last == target ? item.Place : defaults[last - 1];
             if(!signPlaceShown.TryGetValue(who, out var place) || (signPlaceOf.TryGetValue(who, out var placeSign) && (placeSign == FlexSign) != (last == FlexSign)))
                 signPlaceShown[who] = place = placeTo.Copy();
             else place.EaseTo(placeTo, k);
@@ -293,7 +299,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
                     moving = off with { X = off.X * outward * (raised.Choice.Kind < Gesture.Salute ? handLength : length), Y = off.Y * length, Z = off.Z * length };
                 }
                 var round = contact ?? spot;
-                raised.Pair = new PairHand(Vector3.Transform(round, bodyWay), Vector3.Transform(spot - round, bodyWay), moving, Vector3.Transform(shoulder, bodyWay), length, .97f, comesWith.Turn);
+                raised.BeforeEdit(new PairHand(Vector3.Transform(round, bodyWay), Vector3.Transform(spot - round, bodyWay), moving, Vector3.Transform(shoulder, bodyWay), length, .97f, comesWith.Turn));
             }
             if(placed != null) {
                 var want = edit ?? SignEditData.None;
@@ -321,10 +327,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
             var arm = placed is { Share: > 0 } ? placedHands.PlaceHand(placed, shoulder, spot, fingersWay, palmWay, heading, length, outward, ours) : null;
             var share = arm != null ? placed!.Share : 0;
             if(arm is { } goes && bodyTurns && placed!.Body > 0) bodyTurned = handPoser.TurnUpperBody(actor, body, pose, heading, goes.Body * (placed.Body * weight), outward, starts, touched);
-            raised.GizmoAt = spot;
-            raised.GizmoHeading = heading;
-            raised.GizmoLength = length;
-            raised.GizmoFrame = renderFrame;
+            raised.PlaceHandle(spot, heading, length);
             pole = Body(SignElbowPole(raised.Choice.Kind, outward));
             // (the elbow's edit: its pull moved - the arm swung round toward it)
             if(edit is { Elbow: var pull } && pull != Vector3.Zero)
@@ -376,8 +379,10 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
         // the wrist where the palm's middle lands on the spot, the arm reaching it, then the hand turned
         var wristGoes = raised != null ? spot : spot - fingersWay * handLength * 0.6f;
         var swung = handPoser.PlaceArm(body, pose, side, wristGoes, fingersWay, palmWay, pole, elbowSwing, raised?.Put ?? PutArmOf(selfieSignArms, actor), touched);
-        if(raised != null && onPhone && Read(pose, hand, out var solved, out _)) raised.GizmoAt = solved;
-        if(raised != null) raised.Joints = ArmJointsOf(pose, upper, fore, hand, heading, swung);
+        if(raised != null) {
+            Vector3? phoneWrist = onPhone && Read(pose, hand, out var solved, out _) ? solved : null;
+            raised.Solved(ArmJointsOf(pose, upper, fore, hand, heading, swung), phoneWrist);
+        }
         handPoser.PoseSignFingers(body, pose, side, shape, touched);
         // the upper arm twisted round its own length as set - that bone alone (its skin): nothing below it moves. The
         // forearm's twist carries the hand round with it (fingers too) - the wrist stays where it is
@@ -388,7 +393,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
         if(sign == FlexSign && place.Bulge > 0) BulgeBone(pose, upper, fore, Math.Clamp(place.Bulge, 0, 1), touched);
         if(raised != null) {
             if(raised.Choice.Duo != null) { if(weight < .999f) BlendArm(pose, Subtree(body, pose, top), starts, touched, weight); }
-            else if(raised.Rise.At < 1) BlendArmRise(pose, Subtree(body, pose, top), fore, hand, starts, touched, raised.Rise.At);
+            else if(raised.Weight < 1) BlendArmRise(pose, Subtree(body, pose, top), fore, hand, starts, touched, raised.Weight);
         } else foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null || weight >= 0.999f || !touched.Contains(index)) continue;
@@ -403,7 +408,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
         }
         // Keep subsequent controllers from undoing the sign.
         placedHands.NotePlaced(actor, body, pose, top, touched, bodyTurns);
-        if(raised != null) raised.Posed = true;
+        raised?.MarkPosed();
     }
 
     // Measure the knuckle and first phalanx on the current rig. The stock hand

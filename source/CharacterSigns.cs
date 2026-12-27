@@ -51,50 +51,76 @@ internal sealed class SignSelection(Func<bool> IsDev) {
 }
 
 internal sealed class SignArm(int side, SignChoice choice) {
-    public ActorOne? PreviewActor;
-    public readonly int Side = side;
-    public readonly PutArm Put = new();
-    public readonly float[] Shape = GestureShape(choice.Kind, side);
+    internal ActorOne? PreviewActor { get; init; }
+    internal int Side { get; } = side;
+    internal PutArm Put { get; } = new();
+    internal float[] Shape { get; } = GestureShape(choice.Kind, side);
     private readonly float[] startShape = GestureShape(choice.Kind, side);
     private readonly float[]? accentShape = AccentShape(choice.Kind, side);
-    public SignChoice Choice = choice;
-    public readonly SignPlace Place = new();
-    public float Pitch, Weight, Time, Travel;
-    public readonly ArmRise Rise = new();              // (on its own: how it goes up and down - ArmLife.cs)
-    public readonly HandLife Life = new();
-    public float FaceWeight, TongueWeight;
-    public bool Posed;
+    internal SignChoice Choice { get; private set; } = choice;
+    internal SignPlace Place { get; } = new();
+    internal float Pitch { get; private set; }
+    internal float Time { get; private set; }
+    internal float Travel { get; private set; }
+    private readonly ArmRise rise = new();
+    internal float Weight => rise.At;
+    internal float Share => Choice.Duo != null ? SmoothStep(Weight) : rise.Share;
+    internal HandLife Life { get; } = new();
+    internal float FaceWeight { get; private set; }
+    internal float TongueWeight { get; private set; }
+    internal bool Posed { get; private set; }
+    internal void MarkPosed() => Posed = true;
+
     // (a pair's edit as it's drawn: eased toward what they last sent - SignEdit.cs)
-    public SignEditData? EditShown;
-    public RpEditSeen? EditSeen;
+    private RpEditSeen? editSeen;
+    internal SignEditData? EditShown { get; private set; }
+    internal long EditFrame { get; private set; } = -1;
+    internal void BeginEdit(bool inShot = false) {
+        if(inShot) editSeen = null;
+        EditFrame = renderFrame;
+    }
+    internal SignEditData? ShowEdit(SignEditData? edit) => EditShown = edit;
+    internal RpEditSeen EditMotion() => editSeen ??= new RpEditSeen(EditShown ?? SignEditData.None);
+
     // (a pair's sliders, and what they point at: said a few times a second too)
     private readonly SeenPoint aim = new(), sliders = new(), tilts = new();
-    public Vector3 AimSeen(Vector3 at, float dt) => aim.Step(at, dt);
-    public SignChoice Smoothed(SignChoice said, float dt) {
+    internal Vector3 AimSeen(Vector3 at, float dt) => aim.Step(at, dt);
+    private SignChoice Smoothed(SignChoice said, float dt) {
         var a = sliders.Step(new Vector3(said.Height, said.Width, said.Reach), dt);
         var b = tilts.Step(new Vector3(said.Tilt, 0, 0), dt);
         return a.X == said.Height && a.Y == said.Width && a.Z == said.Reach && b.X == said.Tilt ? said : said with { Height = a.X, Width = a.Y, Reach = a.Z, Tilt = b.X };
     }
-    public long EditFrame = -1;
+
     // (where the wrist was put last, in the model's space, with the body's way round and the arm's length - for the
     // edit handle: SignEdit.cs)
-    public Vector3 GizmoAt;
-    public ArmJoints Joints;   // (as posed: for the elbow's handle)
-    public PairHand Pair;   // (a two-handed sign's: before its edit - PairMove.cs)
-    public readonly PlacedHand Placed = new();   // (moved by its handle: the arm that goes with it - HandPlaceArm.cs)
-    public Quaternion GizmoHeading = Quaternion.Identity;
-    public float GizmoLength;
-    public int GizmoFrame = -100;
+    internal Vector3 GizmoAt { get; private set; }
+    internal ArmJoints Joints { get; private set; }   // (as posed: for the elbow's handle)
+    internal PairHand Pair { get; private set; }   // (a two-handed sign's: before its edit - PairMove.cs)
+    internal PlacedHand Placed { get; } = new();   // (moved by its handle: the arm that goes with it - HandPlaceArm.cs)
+    internal Quaternion GizmoHeading { get; private set; } = Quaternion.Identity;
+    internal float GizmoLength { get; private set; }
+    internal int GizmoFrame { get; private set; } = -100;
 
-    public void Step(float dt, bool lowering, bool other = false) {
+    internal void BeforeEdit(PairHand pair) => Pair = pair;
+    internal void PlaceHandle(Vector3 spot, Quaternion heading, float length) {
+        GizmoAt = spot;
+        GizmoHeading = heading;
+        GizmoLength = length;
+        GizmoFrame = renderFrame;
+    }
+
+    internal void Solved(ArmJoints joints, Vector3? phoneWrist) {
+        if(phoneWrist is { } at) GizmoAt = at;
+        Joints = joints;
+    }
+
+    internal void Step(float dt, bool lowering, SignChoice? request, bool mine) {
+        if(!lowering && request != null) Choice = mine || request.Duo != null ? request : Smoothed(request, dt);
         var first = Weight == 0;
         // (one with a pair: both of them by the same clock)
-        if(Choice.Duo != null) { Weight = Math.Clamp(Weight + dt * (lowering ? -3.4f : 2.35f), 0, 1); Rise.To(Weight); }
-        else {
-            // (down for another sign: quicker)
-            Rise.Step(dt, !lowering, lowering ? other ? .30f : .50f : .54f);
-            Weight = Rise.At;
-        }
+        if(Choice.Duo != null) rise.To(Math.Clamp(Weight + dt * (lowering ? -3.4f : 2.35f), 0, 1));
+        // (down for another sign: quicker)
+        else rise.Step(dt, !lowering, lowering ? request != null ? .30f : .50f : .54f);
         Posed = false;
         var face = Choice.Face && !lowering;
         FaceWeight = Math.Min(Weight, Math.Clamp(FaceWeight + dt * (face ? 3f : -3.4f), 0, 1));
@@ -253,13 +279,12 @@ internal sealed partial class Signs {
             if(Busy(who, side, remote) || !SignAllowed(who, arm.Choice.Kind)) { signArms.Remove(key); continue; }
             var lowering = !config.Enabled || request == null || request.Kind != arm.Choice.Kind || (request.ActiveSides & (1 << side)) == 0 ||
                 (PairedSign(arm.Choice.Kind) && (Busy(who, 1 - side, remote) || !signArms.ContainsKey((who, 1 - side))));
-            if(!lowering) arm.Choice = mine || request!.Duo != null ? request! : arm.Smoothed(request!, dt);
-            arm.Step(dt, lowering, request != null);
+            arm.Step(dt, lowering, request, mine);
             var done = lowering && arm.Weight <= 0;
             // (a pair's, further than the hands are posed at all or off the screen: its arm not posed - it goes on rising /
             // lowering unseen, and is where it should be when they're back in sight. Never yours, nor anyone right by you)
             if(!mine && !done && FarFromCamera(who, HandsOffBeyond)) continue;
-            PoseSign(who, 0, arm.Place, arm.Shape, arm.Choice.Duo != null ? SmoothStep(arm.Weight) : arm.Rise.Share, done, arm);
+            PoseSign(who, 0, arm.Place, arm.Shape, arm.Share, done, arm);
             if(mine && !lowering && arm.Posed && arm.Choice.Duo != null && local is { Stage: DuoStage.Joined, Posed: false })
                 local.MarkPosed();
             if(done) signArms.Remove(key);

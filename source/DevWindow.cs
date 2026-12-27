@@ -133,7 +133,7 @@ public sealed partial class Plugin {
                 if(i % 4 != 0) ImGui.SameLine();
                 if(ImGui.RadioButton(SignLabels[i] + "##signedit", signEdit == i + 1)) signEdit = i + 1;
             }
-            var p = plugin.signs.MySignPlace(signEdit).Copy();
+            var p = plugin.signs.MySignPlace(signEdit);
             var d = SignDefault(signEdit);
             ImGui.Spacing();
             if(signEdit == FlexSign) {

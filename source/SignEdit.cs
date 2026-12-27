@@ -39,9 +39,8 @@ public sealed partial class Plugin {
         if(SelfActor() is { } me && me.Address == actor)
             return SignEditRead(MySignEdit(arm.Choice.Kind, arm.Side, phoneUp));
         if(phoneCrowd.Of(actor) is { } one && one.Sign.Kind == arm.Choice.Kind) {
-            arm.EditSeen = null;
-            arm.EditFrame = renderFrame;   // (someone in your shot: as you've moved it - eased out of as it's lowered, below)
-            return arm.EditShown = CrowdEdit(one, arm.Choice.Kind, arm.Side);
+            arm.BeginEdit(inShot: true);   // (someone in your shot: as you've moved it - eased out of as it's lowered, below)
+            return arm.ShowEdit(CrowdEdit(one, arm.Choice.Kind, arm.Side));
         }
         // (a pair's: eased toward what they last sent - it comes a few times a second while they drag a handle, and
         // taken as it came the hand jumped from one to the next)
@@ -50,16 +49,16 @@ public sealed partial class Plugin {
             ? new SignEditData(t.Move, t.Turn, remote.Signs.SignSwing[arm.Side] != 0 ? UsualSignEdit(arm.Placed, arm.Choice.Kind, arm.Side, remote.Phone.PhoneUp).Elbow : t.Elbow, remote.Signs.SignSwing[arm.Side]) : null;
         if(arm.EditFrame == renderFrame) return arm.EditShown;
         var first = arm.EditFrame < 0;
-        arm.EditFrame = renderFrame;
-        if(first || (said == null && arm.EditShown == null)) return arm.EditShown = said;
+        arm.BeginEdit();
+        if(first || (said == null && arm.EditShown == null)) return arm.ShowEdit(said);
         // (followed twice over: it neither jumps nor sets off with a jerk each time they say something - RpSync.cs)
-        var seen = arm.EditSeen ??= new RpEditSeen(arm.EditShown ?? SignEditData.None);
+        var seen = arm.EditMotion();
         seen.AimAt(said ?? SignEditData.None);
         seen.Step(lastDt);
         var shown = seen.Shown;
         // (there, and nothing said any more: none again)
-        if(said == null && shown.Swing == 0 && shown.Move.LengthSquared() < 1e-8f && shown.Elbow.LengthSquared() < 1e-8f && MathF.Abs(shown.Turn.W) > .99999f) return arm.EditShown = null;
-        return arm.EditShown = shown;
+        if(said == null && shown.Swing == 0 && shown.Move.LengthSquared() < 1e-8f && shown.Elbow.LengthSquared() < 1e-8f && MathF.Abs(shown.Turn.W) > .99999f) return arm.ShowEdit(null);
+        return arm.ShowEdit(shown);
     }
 
     /// <summary>An edit set on one hand - and, Ctrl held, on the other, mirrored (a two-handed sign's: DragPair).</summary>
