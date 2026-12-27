@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using RenderHook = GrabbySlappy.GameHook<GrabbySlappy.Plugin.RenderDelegate>;
+using RenderHook = GrabbySlappy.GameHook<GrabbySlappy.RenderOrder.RenderDelegate>;
 
 namespace GrabbySlappy;
 
@@ -12,6 +12,10 @@ namespace GrabbySlappy;
 // top. Nobody's hook is taken off - our old one stays, only passing the call on.
 /// <param name="onRender">Ours, given the hook it's run by: that one knows the game's own.</param>
 internal sealed class RenderOrder(Func<RenderHook, nint, nint, nint, int, nint> onRender) {
+    // the game's render call, after animation has posed the characters (the same place Customize+ edits bones)
+    internal const string RenderSignature = "E8 ?? ?? ?? ?? 48 81 C3 ?? ?? ?? ?? BF ?? ?? ?? ?? 33 ED";
+    internal delegate nint RenderDelegate(nint a1, nint a2, nint a3, int a4);
+
     private readonly List<RenderHook> renderHooks = new();   // (every one we've put on, oldest first)
     private volatile RenderHook? renderHook;  // (the last of them, over the others: ours is run by it alone)
     private RenderHook? nextHook;             // (the one to be put on: kept while it can't be)

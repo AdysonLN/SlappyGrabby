@@ -62,7 +62,7 @@ public sealed partial class Plugin {
                 case Verb.FaceCapture: faceCaptureWindow.Toggle(); return;
                 case Verb.Face: namedCommands.Face(rest); return;
                 case Verb.PoseRecord: PoseRecorder.Command(rest, scene, filesAhead, holds, dpsActors); return;
-                case Verb.Step: StepCommand(rest); return;
+                case Verb.Step: frames.StepCommand(rest); return;
                 case Verb.Sign: namedCommands.Sign(rest); return;
                 case Verb.EmoteRecord: emoteRecorder.Toggle(); return;
                 case Verb.Emote: namedCommands.Sign(rest); return;

@@ -93,7 +93,7 @@ internal static class Program {
         h["ToysDepthStrength"] = 0.6f;
         h["ToysPlapsStrength"] = 0.8f;
         h["ToysSlapsStrength"] = 0.4f;
-        h.Call("UpdateToys");
+        h.Call("toysFrame.Update");
         var link = h.Get("ownToys.toyLink")!;
         object Of(string name) => Headless.Field(link.GetType(), name)!.GetValue(link)!;
         var loop = (Task)Of("loop");
@@ -123,7 +123,7 @@ internal static class Program {
         h["remoteToyFelt"] = 0.7f;
         h["toyPosing.wand.wandToyTaken"] = 0.9f;
         h["toyPosing.wand.wandToyTicks"] = clock.ElapsedTicks;
-        h.Call("UpdateToys");
+        h.Call("toysFrame.Update");
         Is("only the impact taken, at half speed", Level(impact: true), 0.27f);
         Is("the slap on its own", Level(slap: true), 0.14f);
         Is("deepest this frame", Level(depth: true), 0.24f);
@@ -138,7 +138,7 @@ internal static class Program {
         holders[prop] = me;
         h.Call("ownToys.ToyStrokeNote", prop, pal, 2, 0.09f);
         holders[prop] = pal;
-        h.Call("UpdateToys");
+        h.Call("toysFrame.Update");
         Is("the remote once the wand is quiet", Level(remote: true), 0.35f);
         Is("the stroke counts for whoever held the toy then", Level(depth: true), 0.27f);
         Is("the first spot still drives the stroker", Position(), 0.5f);
@@ -149,11 +149,11 @@ internal static class Program {
         h["ToysWandTaken"] = false;
         h["toyPosing.wand.wandToyGiven"] = 0.8f;
         h["toyPosing.wand.wandToyTicks"] = clock.ElapsedTicks;
-        h.Call("UpdateToys");
+        h.Call("toysFrame.Update");
         Is("the depth counts for the holder then too", Level(depth: true), 0.3f);
         Is("with both wand directions off, the remote alone", Level(remote: true), 0.35f);
         h["ToysWandGiven"] = true;
-        h.Call("UpdateToys");
+        h.Call("toysFrame.Update");
         Is("only the wand given", Level(remote: true), 0.4f);
 
         h.Call("ownToys.TestToys");
@@ -163,7 +163,7 @@ internal static class Program {
         h.Call("ownToys.StopToys");
         Is("stop clears the mixer", Level(true, true, true, true), 0f);
         Is("stop clears the position", Position(), 0f);
-        h.Call("UpdateToys");
+        h.Call("toysFrame.Update");
         Is("stop discarded the hit still in the queue", Level(impact: true), 0f);
 
         // (stand in for a loop that takes a moment to finish once asked to stop)
@@ -190,7 +190,7 @@ internal static class Program {
         Headless.Answer("IKeyState.IsVirtualKeyValid", _ => true);
         void Frame(params int[] held) {
             Headless.Answer("IKeyState.Item", args => held.Contains(Convert.ToInt32(args[0])));
-            h.Call("UpdateCommandKeys");
+            h.Call("commandKeys.Update");
         }
         foreach(var off in new[] { "keys.typingNow", "keys.keysOff" }) {
             asked = 0;
@@ -278,18 +278,18 @@ internal static class Program {
         h["keys.typingNow"] = true;
         Check("typing keeps ordinary keys off", !Ordinary(), "A");
         h["keys.Capturing"] = 17;
-        h.Call("UpdateToys");
+        h.Call("toysFrame.Update");
         var captured = On();
         h["keys.Capturing"] = 0;
-        h.Call("UpdateToys");
+        h.Call("toysFrame.Update");
         Check("setting the stop key and keeping it held leaves toys on", captured && On(), $"on {On()}");
         down = false;
-        h.Call("UpdateToys");
+        h.Call("toysFrame.Update");
         down = true;
-        h.Call("UpdateToys");
+        h.Call("toysFrame.Update");
         Check("a letter that's typed is no press", On(), $"on {On()}");
         h["keys.typingNow"] = false;
-        h.Call("UpdateToys");
+        h.Call("toysFrame.Update");
         Check("nor is it, still held as the typing ends", On(), $"on {On()}");
         h["keys.typingNow"] = true;
         var counts = new[] { key, 0x200, 0x200 | key, 0x0D, 0x25, 0x100, 0x400, aim, 0x400 | key, plain, 0x200 | plain, 0x05 }.Select(combo => (bool)h.Call("keys.StopsWhileTyping", combo, 0)! ? 1 : 0);
@@ -298,10 +298,10 @@ internal static class Program {
         Check("typing with Ctrl and Alt both down (AltGr): only a key that has both counts", string.Concat(altGr) == "000011", string.Concat(altGr));
         (down, held) = (false, plain);
         h["ToysStopKey"] = plain;
-        h.Call("UpdateToys");
+        h.Call("toysFrame.Update");
         down = true;
         Headless.Answer("IClientState.IsGPosing", _ => true);
-        h.Call("UpdateToys");
+        h.Call("toysFrame.Update");
         Check("a fresh press of a key that types nothing stops toys while typing in GPose", !On(), $"on {On()}");
         h["ToysStopKey"] = held = key;
 
@@ -312,14 +312,14 @@ internal static class Program {
         h["Enabled"] = false;
         h["ToysOn"] = true;
         down = false;
-        h.Call("UpdateToys");
+        h.Call("toysFrame.Update");
         Check("plugin off, no press: disconnected, toys still wanted", On() && h.Get("ownToys.toyLink") == null, $"on {On()}");
         var kept = true;
         Headless.Answer("IKeyState.Item", args => {
             kept &= (bool)h.Get("keys.keysOff")! && (int)h.Get("keys.phoneAimClaim")! == aim;
             return Convert.ToInt32(args[0]) == key;
         });
-        h.Call("UpdateToys");
+        h.Call("toysFrame.Update");
         Check("the stop key works with the plugin off and leaves the other keys alone", !On() && kept && h.Get("ownToys.toyLink") == null, $"on {On()}, kept {kept}");
         h.Call("ownToys.ShutdownToys");
     }

@@ -185,14 +185,14 @@ internal static class Program {
         var kept = (IDictionary)h.Get("stances.kissStances")!;
         object Kneel() { var one = Headless.New("KissStance", ("Held", true), ("W", 1f), ("KissedFrame", 7)); kept[(nint)0x10] = one; return one; }
         var stance = Kneel();
-        void Bones() => h.Call("BonesBefore", h.Get("frameLists"));
+        void Bones() => h.Call("frames.BonesBefore", h.Get("frames.frameLists"));
         bool Held() => (bool)Headless.Field(stance.GetType(), "Held")!.GetValue(stance)!;
         int Kissed() => (int)Headless.Field(stance.GetType(), "KissedFrame")!.GetValue(stance)!;
         var on = (kept.Count, Held());
         Bones();
         Check("on: whoever kneels stays down", on == (1, true) && kept.Count == 1 && Held());
         h["Enabled"] = false;
-        h["offAt"] = DateTime.UtcNow;
+        h["frames.offAt"] = DateTime.UtcNow;
         var crouching = h.Its("crouching");
         float Level() => (float)Headless.Field(crouching.GetType(), "yours")!.GetValue(crouching)!;
         Headless.Set(crouching, "yours", .6f);
@@ -202,7 +202,7 @@ internal static class Program {
         Check("turned off: a crouch by the wheel is over", Level() == 0 && posed.Count == 0, $"{Level()} {posed.Count}");
         Bones();
         Check("turned off: not held down any more, and still there to be let up", told.Count == 0 && kept.Count == 1 && !Held() && Kissed() < 0, $"{kept.Count} {Held()} {Kissed()} {string.Join(" / ", told)}");
-        h["offAt"] = DateTime.UtcNow.AddSeconds(-2);
+        h["frames.offAt"] = DateTime.UtcNow.AddSeconds(-2);
         Bones();
         Check("...the bones not posed any more: nobody's left to be down when it's on again", kept.Count == 0, kept.Count);
         h["Enabled"] = true;

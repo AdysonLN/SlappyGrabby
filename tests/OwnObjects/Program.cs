@@ -405,7 +405,7 @@ internal static class BuiltPlugin {
         Case("a stand-in whose slot somebody else has: forgotten, and they're not deleted", h => {
             h.Put("standIns.ours", new object[] { Ours, 0 }, Headless.New("StandIns+StandIn", ("Own", Made(h, 10, Gone)), ("Stage", 2)));
             inSlot[10] = Theirs;
-            h.Call("UpdateStandIns");
+            h.Call("standInsFrame.Update");
             return Count(h, "standIns.ours") == 0 && deleted.Count == 0;
         });
         Case("loose models, and no world any more: let go of without a look at them", h => {

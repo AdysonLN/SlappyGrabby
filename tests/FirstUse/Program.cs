@@ -69,9 +69,9 @@ internal static class Program {
     /// <summary>With every save, too: this character's codes and pairs.</summary>
     private static void FirstSyncFile() {
         var it = Headless.Start();
-        it["warmStop"] = false;
-        if(Headless.PluginType.GetMethod("WarmSaving", Headless.Any) != null) Beside(() => it.Call("WarmSaving"));
-        it["warmStop"] = true;
+        it["warmUp.warmStop"] = false;
+        Beside(() => it.Call("warmUp.WarmSaving"));
+        it["warmUp.warmStop"] = true;
         (it["syncFileFor"], it["SyncOwner"], it["SyncKey"]) = (5, 5, "made up");
         object? file = null;
         var (methods, compiling, ms) = Cost(() => file = it.Call("SyncFileNow"));
@@ -89,9 +89,9 @@ internal static class Program {
         Headless.Answer("ISigScanner.SearchBase", _ => module.BaseAddress);
         Headless.Answer("ISigScanner.ScanModule", _ => { Interlocked.Increment(ref looked); return (nint)call; });
         var it = Headless.Start();
-        it["warmStop"] = false;
-        Beside(() => it.Call("WarmTables"));
-        it["warmStop"] = true;
+        it["warmUp.warmStop"] = false;
+        Beside(() => it.Call("warmUp.WarmTables"));
+        it["warmUp.warmStop"] = true;
         Check("the camera's collision is looked for as we load", looked > 0 && (nint)it.Get("phoneCollision.at")! == (nint)call);
         *call = 0;   // (something else's there by now: not to be written over)
         looked = 0;
@@ -129,9 +129,9 @@ internal static class Program {
         foreach(var dll in new[] { Headless.Dll, typeof(Program).Assembly })
             foreach(var (method, with) in (List<(MethodBase, RuntimeTypeHandle[]?)>)ours.Invoke(null, [dll])!)
                 try { RuntimeHelpers.PrepareMethod(method.MethodHandle, with); } catch(Exception) { }
-        it["warmStop"] = false;
-        if(Headless.PluginType.GetMethod("WarmGates", Headless.Any) != null) Beside(() => it.Call("WarmGates"));
-        it["warmStop"] = true;
+        it["warmUp.warmStop"] = false;
+        Beside(() => it.Call("warmUp.WarmGates"));
+        it["warmUp.warmStop"] = true;
         Check("no other plugin's asked for anything as we load", asked.Count == 0, string.Join(", ", asked));
         Check("...and nothing's left behind on the name used for it", !Gates.Answered("GrabbySlappy.Warm"));
 

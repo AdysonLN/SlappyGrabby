@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     /// The order is held by tests/StopAll/order.txt.</summary>
     private Stop[] Stops(LeftWhy why) => new Stop[] {
         // ---- nothing new begun, and what's in the middle of something done with
-        new("warm up", () => warmStop = true, Unloaded),
+        new("warm up", warmUp.Stop, Unloaded),
         new("drawing in the picture", () => picture.TurnOff("it's being unloaded."), Unloaded),   // (the windows and the tick still run for a while: no graphics hooks made any more)
         new("hooks made", GameHooks.Close, Unloaded),   // (the same: none anew, none back after it's been taken off)
         new("background work stopped", Background.Close, Unloaded),   // (none begun any more but what has to be done; waited for near the end, all of it at once)
@@ -90,9 +90,9 @@ public sealed partial class Plugin {
         new("flip camera hook", phoneFlipCamera.Off, Unloaded),
         new("phone snap", phoneSnap.Off, Unloaded),
         new("phone mouse", phoneMouse.Off, Unloaded),
-        new("drawing", () => Interface.UiBuilder.Draw -= OnDraw, Unloaded),
+        new("drawing", () => Interface.UiBuilder.Draw -= frames.OnDraw, Unloaded),
         new("fonts", SharpFonts.Stop, Unloaded),
-        new("tick", () => Framework.Update -= OnFrameworkUpdate, Unloaded),
+        new("tick", () => Framework.Update -= frames.OnFrameworkUpdate, Unloaded),
         new("measured bodies", MeasuredDrop, Unloaded),   // (APE measures them on a thread of its own, that waits 2 s for the next one: told to end. After the windows, which would begin another)
         new("pair menu", () => ContextMenu.OnMenuOpened -= pairPermissions.OnPairMenuOpened, Unloaded),
         new("logout listener", () => Client.Logout -= OnLogout, Unloaded),

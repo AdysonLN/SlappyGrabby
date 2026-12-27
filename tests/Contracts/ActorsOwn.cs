@@ -140,7 +140,7 @@ internal static class ActorsOwn {
         Headless.Answer("IFramework.IsInFrameworkUpdateThread", _ => true);
         Headless.Answer("IClientState.IsGPosing", _ => posing);
         try {
-            h.Call("UpdateGposeProfiles");
+            h.Call("gposeSession.UpdateGposeProfiles|UpdateGposeProfiles");
             h.Call("actorSettings.Edit", actor.Address);
             var own = h.Call("SettingsFor", actor.Address)!;
             Headless.Set(own, "DpsSpeed", .5f);
@@ -151,11 +151,11 @@ internal static class ActorsOwn {
             if(h.Call("get_EditingSettings") != own || Speed(own) != .5f) wrong.Add("load changed the actor or its speed");
 
             posing = false;
-            h.Call("UpdateGposeProfiles");
+            h.Call("gposeSession.UpdateGposeProfiles|UpdateGposeProfiles");
             if(Speed(h.Settings) != .75f) wrong.Add("your speed from before GPose wasn't put back");
             posing = true;
             if(Preset("Load")) wrong.Add("loaded before your settings were kept apart");
-            h.Call("UpdateGposeProfiles");
+            h.Call("gposeSession.UpdateGposeProfiles|UpdateGposeProfiles");
             if(h.Call("SettingsFor", actor.Address) != h.Settings) wrong.Add("the actor kept its settings into the next GPose");
             if(!Preset("Load") || Speed(h.Settings) != 1.25f) wrong.Add("the preset didn't last");
         } finally {

@@ -7,7 +7,7 @@ Tick | passed out keys | () => passedOut.KeysTick(! keys.Typing && GameInFront()
 Tick | fight keys | fight.FightKeysTick
 Tick | photo key | photoKey.Tick
 Tick | combo keys | keys.ComboKeysTick
-Tick | bone updates a frame | CheckBoneUpdatesPerFrame
+Tick | bone updates a frame | frameWatch.CheckBoneUpdatesPerFrame
 Tick | ipc changes | ipc.IpcGposeTick
 Tick | skin paths | () => { if(WorldSteady()) { ResolveSkinPaths(); CheckShaftCollection(); } }
 Tick | ask sync plugins | () => autoPairs.AskSyncPlugins(serverLink.Active) | autoPairs.ForgetSyncPlugins
@@ -26,7 +26,7 @@ Bones | lineup: bodies | () => { lineUps.Render(); sceneAligns.Render(); sceneAl
 Bones | dangle: penis | () => dangles.ApplyDangle(true, config, balloons)
 Bones | physics | springs.Step
 Bones | trace: physics | () => { jitterWatch.LegTrace("physics"); headWatch.Trace("physics"); }
-Bones | crouch before hands | CrouchBeforeHands
+Bones | crouch before hands | crouchFrame.BeforeHands
 Bones | tipsy | standing.PoseBeforeHands
 Bones | passed out bodies | passedOut.Pose
 Bones | trace: crouch-first | () => headWatch.Trace("crouch-first")
@@ -52,7 +52,7 @@ Bones | trace: leash+fight | () => { jitterWatch.LegTrace("leash+fight"); headWa
 Bones | carry: pose | carryPoser.ApplyCarry
 Bones | carried weapons | weaponFollow.HideCarried
 Bones | trace: carry | () => { jitterWatch.LegTrace("carry"); headWatch.Trace("carry"); }
-Bones | kiss: pose | ApplyKiss
+Bones | kiss: pose | kissFrame.Apply
 Bones | trace: kiss | () => { jitterWatch.LegTrace("kiss"); headWatch.Trace("pet"); }
 Bones | dangle | () => dangles.ApplyDangle(false, config, balloons)
 Bones | limits | armsHeldBack.Apply
@@ -65,7 +65,7 @@ Bones | toybox: pose | toybox.PoseHeld
 Bones | rp props: pose | propsFrame.Pose
 Bones | free elbows seen | () => grabbing.SeeFreeElbows(ownActors.HandsShown, interaction.OverlayUp)
 Bones | trace: dps | () => headWatch.Trace("dps")
-Bones | belly | ApplyBellyFill
+Bones | belly | bellies.ApplyBellyFill
 Bones | jiggle | () => { var strokesPossible = scene.Dps.Count != 0 || testToy.Actor != 0 || toyPosing.HasStandIns; jiggles.ApplyJiggle(slapsFelt, strokesPossible, scene.CarrierCount, scene.CarriedCount); MeasuredBodies.Jiggled(); }
 Bones | remote clamps | () => { using var read = toyRemote.ReadRuns(buzzingOnly : true); toysOnBodies.PoseClamps(read.Runs, clock.Elapsed.TotalSeconds); }
 Bones | pat kicks | shafts.ApplyPatKicks
@@ -126,9 +126,9 @@ Drawn | shafts as drawn | shafts.RecordShaftsDrawn | shafts.ForgetDrawn
 Drawn | shaft lengths as drawn | shafts.ShaftsAsDrawn | shafts.ForgetShaftsAsked
 Drawn | pose record as drawn | () => PoseRecorder.Now?.Drawn()
 Drawn | deleting objects | ownObjects.DeleteQueuedObjects
-UiFirst | frame start | FrameStart
+UiFirst | frame start | frameStart.Run
 UiFirst | server info bar | serverInfoBar.UpdateServerInfoBar
-UiFirst | toys | UpdateToys | ownToys.StopToys
+UiFirst | toys | toysFrame.Update | ownToys.StopToys
 UiFirst | tidy skins | () => { if(WorldSteady()) { TidySkins(); UpdateShaftMeasures(); } else { SkinsBetweenAreas(); ForgetMeasurements(); } }
 UiFirst | measured bodies | UpdateMeasured | MeasuredDrop
 UiFirst | status notes | statusNotes.UpdateStatusNotes | () => { statusNotes.CloseNoteToasts(); statusNotes.RemoveNoteBars(); }
@@ -137,10 +137,10 @@ UiFirst | honorific title | honorificTitle.UpdateHonorificTitle | honorificTitle
 UiTurnOff | reset character effects | () => interactionStop.ResetCharacterEffects(false)
 UiTurnOff | turn off | TurnOffEverything
 UiTurnOff | restore DPS speed | () => dpsSpeeds.Restore(mainConfig)
-UiOff | sync while off | () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(serverLink.Active) serverLink.StopSync(); }
-UiOff | gpose settings over | () => { if(! Client.IsGPosing) UpdateGposeProfiles(); }
+UiOff | sync while off | () => { if(frames.OffFor < 1.5) serverLink.UpdateSync(); else if(serverLink.Active) serverLink.StopSync(); }
+UiOff | gpose settings over | () => { if(! Client.IsGPosing) gposeSession.UpdateGposeProfiles(); }
 UiOff | legacy movement back | walker.LegacyMovementOff
-UiOn | sync | UpdateSync
+UiOn | sync | serverLink.UpdateSync
 UiOn | code trust | () => { if(knownCodes.UpdateTrust() is { } here) serverLink.TakeSync(here); }
 UiOn | hand consent | handAsking.Update
 UiOn | pair emotes | pairEmotes.UpdateDuo
@@ -158,13 +158,13 @@ UiOn | lineup | () => lineUps.Update(config, sequence.SequencedActors(), WorldSt
 UiOn | dps | dpsFrame.UpdateDps
 UiOn | remote toys | remoteToyWindow.UpdateRemoteToys | toyRemote.Forget
 UiOn | oral | () => oral.UpdateOral(SelfActor()?.Address ?? 0)
-UiOn | tits hands | UpdateBreastHands
+UiOn | tits hands | () => { tits.UpdateTitsHands(); grabTits.UpdateGrabTitsEveryone(); milkKey.UpdateMilkKey(); }
 UiOn | shots refused | consents.UpdateShotRefused | consents.ClearShotRefusals
 UiOn | group | cumGroup.Update
 UiOn | hole fit | holeFits.Update
 UiOn | dps rates | dpsRates.UpdateRates
 UiOn | hand dps | dpsHands.UpdateHandDps
-UiOn | gpose settings | UpdateGposeProfiles
+UiOn | gpose settings | gposeSession.UpdateGposeProfiles
 UiOn | climax | hearts.UpdateClimax
 UiOn | kept cum | keptOwners.UpdateKeptOwners
 UiOn | timeline partner | timeline.UpdateTimelinePartner
@@ -172,14 +172,14 @@ UiOn | timeline sequence | sequence.UpdateSequence
 UiOn | solo climax | climaxes.UpdateSoloSeq
 UiOn | dps speed | () => { if(dpsSpeeds.Update(config, sequence.Now?.Actors(), sequence.Controlled, dps.LostOne)) Save(); } | dpsSpeeds.NothingPaced
 UiOn | receiver shoot | climaxes.UpdateReceiverShoot
-UiOn | carry | UpdateCarry
+UiOn | carry | carrying.UpdateCarry
 UiOn | tail drag | tailDrag.Tick
 UiOn | kiss | () => kissControls.UpdateKiss(ownActors.Shown)
 UiOn | hug | hugging.Update
 UiOn | dps rest hands | restingHands.UpdateDpsRest
-UiOn | crouch | UpdateCrouch
+UiOn | crouch | crouchFrame.Update
 UiOn | tits crouch | tits.UpdateTitsCrouch
-UiOn | command keys | UpdateCommandKeys
+UiOn | command keys | commandKeys.Update
 UiOn | touch | handAsking.LetGoOfRefused
 UiOn | hold hands key | holdHandsKey.Tick
 UiOn | hold pose | holdPoses.Tick
@@ -192,7 +192,7 @@ UiOn | walk with pair | following.Tick | () => following.End(Following.EndWhy.Fr
 UiOn | first person camera | walker.TurnFirstPersonCamera
 UiOn | watching pairs | leading.UpdateWatchers
 UiOn | target circle | targetCircle.Update
-UiOn | C+ undo (draw) | UndoDeltas
+UiOn | C+ undo (draw) | drawnDeltas.Update
 UiOn | refresh hands | () => { holds.DropGoneHolds(); liveHands.RefreshHands(); gposeHandPoser.RefreshGposeHands(); }
 UiOn | arm body | UpdateArmBody
 UiOn | leash reach | leashReach.UpdateLeashReach
@@ -202,7 +202,7 @@ UiOn | moans | moaning.Update
 UiOn | mouth sounds | mouthSounds.Update
 UiOn | sound demo | sequence.SoundBeat
 UiOn | sounds | soundPlayer.Tick
-UiOn | leash actors | UpdateStandIns
+UiOn | leash actors | standInsFrame.Update
 UiOn | render order | () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)
 UiOn | soft spacing profile | shafts.SoftProfileUpdate
 UiOn | held faces | () => heldFaces.Apply(phone.IsOut || faceCaptureWindow.IsOpen)

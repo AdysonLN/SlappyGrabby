@@ -940,7 +940,7 @@ internal static partial class Program {
             });
             void Hold(int frames) {
                 h.Going("Kisses", "", [new object?[] { Me.Address, Pal.Address, -2, Vector2.Zero, 0 }]);
-                pair.Go(frames, _ => h.Call("ApplyKiss"));
+                pair.Go(frames, _ => h.Call("kissFrame.Apply"));
             }
             h["LoggingOn|loggingOn"] = true;
             try {
@@ -949,7 +949,7 @@ internal static partial class Program {
                 pair.Theirs.Lower = 0;
                 Hold(35);   // (shared now, still the same kiss)
                 h.Going("Kisses", "");
-                pair.Go(1, _ => h.Call("ApplyKiss"));
+                pair.Go(1, _ => h.Call("kissFrame.Apply"));
                 (h["LipsOffset"], h["LipsOffsetSet"]) = (new Vector3(.01f, 0, 0), true);
                 Hold(30);
             } finally {

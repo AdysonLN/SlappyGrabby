@@ -310,10 +310,12 @@
   CleanOf
   ClimaxCapture
   Climaxes
+  CommandKeys
   Companions
   Contact
   CopyLooks
   CountStat
+  CrouchFrame
   Crouching
   CrowdLooks
   CrowdOne
@@ -339,6 +341,7 @@
   DragRun
   DragSaid
   DragWay
+  DrawnDeltas
   DrawOffset
   DrinkColour
   DrinkDress
@@ -396,6 +399,7 @@
   Flood
   FloorDebug
   FloorWords
+  FluidClean
   FluidLooks
   FluidPick
   FluidTypes
@@ -449,6 +453,7 @@
   HeldPlayers
   HeldStandIns
   HeldThings
+  HipsLevel
   HoldHandsKey
   HoldPoseData
   HoldPoses
@@ -485,6 +490,7 @@
   KeptSyncBytes
   Keys
   KissBones
+  KissFrame
   Kissing
   Knots
   LeadInfo
@@ -748,6 +754,7 @@
   StandingBody
   StandInLooks
   StandIns
+  StandInsFrame
   StatCounts
   StatTitle
   StrandPoint
@@ -797,6 +804,7 @@
   ToyRemote
   ToyRun
   ToySent
+  ToysFrame
   ToysOnBodies
   ToySource
   ToyStroke
@@ -878,6 +886,7 @@
   FaceCaptureWindow
   FaceRows
   FightWindow
+  FrameStart
   GposeActors
   GposeStyles
   GposeWindow
@@ -1006,13 +1015,16 @@
   Commands.cs
   RpWindow.cs
 6 Plugin:
+  FrameLists
+  Frames
+  FrameWatch
   Plugin
+  WarmUp
 6 Plugin, not yet:
   Frame.cs
   Plugin.cs
   StateTable.cs
   Unload.cs
-  Warm.cs
 
 # Classes whose fields may be open, and why: they only hold something for others. A class that does something with what it keeps doesn't belong here.
 plain data, saved: every field is a part of the settings file:

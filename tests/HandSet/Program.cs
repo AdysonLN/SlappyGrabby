@@ -570,7 +570,7 @@ internal static unsafe class Program {
     private static void PreviewBesideWaitingArm(int theirHand, int expectedLinks) {
         // Stop where the preview runs. Calling the marker ourselves would hide a late mark.
         static string Name(object step) => (string)Headless.Field(step.GetType(), "Name")!.GetValue(step)!;
-        var steps = ((Array)h.Get("frameLists.Bones.steps")!).Cast<object>();
+        var steps = ((Array)h.Get("frames.frameLists.Bones.steps")!).Cast<object>();
         foreach(var step in steps.SkipWhile(s => Name(s) != "holds gone").TakeWhile(s => Name(s) != "hand preview"))
             ((Action)Headless.Field(step.GetType(), "Run")!.GetValue(step)!)();
 
