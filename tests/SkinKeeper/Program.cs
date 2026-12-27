@@ -45,6 +45,7 @@ internal static class Program {
     private static int Main() {
         HowLong();
         Replaced();
+        Finished();
         GhostHand();
         Turns();
         Models.Run(Check);
@@ -214,6 +215,27 @@ internal static class Program {
         w.Reads[1].Skin.Done = true;
         w.Keeper.Ask(1);
         Check("...somebody else: not put in place", w.Keeper.Of(1) == null && w.Reads.Count == 3, w.Whose);
+    }
+
+    private static void Finished() {
+        var w = new World();
+        w.Come(1, "first");
+        w.Keeper.Ask(1);
+        var old = w.Reads[0].Skin;
+        w.Go(1);
+        w.Come(1, "next");
+        w.Keeper.Ask(1);
+        var next = w.Reads[1].Skin;
+        w.Keeper.Finish(1, old, true);
+        Check("late result at a reused address: the next reading is untouched", !old.Done && w.Keeper.Pending(1, next));
+        w.Keeper.Finish(1, next, false);
+        Check("redrawn while reading: nothing published", !next.Done && !w.Keeper.BeingRead(1) && w.Keeper.Of(1) == null);
+        w.Keeper.Ask(1);
+        var current = w.Reads[2].Skin;
+        w.Keeper.Finish(1, current, true);
+        w.Keeper.Ask(1, true);
+        w.Keeper.Finish(1, w.Reads[3].Skin, false);
+        Check("a failed hand upgrade leaves the first skin in place", w.Keeper.Of(1) == current);
     }
 
     private static void GhostHand() {

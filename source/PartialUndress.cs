@@ -117,7 +117,6 @@ public sealed partial class Plugin {
             var characterBase = (CharacterBase*)draw;
             // (the item drawn, as Glamourer reads it: the character's own gear record keeps the real gear under a glamour)
             var human = characterBase->GetModelType() == CharacterBase.ModelType.Human ? (Human*)characterBase : null;
-            var objectIndex = character->GameObject.ObjectIndex;
             // the gear models as drawn now: file, what it stands in for, the pieces shown, the item's model id and variant
             var models = new List<(int Model, string File, string GamePath, uint Attributes, uint Shapes, ushort Id, byte Variant)>();
             for(var i = 0; i < GearModels.Length && i < characterBase->SlotCount; i++) {
@@ -128,7 +127,7 @@ public sealed partial class Plugin {
                 if(bar >= 0) name = name[(bar + 1)..];
                 if(!name.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase)) continue;
                 var worn = human != null ? (&human->Head)[i] : character->DrawData.Equipment((DrawDataContainer.EquipmentSlot)i);
-                models.Add((i, name, Path.IsPathRooted(name) ? GamePathOf(name, objectIndex) : name, model->EnabledAttributeIndexMask, model->EnabledShapeKeyIndexMask, worn.Id, worn.Variant));
+                models.Add((i, name, cloud.GamePaths.GetValueOrDefault(name, name), model->EnabledAttributeIndexMask, model->EnabledShapeKeyIndexMask, worn.Id, worn.Variant));
             }
             if(models.Count == 0) return null;
             // Penumbra: your collection, every mod's settings as they are now (temporary ones too), where the mods are

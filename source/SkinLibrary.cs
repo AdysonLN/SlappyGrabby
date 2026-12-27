@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
@@ -99,7 +98,9 @@ internal static unsafe partial class SkinLibrary {
 
     /// <summary>The same - and each one's shape keys and attributes switched on as drawn now (a modded body's flat chest
     /// is often a shape of its big one; a part hidden, an attribute off).</summary>
-    internal static unsafe List<string> ModelFiles(nint actor, Dictionary<string, (uint Attributes, uint Shapes)>? masks) {
+    internal static unsafe List<string> ModelFiles(nint actor, Dictionary<string, (uint Attributes, uint Shapes)>? masks) => ModelFiles(actor, masks, null);
+
+    private static List<string> ModelFiles(nint actor, Dictionary<string, (uint Attributes, uint Shapes)>? masks, List<int>? slots) {
         var files = new List<string>();
         if(!Presence.Has(actor)) return files;
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
@@ -113,6 +114,7 @@ internal static unsafe partial class SkinLibrary {
             if(bar >= 0) name = name[(bar + 1)..];
             if(name.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase) && !files.Contains(name)) {
                 files.Add(name);
+                slots?.Add(i);
                 if(masks != null) masks[name] = (model->EnabledAttributeIndexMask, model->EnabledShapeKeyIndexMask);
             }
         }
@@ -127,7 +129,8 @@ internal static unsafe partial class SkinLibrary {
         try {
             cloud.Signature = looks.Look(actor);   // (it may have waited for its turn)
             var pose = Pose(actor, out _);
-            var files = ModelFiles(actor, cloud.Masks);
+            var slots = new List<int>();
+            var files = ModelFiles(actor, cloud.Masks, slots);
             if(pose != null) {
                 var bones = Skeletons.Of(pose).Rest;
                 foreach(var bone in bones) {
@@ -145,9 +148,9 @@ internal static unsafe partial class SkinLibrary {
                 cloud.Done = true;
                 return;
             }
-            var objectIndex = ((GameCharacter*)actor)->GameObject.ObjectIndex;
-            var (collection, saved) = cloud.IncludeGhostHand || files.Exists(Path.IsPathRooted) ? CollectionOf(objectIndex) : default;
-            Background.Run("skin", _ => ReadSkin(actor, objectIndex, collection, saved, cloud, files, cloud.IncludeGhostHand));
+            var obj = ObjectAt(actor);
+            if(obj == null || cloud.Number != Presence.Number(actor)) { skins.Finish(actor, cloud, false); return; }
+            skinJobs.Enqueue(new(actor, cloud.Number, obj->ObjectIndex, (nint)obj->DrawObject, SkinCapture.DrawSignature(actor), cloud, files, slots));
         } catch(Exception ex) {
             Log.Warning(ex, "Couldn't start reading the skin.");
             cloud.Note = "Couldn't start reading the skin.";

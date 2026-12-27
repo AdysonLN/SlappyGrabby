@@ -1,56 +1,84 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 namespace GrabbySlappy.Tests;
 
-// What Penumbra puts in place of game files (source/ModPaths.cs): asked of a collection, and of the character only when that can't say.
+// The tree goes by the drawn character, even with a temporary collection over a saved assignment.
 internal static class Paths {
     private const string Hand = "chara/equipment/e0000/model/c0201e0000_glv.mdl", Body = "chara/human/c0201/obj/body/b0001/model/c0201b0001_top.mdl";
+    private const string File = @"D:\mods\a.mdl", Swap = "chara/equipment/e0001/model/c0101e0001_top.mdl";
 
     internal static void Run(Action<string, bool, object?> check) {
-        var asked = 0;
-        (string[], string[])? Character() { asked++; return (["theirs"], ["their game file"]); }
-        string Said(ModPaths.Collection? collection, string[]? files = null) {
-            asked = 0;
-            var said = ModPaths.Ask([Hand], files ?? [@"D:\mods\a.mdl"], collection, Character);
-            return said is not var (inPlace, stands) ? "nobody" : $"{string.Join(",", inPlace)}|{string.Join(",", stands)}|{asked}";
-        }
-        ModPaths.Collection Of(int code, string[] inPlace, params string[][] stands) => (_, _) => (code, inPlace, stands);
-        const string byCharacter = "theirs|their game file|1";
+        check("Penumbra's released path calls", ModPaths.ResolveGameObjectPath == "Penumbra.ResolveGameObjectPath" &&
+            ModPaths.ResourcePaths == "Penumbra.GetGameObjectResourcePaths.V5", null);
+        var saved = Guid.NewGuid();
+        var temporary = Guid.NewGuid();
+        var draw = ModPaths.Source.Of(1, 1, temporary);
+        var tree = new Dictionary<string, HashSet<string>> {
+            ["|collection|d:/MODS/a.mdl"] = [Body, "a.mtrl", Hand.Replace("0201", "0101"), Hand],
+            [Swap] = [Body], [@"D:\mods\race.pbd"] = [ModPaths.Human.ToLowerInvariant()],
+        };
+        var paths = new ModPaths();
+        var asked = false;
+        var batches = 0;
+        (int, string[], string[][]) Batch(Guid id, string[] games, string[] files) { batches++; return (0, games, []); }
+        var step = paths.Ask(ref asked, () => draw, () => tree, default);
+        paths.Match([File, Swap], Batch);
+        check("one tree, including a game file swapped for another and the collection's race file", step == ModPaths.Step.Ready &&
+            batches == 0 && paths.GamePath(Swap, 1, 201) == Body && paths.RaceFile == "D:/mods/race.pbd", paths.RaceFile);
+        check("one file in two slots: the slot before the race", paths.GamePath(File, 1, 101) == Body && paths.GamePath(File, 2, 201) == Hand, null);
+        check("one tree a tick", new ModPaths().Ask(ref asked, () => draw, () => tree, default) == ModPaths.Step.Later, null);
+        check("the saved assignment takes over: the old answer no longer fits", !paths.Still(ModPaths.Source.Of(1, 1, saved)), null);
 
-        check("Penumbra's name for a path by character", ModPaths.ResolveGameObjectPath == "Penumbra.ResolveGameObjectPath", ModPaths.ResolveGameObjectPath);
-        var good = Said(Of(0, [@"D:\mods\hand.mdl"], [Body]));
-        check("mod paths: the collection knows them all, nobody else is asked", good == $@"D:\mods\hand.mdl|{Body}|0", good);
-        string[]? games = null, files = null;
-        Said((g, f) => { (games, files) = (g, f); return (0, g, [["x.mdl"]]); });
-        check("...it's asked once, for all of them", games!.SequenceEqual([Hand]) && files!.SequenceEqual([@"D:\mods\a.mdl"]), null);
-        check("...a file for more than one: the first that's a model", Said(Of(0, [Hand], ["a.mtrl", Body, "b.mdl"])) == $"{Hand}|{Body}|0", null);
-        check("...for none that is: the first", Said(Of(0, [Hand], ["a.mtrl", "b.tex"])) == $"{Hand}|a.mtrl|0", null);
-        check("no collection: the character's asked", Said(null) == byCharacter, null);
-        check("a temporary one, which can't be asked: the character", Said(Of(3, [Hand])) == byCharacter, null);
-        check("it doesn't know one of their files, so it isn't theirs: the character", Said(Of(0, [Hand], [])) == byCharacter, null);
-        check("Penumbra's mods off, no answer for the files: the character", Said(Of(0, [Hand])) == byCharacter, null);
-        check("an older Penumbra, or its collections just changing: the character", Said((_, _) => throw new InvalidOperationException()) == byCharacter, null);
-        check("no mod's files on them: what the collection says goes", Said(Of(0, ["hand"]), []) == "hand||0", null);
-        // (a saved assignment is named before the temporary collection they're drawn with)
-        string Saved(string[] files, Func<string[]?> theirs) {
-            asked = 0;
-            var both = ModPaths.Ask([Hand], files, Of(0, [@"D:\saved\hand.mdl"], [.. files.Select(_ => new[] { Body })]), Character, theirs);
-            return both is not var (inPlace, stands) ? "nobody" : $"{string.Join(",", inPlace)}|{string.Join(",", stands)}|{asked}";
-        }
-        check("saved, and a temporary one on them: the hand is the one they have, no mod's file on them or one that both have",
-            Saved([], () => [@"D:\theirs\hand.mdl"]) == @"D:\theirs\hand.mdl||0" && Saved(["a.mdl"], () => [@"D:\theirs\hand.mdl"]) == $@"D:\theirs\hand.mdl|{Body}|0", Saved([], () => ["x"]));
-        var partial = ModPaths.Ask([Hand, Body], ["a.mdl"], Of(0, ["saved hand", "saved body"], [Body]), Character, () => [Hand, string.Empty]);
-        check("...the game's own hand is an answer, a missing body keeps the collection's file",
-            partial is var (paths, originals) && paths.SequenceEqual([Hand, "saved body"]) && originals.SequenceEqual([Body]), partial);
-        check("...the call failed: keep the collection's hand", Saved([], () => new string[1]) == @"D:\saved\hand.mdl||0", null);
-        check("...no collection either: the game's hand", ModPaths.Ask([Hand], [], null, () => (new string[1], []))?.InPlace[0] == Hand, null);
-        check("...gone by then: nobody to ask", Saved([], () => null) == "nobody", null);
-        var theirsAsked = false;
-        ModPaths.Ask([], ["a.mdl"], Of(0, [], [Body]), Character, () => { theirsAsked = true; return []; });
-        check("...no hand wanted: they aren't asked", !theirsAsked, null);
-        check("they're gone: nobody to ask", ModPaths.Ask([Hand], [], null, () => null) == null, null);
-        asked = 0;
-        check("nothing to ask: not asked", ModPaths.Ask([], [], null, Character) is var (none, no) && none.Length + no.Length + asked == 0, null);
+        var fallback = new ModPaths();
+        asked = false;
+        check("redrawing: another turn", fallback.Ask(ref asked, () => draw, () => null, default) == ModPaths.Step.Later, null);
+        asked = false;
+        check("still no tree: try the batch", fallback.Ask(ref asked, () => draw, () => throw new InvalidOperationException(), default) == ModPaths.Step.Ready, null);
+        fallback.Match([File, Swap], (id, games, files) => {
+            batches++;
+            check("ask the draw's collection once for all files", id == temporary && games.SequenceEqual([ModPaths.Human]) && files.SequenceEqual([File, Swap]), id);
+            return (0, ["race.pbd"], [["a.mtrl", Hand], [Body]]);
+        });
+        check("the batch supplies the missing names", batches == 1 && fallback.RaceFile == "race.pbd" && fallback.GamePath(File, 2, 201) == Hand, batches);
+
+        var unknown = new ModPaths();
+        asked = false;
+        unknown.Ask(ref asked, () => ModPaths.Source.Of(1, 2, saved), () => tree, default);
+        unknown.Match(["missing.mdl"], Batch);
+        check("draw info for somebody else: use the tree, never that id", batches == 1 && unknown.GamePath(Swap, 1, 201) == Body, batches);
+        var off = new ModPaths();
+        asked = false;
+        off.Ask(ref asked, () => default(ModPaths.Source), () => tree, default);
+        off.Match([File], Batch);
+        check("mods off: no tree or batch, the game's hand", !asked && batches == 1 && off.Hands([Hand], () => true, _ => "mod", default)?[0] == Hand, null);
+
+        string[] hands = [Hand, Body];
+        var theirs = paths.Hands(hands, () => true, game => game == Hand ? Hand : throw new InvalidOperationException(), default);
+        check("a game path wins, a failed call keeps the collection's answer", theirs != null &&
+            paths.HandFiles(hands, theirs, (_, _, _) => (0, ["other", "body"], [])).SequenceEqual([Hand, "body"]), null);
+        check("a temporary id the batch can't find: the game's hand", paths.HandFiles([Hand], [""], (_, _, _) => (3, ["wrong"], []))[0] == Hand, null);
+        check("a short answer is ignored", paths.HandFiles(hands, ["", ""], (_, _, _) => (0, ["wrong"], [])).SequenceEqual(hands), null);
+        var calls = 0;
+        check("another actor between hands: stop", paths.Hands(hands, () => calls == 0, game => { calls++; return game; }, default) == null && calls == 1, calls);
+        asked = false;
+        var present = true;
+        check("gone during the tree call: throw its answer away", new ModPaths().Ask(ref asked, () => present ? draw : null,
+            () => { present = false; return tree; }, default) == ModPaths.Step.Gone, null);
+        asked = false;
+        var stopped = new CancellationToken(true);
+        check("unloading: no more calls", new ModPaths().Ask(ref asked, () => draw, () => tree, stopped) == ModPaths.Step.Gone && !asked &&
+            paths.Hands(hands, () => true, game => game, stopped) == null, null);
+
+        // Two races. Race 201 uses node 0, whose parent is node 1 (race 101).
+        var pbd = new byte[44];
+        void Put(int at, short value) => BitConverter.TryWriteBytes(pbd.AsSpan(at), value);
+        Put(0, 2);
+        Put(4, 101); Put(6, 1); Put(16, 201);
+        Put(28, 1); Put(34, 1); Put(36, -1);
+        check("the collection's race chain, nearest first", ModPaths.Lineage(201, pbd).SequenceEqual((ushort[])[201, 101]), null);
+        check("short race file: only one's own", ModPaths.Lineage(201, pbd[..43]).SequenceEqual((ushort[])[201]), null);
     }
 }

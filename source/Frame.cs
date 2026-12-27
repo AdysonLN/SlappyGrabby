@@ -131,6 +131,7 @@ public sealed partial class Plugin {
                 new("combo keys", keys.ComboKeysTick),       // (a key combo held: its key kept from the game - KeyCombos.cs)
                 new("bone updates a frame", CheckBoneUpdatesPerFrame),
                 new("ipc changes", IpcGposeTick),
+                new("skin paths", ResolveSkinPaths),
                 new("ask sync plugins", () => autoPairs.AskSyncPlugins(serverLink.Active), autoPairs.ForgetSyncPlugins),
                 new("save settings", () => store.Tick(clock.Elapsed.TotalSeconds))),   // (on or off - SettingsStore.cs)
             Skins: List(CrashNote.Phase.Bones, true,

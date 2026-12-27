@@ -13,7 +13,7 @@ internal static unsafe partial class SkinLibrary {
     internal static RaceDeformer? EnsureRaceDeformer() {
         if(Volatile.Read(ref raceDeformer) is { } cached) return cached;
         try {
-            var bytes = Data.GetFile("chara/xls/boneDeformer/human.pbd")?.Data;
+            var bytes = Data.GetFile(ModPaths.Human)?.Data;
             if(bytes != null) Interlocked.CompareExchange(ref raceDeformer, new RaceDeformer(bytes), null);
         } catch(Exception ex) {
             Log.Warning(ex, "[skin] couldn't read the race deformer");
@@ -37,7 +37,15 @@ internal static unsafe partial class SkinLibrary {
     }
 
     /// <summary>The race and the ones its models are made from, nearest first. (Reads a game file: not on the game's thread.)</summary>
-    internal static ushort[] BaseHandRaces(ushort race) => race == 0 ? [] : EnsureRaceDeformer()?.Lineage(race).ToArray() ?? [race];
+    internal static ushort[] BaseHandRaces(ushort race, string? raceFile) {
+        if(race == 0) return [];
+        if(raceFile != null && !raceFile.Equals(ModPaths.Human, StringComparison.OrdinalIgnoreCase)) {
+            try {
+                if(ReadModelBytes(raceFile) is { } bytes) return ModPaths.Lineage(race, bytes);
+            } catch(Exception ex) { Log.Warning(ex, "[skin] couldn't read the races for the bare hands"); }
+        }
+        return EnsureRaceDeformer()?.Lineage(race).ToArray() ?? [race];
+    }
 
     /// <summary>The game's models with a bare hand in them, for each race: its gloves, its body's, its top, its body's.</summary>
     internal static string[] BaseHandModels(ushort[] races) => Array.ConvertAll(races, race => {

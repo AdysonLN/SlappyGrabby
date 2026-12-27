@@ -55,6 +55,24 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
     internal int Count => there.Count;
     internal IEnumerable<KeyValuePair<nint, T>> All => there;
 
+    internal bool Pending(nint who, T skin) {
+        lock(gate) return !skin.Done && (there.TryGetValue(who, out var one) && one == skin || upgrades.GetValueOrDefault(who) == skin);
+    }
+
+    /// <summary>On the tick after checking the draw. A late answer mustn't take the next one's skin away either.</summary>
+    internal void Finish(nint who, T skin, bool current) {
+        lock(gate) {
+            reading.Remove(skin);
+            if(!Pending(who, skin)) return;
+            var upgrade = upgrades.GetValueOrDefault(who) == skin;
+            if(upgrade) upgrades.Remove(who);
+            if(current) {
+                skin.Done = true;
+                if(upgrade) there[who] = skin;
+            } else if(!upgrade) Drop(who);
+        }
+    }
+
     /// <summary>Somebody's skin is wanted: read if it isn't there, or they're drawn with something else by now.</summary>
     /// <param name="ghostHand">With the mesh of the hands, for a ghost of them.</param>
     internal void Ask(nint who, bool ghostHand = false) {
@@ -128,7 +146,7 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
             var skin = waiting[next].Skin;
             waiting.Remove(next);
             world.Read(next, skin);
-            if(!skin.Done) reading.Add(skin);
+            if(Pending(next, skin)) reading.Add(skin);
         }
     }
 

@@ -1,46 +1,153 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
 
 namespace GrabbySlappy;
 
-/// <summary>What Penumbra puts in place of game files for someone, and which game files its own stand in for. Finding the second goes through every file of
-/// their mods, tens of ms with a lot of them: so it's asked off the game's thread, all in one go, of the collection they have - that needs nobody's memory.
-/// Only when that one can't say (a sync plugin's temporary one can't be asked by its id; or it isn't the one they're drawn with: it doesn't know their
-/// files) is it asked by who they are, as that has to be: on the game's thread. No game in here (tests/FilesAhead).</summary>
-internal static class ModPaths {
+/// <summary>What one draw's files stand for. The tree knows temporary collections too. Only the bare hands need
+/// asking for by game path: they needn't be worn. The calls themselves are in ActorPlugins.cs.</summary>
+internal sealed partial class ModPaths {
+    internal const string ResourcePaths = "Penumbra.GetGameObjectResourcePaths.V5";
     internal const string ResolveGameObjectPath = "Penumbra.ResolveGameObjectPath";
+    internal const string Human = "chara/xls/boneDeformer/human.pbd";
 
-    /// <summary>Penumbra.ResolvePaths of one collection: whether it could (0), what's in place of each game file, all each file stands in for.</summary>
-    internal delegate (int Code, string[] InPlace, string[][] For) Collection(string[] games, string[] files);
-
-    /// <param name="character">Asked by who they are. Null: they're gone.</param>
-    /// <param name="theirs">Told when the collection may not be the one they have: what's in place of the games, asked by who they are. Null: they're gone.
-    /// (A saved assignment is named before a temporary collection they're drawn with. The files say so only if they wear one of a mod's, and then not when
-    /// both have it. What's in place is quickly asked, it's what files stand in for that takes long.)</param>
-    /// <returns>For each of <paramref name="games"/> the file in its place (itself: none), for each of <paramref name="files"/> the game file it stands in
-    /// for (empty: nobody knows). Null: nobody left to ask about.</returns>
-    internal static (string[] InPlace, string[] For)? Ask(string[] games, string[] files, Collection? collection, Func<(string[] InPlace, string[] For)?> character, Func<string[]?>? theirs = null) {
-        if(games.Length + files.Length == 0) return (games, files);
-        (string[] InPlace, string[] For)? said = null;
-        if(collection != null)
-            try {
-                var (code, inPlace, standFor) = collection(games, files);
-                if(code == 0 && inPlace.Length == games.Length && standFor.Length == files.Length && Array.TrueForAll(standFor, f => f.Length > 0))
-                    said = (inPlace, Array.ConvertAll(standFor, Model));
-            } catch(Exception) { }   // (an older Penumbra, or its collections changing just now)
-        if(said is not { } its) return character() is { } actor ? (WithFallback(actor.InPlace, games), actor.For) : null;
-        if(theirs == null || games.Length == 0) return its;
-        return theirs() is { } own ? (WithFallback(own, its.InPlace), its.For) : null;
+    // An unknown draw can give the last one's collection. An individual assignment can be hidden by a temporary one.
+    internal readonly record struct Source(bool Enabled, Guid Id) {
+        internal static Source Of(nint actor, nint owner, Guid id) => new(true, owner == actor ? id : Guid.Empty);
     }
 
-    // The game path itself is an answer: a temporary collection can leave that file alone.
-    private static string[] WithFallback(string[] paths, string[] fallback) {
-        if(paths.Length != fallback.Length) return fallback;
-        for(var i = 0; i < paths.Length; i++)
-            if(string.IsNullOrEmpty(paths[i])) paths[i] = fallback[i];
+    internal delegate (int Code, string[] InPlace, string[][] For) Collection(Guid id, string[] games, string[] files);
+    internal enum Step { Later, Ready, Gone }
+
+    private Source source;
+    private bool tried;
+    private Dictionary<string, HashSet<string>>? listed;
+    private readonly Dictionary<string, List<string>> models = new(StringComparer.OrdinalIgnoreCase);
+    internal string? RaceFile { get; private set; }
+
+    /// <summary>On the tick, one tree in all. During a redraw it can be empty: give it another turn.</summary>
+    internal Step Ask(ref bool asked, Func<Source?> current, Func<Dictionary<string, HashSet<string>>?> tree, CancellationToken stopping) {
+        if(stopping.IsCancellationRequested) return Step.Gone;
+        if(asked) return Step.Later;
+        if(current() is not { } now || tried && now != source) return Step.Gone;
+        source = now;
+        if(!source.Enabled) return Step.Ready;
+        asked = true;
+        try { listed = tree(); } catch(Exception) { listed = null; }
+        if(stopping.IsCancellationRequested || !Still(current())) return Step.Gone;
+        if(listed is { Count: > 0 } || tried) return Step.Ready;
+        tried = true;
+        return Step.Later;
+    }
+
+    internal bool Still(Source? now) => now == source;
+
+    /// <summary>Off the game's thread. File swaps have game paths on both sides. A collection lookup walks all
+    /// the mods, so ask once, only for what the tree didn't say, and only by the draw's own id.</summary>
+    internal void Match(IReadOnlyList<string> files, Collection batch) {
+        if(!source.Enabled) return;
+        if(listed != null) {
+            foreach(var (file, paths) in listed) {
+                var key = Clean(file);
+                foreach(var path in paths) {
+                    var game = Clean(path);
+                    if(game.Equals(Human, StringComparison.OrdinalIgnoreCase)) RaceFile = key;
+                    else Add(key, game);
+                }
+            }
+            listed = null;
+        }
+        if(source.Id == Guid.Empty) return;
+        var missing = files.Where(f => !models.ContainsKey(Clean(f))).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        string[] ask = RaceFile == null ? [Human] : [];
+        if(ask.Length + missing.Length == 0 || Batch(ask, missing, batch) is not { } answer) return;
+        if(ask.Length != 0 && !string.IsNullOrEmpty(answer.InPlace[0])) RaceFile = Clean(answer.InPlace[0]);
+        for(var i = 0; i < missing.Length; i++)
+            foreach(var game in answer.For[i]) Add(Clean(missing[i]), Clean(game));
+    }
+
+    private static string Clean(string path) => path[(path.LastIndexOf('|') + 1)..].Replace('\\', '/');
+
+    private void Add(string file, string path) {
+        if(!path.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase)) return;
+        if(!models.TryGetValue(file, out var names)) models.Add(file, names = []);
+        names.Add(path);
+    }
+
+    private static readonly string[] gear = ["met", "top", "glv", "dwn", "sho", "ear", "nek", "wrs", "rir", "ril", "hir", "fac"];
+
+    /// <summary>A single file can serve several slots. Among aliases prefer the slot, then the wearer's race.
+    /// The order of Penumbra's set says nothing.</summary>
+    internal string? GamePath(string file, int slot, ushort race) {
+        if(!models.TryGetValue(Clean(file), out var names)) return null;
+        if(names.Count == 1) return names[0];
+        var suffix = (uint)slot < gear.Length ? $"_{gear[slot]}.mdl" : null;
+        var own = $"c{race:D4}";
+        string? best = null;
+        var score = -1;
+        foreach(var name in names) {
+            var rank = suffix != null && name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ? 2 : 0;
+            if(name.AsSpan(name.LastIndexOf('/') + 1).StartsWith(own, StringComparison.OrdinalIgnoreCase)) rank++;
+            if(rank > score || rank == score && string.CompareOrdinal(name, best) < 0) (score, best) = (rank, name);
+        }
+        return best;
+    }
+
+    // Only the two tables at the front of human.pbd. APE doesn't expose the chain of races to try for bare hands.
+    internal static ushort[] Lineage(ushort race, byte[] bytes) {
+        var count = bytes.Length < 4 ? 0 : BitConverter.ToInt32(bytes);
+        if(count is < 1 or > 4096 || 4 + 20 * count > bytes.Length) return [race];
+        var nodes = 4 + count * 12;
+        var races = new List<ushort>();
+        for(var i = 0; i < count; i++) {
+            if(BitConverter.ToUInt16(bytes, 4 + i * 12) != race) continue;
+            var at = i;
+            while((uint)at < count && races.Count < 32) {
+                var next = BitConverter.ToUInt16(bytes, 4 + at * 12);
+                if(races.Contains(next)) break;
+                races.Add(next);
+                var node = BitConverter.ToInt16(bytes, 6 + at * 12);
+                if((uint)node >= count) break;
+                var parent = BitConverter.ToInt16(bytes, nodes + node * 8);
+                if((uint)parent >= count) break;
+                at = BitConverter.ToInt16(bytes, nodes + parent * 8 + 6);
+            }
+            return races.ToArray();
+        }
+        return [race];
+    }
+
+    /// <summary>On the tick, once the race file has given the lineage. Null: the draw changed between calls.</summary>
+    internal string[]? Hands(string[] games, Func<bool> current, Func<string, string> resolve, CancellationToken stopping) {
+        if(stopping.IsCancellationRequested) return null;
+        if(!source.Enabled) return games;
+        if(!current()) return null;
+        var paths = new string[games.Length];
+        for(var i = 0; i < games.Length; i++) {
+            try { paths[i] = resolve(games[i]); } catch(Exception) { }   // (leave it for the batch)
+            if(stopping.IsCancellationRequested || !current()) return null;
+        }
         return paths;
     }
 
-    /// <summary>Of the game files one stands in for: the first model, else the first.</summary>
-    internal static string Model(string[] games) =>
-        Array.Find(games, g => g.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase)) ?? (games.Length > 0 ? games[0] : string.Empty);
+    /// <summary>Off the game's thread. The game's own path is an answer. Only a failed call needs the collection.</summary>
+    internal string[] HandFiles(string[] games, string[] paths, Collection batch) {
+        var fallback = Array.Exists(paths, string.IsNullOrEmpty) ? Batch(games, [], batch)?.InPlace : null;
+        for(var i = 0; i < games.Length; i++) {
+            var path = string.IsNullOrEmpty(paths[i]) ? fallback?[i] : paths[i];
+            paths[i] = string.IsNullOrEmpty(path) ? games[i] : Clean(path);
+        }
+        return paths;
+    }
+
+    private (string[] InPlace, string[][] For)? Batch(string[] games, string[] files, Collection batch) {
+        if(source.Id == Guid.Empty) return null;
+        try {
+            var (code, inPlace, stands) = batch(source.Id, games, files);
+            if(code == 0 && inPlace.Length == games.Length && stands.Length == files.Length && Array.TrueForAll(stands, names => names != null))
+                return (inPlace, stands);
+        } catch(Exception) { }   // (Penumbra gone or changing collections)
+        return null;
+    }
 }

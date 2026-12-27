@@ -9,6 +9,7 @@ Tick | photo key | photoKey.Tick
 Tick | combo keys | keys.ComboKeysTick
 Tick | bone updates a frame | CheckBoneUpdatesPerFrame
 Tick | ipc changes | IpcGposeTick
+Tick | skin paths | ResolveSkinPaths
 Tick | ask sync plugins | () => autoPairs.AskSyncPlugins(serverLink.Active) | autoPairs.ForgetSyncPlugins
 Tick | save settings | () => store.Tick(clock.Elapsed.TotalSeconds)
 Skins | tidy skins | TidySkins

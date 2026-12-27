@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text.RegularExpressions;
-using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
+using System.Threading.Tasks;
 
 namespace GrabbySlappy;
 
@@ -83,61 +83,83 @@ internal static unsafe partial class SkinLibrary {
         foreach(var file in files) models.Drop(new(file, masks.TryGetValue(file, out var shown) ? shown : null));
     }
 
-    /// <summary>(In the background) what's asked of Penumbra about their files, then the models read.</summary>
-    internal static void ReadSkin(nint actor, int objectIndex, ModPaths.Collection? collection, bool saved, SkinCloud cloud, List<string> files, bool ghostHand) {
-        var baseHands = Array.Empty<BaseHandFile>();
-        try {
-            // what game file each one stands in for (a mod / synced file can be named anything - a hash): its race and slot
-            var modFiles = files.Where(Path.IsPathRooted).ToArray();
-            var races = ghostHand ? BaseHandRaces(cloud.Race) : [];
-            var models = BaseHandModels(races);
-            var said = ModPaths.Ask(models, modFiles, collection, () => AskOnFrame(actor, objectIndex, models, modFiles),
-                saved ? () => AskOnFrame(actor, objectIndex, models, [])?.InPlace : null);
-            if(said is { } known) for(var i = 0; i < modFiles.Length; i++) cloud.GamePaths[modFiles[i]] = known.For[i];
-            else cloud.Signature = string.Empty;   // (gone meanwhile. Asked for once more after all: read again)
-            baseHands = BaseHandFiles(races, models, said?.InPlace ?? models);
-        } catch(Exception ex) { Log.Warning(ex, "[skin] couldn't ask what their files stand in for"); }
-        if(Background.Stopping.IsCancellationRequested) return;   // (never done, so nobody takes it for one that is)
-        LoadSkin(cloud, files, cloud.GamePaths, baseHands);
-    }
+    private static Ape.Game.CharacterCapture? skinCapture;
+    private static Ape.Game.CharacterCapture SkinCapture => skinCapture ??= new(Interface, Data, RawLog);
+    private static readonly Queue<SkinJob> skinJobs = new(SkinKeeper<SkinCloud>.AtOnce);
 
-    /// <summary>The Penumbra collection someone has, to be asked about files from any thread. Null: it doesn't say. Saved: an assignment of theirs, and they may
-    /// be drawn with a temporary one all the same.</summary>
-    private static (ModPaths.Collection? Ask, bool Saved) CollectionOf(int objectIndex) {
-        try {
-            var (there, saved, (id, _)) = Interface.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(objectIndex);
-            if(!there) return default;
-            var paths = Interface.GetIpcSubscriber<Guid, string[], string[], (int, string[], string[][])>("Penumbra.ResolvePaths");
-            return ((games, files) => paths.InvokeFunc(id, games, files), saved);
-        } catch(Exception) { return default; }
-    }
-
-    /// <summary>(From the background: waits for the game's thread) the same asked by who they are, which reads them. Null: they're gone, or it's unloading -
-    /// that has the game's thread, and waits for us.</summary>
-    private static (string[] InPlace, string[] For)? AskOnFrame(nint actor, int objectIndex, string[] models, string[] files) {
-        unsafe (string[], string[])? Ask() {
-            if(Background.Stopping.IsCancellationRequested) return null;   // (its turn comes after we're unloaded: nobody waits for it any more)
-            if(!Presence.Has(actor) || ((GameCharacter*)actor)->GameObject.ObjectIndex != objectIndex) return null;
-            var inPlace = new string[models.Length];
+    /// <summary>On the tick. A worker returns what the next call needs and ends. Neither thread waits for the other.</summary>
+    internal static void ResolveSkinPaths() {
+        var asked = false;
+        for(var left = skinJobs.Count; left > 0; left--) {
+            var job = skinJobs.Dequeue();
             try {
-                var resolve = Interface.GetIpcSubscriber<string, int, string>(ModPaths.ResolveGameObjectPath);
-                for(var i = 0; i < models.Length; i++) inPlace[i] = resolve.InvokeFunc(models[i], objectIndex);
-            } catch(Exception) { }   // (leave unanswered paths empty so the collection's answer stands)
-            return (inPlace, Array.ConvertAll(files, file => GamePathOf(file, objectIndex)));
-        }
-        try { return Framework.RunOnFrameworkThread(Ask).WaitAsync(Background.Stopping).GetAwaiter().GetResult(); } catch(Exception) { return null; }
-    }
-
-    /// <summary>The game path a replaced file stands in for (asked of Penumbra); empty if it doesn't say.</summary>
-    internal static string GamePathOf(string file, int objectIndex) {
-        foreach(var label in new[] { "Penumbra.ReverseResolveGameObjectPath", "Penumbra.ReverseResolveGameObjectPath.V5" }) {
-            try {
-                return ModPaths.Model(Interface.GetIpcSubscriber<string, int, string[]>(label).InvokeFunc(file, objectIndex));
-            } catch {
-                // (that name not there: the other)
+                var step = job.Next(ref asked);
+                if(step == ModPaths.Step.Later) skinJobs.Enqueue(job);
+                else job.Finish(step == ModPaths.Step.Ready);
+            } catch(Exception ex) {
+                job.Finish(false);
+                Log.Warning(ex, "[skin] couldn't resolve the drawn files");
             }
         }
-        return string.Empty;
+    }
+
+    private sealed class SkinJob(nint actor, uint number, ushort index, nint draw, ulong signature, SkinCloud cloud, List<string> files, List<int> slots) {
+        private readonly ModPaths paths = new();
+        private Task? work;
+        private ushort[] races = [];
+        private string[] hands = [];
+
+        internal void Finish(bool current) => skins.Finish(actor, cloud, current);
+
+        private bool SameActor() {
+            var obj = ObjectAt(actor);
+            return obj != null && obj->ObjectIndex == index && (nint)obj->DrawObject == draw && Presence.Number(actor) == number;
+        }
+
+        private ModPaths.Source? Current() {
+            if(!skins.Pending(actor, cloud) || !SameActor() || signature == 0) return null;
+            // An invalid index can silently give the default collection. Some copies aren't in the table.
+            var source = Presence.Place(actor) == index ? ModPaths.Drawing(actor, draw) : default;
+            return SameActor() && SkinCapture.DrawSignature(actor) == signature ? source : null;
+        }
+
+        internal ModPaths.Step Next(ref bool asked) {
+            var stopping = Background.Stopping;
+            if(stopping.IsCancellationRequested) return ModPaths.Step.Gone;
+            if(work == null) {
+                var step = paths.Ask(ref asked, Current, () => ModPaths.Files(index), stopping);
+                if(step != ModPaths.Step.Ready) return step;
+                work = Background.Run("skin", _ => ReadFiles());
+                return ModPaths.Step.Later;
+            }
+            if(!work.IsCompleted) return ModPaths.Step.Later;
+            if(!work.IsCompletedSuccessfully || !paths.Still(Current())) return ModPaths.Step.Gone;
+            return hands.Length == 0 ? ModPaths.Step.Ready : ReadHands();
+        }
+
+        private ModPaths.Step ReadHands() {
+            var games = hands;
+            hands = [];
+            var resolved = paths.Hands(games, () => SameActor() && Presence.Place(actor) == index, ModPaths.ResolveFor(index), Background.Stopping);
+            if(resolved == null || !paths.Still(Current())) return ModPaths.Step.Gone;
+            work = Background.Run("skin", _ => {
+                var inPlace = paths.HandFiles(games, resolved, ModPaths.ResolvePaths);
+                LoadSkin(cloud, files, cloud.GamePaths, BaseHandFiles(races, games, inPlace));
+            });
+            return ModPaths.Step.Later;
+        }
+
+        private void ReadFiles() {
+            paths.Match(files, ModPaths.ResolvePaths);
+            for(var i = 0; i < files.Count; i++)
+                if(paths.GamePath(files[i], slots[i], cloud.Race) is { } game) cloud.GamePaths[files[i]] = game;
+            if(cloud.IncludeGhostHand) {
+                races = BaseHandRaces(cloud.Race, paths.RaceFile);
+                hands = BaseHandModels(races);
+                if(hands.Length > 0) return;
+            }
+            LoadSkin(cloud, files, cloud.GamePaths, []);
+        }
     }
 
     /// <param name="surfaceFor">A second, quiet read of a skin already read (SkinSurfaceGame.cs RequestSurface): then
@@ -486,8 +508,6 @@ internal static unsafe partial class SkinLibrary {
         } catch(Exception ex) {
             Log.Warning(ex, "Reading the skin failed.");
             cloud.Note = $"Reading the skin failed: {ex.Message}\n" + string.Join("\n", report);
-        } finally {
-            cloud.Done = true;
         }
     }
 
