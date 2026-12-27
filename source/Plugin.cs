@@ -177,6 +177,10 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly ToyPosing toyPosing;
     private readonly Toybox toybox;
     private readonly ToyboxWindow toyboxWindow;
+    private readonly MainTiles quickTiles;
+    private readonly QuickBar quickBar;
+    private readonly QuickBarWindow quickBarWindow;
+    private readonly QuickBarView quickBarView;
     private readonly OwnToys ownToys;
     private readonly FilesAhead filesAhead = new();
     private readonly Grips grips = new();
@@ -755,7 +759,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             new RightNow(mainConfig, holds, handGrabs, kissControls, hugging, carrying, leashes, fight,
                 animationSync, propDoings, toybox, toyRemote, grabTits!, scene, NameOf, phone),
             interactionStop!, Ghosts, introWindow, devWindow, statsWindow, optionsWindow!,
-            quickBarWindow, QuickBarToggle, () => quickDrag != null, QuickDragSource,
+            quickBarWindow!, quickBar!,
             dpsButtons.Value, hearts!, dpsCommands!, pluginLinks, animationSync,
             pairListView!, syncToolbar!, remotes.Values, onlineCount!, serverLink!, Save));
         settingsWindow = new SettingsWindow(mainPanel, () => frameLists?.Resting, () => hookProblem);
@@ -888,8 +892,10 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(() => phone.IsOut, phone.SideOf, phoneBodies.InPhonePose, who => phoneBodies.CrowdBusy(who), phone.ShotFor),
             new(handFrame.StartAfterHands, handFrame.RememberAfterHands, Lowered), signEdits,
             (who, side) => leashArms.Fist(who, side) || leashArms.Carrying(who), balloons.Dangles, LiveHands.HandsOffBeyond, ByAddress.Map<PutArm>());
+        var quickCatalog = new QuickCatalog();
+        quickBar = new QuickBar(mainConfig, quickCatalog, Save, () => InCutscene || InPvPMatch);
         signsWindow = new SignsWindow(signs, signSelection, pairEmotes, mainConfig, width => optionsWindow.EmoteSwitch(ref mainConfig.PairEmotes, width), IsDev, Save,
-            new(() => quickDrag != null, QuickDragSource), signEdits);
+            quickBar, signEdits);
         windows.AddWindow(signsWindow);
         interactionStop = new InteractionStop(mainConfig, consents, propDoings, signs, wornFace, fight, letGo.Now, phone, Save);
         signHandles = new SignHandles(signs, signEdits, signSelection, signsWindow, pairEmotes, phone, phoneFaces, phoneCrowd, holds,
@@ -907,7 +913,17 @@ public sealed partial class Plugin : IDalamudPlugin {
         honorificTitle = new HonorificTitle(mainConfig, pluginLinks.HonorificRuns, () => SelfLalafell);
         windows.AddWindow(rpWindow = new RpPropsWindow(this));
         quickTiles = MakeTiles();
-        QuickBarStart();
+        // (what can go on the Quick Bar, in the picker's order)
+        quickCatalog.Add(new QuickTiles(mainConfig, quickTiles, phone, phoneSnap).Sources);
+        quickCatalog.Add(new QuickProps(mainConfig, propPack, props, propDoings, propWaits, holds, IsDev, RpSetUp, RpTogglePlacing).Source);
+        quickCatalog.Add(new QuickSigns(mainConfig, phone, phoneFaces, signSelection, pairEmotes, signs).Source);
+        quickCatalog.Add(new QuickFaces(mainConfig, phone, phoneFaces, wornFace, heldFaces, Save).Source);
+        quickCatalog.Add(new QuickDps(mainConfig, dps, lineUps, dpsCommands, () => NoFollowHere).Source);
+        var quickPickWindow = new QuickPickWindow(quickBar, quickCatalog);
+        quickBarWindow = new QuickBarWindow(quickBar, quickCatalog, quickPickWindow);
+        windows.AddWindow(quickBarWindow);
+        windows.AddWindow(quickPickWindow);
+        quickBarView = new QuickBarView(quickBar, quickCatalog, quickBarWindow, quickPickWindow);
         faceCaptureWindow = new FaceCaptureWindow(capturedFaces, heldFaces, phone);
         windows.AddWindow(faceCaptureWindow);
         handDemoWindow = new HandDemoWindow(handDemo, holds);

@@ -919,6 +919,21 @@
   MainPanel
   MainTiles
   PluginTip
+  QuickAction
+  QuickBar
+  QuickBarView
+  QuickBarWindow
+  QuickCatalog
+  QuickDps
+  QuickFaces
+  QuickGlance
+  QuickNow
+  QuickPickWindow
+  QuickProps
+  QuickSigns
+  QuickSource
+  QuickState
+  QuickTiles
   RemoteToyWindow
   RightNow
   ServerInfoBar
@@ -961,10 +976,6 @@
   Commands.cs
   DevWindow.cs
   IntroWindow.cs
-  QuickBar.cs
-  QuickBarCatalog.cs
-  QuickBarTypes.cs
-  QuickBarWindow.cs
   RemoteHands.cs
   RpMake.cs
   RpWindow.cs
