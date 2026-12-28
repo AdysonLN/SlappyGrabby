@@ -299,7 +299,9 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
         var (hovered, meshVertex, meshHit, otherSlaps) = pick;
         var (group, grabOn, phoneHand, hand, _) = input;
         // (a table, a wall seen right next to them: that, if it's what the mouse is on - LeanPicker.cs)
-        if(hovered >= 0 && press == null && grabOn && !group && !slideDown && surfaces.LeanInstead(mouse, targets[hovered], meshVertex)) (hovered, meshVertex) = (-1, -1);
+        if(hovered >= 0 && press == null && grabOn && !group && !slideDown)
+            using(perf.Time("lean: next to a body"))
+                if(surfaces.LeanInstead(mouse, targets[hovered], meshVertex)) (hovered, meshVertex) = (-1, -1);
         ImGui.InvisibleButton("##GrabbySlappyArea", viewport.Size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
         // group: the other cheek / breast of the same character goes with it (belly and thighs stay solo)
         var pair = -1;
@@ -327,7 +329,8 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
         // nobody under the mouse: a hand on whatever's there, if it reaches (LeanPicker.cs)
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && hovered < 0 && config.UseHands &&
            (press == null || press is { Grabbing: true, Hands: true, Approaching: false, Pair: null } && handDown[1 - press.Side]) &&
-           (grabOn || group)) surfaces.AimAtSurface(mouse, grabOn);
+           (grabOn || group))
+            using(perf.Time("lean: under the mouse")) surfaces.AimAtSurface(mouse, grabOn);
         return (hovered, pair);
     }
 

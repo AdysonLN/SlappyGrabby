@@ -299,9 +299,9 @@ internal sealed unsafe partial class HandPoser {
             }
             Span<FingerConstraint> hinges = [Hinge(a, digitHinge, bendA * (MathF.PI / 180)), Hinge(b, tipHinge, bendB * (MathF.PI / 180))];
             // (where it touches is worked out every other frame - the two hands taking turns; the finger eases there
-            // every frame regardless)
+            // every frame regardless. Lying still: only as often as the skin under it's read - RestOnSkin)
             ref var goal = ref hold.Arm.CurlGoal[i];
-            if(seen && (float.IsNaN(goal) || (hold.Ghost.PreviewStep > 0f ? hold.Ghost.PreviewWrapNow : (renderFrame + side) % 2 == 0))) {
+            if(seen && (solve.Settled ? !solve.Rests : float.IsNaN(goal) || (hold.Ghost.PreviewStep > 0f ? hold.Ghost.PreviewWrapNow : (renderFrame + side) % 2 == 0))) {
                 // the finger's points: its skin (a few dozen), else its joints and an estimated tip
                 var count = 0;
                 if(useSkin) {

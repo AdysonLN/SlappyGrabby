@@ -127,7 +127,7 @@ internal sealed partial class SkinCloud : KeptSkin {
     public readonly float[] PalmDepth = { -1, -1 };
     public readonly int[] WristPoint = { -2, -2 };   // (by side: the point at the wrist, into Vertices - -1: none, -2: not looked for yet)
     // A landing keeps its own mesh and point map even if the UI drops the surface meanwhile.
-    internal sealed record BuiltSurface(SurfaceMesh Mesh, int[] PointToSurface, SurfacePick Pick, SurfaceLanding Landing);
+    internal sealed record BuiltSurface(SurfaceMesh Mesh, int[] PointToSurface, SurfacePick Pick, SurfaceLanding Landing, Ape.OuterSurface Outside);
     internal volatile BuiltSurface? Built;
     internal SurfaceMesh? Surface => Built?.Mesh;
     public string SurfaceNote = string.Empty;          // (its summary and pieces, for the dev window)

@@ -217,9 +217,12 @@ internal struct HandSpot {
     internal Vector3 SurfBary;            // surface's outward (+1 / -1: a sheet's side), and the surface's vertices round it - for the palm and fingers)
     internal int SurfSign = 1;
     internal int[]? SurfNear, SurfClose;   // (...of those, the ones close by: all the new arm needs - Contact.Around)
+    internal sbyte[]? SurfNearSign, SurfCloseSign;   // (which way each of them faces, as SurfSign)
     internal SurfaceMesh? SurfTried;      // (the surface it last tried to land on: one it couldn't isn't tried again every frame)
 
     internal float SeatLift;              // (on the surface: how far the palm's lifted off the skin to sit on it, eased - SkinSurfaceGame.cs SeatHand)
+    internal (float Lift, Vector2 Slope) SeatTo;   // (...where the lift and the tilt ease to: as they were last worked out)
+    internal long SkinReadAt;             // (the turn, of SkinReadEvery ms, the skin round a hand lying still was last read in)
     internal Vector2 SeatSlope;           // (...and how far it's tilted onto it first, eased: the skin's slope under it - HandSeat.Turned)
     internal float[]? SeatDepths;         // (dev, for the game checks - DebugSeat: its five samples' height out of the skin as posed, cm; NaN none near)
     internal string LandedHow = string.Empty;   // (dev, for the game checks - DebugHandAnchor: how it last landed, the flood before thinning, on a sheet,

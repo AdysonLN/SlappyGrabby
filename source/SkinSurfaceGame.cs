@@ -460,7 +460,10 @@ internal sealed partial class SkinCloud {
         public readonly Func<int, bool>[] OffArm; // (per hand side: a vertex not on that arm's own skin - the flood's, made once)
         public readonly int[] FloodMark;          // (per vertex: FloodRound - in the flood a wheel's slide stays within)
         public readonly int[] Tris;               // (the triangles looked at for the surface nearest a spot, TriCount of them)
+        public readonly sbyte[] Signs;            // (per vertex of the flood: which way it faces against the surface's outward)
         public int TriCount, Round, FloodRound;
+        public (int Tri, Vector3 Bary, int Sign, int OwnArm) Walked = (-1, default, 0, -1);   // (where Flood's last walk began: FloodMark and Signs are its)
+        public bool WalkedOutside;                // (...over the outside, not along one piece)
 
         public SurfaceLanding(SurfaceMesh mesh, SkinCloud cloud) {
             Mesh = mesh;
@@ -469,6 +472,7 @@ internal sealed partial class SkinCloud {
             Flood = new(mesh.Rest.Length);
             Tris = new int[mesh.TriCount];   // (each triangle belongs to one patch or is loose)
             FloodMark = new int[mesh.Rest.Length];
+            Signs = new sbyte[mesh.Rest.Length];
             PatchAt = new Vector3[mesh.Patches.Length];
             for(var p = 0; p < PatchAt.Length; p++) {
                 var (bone, local, _) = mesh.Patches[p];
@@ -483,9 +487,11 @@ internal sealed partial class SkinCloud {
             TriCount = 0;
         }
 
+        /// <summary>Those with all their corners found this round (Now).</summary>
         public void AddTris(int[] tris) {
-            Array.Copy(tris, 0, Tris, TriCount, tris.Length);
-            TriCount += tris.Length;
+            var corners = Mesh.Tri;
+            foreach(var t in tris)
+                if(!float.IsNaN(Now[corners[t * 3]].X + Now[corners[t * 3 + 1]].X + Now[corners[t * 3 + 2]].X)) Tris[TriCount++] = t;
         }
 
         /// <summary>The vertices of Flood (as it is now) marked: InFlood says yes to them and the vertices welded to them.</summary>
@@ -578,15 +584,16 @@ internal sealed partial class SkinLanding {
     /// D6: a hand lands on the skin's surface - on a triangle, at its corners' weights: the spot clicked (the hold's hit),
     /// else the clicked skin point's own surface vertex (a pair's click, the group grab's mirrored hand...), else the surface
     /// nearest <paramref name="spot"/> (SurfaceClosest). Which way it faces: SurfaceMesh.LandingSign - a closed piece (the
-    /// body) its outside, whatever side was clicked; a sheet the side clicked, else the side toward
-    /// <paramref name="shoulder"/> (the arm's, in their model space as <paramref name="spot"/> is). The skin round it, for the
-    /// palm and fingers: walked along the surface from there (never the far side of a thin part, nor a lining), thinned
+    /// body) its outside, whatever side was clicked; a sheet (lined shorts) the side away from the body, else the side
+    /// clicked, else the side toward <paramref name="shoulder"/> (the arm's, in their model space as <paramref name="spot"/> is). The skin round it, for the
+    /// palm and fingers: walked along the outside from there, skin and clothes as one (OuterSurface: over a hem, never under
+    /// it, nor onto a lining or the far side of a thin part), thinned
     /// evenly - on your own body, never onto the touching arm's own skin. False when the surface can't serve: AnchorHand then.
     /// A resting hand lands on any body skin (no kind too: the shoulder cap); a part's (breasts, butt with the thighs,
     /// balls) only on that part - the skin round it is still all of it, whatever kind.
     /// <paramref name="slid"/>: the butt's wheel slid the hand's landing (on this surface) along the skin to
     /// <paramref name="spot"/> - it lands on the surface nearest there, of the skin round that landing (before thinning)
-    /// only, so never onto another layer; false: none there (that landing stays).
+    /// only, so never in under a hem; false: none there (that landing stays).
     /// </summary>
     internal unsafe bool AnchorSurface(HandHold hold, SkinCloud cloud, SurfaceMesh mesh, ZoneKind kind, Vector3 spot, Vector3 shoulder, bool slid = false) {
         if(slid && (hold.Spot.SurfMesh != mesh || hold.Spot.SurfCloud != cloud)) return false;
@@ -599,6 +606,18 @@ internal sealed partial class SkinLanding {
         var ownArm = SurfaceOwnArm(hold);
         var offArm = ownArm >= 0 ? scratch.OffArm[ownArm] : null;
         bool Takes(int v) => SurfaceTakes(mesh, kind, ownArm, v);
+        // (under something with no way out, or on hair: along its own piece, all of it facing one way)
+        bool Walk(int from, Vector3 at, int facing) {
+            var outer = built.Outside.Flood(from, at, facing, SurfaceFloodReach, offArm, scratch.Flood, scratch.Signs) && scratch.Flood.Count >= 8;
+            if(!outer) {
+                mesh.Flood(from, at, SurfaceFloodReach, offArm, scratch.Flood);
+                foreach(var v in scratch.Flood) scratch.Signs[v] = (sbyte)facing;
+            }
+            scratch.MarkFlood();
+            (scratch.Walked, scratch.WalkedOutside) = ((from, at, facing, ownArm), outer);
+            return outer;
+        }
+        var outside = false;
         int tri;
         Vector3 bary;
         var side = 0;
@@ -606,8 +625,9 @@ internal sealed partial class SkinLanding {
         var clicked = hold.Spot.ClickedCloud == cloud && hold.Spot.ClickedVertex >= 0 && hold.Spot.ClickedVertex < cloud.Vertices.Count ? hold.Spot.ClickedVertex : -1;
         if(slid) {
             using(perf.Time("landing: flood")) {
-                mesh.Flood(hold.Spot.SurfTri, hold.Spot.SurfBary, SurfaceFloodReach, offArm, scratch.Flood);
-                scratch.MarkFlood();
+                // (just landed there: walked already)
+                outside = scratch.Walked == (hold.Spot.SurfTri, hold.Spot.SurfBary, hold.Spot.SurfSign, ownArm) ? scratch.WalkedOutside
+                    : Walk(hold.Spot.SurfTri, hold.Spot.SurfBary, hold.Spot.SurfSign);
             }
             bool InFloodTakes(int v) => scratch.InFlood(v) && Takes(v);
             using(perf.Time("landing: nearest"))
@@ -623,12 +643,13 @@ internal sealed partial class SkinLanding {
             how = "the surface nearest";
         }
         if(!SurfaceSpotNow(body, pose, cloud, mesh, tri, bary, 1, out var at, out var outward)) return false;
-        // (slid: still on the piece it was on - facing as it did there)
-        var sign = slid ? hold.Spot.SurfSign : mesh.LandingSign(tri, side, outward, shoulder - at);
+        // (slid over the outside: the walk knows which way is out there)
+        var sign = outside ? scratch.Signs[mesh.Weld[mesh.Tri[tri * 3]]] : mesh.LandingSign(tri, slid ? hold.Spot.SurfSign : side, outward, shoulder - at);
+        if(built.Outside.ToOutside(ref tri, ref bary, ref sign)) how += ", out from under the cloth";
         var flood = scratch.Flood;
         int flooded;
         using(perf.Time("landing: flood")) {
-            mesh.Flood(tri, bary, SurfaceFloodReach, offArm, flood);
+            Walk(tri, bary, sign);
             flooded = flood.Count;
             SurfaceMesh.Thin(flood, SurfaceFloodMost);
         }
@@ -642,6 +663,8 @@ internal sealed partial class SkinLanding {
         hold.Spot.SurfNear = flood.ToArray();
         var rest = mesh.RestAt(tri, bary);
         hold.Spot.SurfClose = Array.FindAll(hold.Spot.SurfNear, v => Vector3.Distance(mesh.Rest[v], rest) < SurfaceCloseBy);
+        hold.Spot.SurfNearSign = Array.ConvertAll(hold.Spot.SurfNear, v => scratch.Signs[v]);
+        hold.Spot.SurfCloseSign = Array.ConvertAll(hold.Spot.SurfClose, v => scratch.Signs[v]);
         hold.Spot.SurfFlooded = flooded;
         hold.Spot.SurfSheet = piece >= 0 && piece < mesh.Sheet.Length && mesh.Sheet[piece];
         hold.Spot.LandedHow = $"surface ({how})";
@@ -692,18 +715,16 @@ internal sealed partial class SkinLanding {
             foreach(var v in verts) {
                 if(scratch.VertexRound[v] == round) continue;
                 scratch.VertexRound[v] = round;
-                // (a vertex not found: NaN, so no triangle of it is ever the nearest)
-                scratch.Now[v] = SurfaceVertexNow(body, pose, cloud, mesh, v, out var at, out _) ? at : new Vector3(float.NaN);
+                // (a vertex not taken or not found: NaN, so no triangle of it is ever the nearest)
+                scratch.Now[v] = takes(v) && SurfaceVertexNow(body, pose, cloud, mesh, v, out var at, out _) ? at : new Vector3(float.NaN);
             }
             scratch.AddTris(tris);
         }
         var near = new ReadOnlySpan<int>(scratch.Tris, 0, scratch.TriCount);
         var now = scratch.Now;
         var corners = mesh.Tri;
-        bool Taken(int t) => takes(corners[t * 3]) && takes(corners[t * 3 + 1]) && takes(corners[t * 3 + 2]);
-        if(!mesh.Closest(spot, near, now, Taken, out tri, out bary, out var nearest)) return false;
+        if(!mesh.Closest(spot, near, now, null, out tri, out bary, out var nearest)) return false;
         bool Facing(int t) {
-            if(!Taken(t)) return false;
             var piece = mesh.PieceOf(t);
             if(piece >= 0 && piece < mesh.Sheet.Length && mesh.Sheet[piece]) return true;
             Vector3 a = now[corners[t * 3]], b = now[corners[t * 3 + 1]], c = now[corners[t * 3 + 2]];
@@ -716,15 +737,17 @@ internal sealed partial class SkinLanding {
 
     /// <summary>The counterpart of AnchorNow for a hand landed on the surface (AnchorSurface): the spot it landed on and its
     /// facing as drawn now (target's model space); and the surface round it into the hand's Contact, so the palm and fingers find it as they find the points. False when the
-    /// surface it landed on isn't the skin's any more (dropped, built again: it lands again).</summary>
-    internal unsafe bool SurfaceAnchorNow(HandSolve solve, out Vector3 spot, out Vector3 facing) {
+    /// surface it landed on isn't the skin's any more (dropped, built again: it lands again). <paramref name="spotOnly"/>:
+    /// the Contact's left as it is (while landing: it's filled once, after - or the hand rests: HandSolve.Rests).</summary>
+    internal unsafe bool SurfaceAnchorNow(HandSolve solve, out Vector3 spot, out Vector3 facing, bool spotOnly = false) {
         using var timing = perf.Time("hands: skin under hand");
         var (hold, contact) = (solve.Hold, solve.Contact);
         spot = facing = default;
         var cloud = hold.Spot.SurfCloud;
         var mesh = hold.Spot.SurfMesh;
         var near = hold.Arm.NewArm == true && hold.Spot.SurfClose is { Length: > 30 } close ? close : hold.Spot.SurfNear;   // (the new arm finds the skin under the fingers itself)
-        if(cloud == null || mesh == null || near == null || mesh != cloud.Surface) return false;
+        var signs = near == hold.Spot.SurfNear ? hold.Spot.SurfNearSign : hold.Spot.SurfCloseSign;
+        if(cloud == null || mesh == null || near == null || signs == null || mesh != cloud.Surface) return false;
         var pose = Pose(hold.Actor, out _);
         if(pose == null) return false;
         var body = BodyFor(hold.Actor);
@@ -734,11 +757,11 @@ internal sealed partial class SkinLanding {
         hold.Spot.SurfFacingNow = facing;
         var hit = hold.Spot.ClickedHit;
         hold.Spot.SurfHitNow = hit.Mesh == mesh && SurfaceSpotNow(body, pose, cloud, mesh, hit.Tri, hit.Bary, 1, out var hitAt, out _) ? hitAt : new Vector3(float.NaN);
+        if(spotOnly) return true;
         contact.Clear();
-        var sign = hold.Spot.SurfSign;   // (the flood is all of one piece: one way for all of it)
-        foreach(var v in near) {
-            if(!SurfaceVertexNow(body, pose, cloud, mesh, v, out var at, out var normal) || normal == Vector3.Zero) continue;
-            contact.Add(solve.ToMine(at), SafeNormal(solve.TurnToMine(normal * sign), Vector3.UnitZ));
+        for(var i = 0; i < near.Length; i++) {
+            if(!SurfaceVertexNow(body, pose, cloud, mesh, near[i], out var at, out var normal) || normal == Vector3.Zero) continue;
+            contact.Add(solve.ToMine(at), SafeNormal(solve.TurnToMine(normal * signs[i]), Vector3.UnitZ));
         }
         return contact.Points.Length >= 8;
     }
@@ -836,17 +859,17 @@ internal sealed partial class SkinLanding {
     /// it's seated: no feedback.
     /// <paramref name="unit"/>: the world's metre in the hand's model space, <paramref name="scale"/> back.
     /// </summary>
-    internal unsafe void SeatHand(Contact contact, HandHold hold, Body body, PoseView pose, int side, Vector3 palm, Vector3 face, Vector3 fingers, Vector3 way,
+    internal unsafe void SeatHand(Contact contact, bool rests, HandHold hold, Body body, PoseView pose, int side, Vector3 palm, Vector3 face, Vector3 fingers, Vector3 way,
         float grow, float palmDepth, float unit, float scale, float dt) {
         using var timing = perf.Time("hands: seat");
+        var step = 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * SeatEase);
+        if(rests) { Ease(); return; }
         var offsets = SeatOffsets(body, pose, side);
         if(offsets == null || contact.Points.Length < 8) return;
         var at = contact.Points;
         var facing = contact.Facings;
-        var want = HandSeat.Seat(at, facing, palm, face, fingers, offsets, grow, palmDepth, way, SeatReach * unit, SeatTiltMost * MathF.PI / 180, SeatMost * unit, out var slope, SeatTiltFrom * unit);
-        var step = 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * SeatEase);
-        hold.Spot.SeatLift += (want - hold.Spot.SeatLift) * step;
-        hold.Spot.SeatSlope += (slope - hold.Spot.SeatSlope) * step;
+        hold.Spot.SeatTo.Lift = HandSeat.Seat(at, facing, palm, face, fingers, offsets, grow, palmDepth, way, SeatReach * unit, SeatTiltMost * MathF.PI / 180, SeatMost * unit, out hold.Spot.SeatTo.Slope, SeatTiltFrom * unit);
+        Ease();
         if(!seatReadout) return;
         // (for the readout: the samples as posed - tilted and lifted as far as they are now)
         HandSeat.Turned(face, fingers, hold.Spot.SeatSlope, out var faceNow, out var fingersNow);
@@ -854,6 +877,10 @@ internal sealed partial class SkinLanding {
         var depths = hold.Spot.SeatDepths ??= new float[5];
         for(var k = 0; k < 5; k++)
             depths[k] = HandSeat.HeightAbove(at, facing, HandSeat.Place(palm, along, faceTurned, across, offsets[k], grow, palmDepth) + way * hold.Spot.SeatLift, SeatReach * unit) * scale * 100;
+        void Ease() {
+            hold.Spot.SeatLift += (hold.Spot.SeatTo.Lift - hold.Spot.SeatLift) * step;
+            hold.Spot.SeatSlope += (hold.Spot.SeatTo.Slope - hold.Spot.SeatSlope) * step;
+        }
     }
 
     /// <summary>Dev only (for the game checks; goes in S9): a hand seated on the surface - its five samples' height out of the

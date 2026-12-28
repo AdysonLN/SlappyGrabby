@@ -184,8 +184,8 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
         }) || drew;
     }
 
-    /// <summary>What the scene is there, as asked a few frames ago - and asked again.</summary>
-    public DepthPatch? Probe(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, SurfaceWish wish) {
+    /// <summary>What the scene is there, as asked a few frames ago - and asked again, if it's time to.</summary>
+    public DepthPatch? Probe(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, SurfaceWish wish, bool ask) {
         if(probe == null && !makingProbe.TryTake(out probe)) {
             var on = (nint)device;
             makingProbe.TryStart(() => new DepthProbe((ID3D11Device*)on));
@@ -196,7 +196,7 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
         backbuffer->GetDesc(&back);
         var size = new Vector2(back.Width, back.Height);
         if(wish.Through is not { } through) return seen;
-        probe.Ask(immediate, sceneDepth, sceneSize, size, wish.At * size, wish.Radius * size.Y, wish.Near, through);
+        if(ask) probe.Ask(immediate, sceneDepth, sceneSize, size, wish.At * size, wish.Radius * size.Y, wish.Near, through);
         Wide = null;
         if(wish.Wide is { } wide) {
             if(wideProbe == null && !makingWide.TryTake(out wideProbe)) {
@@ -205,7 +205,7 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
                 return seen;
             }
             Wide = wideProbe!.Read(immediate);
-            wideProbe.Ask(immediate, sceneDepth, sceneSize, size, wide.At * size, wide.Radius * size.Y, wish.Near, through);
+            if(ask) wideProbe.Ask(immediate, sceneDepth, sceneSize, size, wide.At * size, wide.Radius * size.Y, wish.Near, through);
         }
         return seen;
     }

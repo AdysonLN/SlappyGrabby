@@ -596,7 +596,8 @@ internal sealed unsafe partial class HandPoser {
         // button, it slides on smoothly instead of a jump and a slowdown every few frames)
         MotionMath.Spring(ref hold.Spot.SpotLag, ref hold.Spot.SpotLagSpeed, Vector3.Zero, GlideSpring, dt);
         hold.Spot.FacingBlend = 1 - (1 - hold.Spot.FacingBlend) * MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * GlideSpeed);
-        var anchored = AnchoredNow(solve, out var spot, out var facing);
+        RestOnSkin(solve);
+        var anchored = AnchoredNow(solve, out var spot, out var facing, solve.Rests);
         // (the skin not found this frame - dragged onto where no hand can rest (the hair, an edge), or its points not
         // read: where it last was on the skin, kept. Not the zone's own spot - for plain skin that's down by the
         // hips: a hand moved about on your head dropped to your hip and back)
@@ -646,7 +647,7 @@ internal sealed unsafe partial class HandPoser {
         var (hold, def) = (solve.Hold, solve.Def);
         // (moving from one spot to another: where it was, to glide over from)
         Vector3 oldSpot = default, oldFacing = default;
-        var hadSpot = (onSurface || onPoints) && AnchoredNow(solve, out oldSpot, out oldFacing);
+        var hadSpot = (onSurface || onPoints) && AnchoredNow(solve, out oldSpot, out oldFacing, spotOnly: true);
         // land where the grip puts it; the butt's wheel then slides that spot along the skin, forward /
         // back across the cheek (+: back), and lands again there
         // where it lands: the spot you clicked on the skin (as it is now), else where the grip puts it
@@ -694,7 +695,8 @@ internal sealed unsafe partial class HandPoser {
         }
         if(landed) {
             hold.Spot.AnchorWheel = slide;
-            if(slide != 0 && AnchoredNow(solve, out var baseSpot, out var baseFacing)) {
+            // (not for the millimetre it is unless set otherwise: nobody sees that, and it's all of a landing again)
+            if(MathF.Abs(slide) > 0.002f && AnchoredNow(solve, out var baseSpot, out var baseFacing, spotOnly: true)) {
                 var forwardThere = Vector3.Transform(Vector3.Transform(solve.PartForward, rootTurn), Quaternion.Inverse(solve.HeldTurn));
                 var slideWay = SafeNormal(forwardThere - baseFacing * Vector3.Dot(forwardThere, baseFacing), forwardThere);
                 var slidAt = baseSpot - slideWay * slide / MathF.Max(solve.HeldScale.Y, 0.01f);
@@ -704,7 +706,7 @@ internal sealed unsafe partial class HandPoser {
                 else landing.AnchorHand(hold, skinCloud, def.Kind, slidAt);
             }
             // glide over from the old spot (what's left of it is added on, fading out)
-            if(hadSpot && AnchoredNow(solve, out var newSpot, out var newFacing)) {
+            if(hadSpot && AnchoredNow(solve, out var newSpot, out var newFacing, spotOnly: true)) {
                 hold.Spot.SpotLag += oldSpot - newSpot;
                 hold.Spot.FacingFrom = SafeNormal(Vector3.Lerp(oldFacing, newFacing, hold.Spot.FacingBlend), newFacing);
                 hold.Spot.FacingBlend = 0;
@@ -712,9 +714,23 @@ internal sealed unsafe partial class HandPoser {
         }
     }
 
+    private const long SkinReadEvery = 80;   // (ms)
+
+    /// <summary>A hand lying still goes with its spot every frame, but the skin round it is read, and its seat and fingers worked
+    /// out on that, only some times a second - the two hands in turns. Those ease anyway, and it was most of what a hold cost.</summary>
+    private void RestOnSkin(HandSolve solve) {
+        var hold = solve.Hold;
+        if(solve.Set.Preview || solve.Touch || hold.Slap || hold.Pat || hold.Releasing || hold.Weight < 1 || hold.Spot.FacingBlend < .99f ||
+           hold.Spot.SpotLag.LengthSquared() > 1e-6f || Array.Exists(hold.Arm.CurlGoal, float.IsNaN) && !solve.Set.Cheap) return;
+        solve.Settled = true;
+        var turn = (Environment.TickCount64 + solve.Side * SkinReadEvery / 2) / SkinReadEvery;
+        solve.Rests = turn == hold.Spot.SkinReadAt;
+        hold.Spot.SkinReadAt = turn;
+    }
+
     /// <summary>Where the spot it landed on is this frame, on the surface or the skin's points.</summary>
-    private bool AnchoredNow(HandSolve solve, out Vector3 at, out Vector3 face) => solve.Hold.Spot.SurfMesh != null
-        ? landing.SurfaceAnchorNow(solve, out at, out face) : landing.AnchorNow(solve, out at, out face);
+    private bool AnchoredNow(HandSolve solve, out Vector3 at, out Vector3 face, bool spotOnly = false) => solve.Hold.Spot.SurfMesh != null
+        ? landing.SurfaceAnchorNow(solve, out at, out face, spotOnly) : landing.AnchorNow(solve, out at, out face, spotOnly);
 
     /// <summary>Flat on the skin under the whole palm. Put down there: the area's shape, else the arm's way
     /// (round a rounded part). Slid there: the fingers go on the way they were going, even across areas.</summary>

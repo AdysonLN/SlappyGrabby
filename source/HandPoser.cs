@@ -453,7 +453,7 @@ internal sealed unsafe partial class HandPoser(Settings config, Perf perf, Pairs
         // Not on the points (as before)
         var seated = solve.Contact.Touching && hold.Spot.SurfMesh != null && !hold.Slap && !hold.Pat && !solve.Grip && !solve.LooseGrip && !solve.Fingering && !solve.Met && def.Kind != ZoneKind.Hand;
         if(!seated) (hold.Spot.SeatLift, hold.Spot.SeatSlope, hold.Spot.SeatDepths) = (0, Vector2.Zero, null);
-        else if(!solve.Set.Cheap) landing.SeatHand(solve.Contact, hold, body, pose, side, solve.PalmTarget, solve.PalmFace, solve.FingerWay, SafeNormal(-solve.FacePosed, -solve.PalmFace), solve.HandGrow, solve.PalmDepth, solve.Unit, rootScale.Y, dt);
+        else if(!solve.Set.Cheap) landing.SeatHand(solve.Contact, solve.Rests, hold, body, pose, side, solve.PalmTarget, solve.PalmFace, solve.FingerWay, SafeNormal(-solve.FacePosed, -solve.PalmFace), solve.HandGrow, solve.PalmDepth, solve.Unit, rootScale.Y, dt);
         var (seatLift, seatSlope) = seated ? (hold.Spot.SeatLift, hold.Spot.SeatSlope) : (0f, Vector2.Zero);
         // (lifted along the facing it's given, not the tilted one)
         (Vector3 Palm, Vector3 Face, Vector3 Fingers) Seated(Vector3 palm, Vector3 face, Vector3 fingers) {

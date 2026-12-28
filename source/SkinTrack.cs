@@ -394,8 +394,8 @@ internal sealed partial class SkinLanding(Settings config, SkinNow skinNow, Perf
     }
 
     /// <summary>The anchored skin as drawn now (target's model space): its spot and facing; and the skin round it
-    /// into the hand's Contact.</summary>
-    internal unsafe bool AnchorNow(HandSolve solve, out Vector3 spot, out Vector3 facing) {
+    /// into the hand's Contact (not with <paramref name="spotOnly"/>).</summary>
+    internal unsafe bool AnchorNow(HandSolve solve, out Vector3 spot, out Vector3 facing, bool spotOnly = false) {
         using var timing = perf.Time("hands: skin under hand");
         var (hold, contact) = (solve.Hold, solve.Contact);
         spot = facing = default;
@@ -415,6 +415,7 @@ internal sealed partial class SkinLanding(Settings config, SkinNow skinNow, Perf
         // on a back that's into the body, and the palm turned over for that frame)
         if(facing.Length() / n > 0.35f) hold.Spot.AnchorFacing = facing = Vector3.Normalize(facing);
         else facing = hold.Spot.AnchorFacing != Vector3.Zero ? hold.Spot.AnchorFacing : facing.LengthSquared() > 1e-10f ? Vector3.Normalize(facing) : Vector3.UnitZ;
+        if(spotOnly) return true;
         contact.Clear();
         for(var k = 0; k < hold.Spot.Near.Length; k++) {
             if(!skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[hold.Spot.Near[k]], out var at, out var normal) || normal == Vector3.Zero) continue;
