@@ -95,8 +95,8 @@ public sealed class Settings : IPluginConfiguration {
     public long RpCardMin = 1_000_000, RpCardMost, RpCardBig, RpCardBank;
     public System.Numerics.Vector2 RpCardAt = new(-1, -1);
     public List<Plugin.CardOwe>? RpCardOwed;      // (what's still to be paid: only here)
-    public int RpBoardGame, RpBoardRules, RpBoardMinutes, RpBoardPlus; public long RpBoardStake; public bool RpBoardFlat = true; public System.Numerics.Vector2 RpBoardAt = new(-1, -1);   // (chess, checkers: which, by what rules, the clock, what for; the board on the screen, where)
-    public int RpRaceLaps = 3, RpRacePace = 0, RpRaceKart = -1, RpRaceSeen; public bool RpRaceThings = true; public float RpRaceHead = 3.2f, RpRaceSize = .5f, RpRaceLift = .45f; public Dictionary<string, float>? RpRaceBests; public bool RpGameHidesHud = true;   // (the little race tracks)
+    public int RpBoardGame, RpBoardRules, RpBoardMinutes, RpBoardPlus; public long RpBoardStake; public bool RpBoardFlat = true, RpBoardEye, RpBoardMustTake;   // (chess, checkers: which, by what rules, the clock, what for; the board on the screen, where)
+    public int RpRaceLaps = 3, RpRacePace = 0, RpRaceKart = -1, RpRaceSeen; public bool RpRaceThings = true; public float RpRaceHead = 3.2f, RpRaceSize = .5f, RpRaceLift = .45f; public Dictionary<string, float>? RpRaceBests; public Dictionary<string, System.Numerics.Vector3>? RpGameViews; public bool RpGameHelp = true; public int RpJackSplit, RpJackCharlie; public bool RpGameHidesHud = true;   // (the little race tracks)
     public bool RpFire = true, RpFireLight = true, RpFireSoft;   // (fireworks: drawn; lighting up what's round them; softer flashes)
     public Dictionary<string, int[]>? RpFireSets;   // (...how each kind was last set: which, its two colours, how high)
     public bool RpBubble = true;                  // (the little bubble for what you hold: PropBubble.cs)

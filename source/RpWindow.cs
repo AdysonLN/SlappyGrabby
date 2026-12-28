@@ -839,7 +839,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
                 if(prop.Rig.Kind == "purse") Bag(held);
                 if(prop.Rig.Kind == "pistol") Pistol(held);
                 if(prop.Rig.Kind is "vape" or "bong" && prop.Rig.Zones.Length == 4) { var (parts, looks) = RpGlassWords(prop.Type); Dyes(held, parts, looks); }
-                if(PropScene.Gym(prop) || prop.Type == "rp_lolly") Gym(held);
+                if((PropScene.Gym(prop) || prop.Type == "rp_lolly") && prop.Rig.Kind != "sparkler") Gym(held);
                 if(prop.Rig.Kind == "sparkler") { Gap(); PanelLabel("Sparks"); SparkHues(prop); }
                 if(prop.Rig.Kind == "sweet" && prop.Lipping) { Gap(); InLips(prop); }
                 if(PropScene.BurnsDown(prop) && !prop.Mouth) {

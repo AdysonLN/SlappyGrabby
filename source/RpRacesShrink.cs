@@ -20,10 +20,15 @@ internal sealed partial class Races {
     private RaceBone[] raceNow1 = new RaceBone[512], raceNew1 = new RaceBone[512]; private readonly List<nint> raceHung = new();
     internal static readonly Quaternion RaceSeated = new(.5f, .5f, .5f, .5f);   // (their own left, up, ahead to a kart's)
 
+    /// <summary>Out of it again, only whoever runs the race hasn't heard of it yet: not kept small in a kart till they have. You, as soon as you leave; a pair, as they say.</summary>
+    private bool RaceLeft(RaceLive live, nint who) {
+        if(SelfActor()?.Address == who) return raceMine != live.Key; if(props.Find(live.Item, out var item) && (nint)item.P.Owner == who) return false;   // (whoever put it up says it with the race itself)
+        foreach(var r in pairs.All) if(r.Owner == who) return r.Games.RaceWish?.Key != live.Key; return false;
+    }
     /// <summary>(The bone update, every frame) who's in a kart, who's getting in or out.</summary>
     private void RaceActsStep(float dt) {
         foreach(var a in raceActs.Values) a.There = false;
-        foreach(var live in raceLives.Values) if(live.Seen == renderFrame && live.Off < RaceFar) for(var i = 0; i < RaceTold.Karts; i++) if(live.Who[i] is var who && who != 0 && live.World.Karts[i].In && !Client.IsGPosing && RaceStep_(live, i) is var step && (step >= 0 || !RacePodiumOn(live))) { if(!raceActs.TryGetValue(who, out var a)) { raceActs[who] = a = new RaceAct(); if(Root(who, out var stood, out _, out _)) PlaySound("rp_kart_small", stood + new Vector3(0, .9f, 0), .6f, far: 9, source: who); } if(a.There) continue; (a.There, a.Key, a.Kart, a.Step, a.Dizzy) = (true, live.Key, i, step, step >= 0 ? 0 : live.World.Karts[i].Dizzy); if(step >= 0) a.In = 1; a.Cheer += ((live.World.Told.Phase is RacePhase.Races or RacePhase.Over && live.World.Karts[i].Done && live.World.Place(i) <= 3 ? 1 : 0) - a.Cheer) * (1 - MathF.Exp(-dt * 7)); }
+        foreach(var live in raceLives.Values) if(live.Seen == renderFrame && live.Off < RaceFar) for(var i = 0; i < RaceTold.Karts; i++) if(live.Who[i] is var who && who != 0 && live.World.Karts[i].In && !Client.IsGPosing && !RaceLeft(live, who) && RaceStep_(live, i) is var step && (step >= 0 || !RacePodiumOn(live))) { if(!raceActs.TryGetValue(who, out var a)) { raceActs[who] = a = new RaceAct(); if(Root(who, out var stood, out _, out _)) PlaySound("rp_kart_small", stood + new Vector3(0, .9f, 0), .6f, far: 9, source: who); } if(a.There) continue; (a.There, a.Key, a.Kart, a.Step, a.Dizzy) = (true, live.Key, i, step, step >= 0 ? 0 : live.World.Karts[i].Dizzy); if(step >= 0) a.In = 1; a.Cheer += ((live.World.Told.Phase is RacePhase.Races or RacePhase.Over && live.World.Karts[i].Done && live.World.Place(i) <= 3 ? 1 : 0) - a.Cheer) * (1 - MathF.Exp(-dt * 7)); }
         raceGoneActs.Clear(); foreach(var (who, a) in raceActs) { a.In = Math.Clamp(a.In + (a.There ? dt / .95f : -dt / .75f), 0, 1); if(a.In <= 0 && !a.There) raceGoneActs.Add(who); } foreach(var who in raceGoneActs) raceActs.Remove(who);
     }
     /// <summary>(What somebody in a kart holds isn't seen: not put anywhere this frame.)</summary>

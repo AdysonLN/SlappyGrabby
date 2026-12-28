@@ -63,6 +63,7 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
     private readonly Dictionary<string, nint> raceWhos = new(); private readonly Dictionary<string, string> raceIdents = new(); private string raceMe = string.Empty;   // (who's who, this frame)
     private nint RaceWho(string who) => who.Length > 0 && raceWhos.TryGetValue(who, out var a) ? a : 0;
     private string RaceIdent(string ident) { if(raceIdents.TryGetValue(ident, out var short_)) return short_; if(raceIdents.Count > 300) raceIdents.Clear(); return raceIdents[ident] = PoolGame.Ident(ident); }
+    private readonly Dictionary<string, double> raceAtSince = new();   // (when a pair last said they're at a track of yours)
     private void RaceKnows() { raceWhos.Clear(); foreach(var r in pairs.All) if(r.Owner != 0) raceWhos[RaceIdent(r.Ident)] = r.Owner; if(SelfActor() is not { } me) { raceMe = string.Empty; return; } if(raceMe.Length == 0 || renderFrame % 30 == 0) raceMe = Games.Pool.PoolMe; if(raceMe.Length > 0) raceWhos[raceMe] = me.Address; }
     /// <summary>The track you're in a kart of, and the kart.</summary>
     internal RaceLive? RaceYours(out RpItem item, out int kart) { item = null!; kart = -1; if(raceMine.Length == 0 || !raceLives.TryGetValue(raceMine, out var live) || !props.Find(live.Item, out var on)) return null; item = on; kart = live.World.Mine; return live; }
@@ -87,9 +88,10 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
     private void RaceGoes(RaceLive live, RpItem item, double now, float dt) {
         var world = live.World; var here = raceMine == live.Key; var me = here ? raceMe : string.Empty;
         if(live.Keep is { } keep) {
-            foreach(var r in pairs.All) if(r.Owner != 0 && r.Games.RaceWish is { } said && said.Key == live.Key && now - r.Games.RaceAt < RaceKeeper.Gone) { if(r.Games.RaceRead != said.Line) (r.Games.RaceRead, r.Games.RaceSaid) = (said.Line, RaceWish.Hear(said.Line)); if(r.Games.RaceSaid is { } w) keep.Take(RaceIdent(r.Ident), w, now); }
+            foreach(var r in pairs.All) if(r.Owner != 0 && r.Games.RaceWish is { } said && said.Key == live.Key && now - r.Games.RaceAt < RaceKeeper.Gone) { raceAtSince[RaceIdent(r.Ident)] = now; if(r.Games.RaceRead != said.Line) (r.Games.RaceRead, r.Games.RaceSaid) = (said.Line, RaceWish.Hear(said.Line)); if(r.Games.RaceSaid is { } w) keep.Take(RaceIdent(r.Ident), w, now); }
             if(here) keep.Take(me, raceWish, now); else if(raceMe.Length > 0 && keep.Told.Of(raceMe) >= 0) keep.Take(raceMe, new RaceWish(), now);
-            keep.Step(now, me, who => who == me || RaceWho(who) != 0); if(keep.Changed) { world.Is(keep.Told, me); raceSaidAt = 0; live.StirsTill = now + 1.2; }
+            keep.Step(now, me, who => who == me || RaceWho(who) != 0 && now - raceAtSince.GetValueOrDefault(who, -99) < 2);   // (they say they've got out: at once, not only once they haven't been heard of for a while)
+            if(keep.Changed) { world.Is(keep.Told, me); raceSaidAt = 0; live.StirsTill = now + 1.2; }
         } else if(here != world.Mine >= 0 && live.Known) world.Is(world.Told, me);
         if(live.Off > RaceFar && !here && live.Keep == null) return;
         world.Step(now, dt, here ? RaceDrives() : default); if(world.Told.Phase == RacePhase.Waits && now > live.StirsTill) return;
