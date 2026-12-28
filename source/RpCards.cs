@@ -69,6 +69,10 @@ internal sealed partial class CardTables(GameParts parts) : Game(parts) {
         if(RpClock - cardGilAt is >= 0 and < .5) return cardGil; cardGilAt = RpClock;
         try { var bags = FFXIVClientStructs.FFXIV.Client.Game.InventoryManager.Instance(); cardGil = bags == null ? 0 : Math.Min(bags->GetGil(), CardRules.MostGil); } catch(Exception) { cardGil = 0; } return cardGil;
     }
+    /// <summary>Whoever that's with, if they're about. 0: they aren't.</summary>
+    internal nint CardHere(CardOwe o) { foreach(var r in pairs.All) if(r.Owner != 0 && (o.Uid.Length > 0 && r.Uid == o.Uid || CardLetters.Ident(r.Ident) == o.Who)) return r.Owner; return 0; }
+    /// <summary>The game's own trade window, asked for with them: what goes into it is yours to put there. Not null: why not.</summary>
+    internal string? CardTrade(CardOwe o) { var who = CardHere(o); if(who != 0) foreach(var obj in Objects) if(obj.Address == who) { Targets.Target = obj; ChatLines.GameCommand("/trade"); return null; } return "They aren't here."; }
     internal void CardWarns(string what) => (cardWarn, cardWarnAt) = (what, RpClock);
 
     // ---- a table, opened and joined
@@ -76,7 +80,7 @@ internal sealed partial class CardTables(GameParts parts) : Game(parts) {
     /// <summary>(Its owner) Open for whoever wants to play: what's played, with a dealer or by itself, for how much.</summary>
     internal void CardOpen(string key) {
         if(CardItem(key) is not { } item || item.From.Length > 0) return; var live = CardLiveOf(key); var kind = CardKindOf(item.P); var hosted = kind == CardKind.Blackjack || (kind == CardKind.Roulette ? config.RpWheelHosted : config.RpCardHosted); if(hosted && Games.Pool.poolMine.Length > 0) { CardWarns("You're in a game of pool. Leave that first."); return; } if(hosted && Games.Boards.boardMine.Length > 0) { CardWarns("You're at a board. Get up from that first."); return; } if(hosted && Games.Races.raceMine.Length > 0) { CardWarns("You're in a race. Get out of the kart first."); return; } var banked = kind != CardKind.Poker;
-        var g = CardGame.Make(kind, hosted, config.RpCardMin, config.RpCardMost, config.RpCardBig); g.No = live.Keep?.Game.No + 1 ?? 1; g.Host = CardMe; g.HostGil = CardGil(); g.Secs = 30;
+        var g = CardGame.Make(kind, hosted, config.RpCardMin, config.RpCardMost, config.RpCardBig); g.No = live.Keep?.Game.No + 1 ?? 1; g.Host = CardMe; g.HostGil = CardGil(); g.Secs = 30; (g.Splits, g.Charlie) = (config.RpJackSplit, config.RpJackCharlie);
         // (what was still owed from before stays written down)
         if(live.Keep != null) g.Debts.AddRange(live.Keep.Game.Debts.Where(d => !d.Got));
         if(banked) { var least = CardBankLeast(g); var bank = Math.Min(config.RpCardBank > 0 ? config.RpCardBank : CardBankUsual(g), CardGil()); if(bank < least) { CardWarns($"You need at least {CardRules.Short(least)} on you to be the bank at these stakes."); return; } g.Bank = g.BankBought = bank; }

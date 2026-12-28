@@ -29,7 +29,7 @@ internal sealed partial class CardGame {
     internal string Say() {
         if(said != null && saidNo == No) return said;
         var t = new StringBuilder(260); t.Append('1'); void P(long v) => CardLetters.Put(t, v); void B(int v) => CardLetters.PutBits(t, v); void N(string w) => CardLetters.PutName(t, w);
-        P(No); B((Kind == CardKind.Blackjack ? 1 : 0) | (Hosted ? 2 : 0) | (Which << 2) | (Closed ? 8 : 0) | (Kind == CardKind.Roulette ? 16 : 0)); B((int)Stage); P(Round); B(Button + 1); B(Turn + 1); P(TurnNo); N(Host); P(HostGil / 1000); P(Min); P(Most); P(Small); P(Big); P(Top); P(High); P(Raise); P(Secs);
+        P(No); B((Kind == CardKind.Blackjack ? 1 : 0) | (Hosted ? 2 : 0) | (Which << 2) | (Closed ? 8 : 0) | (Kind == CardKind.Roulette ? 16 : 0)); B((int)Stage); P(Round); B(Button + 1); B(Turn + 1); P(TurnNo); N(Host); P(HostGil / 1000); P(Min); P(Most); P(Small); P(Big); P(Top); P(High); P(Kind == CardKind.Blackjack ? House : Raise); P(Secs);
         P(Table.Count); foreach(var c in Table) B(c + 1); if(Banked) { P(Bank); P(BankBought); } if(Kind == CardKind.Roulette) WheelSay(t);
         foreach(var s in Seats) {
             if(!s.There) { B(0); continue; }
@@ -47,7 +47,7 @@ internal sealed partial class CardGame {
         string N() { if(!ok) return string.Empty; ok = CardLetters.Name(t, ref at, out var w); return w; } int Card() { var c = B() - 1; if(c >= CardRules.Deck) ok = false; return c; }
         const long gil = 20_000_000_000;
         g.No = I(1 << 30); var kind = B(); g.Kind = (kind & 16) != 0 ? CardKind.Roulette : (CardKind)(kind & 1); g.Hosted = (kind & 2) != 0; g.Which = kind >> 2 & 1; g.Closed = (kind & 8) != 0; g.Stage = (CardStage)Math.Min(B(), (int)CardStage.Pay); g.Round = I(1 << 30); g.Button = B() - 1; g.Turn = B() - 1; g.TurnNo = I(1023);
-        g.Host = N(); g.HostGil = L(1_000_000) * 1000; g.Min = L(gil); g.Most = L(gil); g.Small = Math.Max(1, L(gil)); g.Big = L(gil); g.Top = L(gil); g.High = L(gil); g.Raise = L(gil); g.Secs = I(600);
+        g.Host = N(); g.HostGil = L(1_000_000) * 1000; g.Min = L(gil); g.Most = L(gil); g.Small = Math.Max(1, L(gil)); g.Big = L(gil); g.Top = L(gil); g.High = L(gil); g.Raise = L(gil); if(g.Kind == CardKind.Blackjack) { (g.Splits, g.Charlie) = ((int)Math.Min(g.Raise & 3, 2), (int)Math.Min(g.Raise >> 2, 99)); g.Raise = 0; } g.Secs = I(600);
         var n = I(21); for(var i = 0; i < n && ok; i++) g.Table.Add(Card()); if(g.Banked) { g.Bank = L(gil); g.BankBought = L(gil); } if(g.Kind == CardKind.Roulette && ok) ok = g.WheelHear(t, ref at) && g.Table.Count < 2 && (g.Table.Count == 0 || g.Table[0] is >= 0 and < Wheel.Numbers);
         g.Seats = new CardSeat[g.Banked ? JackSeats : g.Hosted ? PokerSeats - 1 : PokerSeats];
         for(var i = 0; i < g.Seats.Length; i++) {

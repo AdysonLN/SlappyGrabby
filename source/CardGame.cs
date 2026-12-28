@@ -42,6 +42,11 @@ internal sealed partial class CardGame {
     public CardSeat[] Seats = Array.Empty<CardSeat>();
     public readonly List<CardDebt> Debts = new();
     public int Secs = 30;                                        // (to think)
+    public int House;                                            // (blackjack: what may be split - 0 whatever's worth the same, 1 the same card only, 2 nothing; and four times how many cards win if they aren't over, 0: never)
+    internal int Splits { get => House & 3; set => House = House & ~3 | Math.Clamp(value, 0, 2); }
+    internal int Charlie { get => House >> 2; set => House = House & 3 | (value is >= 5 and <= 7 ? value : 0) << 2; }
+    /// <summary>So many cards and not over: won, whatever the dealer has.</summary>
+    internal bool Charlies(IReadOnlyList<int> hand) => Charlie > 0 && hand.Count >= Charlie && CardRules.Total(hand).Total <= 21;
     public bool Closed;                                          // (its owner's gone from it: only what's owed is left of it)
     public bool Fair = true;                                     // (blackjack: the last round's cards were what had been promised. As it's worked out here, not told)
 
@@ -255,7 +260,7 @@ internal sealed partial class CardGame {
     }
     internal (bool Double, bool Split) JackChoice(int i) {
         var s = Seats[i]; if(Stage != CardStage.Play || Turn != i) return default; var h = s.Hands[Which]; var more = s.Bets[Which];
-        return (h.Count == 2 && s.Money >= more && Covers(more), Which == 0 && h.Count == 2 && s.Hands[1].Count == 0 && h[0] >= 0 && h[1] >= 0 && CardRules.Worth(h[0]) == CardRules.Worth(h[1]) && s.Money >= more && Covers(more));
+        return (h.Count == 2 && s.Money >= more && Covers(more), Which == 0 && h.Count == 2 && s.Hands[1].Count == 0 && h[0] >= 0 && h[1] >= 0 && (Splits switch { 1 => CardRules.Rank(h[0]) == CardRules.Rank(h[1]), 2 => false, _ => CardRules.Worth(h[0]) == CardRules.Worth(h[1]) }) && s.Money >= more && Covers(more));
     }
     internal bool JackDo(string who, CardAct act, Func<int> card) {
         if(Stage != CardStage.Play || SeatOf(who) != Turn || Turn < 0) return false; var i = Turn; var s = Seats[i]; var h = s.Hands[Which]; var (twice, split) = JackChoice(i);
@@ -268,18 +273,18 @@ internal sealed partial class CardGame {
                 if(aces) s.Done[0] = s.Done[1] = true; s.Does(CardAct.Split, s.Bets[0]); break;
             default: return false;
         }
-        for(var k = 0; k < 2; k++) if(s.Hands[k].Count > 0 && CardRules.Total(s.Hands[k]).Total >= 21) s.Done[k] = true;
+        for(var k = 0; k < 2; k++) if(s.Hands[k].Count > 0 && (CardRules.Total(s.Hands[k]).Total >= 21 || Charlies(s.Hands[k]))) s.Done[k] = true;
         if(s.Done[Which]) JackNext(); else TurnNo = (TurnNo + 1) & 1023; return true;
     }
     internal bool JackDealerDraws => Seats.Any(s => s.In && (Live(s, 0) || Live(s, 1))) && CardRules.Total(Table).Total < 17;
-    private static bool Live(CardSeat s, int k) => s.Hands[k].Count > 0 && CardRules.Total(s.Hands[k]).Total <= 21 && !(k == 0 && s.Hands[1].Count == 0 && CardRules.Natural(s.Hands[0]));
+    private bool Live(CardSeat s, int k) => s.Hands[k].Count > 0 && CardRules.Total(s.Hands[k]).Total <= 21 && !Charlies(s.Hands[k]) && !(k == 0 && s.Hands[1].Count == 0 && CardRules.Natural(s.Hands[0]));
     internal void JackPay() {
         var his = CardRules.Total(Table).Total; var natural = CardRules.Natural(Table);
         foreach(var s in Seats) {
             if(!s.In) continue; long back = 0, bet = s.Bets[0] + s.Bets[1];
             for(var k = 0; k < 2; k++) {
                 if(s.Hands[k].Count == 0) continue; var b = s.Bets[k]; var t = CardRules.Total(s.Hands[k]).Total; var own = s.Hands[1].Count == 0 && CardRules.Natural(s.Hands[0]);
-                back += t > 21 ? 0 : own && !natural ? b + b * 3 / 2 : natural && !own ? 0 : natural || t == his ? b : his > 21 || t > his ? 2 * b : 0;
+                back += t > 21 ? 0 : Charlies(s.Hands[k]) ? 2 * b : own && !natural ? b + b * 3 / 2 : natural && !own ? 0 : natural || t == his ? b : his > 21 || t > his ? 2 * b : 0;
             }
             s.Money += back; Bank -= back - bet; s.Won = back; s.Bets[0] = s.Bets[1] = 0; s.Does(back > bet ? CardAct.Won : back == bet ? CardAct.Even : CardAct.Lost, Math.Abs(back - bet));
         }

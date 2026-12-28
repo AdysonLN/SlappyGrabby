@@ -17,7 +17,7 @@ namespace GrabbySlappy;
 // out, throwing their cards away; the dealer dealing. All of it follows from the game as it's told, the same for you and for a pair. Only with a free hand: one
 // with a drink, a smoke, something to eat in it stays at that, and the other does it.
 internal sealed partial class CardTables {
-    internal enum CardMove : byte { Rest, Riffle, Drum, Peek, Knock, Push, AllIn, Flick, Show, Rake, Tap, Wave, Split, Sweep }
+    internal enum CardMove : byte { Rest, Riffle, Drum, Peek, Knock, Push, AllIn, Flick, Show, Rake, Tap, Wave, Split, Sweep, One }
     internal enum CardShape : byte { Rest, Flat, Fist, Point, Two, Pinch, Cup, Drum, Piece, Man }
     internal enum CardTouch : byte { Palm, Tip, Knuckle }
     internal readonly record struct CardHold(Vector3 At, Vector3 Fingers, Vector3 Palm, Vector3 Elbow, CardShape Shape, CardTouch Touch, float Bend, bool Quick);
@@ -33,7 +33,7 @@ internal sealed partial class CardTables {
     internal readonly Dictionary<nint, CardSitter> cardSits = ByAddress.Map<CardSitter>(); internal static HashSet<nint> cardSeated = new(); private Vector2 cardLooks; private bool cardPeeks;
     /// <summary>Sat down at a card table (or stood behind it, dealing): for all that asks whether somebody's sat.</summary>
     internal static bool CardSeated(nint who) => cardSeated.Contains(who);
-    internal static float CardLasts(CardMove m) => m switch { CardMove.Peek => 2.5f, CardMove.Knock => .85f, CardMove.Push => 1.05f, CardMove.AllIn => 1.35f, CardMove.Flick => .65f, CardMove.Show => 1.0f, CardMove.Rake => 1.7f, CardMove.Tap => .85f, CardMove.Wave => 1.0f, CardMove.Split => .9f, CardMove.Sweep => 3.2f, _ => 1e9f };
+    internal static float CardLasts(CardMove m) => m switch { CardMove.Peek => 2.5f, CardMove.Knock => .85f, CardMove.Push => 1.05f, CardMove.AllIn => 1.35f, CardMove.Flick => .65f, CardMove.Show => 1.0f, CardMove.Rake => 1.7f, CardMove.Tap => .85f, CardMove.Wave => 1.0f, CardMove.Split => .9f, CardMove.One => 1.15f, CardMove.Sweep => 3.2f, _ => 1e9f };
 
     /// <summary>Somebody's own measures, off their skeleton at rest: metres as they're drawn.</summary>
     internal unsafe CardTable.Body CardBodyOf(nint who) {
@@ -114,7 +114,7 @@ internal sealed partial class CardTables {
             var q = g.Seats[seat]; if(q.DidNo != s.DidNo) {
                 if(s.DidNo >= 0) switch(q.Did) {
                     case CardAct.Fold: CardDoes(s, CardMove.Flick, now); break; case CardAct.Check: CardDoes(s, CardMove.Knock, now); break; case CardAct.Hit: CardDoes(s, CardMove.Tap, now); break; case CardAct.Stand: CardDoes(s, CardMove.Wave, now); break;
-                    case CardAct.Call or CardAct.Raise or CardAct.Double: case CardAct.Blind or CardAct.Bet when q.DidFor > 0: if(q.Lays.Count > 0) s.Aim = Wheel.Spots[q.Lays[^1].On].At; CardDoes(s, CardMove.Push, now); break; case CardAct.AllIn: CardDoes(s, CardMove.AllIn, now); break; case CardAct.Split: CardDoes(s, CardMove.Split, now); break;
+                    case CardAct.Double: CardDoes(s, CardMove.Push, now); CardDoes(s, CardMove.One, now, .95f); break; case CardAct.Call or CardAct.Raise: case CardAct.Blind or CardAct.Bet when q.DidFor > 0: if(q.Lays.Count > 0) s.Aim = Wheel.Spots[q.Lays[^1].On].At; CardDoes(s, CardMove.Push, now); break; case CardAct.AllIn: CardDoes(s, CardMove.AllIn, now); break; case CardAct.Split: CardDoes(s, CardMove.Split, now); CardDoes(s, CardMove.Push, now, .85f); break;
                     case CardAct.Won: CardDoes(s, CardMove.Rake, now, g.Kind == CardKind.Roulette ? 3.4f : g.Kind == CardKind.Blackjack ? 1.0f : .9f); s.Smile = 1; break; case CardAct.Lost: s.Frown = 1; break;
                 }
                 s.DidNo = q.DidNo;
@@ -199,6 +199,7 @@ internal sealed partial class CardTables {
             case CardMove.Rake: { var k = S(t, .62f, 1.20f); if(t > 1.5f) return Rest(); var from = new Vector2(m * .155f, MathF.Min(.27f, s.Body.Arm * .52f)); var to = new Vector2(chips.X * .6f + m * .115f, chips.Y + .03f); var at = Vector2.Lerp(from, to, k); return new(P(at.X, at.Y, .042f), D(-m * .52f, .84f, -.14f), D(-m * .74f, -.62f, -.24f), elbow, CardShape.Cup, CardTouch.Palm, .4f, false); }
             case CardMove.Tap when lead: { var hit = MathF.Max(1 - MathF.Abs(t - .30f) / .10f, 1 - MathF.Abs(t - .52f) / .10f); return new(P(m * .105f, .165f, .046f - .044f * SmoothStep(Math.Clamp(hit, 0, 1))), D(-.12f * m, .74f, -.66f), D(0, -.66f, -.75f), elbow, CardShape.Point, CardTouch.Tip, 0, t is > .16f and < .62f); }
             case CardMove.Wave when lead: return t > .90f ? Rest() : new(P(m * .02f + .095f * MathF.Sin(MathF.Tau * MathF.Max(0, t - .20f) / .46f) * S(t, .15f, .3f), .150f, .060f), D(-.14f * m, .985f, -.08f), D(0, -.08f, -1), elbow, CardShape.Flat, CardTouch.Palm, 0, false);
+            case CardMove.One when lead: return t > 1.0f ? Rest() : new(P(m * .115f, .150f, .040f + .075f * S(t, .05f, .30f)), D(-.10f * m, .42f, .90f), D(-.05f * m, .90f, -.42f), elbow, CardShape.Point, CardTouch.Palm, 0, false);
             case CardMove.Split when lead: return t > .80f ? Rest() : new(P(m * .105f, .165f, .006f), D(-.12f * m, .76f, -.64f), D(0, -.64f, -.77f), elbow, CardShape.Two, CardTouch.Tip, 0, false);
         }
         return Rest();

@@ -55,6 +55,23 @@ internal static class CardRules {
             Hand.Pair => $"Pair of {all(v / 3375)}", _ => $"{char.ToUpperInvariant(one(v / 50625)[0])}{one(v / 50625)[1..]} high" };
     }
 
+    internal static string KindName(Hand kind) => Kinds[(int)kind];
+    /// <summary>Which of them make it: bits, your two first, then the table's.</summary>
+    internal static int Making(IReadOnlyList<int> own, IReadOnlyList<int> table) {
+        Span<int> all = stackalloc int[7]; all.Fill(Hidden); (all[0], all[1]) = (own[0], own[1]); for(var i = 0; i < table.Count && i < 5; i++) all[2 + i] = table[i]; var best = Best(all); var kind = KindOf(best); var many = 2 + Math.Min(5, table.Count); var found = 0; var fewest = 9; Span<int> five = stackalloc int[7];
+        for(var bits = 1; bits < 1 << many; bits++) { var n = System.Numerics.BitOperations.PopCount((uint)bits); if(n > 5 || n >= fewest) continue; five.Fill(Hidden); var hidden = false; for(var i = 0; i < many; i++) if((bits >> i & 1) != 0) { five[i] = all[i]; hidden |= all[i] < 0; } if(hidden) continue; var one = Best(five); if(KindOf(one) == kind && Tells(one, kind) == Tells(best, kind)) (found, fewest) = (bits, n); }
+        return found;
+        // (the ranks it's made of, without what only decides between two the same)
+        static int Tells(int best, Hand kind) { var v = best % 1_000_000; return kind switch { Hand.Pair => v / 3375, Hand.TwoPair => v / 15, Hand.Three => v / 225, Hand.Four => v / 15, Hand.High => v / 50625, _ => v }; }
+    }
+    /// <summary>How likely each kind is once all five lie there: every way it may go, or a few thousand of them while there are too many.</summary>
+    internal static double[] Chances(IReadOnlyList<int> own, IReadOnlyList<int> table) {
+        var sum = new int[9]; var all = new int[7]; Array.Fill(all, Hidden); (all[0], all[1]) = (own[0], own[1]); var n = Math.Min(5, table.Count); for(var i = 0; i < n; i++) all[2 + i] = table[i]; var left = new List<int>(52); for(var c = 0; c < Deck; c++) if(Array.IndexOf(all, c) < 0) left.Add(c); var rest = left.ToArray(); var need = 5 - n; var ways = 0; void Count() { sum[(int)KindOf(Best(all))]++; ways++; }
+        if(need == 0) Count(); else if(need == 1) foreach(var c in rest) { all[6] = c; Count(); } else if(need == 2) for(var i = 0; i < rest.Length; i++) for(var j = i + 1; j < rest.Length; j++) { (all[5], all[6]) = (rest[i], rest[j]); Count(); }
+        else { var random = new Random(own[0] * 53 + own[1]); for(var k = 0; k < 6000; k++) { for(var i = 0; i < need; i++) { var j = random.Next(i, rest.Length); (rest[i], rest[j]) = (rest[j], rest[i]); all[2 + n + i] = rest[i]; } Count(); } }
+        var share = new double[9]; for(var i = 0; i < 9; i++) share[i] = sum[i] / (double)Math.Max(1, ways); return share;
+    }
+
     // ---- blackjack
 
     /// <summary>What they come to, an ace as eleven as long as that's not too many. Soft: one is.</summary>
