@@ -20,7 +20,7 @@ internal sealed partial class GameHub {
     private GamesWindow gamesWindow = null!;
     internal static readonly (string Title, FontAwesomeIcon Icon, (string Id, string Name, string Says)[] Games)[] GameList = {
         ("Racing", FontAwesomeIcon.FlagCheckered, new[] { ("rp_race_mountain", "Pinball Pass", "Up to sixteen of you, in little karts inside a pinball table.") }),
-        ("At a table", FontAwesomeIcon.Chair, new[] { ("rp_pooltable", "Pool table", "8-ball for two or four."), ("rp_cardtable", "Poker", "Two to six, for gil you settle yourselves."), (RpJack, "Blackjack", "Against whoever's the bank."), ("rp_roulette", "Roulette", "Up to five against the bank."), ("rp_chess", "Chess", "Two of you, or against the computer."), (RpCheckers, "Checkers", "Two of you, or against the computer.") }),
+        ("At a table", FontAwesomeIcon.Chair, new[] { ("rp_pooltable", "Pool table", "8-ball for two or four."), ("rp_cardtable", "Poker", "Two to six, for gil you settle yourselves."), (RpJack, "Blackjack", "Against whoever's the bank."), ("rp_roulette", "Roulette", "Up to five against the bank."), ("rp_chess", "Chess", "One against one."), (RpCheckers, "Checkers", "One against one.") }),
         ("Ball and darts", FontAwesomeIcon.BasketballBall, new[] { ("rp_hoop", "Hoop", "Put it up, then take a basketball."), ("rp_basketball", "Basketball", "In your hand: throw it, dribble it, pass it."), ("rp_volleyball", "Volleyball", "In your hand: throw it, pass it."), ("rp_dartboard", "Dart board", "Put it up by a wall, then take a dart."), ("rp_dart", "Dart", "In your hand: aim and throw.") }),
     };
     /// <summary>Yours of that sort, if it's out.</summary>

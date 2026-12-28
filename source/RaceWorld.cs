@@ -11,19 +11,19 @@ public enum RacePhase { Waits, Lights, Races, Over }
 
 /// <summary>How a race stands, as whoever put the track up tells it: who sits in which kart, how many rounds, when it starts, how it came out.</summary>
 public sealed class RaceTold {
-    public const int Karts = 16; public const string Doll = "*";
-    public int Race, Laps = 3, Speed = 1, Dolls, Level = 1; public bool Things = true; public RacePhase Phase; public double Start, Ended;   // (Ended: when the last of them was home)
+    public const int Karts = 16;
+    public int Race, Laps = 3, Speed = 1; public bool Things = true; public RacePhase Phase; public double Start, Ended;   // (Ended: when the last of them was home)
     public readonly string[] Who = new string[Karts]; public readonly bool[] Ready = new bool[Karts]; public readonly double[] Times = new double[Karts]; public readonly int[] Spot = new int[Karts];
     public RaceTold() { Array.Fill(Who, string.Empty); }
-    public int Of(string who) => Array.IndexOf(Who, who); public int People { get { var n = 0; foreach(var w in Who) if(w.Length > 0 && w != Doll) n++; return n; } } public int All { get { var n = 0; foreach(var w in Who) if(w.Length > 0) n++; return n; } }
+    public int Of(string who) => Array.IndexOf(Who, who); public int People { get { var n = 0; foreach(var w in Who) if(w.Length > 0) n++; return n; } }
     public string Say() {
-        var t = new StringBuilder(260); t.Append(CultureInfo.InvariantCulture, $"2.{Race}.{(int)Phase}.{Laps}.{Speed}.{(Things ? 1 : 0)}.{Dolls}.{Level}.{(int)Math.Round(Start * 100)}.{(int)Math.Round(Ended * 100)}");
+        var t = new StringBuilder(260); t.Append(CultureInfo.InvariantCulture, $"2.{Race}.{(int)Phase}.{Laps}.{Speed}.{(Things ? 1 : 0)}.0.1.{(int)Math.Round(Start * 100)}.{(int)Math.Round(Ended * 100)}");
         for(var i = 0; i < Karts; i++) if(Who[i].Length > 0) t.Append(CultureInfo.InvariantCulture, $".{i}:{Who[i]}:{Spot[i]}:{(Ready[i] ? 1 : 0)}:{(int)Math.Round(Times[i] * 100)}"); return t.ToString();
     }
     public static RaceTold? Hear(string line) {
         if(line.Length is < 10 or > 700) return null; var q = line.Split('.'); if(q.Length is < 10 or > 10 + Karts || q[0] != "2") return null; var n = new int[10]; for(var i = 1; i < 10; i++) if(!int.TryParse(q[i], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out n[i])) return null;
-        if(n[2] is < 0 or > 3) return null; var g = new RaceTold { Race = n[1] & 63, Phase = (RacePhase)n[2], Laps = Math.Clamp(n[3], 1, 9), Speed = Math.Clamp(n[4], 0, 2), Things = n[5] != 0, Dolls = Math.Clamp(n[6], 0, Karts), Level = Math.Clamp(n[7], 0, 2), Start = Math.Clamp(n[8], 0, 100000000) / 100.0, Ended = Math.Clamp(n[9], 0, 100000000) / 100.0 };
-        for(var i = 10; i < q.Length; i++) { var p = q[i].Split(':'); if(p.Length != 5 || !int.TryParse(p[0], NumberStyles.None, CultureInfo.InvariantCulture, out var k) || k >= Karts || p[1].Length is 0 or > 24 || g.Who[k].Length > 0 || !int.TryParse(p[2], NumberStyles.None, CultureInfo.InvariantCulture, out var spot) || spot >= Karts || !int.TryParse(p[4], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var time)) return null; if(p[1] != Doll && g.Of(p[1]) >= 0) return null; (g.Who[k], g.Spot[k], g.Ready[k], g.Times[k]) = (p[1], spot, p[3] == "1", Math.Clamp(time, -1, 1000000) / 100.0); }
+        if(n[2] is < 0 or > 3) return null; var g = new RaceTold { Race = n[1] & 63, Phase = (RacePhase)n[2], Laps = Math.Clamp(n[3], 1, 9), Speed = Math.Clamp(n[4], 0, 2), Things = n[5] != 0, Start = Math.Clamp(n[8], 0, 100000000) / 100.0, Ended = Math.Clamp(n[9], 0, 100000000) / 100.0 };
+        for(var i = 10; i < q.Length; i++) { var p = q[i].Split(':'); if(p.Length != 5 || !int.TryParse(p[0], NumberStyles.None, CultureInfo.InvariantCulture, out var k) || k >= Karts || p[1].Length is 0 or > 24 || g.Who[k].Length > 0 || !int.TryParse(p[2], NumberStyles.None, CultureInfo.InvariantCulture, out var spot) || spot >= Karts || !int.TryParse(p[4], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var time)) return null; if(p[1] == "*") continue; if(g.Of(p[1]) >= 0) return null; (g.Who[k], g.Spot[k], g.Ready[k], g.Times[k]) = (p[1], spot, p[3] == "1", Math.Clamp(time, -1, 1000000) / 100.0); }
         return g;
     }
 }
@@ -115,7 +115,7 @@ public sealed class RaceWorld {
         var clock = Clock(now); var goes = Goes(now); dt = Math.Clamp(dt, 0, .25f);
         if(Mine >= 0 && Karts[Mine].Car is { } car) { owed = MathF.Min(owed + dt, .25f); for(; owed >= RaceCar.Dt; owed -= RaceCar.Dt) { var near = Others(Mine); Did |= car.Step(car.Done ? Coast(car) : input, goes, near); if(goes) Meets(car, Mine, clock); if(car.Umbrella && clock > umbrellaTill) car.Umbrella = false; }
             for(var g = 0; g < 2; g++) if(Roll[g] > 0 && (Roll[g] -= dt) <= 0) (Got[g], coming[g]) = (coming[g], RaceThing.None); }
-        for(var i = 0; i < Karts.Length; i++) { var k = Karts[i]; if(!k.In) continue; if(k.Car is { } c) { FromCar(k, c, i == Mine ? Got[0] : k.Has, i == Mine ? Got[1] : k.Next, i == Mine ? owed / RaceCar.Dt : Between); } else FromHeard(k, clock, dt);
+        for(var i = 0; i < Karts.Length; i++) { var k = Karts[i]; if(!k.In) continue; if(k.Car is { } c) { FromCar(k, c, Got[0], Got[1], owed / RaceCar.Dt); } else FromHeard(k, clock, dt);
             if(k.Car == null) { k.At = Track.Point(k.S, k.Off) + new Vector3(0, 0, k.Hop); var w = Track.Along(k.S); k.Yaw = MathF.Atan2(w.Y, w.X) + k.Turn; k.Dizzy = k.Spin ? 2.4f : MathF.Max(0, k.Dizzy - dt); } k.SpinAt = k.Spin ? k.SpinAt + dt * 11 : MathF.Max(0, k.SpinAt > 0 ? (MathF.Ceiling(k.SpinAt / MathF.Tau) * MathF.Tau - k.SpinAt < .3f ? 0 : k.SpinAt + dt * 11) : 0); k.Wheel += k.Pace * dt / .021f; if(k.Wheel > 1000) k.Wheel -= MathF.Tau * 150; }
         // somebody hops right beside you: you're shoved. (Not off a ramp)
         for(var i = 0; i < Karts.Length; i++) { var k = Karts[i]; var up = k.In && k.InAir; if(up && !k.Flew && i != Mine && goes && Mine >= 0 && Karts[Mine].Car is { InAir: false } me && k.At.Z < Karts[Mine].At.Z + .10f) { var d = new Vector2(me.At.X - k.At.X, me.At.Y - k.At.Y); var ramp = false; foreach(var j in Track.Jumps) ramp |= MathF.Abs(Track.From(k.S, j.S)) < 1.0f; if(!ramp && d.Length() < .34f) { me.Shoved(d.LengthSquared() > 1e-5f ? Vector2.Normalize(d) : new(1, 0)); Did |= RaceDid.Bumped; } } k.Flew = up; }
@@ -123,8 +123,6 @@ public sealed class RaceWorld {
     }
     /// <summary>Through the finish: it rolls out by itself.</summary>
     private RaceInput Coast(RaceCar c) { var p = Track.Point(c.S + .5f, c.Off * .8f); return new RaceInput { Gas = c.Along > c.Top * .45f ? -.3f : .3f, Steer = Math.Clamp(Wrapped(MathF.Atan2(p.Y - c.At.Y, p.X - c.At.X) - c.Yaw) * 3, -1, 1) }; }
-    /// <summary>How much of a step the dolls' karts are past their last one (whoever runs them says).</summary>
-    public float Between = 1;
     /// <summary>As it's shown: between its last step and the one before, by as much as there's gone by since.</summary>
     private static void FromCar(Kart k, RaceCar c, RaceThing has, RaceThing next, float by) {
         by = Math.Clamp(by, 0, 1); ref var b = ref c.Before; static float L(float a, float z, float t) => a + (z - a) * t; k.At = Vector3.Lerp(b.At, c.At, by); k.Yaw = b.Yaw + Wrapped(c.Yaw - b.Yaw) * by; k.S = c.Track.Wrap(b.S + c.Track.From(b.S, c.S) * by); k.Off = L(b.Off, c.Off, by); var w = c.Track.Along(k.S); k.Flip = c.Flip <= 0 ? 0 : L(MathF.Min(b.Flip, c.Flip), c.Flip, by);
@@ -145,7 +143,7 @@ public sealed class RaceWorld {
     /// <summary>What this kart, driven here, drives into.</summary>
     public (int Box, int Hit) Meets(RaceCar car, int kart, double clock) {
         int box = -1, hit = -1; if(car.Done) return (box, hit);
-        if(Told.Things) for(var i = 0; i < Track.Boxes.Length; i++) if(clock >= BoxBack[i]) { var d = Track.Wrap(Track.Boxes[i].S - car.S + 1) - 1; if(MathF.Abs(d) < .12f + .04f * car.Size && MathF.Abs(Track.Boxes[i].Off - car.Off) < .105f + .045f * car.Size && car.At.Z - Track.High(car.S) < .24f) { BoxBack[i] = clock + BoxGone; box = i; if(kart == Mine) { Takes++; TookBox = i; if(Free() is >= 0 and var into) { coming[into] = Gives(Place(kart), Told.All, any); Roll[into] = 1.1f; Used.Add(RaceThing.None); } } break; } }
+        if(Told.Things) for(var i = 0; i < Track.Boxes.Length; i++) if(clock >= BoxBack[i]) { var d = Track.Wrap(Track.Boxes[i].S - car.S + 1) - 1; if(MathF.Abs(d) < .12f + .04f * car.Size && MathF.Abs(Track.Boxes[i].Off - car.Off) < .105f + .045f * car.Size && car.At.Z - Track.High(car.S) < .24f) { BoxBack[i] = clock + BoxGone; box = i; if(kart == Mine) { Takes++; TookBox = i; if(Free() is >= 0 and var into) { coming[into] = Gives(Place(kart), Told.People, any); Roll[into] = 1.1f; Used.Add(RaceThing.None); } } break; } }
         foreach(var l in Laid) if(!l.Gone && clock >= l.Born && clock - l.Born < l.Life && !(l.By == kart && clock - l.Born < .7)) { var (s, off) = l.Where(this, clock); var d = Track.Wrap(s - car.S + 1) - 1; if(MathF.Abs(d) < (l.What == RaceThing.Cork ? .13f : .10f) * MathF.Max(1, car.Size * .8f) && MathF.Abs(off - car.Off) < .10f * car.Size && car.At.Z - Track.High(car.S) < .05f) { l.Gone = true; hit = l.Id; Bangs(l, clock, car.At + new Vector3(0, 0, .04f)); var had = car.Umbrella; var spun = car.Hit(); if(kart == Mine) { Hits++; HitId = l.Id; Did |= spun ? RaceDid.Hit : had ? RaceDid.Shielded : 0; } break; } }
         // (a big one's run into: that's the same)
         if(car.Big <= 0 && car.Spin <= 0 && car.Safe <= 0) foreach(var o in others) if(o.Size > 1.3f && o.Who != kart && MathF.Abs(o.At.Z - car.At.Z) < .12f && Vector2.Distance(RaceTrack.Flat(o.At), RaceTrack.Flat(car.At)) < RaceCar.Round * (o.Size + car.Size) + .012f) { var had = car.Umbrella; var spun = car.Hit(); if(kart == Mine) Did |= spun ? RaceDid.Hit : had ? RaceDid.Shielded : 0; break; }

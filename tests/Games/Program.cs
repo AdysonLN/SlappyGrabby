@@ -189,7 +189,7 @@ internal static unsafe class Program {
         string key = item.Key; dynamic part = board ? games.Boards : games.Cards;
         // (up to its first seat)
         var seat = board ? (Vector3)Open.Kind("BoardTables").BoardSeat(item, 0, 0) : Seat(item, name); stands = new(seat.X, Stood.Y, seat.Z); Frames(3);
-        if(board) { part.BoardJoin(key, 0, 1); } else { part.CardOpen(key); Frames(3); Check((bool)part.cardLives[key].Keep.Game.Hosted == deals, name + ": opened"); if(!deals) Join(part, key, name); }
+        if(board) { part.BoardJoin(key, 0); Against(key); } else { part.CardOpen(key); Frames(3); Check((bool)part.cardLives[key].Keep.Game.Hosted == deals, name + ": opened"); if(!deals) Join(part, key, name); }
         var standing = Hips();
         var sat = Till(8, () => board ? (bool)part.boardSat : (bool)part.cardSat); Check(sat, name + ": sat down", $"{games.Cards.cardWarn} at '{games.Cards.cardMine}' ring {games.Cards.cardRing} said {h.Get("propDoings.rpSaid")} {stands - Stood}"); if(!sat) { Gone(item); Frames(5); return; }
         Frames(90); Check(Finite(), name + ": a bone that's no number"); Check(deals || Vector3.Distance(Hips(), standing) > .15f, name + ": sat, and the body's where it stood", Hips() - standing);
@@ -206,6 +206,12 @@ internal static unsafe class Program {
         return (Vector3)table.Floor(place.Seat);
     }
     private static void Join(dynamic part, string key, string name) { part.CardJoin(key, 1, 2_000_000L); }
+    /// <summary>Somebody on the other side of a board. (There's nobody but players to play against.)</summary>
+    private static void Against(string key, bool there = true) {
+        var wish = Headless.Dll.GetType("SlappyProps.BoardWish")!; var on = (string)Open.Of(Activator.CreateInstance(wish, true)!).Say(); Check(on.Length > 9, "a wish at a board", on);
+        var sits = Activator.CreateInstance(wish, true)!; wish.GetField("Seat", Headless.Any)!.SetValue(sits, there ? 3 : 0); Frames(1);
+        games.Boards.boardLives[key].Keep.Take("BBBB", sits, (double)Open.Kind("PropHands").RpClock); Frames(3); Check((bool)games.Boards.boardLives[key].Keep.Game.Seats[1].There == there, there ? "nobody opposite" : "still somebody opposite");
+    }
     private static void Heard(JsonElement said) => Headless.Dll.GetType("GrabbySlappy.GameHub")!.GetMethod("Hear", Headless.Any)!.Invoke(null, [remote, said]);
 
     private static void Pool() {
@@ -226,7 +232,7 @@ internal static unsafe class Program {
         races.RaceJoin(key); Check((string)races.raceMine == key, "race: in a kart"); Frames(90); Check((bool)races.RaceSits, "race: sat in it");
         // (as small as it takes for the picture, as big as ever before anything looks again)
         games.Shrink(); Check(mySkeleton->Transform.Scale.X < .5f, "race: as small as the kart takes you", mySkeleton->Transform.Scale.X); games.Raise(); Check(MathF.Abs(mySkeleton->Transform.Scale.X - scale.X) < 1e-4f, "race: and back again before anything looks", mySkeleton->Transform.Scale.X);
-        races.raceWish.Ready = true; Check(Till(6, () => races.raceLives[key].World.Told.Phase.ToString() is "Lights" or "Races"), "race: never began", races.raceLives[key].World.Told.Phase); Check(Till(12, () => races.raceLives[key].World.Told.Phase.ToString() == "Races"), "race: the lights never went out"); Frames(120);
+        races.raceWish.Ready = true; Check(Till(6, () => races.raceLives[key].World.Told.Phase.ToString() is "Lights" or "Races"), "race: never began", races.raceLives[key].World.Told.Phase); Check(Till(12, () => races.raceLives[key].World.Told.Phase.ToString() == "Races"), "race: the lights never went out"); Frames(120); Check((int)races.raceLives[key].World.Told.People == 1 && ((int[])races.raceLives[key].World.Order()).Length == 1, "race: somebody in it who isn't a player", races.raceLives[key].World.Told.Say());
         var said = Said(); Check(said.TryGetProperty("rcw", out _), "race: told of", said); Check(!said.TryGetProperty("rw", out _), "race: never by the rates' word"); Heard(said); dynamic its = Open.Of(Headless.PairValue(remote, "Games")!); Check(its.Races is not null, "race: and understood"); Heard(JsonDocument.Parse("{}").RootElement);
         Gone(item); Check(Till(8, () => !AnyLeft()), "race: put away, and something's still on"); Frames(5); Check(MathF.Abs(mySkeleton->Transform.Scale.X - scale.X) < 1e-4f && Vector3.Distance(mySkeleton->Transform.Position, stands) < 1e-3f, "race: as big as ever, where you stood");
     }
@@ -255,7 +261,7 @@ internal static unsafe class Program {
 
     /// <summary>All of a state at once: no two words of it have the same name.</summary>
     private static void Words() {
-        var one = Up("rp_chess", Stood + new Vector3(0, 0, 3)); Frames(5); games.Boards.BoardJoin((string)one.Key, 0, 1); Frames(30);
+        var one = Up("rp_chess", Stood + new Vector3(0, 0, 3)); Frames(5); games.Boards.BoardJoin((string)one.Key, 0); Against((string)one.Key); Frames(30);
         h.Setting("DpsOn", true); string state = h.Call("stateOut.Write", 0)!.ToString()!; var names = JsonDocument.Parse(state).RootElement.EnumerateObject().Select(w => w.Name).ToList();
         Check(names.Distinct().Count() == names.Count, "a word said twice", string.Join(' ', names.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => g.Key))); Check(names.Contains("bw") && names.Contains("bp"), "the board's in it", string.Join(' ', names)); h.Setting("DpsOn", false); Gone(one); Till(6, () => !AnyLeft());
     }
@@ -294,7 +300,7 @@ internal static unsafe class Program {
         // (fireworks: as many as you like, and beside a game)
         ball.RpSetUp("rp_rocket"); ball.RpSetUp("rp_rocket"); Frames(4); Check(Mine("firework").Count == 2 && Mine(Kinds).Count == 1, "two rockets beside it", $"{Mine("firework").Count} {Mine(Kinds).Count}");
         // (played: it stays, and the other isn't put up)
-        Ups("rp_chess", "board", "a board again"); var board = Mine(Kinds)[0]; games.Boards.BoardJoin((string)board.Key, 0, 1); Frames(20); ball.RpSetUp("rp_pooltable"); Frames(4); Check(Mine("pool").Count == 0 && Mine("board").Count == 1, "somebody at the board: it stays"); Check(Said().StartsWith("One game at a time: there's one on"), "...and why's said", Said()); games.Boards.BoardUp(); Frames(20);
+        Ups("rp_chess", "board", "a board again"); var board = Mine(Kinds)[0]; games.Boards.BoardJoin((string)board.Key, 0); Against((string)board.Key); Frames(20); ball.RpSetUp("rp_pooltable"); Frames(4); Check(Mine("pool").Count == 0 && Mine("board").Count == 1, "somebody at the board: it stays"); Check(Said().StartsWith("One game at a time: there's one on"), "...and why's said", Said()); games.Boards.BoardUp(); Against((string)board.Key, false); Frames(20);
         // (locked: the same)
         board.Locked = true; ball.RpSetUp("rp_pooltable"); Frames(4); Check(Mine("pool").Count == 0 && Said().Contains("locked"), "locked: it stays", Said()); board.Locked = false;
         // (a pair's is theirs, a card table that's only minded isn't yours either)
