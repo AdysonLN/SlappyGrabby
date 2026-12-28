@@ -265,10 +265,25 @@ internal sealed partial class Tumbling(Settings config, Props props, PropOwners 
         return true;
     }
 
-    /// <summary>Something's hit something: heard, if it's glass or a ball, and not too often.</summary>
+    /// <summary>What it sounds like, dropped, that isn't glass or a ball: which clips, how many of them there are, how loud against the others. Null: nothing to hear (paper, flowers, plastic).</summary>
+    internal static (string Name, int Many, float Loud)? RpKnockOf(string type, string made) => type switch {
+        "rp_dumbbell" => ("rp_knock_heavy_", 1, 1.3f),
+        "rp_apple" or "rp_sandwich" or "rp_burger" or "rp_pizza" or "rp_taco" or "rp_hotdog" or "rp_donut" or "rp_cookie" or "rp_icecream" or "rp_onigiri" or "rp_chocolate" => ("rp_knock_food_", 3, .9f),
+        "rp_crisps" or "rp_popcorn" or "rp_fries" => ("rp_knock_bag_", 2, .9f),
+        "rp_cigarbox" or "rp_novel" or "rp_tome" => ("rp_knock_wood_", 3, 1),
+        "rp_pizzabox" or "rp_matchbox" or "rp_pack" or "rp_togo" => ("rp_knock_wood_", 2, .55f),
+        "rp_mic" or "rp_pressmic" => ("rp_knock_metal_", 2, .9f),
+        _ => made == "metal" ? ("rp_knock_metal_", 3, 1) : null,
+    };
+    /// <summary>Something's hit something: heard - glass, a ball, metal, a box, food - and not too often.</summary>
     private void RpKnocks(Tumble.Knock k) {
         var now = RpClock;
-        if(k.Speed < .6f || now - rpKnockAt < .05 && k.Speed < 2.5f || !props.Find(k.Id, out var item) || RpShape(item.P) is not { Sounds: "glass" or "ball" } s) return;
+        if(k.Speed < .6f || now - rpKnockAt < .05 && k.Speed < 2.5f || !props.Find(k.Id, out var item) || RpShape(item.P) is not { } s) return;
+        if(s.Sounds is not ("glass" or "ball")) {
+            // (only as it comes down, softly: what rolls about after that isn't heard)
+            if(k.Speed < .8f || RpKnockOf(item.P.Type, s.Sounds) is not { } like) return; rpKnockAt = now;
+            soundPlayer.Play(like.Name + (1 + (int)(now * 977) % like.Many), k.At, Math.Clamp(k.Speed / 9, .06f, .30f) * like.Loud, far: 8, source: (nint)item.P.Owner); return;
+        }
         rpKnockAt = now;
         if(s.Sounds == "ball") soundPlayer.Play("rp_knock_basketball", k.At, Math.Clamp(k.Speed / 8, .06f, .45f), far: 11, source: (nint)item.P.Owner);
         else soundPlayer.Play("rp_knock_glass", k.At, Math.Clamp(k.Speed / 5, .08f, .7f), far: 14, source: (nint)item.P.Owner);

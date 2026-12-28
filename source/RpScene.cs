@@ -420,7 +420,7 @@ public sealed partial class PropScene
     public bool SetIce(long actor,long id,bool on)
     {
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Rig.Ice.Length==0)return false;
-        p.IceOn=on;return true;
+        Iced(p,on);p.IceOn=on;return true;
     }
     /// <summary>Made: in the glass it's in, if that's the right one - what's in it, what's on it.</summary>
     internal bool Make(long actor,long id,RpRecipes.Recipe r)
@@ -442,7 +442,7 @@ public sealed partial class PropScene
     public bool SetTop(long actor,long id,Top top,bool on)
     {
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||(GlassTops.Can(p.Rig)&top)==0)return false;
-        if((top&(Top.Ice|Top.Fluff))!=0){p.IceOn=on;return true;}
+        if((top&(Top.Ice|Top.Fluff))!=0){Iced(p,on);p.IceOn=on;return true;}
         // (one or the other through the same hole, on the same spot)
         p.Tops=on?p.Tops|top:p.Tops&~top;return true;
     }

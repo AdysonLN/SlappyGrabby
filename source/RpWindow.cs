@@ -728,6 +728,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
         }
 
         void Take(string type, float fill) {
+            if(ballGame.RpTooSoon()) return;
             if(hand >= 2) hand = phoneHand >= 0 ? 1 - phoneHand : allProps.Has(me.Address, 1) == null ? 1 : 0;
             toybox.PutAway(hand);   // (one thing in a hand)
             if(type == "rp_cigarette" && fill > 0 && propDoings.RpTakeOne(me.Address, hand)) return;

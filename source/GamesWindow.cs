@@ -30,7 +30,7 @@ internal sealed partial class GameHub {
     internal static bool RpIsGame(string type) { foreach(var g in RpGroups) if(g.Title == RpGamesGroup) foreach(var (id, _) in g.Props) if(id == type) return true; return false; }
     internal static string GamePicture(string id) => id[3..];
     private void GamePress(string id) {
-        its.Doings.Say(string.Empty); if(SelfActor() is not { } me) return; if(its.Pack.StandsUp(id)) { its.Balls.RpSetUp(id); return; }
+        its.Doings.Say(string.Empty); if(SelfActor() is not { } me) return; if(its.Pack.StandsUp(id)) { if(!its.Balls.RpTooSoon()) its.Balls.RpSetUp(id); return; }
         if(props.Held(me.Address, 1) is { } had && had.P.Type == id || props.Held(me.Address, 0) is { } left && left.P.Type == id) { if(GameOut(id) is { } mine) props.Remove(mine.P.Id); return; } var hand = its.Doings.FreeHand(me.Address, 1) ? 1 : its.Doings.FreeHand(me.Address, 0) ? 0 : -1; if(hand < 0) { its.Doings.Say("Your hands are full."); return; } its.Doings.Equip(me.Address, hand, id, 1);
     }
 

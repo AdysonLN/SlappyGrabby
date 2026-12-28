@@ -25,6 +25,9 @@ internal sealed class PropSounds(PropsSeen seen, SoundEngine sounds, PropSounds.
     private const float BreathLoud = .30f, BreathTo = 5, ClinkLoud = .45f, ClinkTo = 11;
     private const int RpCrunches = 11, RpPuts = 5;
 
+    /// <summary>Something that's heard once, there.</summary>
+    internal void Once(string name, Vector3 at, float loud, float far) { if(on()) room.Play(name, at, loud, far, 0); }
+
     /// <summary>(The bone update) what the scene has to be heard.</summary>
     internal void Hear(PropScene scene) {
         foreach(var (actor, what, at, of) in scene.Sounds) {
@@ -41,6 +44,7 @@ internal sealed class PropSounds(PropsSeen seen, SoundEngine sounds, PropSounds.
         "strike" or "match" or "torch" => ("rp_lighter_strike", ClinkLoud, ClinkTo),
         "close" or "snip" => ("rp_lighter_close", ClinkLoud, ClinkTo),
         "fizz" => ("rp_fw_light", .30f, 12),
+        "ice" => ($"rp_ice_{chance.Next(1, 4)}", .26f, 7),
         "breath" => (soft ? "rp_exhale_soft" : "rp_exhale_male", BreathLoud, BreathTo),
         "can" => ("rp_open_can", .20f, 7.5f),
         "pop" => ("rp_open_beer", .24f, 7.5f),

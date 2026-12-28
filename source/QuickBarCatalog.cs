@@ -172,11 +172,12 @@ internal sealed class QuickProps(Settings config, PropPack propPack, Props props
     private void QuickPropPress(string type) {
         if(!propPack.Ready() || SelfActor() is not { } me) return;
         propDoings.Say(string.Empty);
-        if(QuickStands(type)) ballGame.RpSetUp(type);
+        if(QuickStands(type)) { if(!ballGame.RpTooSoon()) ballGame.RpSetUp(type); }
         else if(QuickHeld(me.Address, type) is { } item) QuickPropUse(me.Address, item);
         else if(QuickFreeHand(me.Address) is var hand and >= 0) {
             // (out of a pack, if there's a hand for one - not one that's holding someone)
-            if(type != "rp_cigarette" || holds.HandBusy(1 - hand) || !propDoings.RpTakeOne(me.Address, hand)) propDoings.Equip(me.Address, hand, type, 1f);
+            if(ballGame.RpTooSoon()) { }
+            else if(type != "rp_cigarette" || holds.HandBusy(1 - hand) || !propDoings.RpTakeOne(me.Address, hand)) propDoings.Equip(me.Address, hand, type, 1f);
         } else propDoings.Say("Both hands are full.");
         // (their window's likely shut: said where it's seen)
         if(propDoings.Said.Length > 0) Say("[Slappy & Grabby] " + propDoings.Said);

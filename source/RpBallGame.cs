@@ -16,6 +16,9 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
     PropMessages propMessages, Tipsiness tipsiness, Sounds soundPlayer, Tumbling tumbling, Pairs pairs,
     Action Save, TumbleMap map) {
     // ---- a hoop, a board: put up in front of you, slid to where it's to stand. A board by a wall hangs on that
+    private double rpSpawnedAt = -9; internal const float RpSpawnWaits = 2;   // (seconds from one to the next)
+    /// <summary>One was only just taken out: not yet. (By hand, off the list or the quick bar. What the plugin takes out for you doesn't wait)</summary>
+    internal bool RpTooSoon() { var now = RpClock; if(now - rpSpawnedAt < RpSpawnWaits) { propDoings.Say("Give it a second."); return true; } rpSpawnedAt = now; return false; }
     internal void RpSetUp(string id) {
         var (type, pose) = RpOfMenu(id);
         if(SelfActor() is not { } me || !propPack.Ready() || !propPack.Rigs!.TryGetValue(type, out var rig) || !Root(me.Address, out var at, out var turn, out _)) return;

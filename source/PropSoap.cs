@@ -4,7 +4,7 @@ using System.Numerics;
 namespace GrabbySlappy;
 
 // Soap bubbles in the game: off whoever's blowing them, drawn with the smoke (Aftertouch's Bubble), burst on what's there - a wall, the floor, someone, a hand.
-internal sealed class PropSoap(PropsSeen seen, SmokeAir air) {
+internal sealed class PropSoap(PropsSeen seen, SmokeAir air, PropSounds sounds) {
     private readonly SoapBubbles bubbles = new();
     private Func<Vector3, float, float, long, bool>? touched;
     internal bool Any => bubbles.All.Count > 0 || bubbles.Blowers.Count > 0;
@@ -23,7 +23,7 @@ internal sealed class PropSoap(PropsSeen seen, SmokeAir air) {
         if(bubbles.All.Count == 0) return;
         bubbles.Step(dt, air.Time, Hits, touched ??= Touched);
         foreach(var (at, r, go) in bubbles.Burst) {
-            // (a sound of its own, once there is one: rp_pop, .15 loud, heard to 5 m)
+            sounds.Once("rp_pop", at, .15f, 5);
             for(var i = 0; i < 7 && air.Room(100); i++) {
                 var way = SafeNormal(new Vector3(air.Some(-1, 1), air.Some(-1, 1), air.Some(-1, 1)), Vector3.UnitY);
                 air.Add(new SmokeAir.Puff { At = at + way * r, Go = go * .4f + way * air.Some(.10f, .30f), Life = air.Some(.12f, .26f), From = air.Some(.0007f, .0014f), To = .0004f, Thick = .8f, Grow = 1, Stretch = 1, Light = 1.1f, Rise = -4, Drag = 4, Hot = 5, Own = SoapDrop });

@@ -183,7 +183,7 @@ public sealed partial class PropScene
         }
         else if(r.Action==Use.Kindle)
         {
-            if(!items.TryGetValue(r.Target,out t)||!Fused(t)||t.Lit&&!r.Sure||!r.Sure&&!Near(actors[r.Actor],p.Side.Value,t.World(new(t.Rig.Coals)))&&(t.Rig.Kind!="firework"||Vector3.Distance(t.World(new(t.Rig.Coals)),actors[r.Actor].Shoulder(p.Side.Value))>FuseReach*actors[r.Actor].Reach))return Reject(t?.Rig.Kind=="firework"?"Too far away. Step closer.":"No hookah in reach");
+            if(!items.TryGetValue(r.Target,out t)||!Fused(t)||t.Lit&&!r.Sure&&!Spent(t)||!r.Sure&&!Near(actors[r.Actor],p.Side.Value,t.World(new(t.Rig.Coals)))&&(t.Rig.Kind!="firework"||Vector3.Distance(t.World(new(t.Rig.Coals)),actors[r.Actor].Shoulder(p.Side.Value))>FuseReach*actors[r.Actor].Reach))return Reject(t?.Rig.Kind=="firework"?"Too far away. Step closer.":"No hookah in reach");
             // (somebody else's: if they let you)
             if(t.Rig.Kind=="firework"&&t.Owner!=r.Actor&&!Allowed(r.Actor,t.Owner,t.Id,Access.Light))return Reject("They light their own");
         }
@@ -293,6 +293,9 @@ public sealed partial class PropScene
     public readonly record struct Heard(long Actor,string What,Vector3 At,string Of="");     // (Of: which kind of prop it is)
     readonly List<Heard> heard=new();
     public IReadOnlyList<Heard> Sounds=>heard;
+    readonly List<Heard> soon=new();                            // (done between two of them: heard with the next)
+    /// <summary>Ice put into it, once it's there to be seen.</summary>
+    void Iced(Prop p,bool on){if(on&&!p.IceOn&&p.Show>.9f&&(GlassTops.Can(p.Rig)&Top.Ice)!=0)soon.Add(new(p.Owner,"ice",p.Grip.At,p.Type));}
     void Hear(Job j,int which,float since,string what,Vector3 at)
     {
         if(since<0||(j.Heard&1<<which)!=0)return;
@@ -545,7 +548,7 @@ public sealed partial class PropScene
         awake.Clear();foreach(var p in items.Values)if(!p.Still||p.Busy||p.Making||p.Fly!=null||!p.Placed||p.Lit)awake.Add(p);
         foreach(var p in awake){p.Cools((float)Math.Clamp(seconds-clock,0,5));if(p.Lipping)SettleLips(p,(float)(seconds-clock));Lives(p,(float)(seconds-clock));if(p.Flung>=0){p.Flung+=(float)Math.Clamp(seconds-clock,0,.25);if(p.Flung>1.2f)p.Flung=-1;}}
         Raise((float)Math.Clamp(seconds-clock,0,.1));
-        clock=seconds;Pipes();reaches.Clear();faces.Clear();effects.Clear();assists.Clear();takings.Clear();heard.Clear();throats.Clear();running.Clear();caps.Clear();
+        clock=seconds;Pipes();reaches.Clear();faces.Clear();effects.Clear();assists.Clear();takings.Clear();heard.Clear();heard.AddRange(soon);soon.Clear();throats.Clear();running.Clear();caps.Clear();
         // (one just hanging there: the lips round it)
         facesOf.Clear();
         foreach(var p in awake)if(p.Pack==null&&(p.On==null||!p.Placed))Rest(p);
