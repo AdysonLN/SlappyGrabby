@@ -92,24 +92,31 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         var p = item.P;
         var game = props.Games.Of(item);
         if((RpPlayWords(p.Type) ?? game?.Words(p.Type)) is not { } words) return;
-        if(p.Rig.Kind == "dartboard" && ImGui.Selectable("Take my darts out")) RpDartsOut(me, propDoings.RpHandFor(me, p.Grip.At));
+        ImGui.Separator();
+        if(p.Rig.Kind == "dartboard" && ImGui.Selectable("Collect darts")) RpDartsOut(me, propDoings.RpHandFor(me, p.Grip.At));
         if(GameList.NotYours(item)) {
             game?.Menu(item, me);
-            ImGui.TextDisabled("Only they can move it.");
+            ImGui.TextDisabled("Only the owner can move this.");
             return;
         }
-        // (yours: locked, it stays where it is. A game on at it locks it by itself)
-        var plays = props.Games.Played(item);
-        if(ImGui.MenuItem(plays ? "Locked while there's a game on" : "Locked", string.Empty, item.Locked || plays, !plays)) item.Locked ^= true;
         ImGui.BeginDisabled(props.Games.HeldFast(item));
         if(p.Rig.Kind == "hoop") for(var i = 0; i < words.Poses.Length; i++) if(ImGui.Selectable(words.Poses[i], p.Pose == i) && propOwners.RpAdopt(item)) props.Scene?.SetPose(me, p.Id, i);
         game?.MenuOfYours(item, me);
         ImGui.EndDisabled();
         game?.Menu(item, me);
+        ImGui.Separator();
         if(ImGui.BeginMenu("Colours")) {
             foreach(var (name, dyes) in words.Sets) if(ImGui.MenuItem(name, string.Empty, item.Dyes == dyes) && propOwners.RpAdopt(item)) { item.Dyes = dyes; (config.RpDyes ??= new())[p.Type] = dyes; Save(); }
             ImGui.EndMenu();
         }
+    }
+
+    private readonly GameView dartHelp = new("darthelp"), ballHelp = new("ballhelp");
+
+    internal bool PlayControls(bool dart, bool shoot, string title, string? why, float scale) {
+        GamePanels.Controls(ImGui.GetForegroundDrawList(), dart ? dartHelp : ballHelp, config, Save, GameRoom.Now,
+            title, scale, 1, why ?? "", ("LMB", shoot ? "Shoot" : "Throw"), ("RMB", "Cancel"));
+        return GamePanels.ControlsOver;
     }
 
     // ---- where to
@@ -354,11 +361,6 @@ internal sealed partial class Throwing {
         for(var pass = 0; pass < 2; pass++) { Vector2 last = default; var had = false; for(var i = 0; i <= 24; i++) { var (s, c) = MathF.SinCos(i * MathF.Tau / 24); if(!GameGui.WorldToScreen(at + (side * c + ahead * s) * .11f, out var dot)) { had = false; continue; } if(had) draw.AddLine(last, dot, pass == 0 ? 0x90000000u : ink, (pass == 0 ? 6 : 3.2f) * UiScale); (last, had) = (dot, true); } }
     }
 
-    private void RpPlayTip(Prop p, in RpGoal goal, nint hit, string? why) {
-        var name = RpName(p.Type);
-        if(goal.What != RpAt.Spot) PluginTip.Show(name, why, (goal.What == RpAt.Hoop ? "Shoot" : "Throw", "LMB"), ("Never mind", "RMB"));
-        else PluginTip.Show(hit != 0 ? $"{name} at {propSharing.RpFirstName(hit)}" : name, why, ("Throw", "LMB"), ("Never mind", "RMB"));
-    }
     /// <summary>Where on a board the mouse is. Null: off it, or behind it.</summary>
     private static Vector3? RpOnBoard(Prop board, Vector2 mouse) {
         var bull = RpBullOf(board); var size = board.Size; var right = Vector3.Transform(Vector3.UnitX, board.Grip.Turn); var up = Vector3.Transform(Vector3.UnitZ, board.Grip.Turn);

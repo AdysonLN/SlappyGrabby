@@ -101,10 +101,13 @@ internal static class PluginTip {
 
     internal static float BadgeWidth(string key, Vector2 padding) => ImGui.CalcTextSize(key).X + 2 * padding.X;
 
+    internal static void BadgeBack(ImDrawListPtr draw, Vector2 min, Vector2 max, float rounding, bool active, float alpha) =>
+        draw.AddRectFilled(min, max, ImGui.GetColorU32(new Vector4(1, 1, 1, (active ? .22f : .09f) * alpha)), rounding);
+
     internal static void Badge(string key, Vector2 at, Vector2 padding, float height, bool active = false) {
         var draw = ImGui.GetWindowDrawList();
         var size = new Vector2(BadgeWidth(key, padding), height);
-        draw.AddRectFilled(at, at + size, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, active ? 0.22f : 0.09f)), padding.X);
+        BadgeBack(draw, at, at + size, padding.X, active, 1);
         draw.AddText(at + padding, ImGui.GetColorU32(ImGuiCol.Text), key);
     }
 }

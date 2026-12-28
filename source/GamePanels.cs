@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 
 namespace GrabbySlappy;
 
@@ -30,6 +31,83 @@ internal static class GamePanels {
     internal static void Panel(ImDrawListPtr draw, Vector2 min, Vector2 size, float k, float a, float dark = 1, float corner = 7) {
         draw.AddRectFilled(min, min + size, Ink(Back, a * dark), corner * k); draw.AddRect(min, min + size, Ink(Edge, a), corner * k, ImDrawFlags.None, MathF.Max(1, k));
     }
+    // The games own mouse capture. Draw inside the same bounds even on hover.
+    internal static void Action(ImDrawListPtr draw, Vector2 at, Vector2 half, float k, float a, bool over, bool selected = false) {
+        var fill = selected ? Look.PanelSelection : Look.ActionBackground;
+        if(over) fill = selected ? Vector4.Lerp(fill, White, .10f) : Look.ActionHover(ImGui.IsMouseDown(ImGuiMouseButton.Left));
+        var edge = selected ? Look.PanelAccent : over ? Edge with { W = .48f } : Edge;
+        draw.AddRectFilled(at - half, at + half, Ink(fill with { W = .96f }, a), 5 * k);
+        draw.AddRect(at - half, at + half, Ink(edge, a), 5 * k, ImDrawFlags.None, MathF.Max(1, k));
+    }
+
+    internal static void Tool(ImDrawListPtr draw, Vector2 at, FontAwesomeIcon icon, string tip, float k, float a, bool over, bool selected) {
+        Action(draw, at, new(12 * k), k, a, over, selected);
+        var ink = icon is FontAwesomeIcon.Times or FontAwesomeIcon.SignOutAlt ? Look.Coral : White;
+        BubbleIcon(draw, at, icon, ink with { W = a }, 12 * k);
+        if(over) Hint(tip, at + new Vector2(0, at.Y - ImGui.GetMainViewport().Pos.Y < 44 * k ? 28 * k : -28 * k), a, k);
+    }
+
+    internal static void Hint(string text, Vector2 at, float a, float k, bool dim = false) {
+        if(text.Length == 0 || a <= .004f) return;
+        var draw = ImGui.GetForegroundDrawList();
+        var view = ImGui.GetMainViewport();
+        var size = new Vector2(Wide(text, 13 * k) + 18 * k, 24 * k);
+        var low = view.Pos + new Vector2(2 * k);
+        var min = Vector2.Clamp(at - size / 2, low, Vector2.Max(low, view.Pos + view.Size - size - new Vector2(2 * k)));
+        Panel(draw, min, size, k, a, corner: 5);
+        Text(draw, text, min + size / 2, 13 * k, dim ? Dim : White, a);
+    }
+
+    internal static void Details(Vector2 above, string title, float k, float a, params ReadOnlySpan<(string Label, string Value)> rows) {
+        var draw = ImGui.GetForegroundDrawList();
+        var view = ImGui.GetMainViewport();
+        var width = MathF.Max(154 * k, Wide(title, 13 * k) + 32 * k);
+        foreach(var (label, value) in rows)
+            width = MathF.Max(width, Wide(label, 13 * k) + Wide(value, 13 * k) + 44 * k);
+        var size = new Vector2(width, (38 + 21 * rows.Length) * k);
+        var pos = above - new Vector2(width / 2, size.Y);
+        if(pos.Y < view.Pos.Y) pos.Y = above.Y + 54 * k;
+        pos = Vector2.Clamp(pos, view.Pos, Vector2.Max(view.Pos, view.Pos + view.Size - size));
+        Panel(draw, pos, size, k, a);
+        var left = pos.X + 11 * k;
+        var right = pos.X + width - 11 * k;
+        Text(draw, title, new(left, pos.Y + 14 * k), 13 * k, White, a, -1);
+        draw.AddLine(new(left, pos.Y + 27 * k), new(right, pos.Y + 27 * k), Ink(Edge, a));
+        var y = pos.Y + 41 * k;
+        foreach(var (label, value) in rows) {
+            Text(draw, label, new(left, y), 13 * k, Dim, a, -1);
+            Text(draw, value, new(right, y), 13 * k, White, a, 1);
+            y += 21 * k;
+        }
+    }
+
+    /// <summary>A player's name anchored over the character, with room for a score or a second line.</summary>
+    internal static Vector2 Nameplate(ImDrawListPtr draw, Vector2 at, string name, float font, float k, float a,
+        Vector4 accent, string value = "", string detail = "", float dim = 1, float timer = -1) {
+        if(a <= .004f) return default;
+        var valueWidth = value.Length == 0 ? 0 : Wide(value, font) + 15 * k;
+        var width = MathF.Max(Wide(name, font) + valueWidth, Wide(detail, 12 * k)) + 24 * k;
+        var height = font + 12 * k;
+        var min = at - new Vector2(width, height) / 2;
+        var size = new Vector2(width, height + (detail.Length == 0 ? 0 : 15 * k));
+        Panel(draw, min, size, k, a * MathF.Max(.8f, dim), corner: 5);
+        var x = min.X + 11 * k;
+        draw.AddRectFilled(min + new Vector2(3, 5) * k, min + new Vector2(5 * k, size.Y - 5 * k), Ink(accent, a * dim), k);
+        Text(draw, name, new(x, at.Y), font, White, a * dim, -1);
+        if(valueWidth > 0) {
+            var split = min.X + width - valueWidth - 3 * k;
+            draw.AddLine(new(split, at.Y - 6 * k), new(split, at.Y + 6 * k), Ink(Edge, a * dim));
+            Text(draw, value, new(min.X + width - 11 * k, at.Y), font, accent, a * dim, 1);
+        }
+        if(detail.Length > 0) Text(draw, detail, new(x, at.Y + font / 2 + 8 * k), 12 * k, Dim, a, -1);
+        var half = new Vector2(width, height) / 2;
+        if(timer < 0) return half;
+        var start = new Vector2(x, min.Y + size.Y - 4 * k);
+        var track = new Vector2(width - 22 * k, 2 * k);
+        draw.AddRectFilled(start, start + track, Ink(Edge, a), k);
+        if(timer > 0) draw.AddRectFilled(start, start + new Vector2(track.X * timer, track.Y), Ink(timer < .25f ? Look.Coral : accent, a), k);
+        return half;
+    }
     /// <summary>A name with a line after it, as the windows' headings have it.</summary>
     internal static void Heading(ImDrawListPtr draw, string text, Vector2 at, float wide, float size, float k, float a) {
         Text(draw, text, at, size, White, a, -1); var from = Wide(text, size) + 9 * k; if(from < wide) draw.AddLine(at + new Vector2(from, 0), at + new Vector2(wide, 0), ImGui.GetColorU32(new Vector4(1, 1, 1, .16f * a)), MathF.Max(1, k));
@@ -42,32 +120,88 @@ internal static class GamePanels {
 
     // ---- keys on badges
 
-    private static float KeyWide(string key, float size) => Wide(key, size) + size * .72f;
-    private static float KeysWide(string keys, float size) { var w = 0f; foreach(var key in keys.Split(' ')) w += (w > 0 ? size * .24f : 0) + KeyWide(key, size); return w; }
+    private static float KeyWide(string key, float size) => Wide(key, size) + size * .68f;
+    private static (string First, string Second) KeyPair(string keys) => keys switch {
+        "A D" => ("A", "D"),
+        "Q E" => ("Q", "E"),
+        _ => (keys, "")
+    };
+    private static float KeysWide(string keys, float size) {
+        var (first, second) = KeyPair(keys);
+        return KeyWide(first, size) + (second.Length == 0 ? 0 : size * .24f + KeyWide(second, size));
+    }
     /// <summary>One or a few keys ("Q E"), each on its badge, from there to the right. Returns how wide they are.</summary>
     internal static float Keys(ImDrawListPtr draw, string keys, Vector2 at, float size, float a) {
-        var x = at.X; var high = size * 1.44f;
-        foreach(var key in keys.Split(' ')) {
-            if(x > at.X) x += size * .24f; var wide = KeyWide(key, size); Vector2 min = new(x, at.Y - high / 2), max = new(x + wide, at.Y + high / 2);
-            draw.AddRectFilled(min, max, ImGui.GetColorU32(new Vector4(.20f, .20f, .21f, .97f * a)), size * .32f); draw.AddRect(min, max, ImGui.GetColorU32(new Vector4(1, 1, 1, .30f * a)), size * .32f);
-            Text(draw, key, new(x + wide / 2, at.Y), size, White, a); x += wide;
+        var (first, second) = KeyPair(keys);
+        var width = Badge(first, at.X);
+        if(second.Length == 0) return width;
+        width += size * .24f;
+        return width + Badge(second, at.X + width);
+
+        float Badge(string key, float left) {
+            var wide = KeyWide(key, size);
+            var high = size * 1.32f;
+            Vector2 min = new(left, at.Y - high / 2), max = new(left + wide, at.Y + high / 2);
+            PluginTip.BadgeBack(draw, min, max, size * .34f, false, a);
+            Text(draw, key, new(left + wide / 2, at.Y), size, White, a);
+            return wide;
         }
-        return x - at.X;
     }
-    private static float KeyLineWide((string Keys, string What)[] rows, float size) { var w = size * 1.5f; for(var i = 0; i < rows.Length; i++) w += (i > 0 ? size * 1.3f : 0) + (rows[i].Keys.Length > 0 ? KeysWide(rows[i].Keys, size) + size * .5f : 0) + Wide(rows[i].What, size); return w; }
+    private static float KeyLineWide(ReadOnlySpan<(string Keys, string What)> rows, float size) { var w = size * 1.5f; for(var i = 0; i < rows.Length; i++) w += (i > 0 ? size * 1.3f : 0) + (rows[i].Keys.Length > 0 ? KeysWide(rows[i].Keys, size) + size * .5f : 0) + Wide(rows[i].What, size); return w; }
     /// <summary>What the keys do, one beside the other on a dark strip; at: its middle.</summary>
-    internal static void KeyLine(ImDrawListPtr draw, Vector2 at, float size, float k, float a, params (string Keys, string What)[] rows) {
+    internal static void KeyLine(ImDrawListPtr draw, Vector2 at, float size, float k, float a, params ReadOnlySpan<(string Keys, string What)> rows) {
         var wide = KeyLineWide(rows, size); var high = size * 2.3f; Panel(draw, at - new Vector2(wide, high) / 2, new(wide, high), k, a, .90f); var x = at.X - wide / 2 + size * .75f;
         for(var i = 0; i < rows.Length; i++) { if(i > 0) x += size * 1.3f; if(rows[i].Keys.Length > 0) x += Keys(draw, rows[i].Keys, new(x, at.Y), size, a) + size * .5f; Text(draw, rows[i].What, new(x, at.Y), size, White, a, -1); x += Wide(rows[i].What, size); }
     }
-    /// <summary>What the keys do, one under the other, with how it's played under that. shown: false, and it's only measured.</summary>
-    internal static Vector2 Hints(ImDrawListPtr draw, Vector2 min, string title, (string Keys, string What)[] rows, string tip, float wide, float k, float a, bool shown = true) {
-        float size = 12.5f * k, pad = 11 * k, line = 21 * k; var keys = 0f; foreach(var (key, _) in rows) keys = MathF.Max(keys, KeysWide(key, size)); foreach(var (_, what) in rows) wide = MathF.Max(wide, keys + 9 * k + Wide(what, size) + 2 * pad);
-        var tall = tip.Length > 0 ? Lines(draw, tip, default, wide - 2 * pad, size, Dim, a, false) + 9 * k : 0; var high = pad * 1.7f + size + rows.Length * line + tall; if(!shown) return new(wide, high);
-        Panel(draw, min, new(wide, high), k, a); var y = min.Y + pad + size / 2; Heading(draw, title, new(min.X + pad, y), wide - 2 * pad, size * 1.04f, k, a); y += size / 2 + 5 * k + line / 2;
-        foreach(var (key, what) in rows) { Keys(draw, key, new(min.X + pad, y), size * .94f, a); Text(draw, what, new(min.X + pad + keys + 9 * k, y), size, White, a, -1); y += line; }
-        if(tip.Length > 0) { y += -line / 2 + 4 * k; draw.AddLine(new(min.X + pad, y), new(min.X + wide - pad, y), ImGui.GetColorU32(new Vector4(1, 1, 1, .16f * a)), MathF.Max(1, k)); Lines(draw, tip, new(min.X + pad, y + 4 * k), wide - 2 * pad, size, Dim, a); }
-        return new(wide, high);
+    // HUDs use raw mouse coordinates, so a drag on the help panel must not also hit a game underneath.
+    private static int controlsFrame = -1;
+    internal static bool ControlsOver => controlsFrame == ImGui.GetFrameCount();
+
+    internal static void Controls(ImDrawListPtr draw, GameView panel, Settings config, Action save, GameRoom view,
+        string title, float k, float a, string tip, params ReadOnlySpan<(string Keys, string What)> rows) {
+        var size = 13 * k;
+        var width = MathF.Max(222 * k, Wide(title, size) + 52 * k);
+        var count = 0;
+        foreach(var (key, action) in rows) {
+            if(key.Length == 0) continue;
+            width = MathF.Max(width, Wide(action, size) + KeysWide(key, size) + 44 * k);
+            count++;
+        }
+        var height = (40 + 24 * count) * k;
+        if(tip.Length > 0) height += Lines(draw, tip, default, width - 24 * k, size, Dim, a, false) + 12 * k;
+        var whole = new Vector2(width, height);
+        var views = config.RpGameViews ??= new();
+        var (min, by) = panel.Place(views, view.Pos, view.Size, whole, new(24 * k, view.Size.Y - height - 72 * k));
+        var unit = k * by;
+        size *= by;
+        var left = min.X + 12 * unit;
+        var right = min.X + width * by - 12 * unit;
+        var y = min.Y + 16 * unit;
+        Panel(draw, min, whole * by, unit, a);
+        Heading(draw, title, new(left, y), right - left - 22 * unit, size, unit, a);
+        for(var i = -1; i <= 1; i++) {
+            var line = y + i * 4 * unit;
+            draw.AddLine(new(right - 12 * unit, line), new(right, line), Ink(Dim, .8f * a), unit);
+        }
+        y += 24 * unit;
+        foreach(var (key, action) in rows) {
+            if(key.Length == 0) continue;
+            Text(draw, action, new(left, y), size, White, a, -1);
+            Keys(draw, key, new(right - KeysWide(key, size), y), size, a);
+            y += 24 * unit;
+        }
+        if(tip.Length > 0) {
+            y -= 7 * unit;
+            draw.AddLine(new(left, y), new(right, y), Ink(Edge, a));
+            Lines(draw, tip, new(left, y + 7 * unit), right - left, size, Dim, a);
+        }
+        if(!panel.Held && (ControlsOver || ImGui.IsMouseDown(ImGuiMouseButton.Left) && !ImGui.IsMouseClicked(ImGuiMouseButton.Left) || ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow) ||
+            ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel))) return;
+        if(panel.Pulled(draw, views, view.Pos, view.Size, whole, min, by, true, k, a, out var over)) save();
+        if(!over) return;
+        controlsFrame = ImGui.GetFrameCount();
+        ImGui.SetNextFrameWantCaptureMouse(true);
+        ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
     }
 }
 
@@ -91,7 +225,7 @@ internal sealed class GameSpot(string id) {
     }
     /// <summary>The mouse on it (min to max). free: not at one of its buttons. True: let go of. A double click: back where it was to begin with.</summary>
     internal bool Pulled(Dictionary<string, Vector3> saved, GameRoom view, Vector2 at, Vector2 min, Vector2 max, bool free, out bool over) {
-        var mouse = ImGui.GetMousePos(); over = holds || mouse.X > min.X && mouse.Y > min.Y && mouse.X < max.X && mouse.Y < max.Y;
+        var mouse = ImGui.GetMousePos(); over = holds || !GamePanels.ControlsOver && mouse.X > min.X && mouse.Y > min.Y && mouse.X < max.X && mouse.Y < max.Y;
         if(!holds) { if(!over || !free || !ImGui.IsMouseClicked(ImGuiMouseButton.Left)) return false; (holds, Moved, grab, from) = (true, false, at - mouse, mouse); if(ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && saved.Remove(id)) { Moved = true; holds = false; return true; } return false; }
         if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) { holds = false; return true; }
         Moved |= Vector2.DistanceSquared(mouse, from) > 25; if(Moved) saved[id] = new(Vector2.Clamp((mouse + grab - view.Pos) / view.Size, Vector2.Zero, Vector2.One), 1); return false;
@@ -112,7 +246,7 @@ internal sealed class GameView(string id, bool stays = false) {
     }
     /// <summary>The mouse on it. free: nothing else is meant by a click there, so it's pulled about. drawn: as much of it as there is just now. over: it's on it. True: let go of, to be saved.</summary>
     internal bool Pulled(ImDrawListPtr draw, Dictionary<string, Vector3> saved, Vector2 pos, Vector2 view, Vector2 size, Vector2 min, float scale, bool free, float k, float a, out bool over, Vector2? drawn = null) {
-        var mouse = ImGui.GetMousePos(); var is_ = drawn ?? size; var max = min + is_ * scale; var corner = 17 * k; over = Held || mouse.X > min.X && mouse.Y > min.Y && mouse.X < max.X + 4 * k && mouse.Y < max.Y + 4 * k; var end = stays ? min : max; var side = stays ? 1 : -1; var onCorner = over && !moves && (mouse.X - end.X) * side < corner && (mouse.Y - end.Y) * side < corner;
+        var mouse = ImGui.GetMousePos(); var is_ = drawn ?? size; var max = min + is_ * scale; var corner = 17 * k; over = Held || !GamePanels.ControlsOver && mouse.X > min.X && mouse.Y > min.Y && mouse.X < max.X + 4 * k && mouse.Y < max.Y + 4 * k; var end = stays ? min : max; var side = stays ? 1 : -1; var onCorner = over && !moves && (mouse.X - end.X) * side < corner && (mouse.Y - end.Y) * side < corner;
         if(over) for(var i = 0; i < 3; i++) { var by = (4 + i * 4.5f) * k * side; draw.AddLine(new(end.X + by, end.Y + 3 * k * side), new(end.X + 3 * k * side, end.Y + by), ImGui.GetColorU32(new Vector4(1, 1, 1, (onCorner || sizes ? .95f : .5f) * a)), 1.6f * k); }
         if(!Held && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) { if(onCorner) (sizes, grab, was) = (true, mouse, scale); else if(over && free && !stays) (moves, grab) = (true, mouse - min); }
         if(!Held) return false; if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) { moves = sizes = false; return true; }

@@ -38,7 +38,7 @@ internal sealed partial class Races {
     /// <summary>Into its place with a bounce: 0 not there yet, a bit over, 1.</summary>
     internal static float ToonPops(float t) => t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7f * MathF.Pow(t - 1, 3) + 1.7f * MathF.Pow(t - 1, 2);
     /// <summary>Something said in small letters, on a dark back so that it's read on any road.</summary>
-    internal static void RaceSaid(ImDrawListPtr draw, string text, Vector2 at, float size, Vector4 ink, float a) { var half = new Vector2(BubbleWide(text, size) / 2 + size * .85f, size * .92f); draw.AddRectFilled(at - half, at + half, ImGui.GetColorU32(new Vector4(.05f, .045f, .10f, .66f * a)), half.Y); RaceText_(draw, text, at, size, ink with { W = ink.W * a }); }
+    internal static void RaceSaid(ImDrawListPtr draw, string text, Vector2 at, float size, Vector4 ink, float a) { var half = new Vector2(GamePanels.Wide(text, size) / 2 + size * .85f, size * .92f); GamePanels.Panel(draw, at - half, half * 2, size / 13, a, corner: 5); RaceText_(draw, text, at, size, ink with { W = ink.W * a }); }
     internal static string RaceClock(double t) => $"{(int)(t / 60)}:{(t % 60).ToString("00.00", System.Globalization.CultureInfo.InvariantCulture)}";
 
     // ---- the best you've done: on that track, that many laps, that fast
