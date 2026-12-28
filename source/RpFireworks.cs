@@ -20,12 +20,14 @@ internal sealed partial class Fireworks(GameParts parts) : Game(parts) {
     internal override bool Several => true;
     internal override Vector3 Beside(Vector3 spot, Quaternion turn) => FireSpot(spot, turn);
     internal override void PutUp(RpItem item) => FirePutUp(item);
+    internal override void Menu(RpItem item, nint me) => FireMenu(item, me);
     internal override string PutUpSays(string type) => "Shift + drag moves it, click it to light it. Right-click for its colours and more.";
     internal override (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? Words(string type) => FireWords(type);
     /// <summary>One that's going off stays where it is.</summary>
     internal override bool Played(RpItem item) => item.P is { Rig.Kind: "firework", Lit: true } && props.Scene?.FireOver(item.P) != true;
     internal override string Says(RpItem item) => FireSaying(item.P);
-    internal override void Hears(RpItem item, string said) { if(FireSet.Read(said) is { } fire) FireHeard(item, fire, said.Split(':') is { Length: 7 } words ? words[6] : string.Empty); }
+    internal override string SaysMore(RpItem item) => item.P.Fire.More();
+    internal override void Hears(RpItem item, string said) { var both = said.Split('|'); if(FireSet.Read(both[0]) is { } fire) FireHeard(item, both.Length > 1 ? fire.With(both[1]) : fire, both[0].Split(':') is { Length: 7 } words ? words[6] : string.Empty); }
     internal override void Again(RpItem item) => FireAgain(item);
     internal override (string Name, Action Does)? First(RpItem item, int free) => item.P.Rig.Kind == "firework" ? FireFirst(item, free) : null;
     internal override float Comes => 2.4f;
@@ -48,7 +50,8 @@ internal sealed partial class Fireworks(GameParts parts) : Game(parts) {
         public float HeardTo;                              // (as of when there's been something to hear)
         public Vector3 Right = Vector3.UnitX, Tip, Moved, Mark;  // (which way a heart's right is: as you look at it. A sparkler's end, how fast that goes, where its light was left last)
         public bool Had;
-        public float Strong, Smokes;
+        public float Strong, Smokes, Spent;                // (Spent: empty for so long, and nobody's at it)
+        public long Lit;                                   // (which time it's been lit this is)
         public readonly List<(Vector3 At, float Age, float Life)> Trail = new();
     }
     private readonly List<(double Due, string Name, Vector3 At, float Loud, float Far, nint Source)> skyHeard = new();
@@ -70,6 +73,7 @@ internal sealed partial class Fireworks(GameParts parts) : Game(parts) {
         skyLights.Clear();
         var (now, dt) = (RpClock, Math.Clamp(lastDt, 0, .1f));
         var trails = false;
+        fireGone.Clear();
         foreach(var item in props.All) {
             var p = item.P;
             if(p.Rig.Kind is not ("firework" or "sparkler")) continue;
@@ -77,6 +81,8 @@ internal sealed partial class Fireworks(GameParts parts) : Game(parts) {
             if(p.Rig.Kind == "firework") FireStands(scene, item, live, dt); else FireHeld(scene, item, live, dt);
             trails |= live.Trail.Count > 0;
         }
+        // (empty for long enough: away with it, a little smoke where it stood)
+        foreach(var (id, at) in fireGone) { for(var i = 0; i < 4; i++) FireSmoke(at + Vector3.UnitY * (.04f + .05f * i), .04f, .22f, .16f, 1.3f, .3f); if(fireAsks == id) fireAsks = 0; props.Remove(id); }
         rpTrails = trails;
         if(Games.Races.RaceFire) Games.Races.RaceSparks(skyTo, skyLights);
         // (seen first, heard after: as long as it takes from there)
@@ -92,7 +98,9 @@ internal sealed partial class Fireworks(GameParts parts) : Game(parts) {
     /// <summary>What's put down: from its fuse on, for as long as it goes.</summary>
     private void FireStands(PropScene scene, RpItem item, FireLive live, float dt) {
         var p = item.P;
-        if(!p.Lit || !p.Placed) { live.Was = false; live.HeardTo = 0; return; }
+        if(!p.Lit || !p.Placed) { (live.Was, live.HeardTo, live.Spent) = (false, 0, 0); return; }
+        // (lit again before it was ever seen out)
+        if(live.Lit != p.LitSerial) (live.Lit, live.Was, live.HeardTo, live.Spent) = (p.LitSerial, false, 0, 0);
         if(!live.Was) {
             live.Was = true;
             if(item.From.Length == 0) {
@@ -109,6 +117,11 @@ internal sealed partial class Fireworks(GameParts parts) : Game(parts) {
         }
         var age = scene.FireAge(p);
         var show = PropScene.ShowOf(p);
+        // (yours, and empty: it goes by itself after a while. Not while somebody's lighting it anew)
+        if(item.From.Length == 0 && age > show.Empty) {
+            live.Spent = scene.AtFuse(p.Id) || fireDown.Id == p.Id ? 0 : live.Spent + dt;
+            if(live.Spent > FireStaysEmpty && age > show.Ends) { fireGone.Add((p.Id, p.PutAt)); return; }
+        }
         if(age > show.Ends + 2) { live.HeardTo = age; return; }
         // (a picture in the sky: turned to whoever looks)
         if(CameraPosition(out var camera)) live.Right = SafeNormal(Vector3.Cross((p.Grip.At - camera) with { Y = 0 }, Vector3.UnitY), live.Right);
@@ -162,14 +175,14 @@ internal sealed partial class Fireworks(GameParts parts) : Game(parts) {
     /// <summary>Something's gone up, or open: how that sounds, when it's here - and what smoke there is of it.</summary>
     private void FireHeard(Prop p, in FireSound s) {
         var (name, loud, far) = s.What switch {
-            "rocket" => ("rp_fw_rocket", .42f, 55f), "lift" => ("rp_fw_lift", .50f, 60),
-            "boom" or "boom_long" or "crackle" => ($"rp_fw_boom_{rpAir.Next(1, 4)}", .55f, 90), _ => (string.Empty, 0, 0),
+            "rocket" => ("rp_fw_rocket", .42f, 55f), "lift" => ($"rp_fw_lift_{rpAir.Next(1, 4)}", .42f, 55),
+            "boom" or "boom_long" or "crackle" => ($"rp_fw_boom_{rpAir.Next(1, 4)}", .55f, 80 + 1.3f * p.Fire.High), _ => (string.Empty, 0, 0),
         };
         if(name.Length == 0) return;
         var takes = CameraPosition(out var camera) ? Vector3.Distance(camera, s.At) / 343f : 0;
         if(skyHeard.Count < 64) {
             skyHeard.Add((RpClock + takes, name, s.At, loud * s.Loud, far, (nint)p.Owner));
-            if(s.What is "crackle" or "boom_long") skyHeard.Add((RpClock + takes + (s.What == "crackle" ? .9 : .5), s.What == "crackle" ? "rp_fw_crackle" : "rp_fw_sizzle", s.At, .42f * s.Loud, 110, (nint)p.Owner));
+            if(s.What is "crackle" or "boom_long") skyHeard.Add((RpClock + takes + (s.What == "crackle" ? .9 : .5), s.What == "crackle" ? "rp_fw_crackle" : "rp_fw_sizzle", s.At, .42f * s.Loud, 95 + 1.3f * p.Fire.High, (nint)p.Owner));
         }
         var sky = s.What is "boom" or "boom_long" or "crackle";
         for(var i = 0; i < (sky ? 5 : 3); i++) {
@@ -225,22 +238,30 @@ internal sealed partial class Fireworks(GameParts parts) : Game(parts) {
     /// <summary>How far up there's a roof over it. Null: open sky.</summary>
     internal static float? FireRoof(Prop p) => RagAround.RpHits(p.PutAt + Vector3.UnitY * .7f, Vector3.UnitY, FireSet.Highest + 6) is { } roof ? roof.At.Y - p.PutAt.Y : null;
     internal const float FireRoom = 9;                      // (metres: less than that over it, and it's not lit)
-    private bool FireFits(RpItem item) {
+    internal bool FireFits(RpItem item) {
         if(FireRoof(item.P) is not { } roof || roof >= FireRoom) return true;
         rpSaid = "It needs open sky over it.";
         return false;
     }
-    /// <summary>Not lit yet, and nobody's lighting it.</summary>
-    internal static bool FireReady(RpItem item) => item.P is { Rig.Kind: "firework", Placed: true, Lit: false, Busy: false } && !item.Going;
+    internal const float FireStaysEmpty = 10;              // (seconds)
+    private readonly List<(long Id, Vector3 At)> fireGone = new();
+    /// <summary>To be lit: a new one, or one that's empty (there's a new one in it then).</summary>
+    internal bool FireReady(RpItem item) => item.P is { Rig.Kind: "firework", Placed: true, Busy: false } && (!item.P.Lit || props.Scene?.FireOver(item.P) == true) && !item.Going;
     /// <summary>A pair's that lets you light theirs.</summary>
     private bool LetsIn(RpItem item) => props.Exchanges.LetsIn(item.P.Id);
-    private bool FireMine(RpItem item) => item.From.Length == 0;
+    internal bool FireMine(RpItem item) => item.From.Length == 0;
 
     /// <summary>One just put up: as you last set one of those. Beside the others, not on top of them.</summary>
+    internal long fireAsks;                                       // (whose window's up: the one just put out, or picked on its menu)
+    /// <summary>What paper it may come in.</summary>
+    internal static (string Name, string Dyes)[] FirePapers(Prop p) => FireWords(p.Type) is { } w ? w.Sets : [];
+    internal void FirePaper(RpItem item, string dyes) { if(!RpAdopt(item)) return; item.Dyes = dyes; (config.RpDyes ??= new())[item.P.Type] = dyes; Save(); }
     private void FirePutUp(RpItem item) {
+        fireAsks = item.P.Id;
         var had = config.RpFireSets?.GetValueOrDefault(item.P.Type);
-        props.Scene?.SetFire(item.P.Id, new FireSet(had is { Length: 4 } ? Math.Clamp(had[0], 0, 31) : 0, had is { Length: 4 } ? Math.Clamp(had[1], -1, FireShow.Hues.Length - 1) : -1, had is { Length: 4 } ? Math.Clamp(had[2], -1, FireShow.Hues.Length - 1) : -1,
-            had is { Length: 4 } ? Math.Clamp(had[3], FireSet.Lowest, FireSet.Highest) : FireSet.Usual.High, rpAir.Next(1, 99999), 0));
+        props.Scene?.SetFire(item.P.Id, new FireSet(had is { Length: >= 4 } ? Math.Clamp(had[0], 0, 31) : 0, had is { Length: >= 4 } ? Math.Clamp(had[1], -1, FireShow.Hues.Length - 1) : -1, had is { Length: >= 4 } ? Math.Clamp(had[2], -1, FireShow.Hues.Length - 1) : -1,
+            had is { Length: >= 4 } ? Math.Clamp(had[3], FireSet.Lowest, FireSet.Highest) : FireSet.Usual.High, rpAir.Next(1, 99999), 0,
+            had is { Length: >= 7 } ? Math.Clamp(had[4], FireSet.Least, FireSet.Most) : 100, had is { Length: >= 7 } ? Math.Clamp(had[5], FireSet.Least, FireSet.Most) : 100, had is { Length: >= 7 } ? Math.Clamp(had[6], 1, FireSet.MostRounds) : 1));
     }
     private Vector3 FireSpot(Vector3 spot, Quaternion turn) {
         var right = Vector3.Transform(Vector3.UnitX, turn);
@@ -250,15 +271,15 @@ internal sealed partial class Fireworks(GameParts parts) : Game(parts) {
         }
         return spot;
     }
-    private void FireSaid(RpItem item, FireSet to) {
+    internal void FireSaid(RpItem item, FireSet to) {
         if(props.Scene?.SetFire(item.P.Id, to) != true || !FireMine(item)) return;
-        (config.RpFireSets ??= new())[item.P.Type] = new[] { to.Style, to.A, to.B, to.High };
+        (config.RpFireSets ??= new())[item.P.Type] = new[] { to.Style, to.A, to.B, to.High, to.Wide, to.Pace, to.Rounds };
         Save();
     }
-    private void FireAgain(RpItem item) { if(FireMine(item) && SelfActor() is { } me) props.Scene?.Renew(me.Address, item.P.Id, rpAir.Next(1, 99999)); }
+    internal void FireAgain(RpItem item) { if(FireMine(item) && SelfActor() is { } me) props.Scene?.Renew(me.Address, item.P.Id, rpAir.Next(1, 99999)); }
 
     /// <summary>By its fuse: with what burns in your hand, or a lighter that's there for it.</summary>
-    private void FireLight(RpItem item, int side) {
+    internal void FireLight(RpItem item, int side) {
         rpSaid = string.Empty;
         if(SelfActor() is not { } me || !FireReady(item) || !FireFits(item)) return;
         if(!FireMine(item) && !LetsIn(item)) { rpSaid = "They light their own."; return; }
@@ -343,13 +364,16 @@ internal sealed partial class Fireworks(GameParts parts) : Game(parts) {
     private void FireHeard(RpItem item, FireSet fire, string tail) {
         if(item.P.Busy || item.P.Rig.Kind is not ("firework" or "sparkler")) return;
         (item.Fire ??= new FireLive()).New = tail == "n";
+        // (told of as another one, while the old one's still lit here)
+        var again = item.P.Lit && item.From.Length > 0 && fire.Since > 0 && fire.Seed != item.P.Fire.Seed;
         if(item.P.Fire != fire) props.Scene?.SetFire(item.P.Id, fire);
+        if(again) props.Scene?.Relit(item.P.Id);
     }
 
     /// <summary>What a click on it does.</summary>
     private (string Name, Action Does)? FireFirst(RpItem item, int free) {
-        if(FireReady(item)) return FireMine(item) || LetsIn(item) ? ("Light it", () => FireLight(item, free)) : null;
-        return FireMine(item) && props.Scene?.FireOver(item.P) == true ? ("Put a new one in", () => FireAgain(item)) : null;
+        if(FireReady(item)) return FireMine(item) || LetsIn(item) ? (item.P.Lit ? "Light it again" : "Light it", () => FireLight(item, free)) : null;
+        return null;
     }
 
     private void FireMenu(RpItem item, nint me) {
@@ -357,17 +381,17 @@ internal sealed partial class Fireworks(GameParts parts) : Game(parts) {
         var free = its.Doings.RpHandFor(me, p.Grip.At);
         var over = props.Scene?.FireOver(p) == true;
         if(!FireMine(item)) {
-            if(FireReady(item) && LetsIn(item) && ImGui.Selectable("Light it")) FireLight(item, free);
+            if(FireReady(item) && LetsIn(item) && ImGui.Selectable(over ? "Light it again" : "Light it")) FireLight(item, free);
             FireLooks();
-            ImGui.TextDisabled("Only they can move it.");
             return;
         }
-        if(over) { if(ImGui.Selectable("Put a new one in")) FireAgain(item); }
+        if(over) { if(ImGui.Selectable("Light it again")) FireLight(item, free); if(ImGui.Selectable("Put a new one in")) FireAgain(item); }
         else if(p.Lit) ImGui.TextDisabled("Going off...");
         else {
             if(ImGui.Selectable("Light it")) FireLight(item, free);
             if(ImGui.Selectable("Set it off from here") && FireFits(item)) props.Scene?.SetLit(me, p.Id, true);
         }
+        if(ImGui.Selectable("Change it...")) fireAsks = p.Id;
         ImGui.Separator();
         ImGui.BeginDisabled(p.Lit && !over);
         var fire = p.Fire;
@@ -398,8 +422,6 @@ internal sealed partial class Fireworks(GameParts parts) : Game(parts) {
         if(ImGui.IsItemDeactivatedAfterEdit()) FireSaid(item, p.Fire);
         ImGui.EndDisabled();
         FireLooks();
-        ImGui.Separator();
-        RpStandMenu(item, me);
     }
     /// <summary>How all of them are for you, whoever's they are.</summary>
     private void FireLooks() {

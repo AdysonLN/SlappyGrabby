@@ -20,15 +20,15 @@ namespace GrabbySlappy;
 // The games' menus: windows as Signs, Props and Faces are. Opening a table, sitting down at one, what a board's set up for, who owes whom, the race before it starts and how it came out. Each is there for as long as there's something to say
 // in it. (What's on the screen while you play stays in the bubbles' glass: the ...Hud.cs files)
 internal sealed partial class GameHub {
-    private CardMenuWindow cardMenu = null!; private BoardMenuWindow boardMenu = null!; private OwedWindow owedMenu = null!; private RaceMenuWindow raceMenu = null!;
+    private CardMenuWindow cardMenu = null!; private BoardMenuWindow boardMenu = null!; private OwedWindow owedMenu = null!; private RaceMenuWindow raceMenu = null!; private FireMenuWindow fireMenu = null!;
     /// <summary>The window it's all started from.</summary>
     internal ZoomWindow Window => gamesWindow;
     internal void AddWindows(Dalamud.Interface.Windowing.WindowSystem windows) {
-        foreach(var w in new FitWindow[] { gamesWindow = new GamesWindow(this), cardMenu = new CardMenuWindow(this), boardMenu = new BoardMenuWindow(this), owedMenu = new OwedWindow(this), raceMenu = new RaceMenuWindow(this) }) windows.AddWindow(w);
+        foreach(var w in new FitWindow[] { gamesWindow = new GamesWindow(this), cardMenu = new CardMenuWindow(this), boardMenu = new BoardMenuWindow(this), owedMenu = new OwedWindow(this), raceMenu = new RaceMenuWindow(this), fireMenu = new FireMenuWindow(this) }) windows.AddWindow(w);
     }
     /// <summary>(The UI, every frame, before the windows) there while they're needed, gone when not.</summary>
     private void GameMenusStep() {
-        var on = config.Enabled && !phone.IsOut; Up(cardMenu, Cards.cardAsks.Length > 0, () => Cards.cardAsks = string.Empty); Up(boardMenu, Boards.boardAsks.Length > 0, () => Boards.boardAsks = string.Empty); Up(owedMenu, Cards.cardOwesOpen && (config.RpCardOwed?.Count ?? 0) > 0, () => Cards.cardOwesOpen = false); Up(raceMenu, RaceMenuLive() != null, () => { });
+        var on = config.Enabled && !phone.IsOut; Up(cardMenu, Cards.cardAsks.Length > 0, () => Cards.cardAsks = string.Empty); Up(boardMenu, Boards.boardAsks.Length > 0, () => Boards.boardAsks = string.Empty); Up(owedMenu, Cards.cardOwesOpen && (config.RpCardOwed?.Count ?? 0) > 0, () => Cards.cardOwesOpen = false); Up(raceMenu, RaceMenuLive() != null, () => { }); Up(fireMenu, Fire.fireAsks != 0, () => Fire.fireAsks = 0);
         // (was up, and isn't any more: they've closed it themselves)
         void Up(FitWindow w, bool wants, Action shut) { wants &= on; if(w.Was && !w.IsOpen && wants) { shut(); wants = false; } w.IsOpen = w.Was = wants; }
     }
@@ -111,6 +111,41 @@ internal sealed partial class GameHub {
             if(config.RpBoardMinutes > 0) { var rest = Label("Every move adds", width); config.RpBoardPlus = Plus[Picks("plus", new[] { "0 s", "2 s", "5 s", "10 s" }, Math.Max(0, Array.IndexOf(Plus, config.RpBoardPlus)), rest)]; } else Note("Take your time.");
             Look.PanelHeading("What for", FontAwesomeIcon.Coins, width); config.RpBoardStake = Gil("stake", "Whoever loses pays", config.RpBoardStake, 1000, CardRules.MostGil, 1000, width, "nothing"); if(config.RpBoardStake > 0) { Look.ExpressionNotice(width, "Played on trust", "The plugin only writes down who owes whom. It never moves any gil, you trade it yourselves."); if(Button("Just for fun", FontAwesomeIcon.Smile, width, Look.PanelAccent)) config.RpBoardStake = 0; } else Note("Just for fun. Won, lost and drawn are counted for as long as you two sit there.");
             if(was != (config.RpBoardGame, config.RpBoardRules, config.RpBoardMinutes, config.RpBoardPlus, config.RpBoardStake, config.RpBoardMustTake)) { p.Boards.BoardSet(live); p.Save(); } ImGui.Spacing(); if(Button("Done", FontAwesomeIcon.Check, width, Look.Teal)) p.Boards.boardAsks = string.Empty;
+        }
+    }
+
+    // ---- a rocket, a battery: what it does, in which colours, how high. Up as one's put out, and from its menu
+
+    internal sealed class FireMenuWindow : FitWindow {
+        private readonly GameHub plugin; public FireMenuWindow(GameHub hub) : base("Fireworks###GrabbySlappyFire") { plugin = hub; }
+        protected override (Vector2 At, Vector2 Pivot) First { get { var view = GameRoom.Now; return (view.Pos + new Vector2(view.Size.X - 30 * UiScale, view.Size.Y * .4f), new(1, .5f)); } }
+        private static readonly string[] Bursts = FireShow.Rockets.Select(FireShow.NameOf).ToArray();
+        protected override void Body(float width) {
+            var p = plugin; if(!p.its.Props.Find(p.Fire.fireAsks, out var item) || item.Going || p.its.Props.Scene is not { } scene || SelfActor() is not { } me || item.P.Rig.Kind != "firework" || !p.Fire.FireMine(item)) { p.Fire.fireAsks = 0; return; }
+            var prop = item.P; var rocket = prop.Rig.Fires == "rocket"; var over = scene.FireOver(prop); var goes = prop.Lit && !over; var fire = prop.Fire; Look.PanelHeading(rocket ? "Your rocket" : "Your battery", FontAwesomeIcon.Star, width);
+            ImGui.BeginDisabled(goes);
+            if(rocket) { var now = Array.IndexOf(FireShow.Rockets, (FireStyle)fire.Style); var next = Grid("burst", Bursts, now, width, 3); if(next != now) p.Fire.FireSaid(item, fire with { Style = (int)FireShow.Rockets[next] }); }
+            else { var next = Grid("show", FireShow.Shows, fire.Style, width, 3); if(next != fire.Style) p.Fire.FireSaid(item, fire with { Style = next }); }
+            ImGui.Spacing(); fire = prop.Fire; if(Sparks("one", "Sparks", "Any", fire.A, width) is var a && a != fire.A) p.Fire.FireSaid(item, fire with { A = a, B = a < 0 ? -1 : fire.B }); fire = prop.Fire; if(fire.A >= 0 && Sparks("two", "And then", "Same", fire.B, width) is var b && b != fire.B) p.Fire.FireSaid(item, fire with { B = b });
+            var rest = Label("Height", width); var high = prop.Fire.High; ImGui.SetNextItemWidth(rest); if(ImGui.SliderInt("##high", ref high, FireSet.Lowest, FireSet.Highest, "%d m")) scene.SetFire(prop.Id, prop.Fire with { High = Math.Clamp(high, FireSet.Lowest, FireSet.Highest) }); if(ImGui.IsItemDeactivatedAfterEdit()) p.Fire.FireSaid(item, prop.Fire);
+            Percent("Size", prop.Fire.Wide, (f, v) => f with { Wide = v }); if(!rocket) { Percent("Speed", prop.Fire.Pace, (f, v) => f with { Pace = v }); rest = Label("Shots", width); var once = FireShow.Of("cake", prop.Fire.Style, null, null, prop.Fire.High, 1).Shots.Length; var many = Picks("shots", Enumerable.Range(1, FireSet.MostRounds).Select(i => (once * i).ToString()).ToArray(), prop.Fire.Rounds - 1, rest) + 1; if(many != prop.Fire.Rounds) p.Fire.FireSaid(item, prop.Fire with { Rounds = many }); }
+            void Percent(string says, int now, Func<FireSet, int, FireSet> set) { var room = Label(says, width); var v = now; ImGui.SetNextItemWidth(room); if(ImGui.SliderInt("##" + says, ref v, FireSet.Least, FireSet.Most, "%d%%")) scene.SetFire(prop.Id, set(prop.Fire, Math.Clamp(v, FireSet.Least, FireSet.Most))); if(ImGui.IsItemDeactivatedAfterEdit()) p.Fire.FireSaid(item, prop.Fire); }
+            if(Fireworks.FirePapers(prop) is { Length: > 0 } sets) { rest = Label("Paper", width); ImGui.SetNextItemWidth(rest); if(ImGui.BeginCombo("##paper", sets.FirstOrDefault(s => s.Dyes == item.Dyes).Name ?? "As it comes")) { foreach(var (name, dyes) in sets) if(ImGui.Selectable(name, dyes == item.Dyes)) p.Fire.FirePaper(item, dyes); ImGui.EndCombo(); } }
+            ImGui.EndDisabled(); ImGui.Spacing(); var half = (width - Gap) / 2;
+            if(goes) Note("Going off..."); else if(over) { if(Button("Light it again", FontAwesomeIcon.Fire, half, Look.Teal, hint: "There's a new one in it then.")) p.Fire.FireLight(item, p.its.Doings.RpHandFor(me.Address, prop.Grip.At)); ImGui.SameLine(); if(Button("Put a new one in", FontAwesomeIcon.Redo, half, Look.PanelAccent)) p.Fire.FireAgain(item); Note("Empty: it's gone in a few seconds, unless it's lit again."); }
+            else { if(Button("Light it", FontAwesomeIcon.Fire, half, Look.Teal, hint: "By hand, with a lighter. Stand close to it.")) p.Fire.FireLight(item, p.its.Doings.RpHandFor(me.Address, prop.Grip.At)); ImGui.SameLine(); if(Button("Set it off", FontAwesomeIcon.Magic, half, Look.PanelAccent, hint: "From where you are.") && p.Fire.FireFits(item)) scene.SetLit(me.Address, prop.Id, true); }
+            Note("Shift + drag moves it. The next one comes set like this.");
+        }
+        /// <summary>One of a few, so many to a row.</summary>
+        private static int Grid(string id, string[] names, int now, float width, int row) { ImGui.PushID(id); var one = (width - (row - 1) * Gap) / row; for(var i = 0; i < names.Length; i++) { if(i % row > 0) ImGui.SameLine(); if(Look.PanelChoice(names[i], one, i == now)) now = i; Look.PanelOutline(i == now); } ImGui.PopID(); return now; }
+        /// <summary>Which colour: a dot each, and none of them.</summary>
+        private static int Sparks(string id, string says, string none, int now, float width) {
+            ImGui.PushID(id); var rest = Label(says, width); var from = ImGui.GetCursorPosX(); var wide = 3.6f * Em; if(Look.PanelChoice(none, wide, now < 0)) now = -1; Look.PanelOutline(now < 0); var high = ImGui.GetFrameHeight(); var x = wide + Gap;
+            for(var i = 0; i < FireShow.Hues.Length; i++) {
+                if(x + high <= rest + .5f) { ImGui.SameLine(from + x); x += high + Gap * .6f; } else { ImGui.SetCursorPosX(from); x = high + Gap * .6f; } var (name, at) = FireShow.Hues[i];
+                if(ImGui.ColorButton("##hue" + i, new Vector4(at, 1), ImGuiColorEditFlags.NoTooltip | ImGuiColorEditFlags.NoAlpha | ImGuiColorEditFlags.NoDragDrop, new Vector2(high))) now = i; if(now == i) ImGui.GetWindowDrawList().AddRect(ImGui.GetItemRectMin() - Vector2.One, ImGui.GetItemRectMax() + Vector2.One, 0xFFFFFFFFu, 3 * UiScale, ImDrawFlags.None, 1.8f * UiScale); if(ImGui.IsItemHovered()) PluginTip.Text(name);
+            }
+            ImGui.PopID(); return now;
         }
     }
 

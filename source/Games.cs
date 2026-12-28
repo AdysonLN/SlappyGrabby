@@ -24,6 +24,8 @@ internal abstract class TableGame {
     internal virtual Vector3 Beside(Vector3 spot, Quaternion turn) => spot;
     /// <summary>Just put up.</summary>
     internal virtual void PutUp(RpItem item) { }
+    /// <summary>What came later than that, for whoever knows of it. Older ones leave it out.</summary>
+    internal virtual string SaysMore(RpItem item) => string.Empty;
     /// <summary>What's said then.</summary>
     internal virtual string PutUpSays(string type) => "Shift + drag moves it.";
     /// <summary>Stood there by the game itself. False: as anything is.</summary>

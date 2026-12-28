@@ -8,12 +8,20 @@ using System.Numerics;
 namespace SlappyProps;
 
 /// <summary>How a firework's set: what it opens into (a battery: which show), its two colours (-1: a new one each time), how high (metres), its
-/// own number - all that comes of it follows from that - and since when it's going (tenths of a second of the world's clock; 0: not told).</summary>
-public readonly record struct FireSet(int Style,int A,int B,int High,int Seed,long Since)
+/// own number - all that comes of it follows from that - and since when it's going (tenths of a second of the world's clock; 0: not told). How
+/// big it opens and how fast a battery goes (hundredths), how many times over it does its show.</summary>
+public readonly record struct FireSet(int Style,int A,int B,int High,int Seed,long Since,int Wide=100,int Pace=100,int Rounds=1)
 {
     public static readonly FireSet Usual=new(0,-1,-1,24,1,0);
-    public const int Lowest=10,Highest=40;
-    public string Said()=>FormattableString.Invariant($"{Style}:{A}:{B}:{High}:{Seed}:{Since}");
+    public const int Lowest=10,Highest=120,Least=50,Most=200,MostRounds=4;
+    public string Said()=>FormattableString.Invariant($"{(Style<=(int)FireStyle.Saturn?Style:(int)FireShow.Like((FireStyle)Style))}:{A}:{B}:{High}:{Seed}:{Since}");   // (a burst older ones don't know: the one that's most like it)
+    /// <summary>What came later, for whoever knows of it: an older plugin shows it plain. Nothing: there's nothing to add.</summary>
+    public string More()=>Style<=(int)FireStyle.Saturn&&Wide==100&&Pace==100&&Rounds==1?string.Empty:FormattableString.Invariant($"{Style}:{Wide}:{Pace}:{Rounds}");
+    public FireSet With(string more)
+    {
+        var w=more.Split(':');if(w.Length<4)return this;Span<int> n=stackalloc int[4];for(int i=0;i<4;i++)if(!int.TryParse(w[i],System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out n[i]))return this;
+        return this with {Style=Math.Clamp(n[0],0,31),Wide=Math.Clamp(n[1],Least,Most),Pace=Math.Clamp(n[2],Least,Most),Rounds=Math.Clamp(n[3],1,MostRounds)};
+    }
     public static FireSet? Read(string said)
     {
         var w=said.Split(':');if(w.Length is not (6 or 7))return null;Span<long> n=stackalloc long[6];
@@ -50,9 +58,17 @@ public sealed partial class PropScene
     {
         var of=p.Fire with {Since=0};if(p.Does!=null&&p.DoesOf==of)return p.Does;
         Vector3? Hue(int i)=>i<0||i>=FireShow.Hues.Length?null:FireShow.Hues[i].At;
-        p.DoesOf=of;return p.Does=FireShow.Of(p.Rig.Fires,of.Style,Hue(of.A),Hue(of.B),of.High,of.Seed);
+        p.DoesOf=of;return p.Does=FireShow.Of(p.Rig.Fires,of.Style,Hue(of.A),Hue(of.B),of.High,of.Seed,of.Wide/100f,of.Pace/100f,of.Rounds);
     }
     internal bool FireOver(Prop p)=>p.Lit&&FireAge(p)>ShowOf(p).Ends;
+    /// <summary>One that's gone off, nothing left in it: a flame to it, and there's a new one in.</summary>
+    internal bool Spent(Prop p)=>p.Rig.Kind=="firework"&&FireOver(p);
+    /// <summary>Somebody's at its fuse.</summary>
+    internal bool AtFuse(long id){foreach(var j in jobs)if(j.R.Action==Use.Kindle&&j.T?.Id==id)return true;return false;}
+    /// <summary>A new one in it, as it was set. Its number follows from the one before: the same for everybody who sees it lit.</summary>
+    void Fresh(Prop p){Light(p,false);p.Ahead=0;p.Fill=1;p.Fire=p.Fire with {Seed=(int)(p.Fire.Seed*48271L%99991)+1,Since=0};}
+    /// <summary>(A pair's) told of anew while it's still thought to be the old one going: that's another one, just lit.</summary>
+    internal void Relit(long id){if(items.TryGetValue(id,out var p)&&p.Rig.Kind=="firework"&&p.Lit){Light(p,false);Light(p,true);}}
     /// <summary>How much of the fuse is left.</summary>
     internal float FuseLeft(Prop p)=>p.Lit?Math.Clamp(1-FireAge(p)/FireShow.Fuse,0,1):1;
     internal bool SetFire(long id,FireSet to){if(!items.TryGetValue(id,out var p)||p.Rig.Kind is not ("firework" or "sparkler"))return false;p.Fire=to;return true;}
@@ -211,7 +227,7 @@ public sealed partial class PropScene
             Hear(j,0,age-.62f,"strike",p.Grip.At);Hear(j,1,age-leaves-.12f,"close",p.Grip.At);
         }
         // (only by a flame that's there: not with the hand half a metre off it)
-        if(age>=catches&&!t.Lit){if(!lighter&&!p.Lit)return "burnt out";if(Vector3.Distance(Seen(p,TipOf(p)),fuse)<.30f*arm||age>leaves)Light(t,true);}
+        if(age>=catches&&(!t.Lit||Spent(t))){if(!lighter&&!p.Lit)return "burnt out";if(Vector3.Distance(Seen(p,TipOf(p)),fuse)<.30f*arm||age>leaves){if(t.Lit)Fresh(t);Light(t,true);}}
         Watches(p.Owner,Use.Kindle,fuse,near);
         return age>=leaves+go?"complete":null;
     }

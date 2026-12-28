@@ -8,7 +8,7 @@ namespace SlappyProps;
 
 // What a firework does, from the moment its fuse is lit: which shot goes when, where to, what it opens into. All of it follows from its
 // number, how it's set and how long it's been going - so it's the same show on every screen, and whoever comes in half way sees that half.
-public enum FireStyle { Surprise, Peony, Chrysanthemum, Willow, Palm, Ring, Crackle, Strobe, Heart, Star, Saturn }
+public enum FireStyle { Surprise, Peony, Chrysanthemum, Willow, Palm, Ring, Crackle, Strobe, Heart, Star, Saturn, Double, Crown, Glitter, Bouquet, Rainbow }   // (from Double on: put together out of the others. Only ever added to at the end)
 
 /// <summary>One burst or stream of sparks, as the card's told of it (Fire.hlsl's Burst, row by row).</summary>
 [StructLayout(LayoutKind.Sequential)]
@@ -32,7 +32,7 @@ public readonly record struct FireSound(string What,Vector3 At,float Loud);
 public sealed class FireShow
 {
     /// <summary>One shot: when it goes up, how long it's on its way, where to (its tube's own way: z up), what it opens into.</summary>
-    public readonly record struct Shot(float At,float Climbs,float High,Vector3 Way,FireStyle Style,Vector3 A,Vector3 B,float Wide,float Own,int Tube);
+    public readonly record struct Shot(float At,float Climbs,float High,Vector3 Way,FireStyle Style,Vector3 A,Vector3 B,float Wide,float Own,int Tube,bool Along=false);   // (Along: goes up in the one before it, only its burst's its own)
 
     public const float Fuse=3.2f;                               // (seconds from the flame to the first shot)
     public string Kind {get;private init;}
@@ -47,9 +47,13 @@ public sealed class FireShow
     [
         ("Gold",new(1,.62f,.20f)),("Red",new(1,.17f,.12f)),("Green",new(.24f,1,.28f)),("Blue",new(.24f,.42f,1)),("Purple",new(.66f,.26f,1)),
         ("Pink",new(1,.32f,.66f)),("White",new(1,.95f,.86f)),("Turquoise",new(.14f,.95f,.86f)),("Orange",new(1,.42f,.10f)),
+        ("Lime",new(.68f,1,.16f)),("Magenta",new(1,.16f,.90f)),("Ice blue",new(.55f,.82f,1)),("Lilac",new(.80f,.62f,1)),
     ];
-    public static readonly string[] Shows=["Mixed","Gold rain","Hearts","Crackle"];
-    public static readonly FireStyle[] Rockets=[FireStyle.Surprise,FireStyle.Peony,FireStyle.Chrysanthemum,FireStyle.Willow,FireStyle.Palm,FireStyle.Ring,FireStyle.Saturn,FireStyle.Crackle,FireStyle.Strobe,FireStyle.Heart,FireStyle.Star];
+    const int AnyHue=9;                                          // (what "any colour" picks from: as many as there always were, or it'd come out differently on an older plugin)
+    public static readonly string[] Shows=["Mixed","Gold rain","Hearts","Crackle","Fans","Rainbow","Rings","Stars","Dahlias","Grand finale"];
+    public static readonly FireStyle[] Rockets=[FireStyle.Surprise,FireStyle.Peony,FireStyle.Chrysanthemum,FireStyle.Willow,FireStyle.Palm,FireStyle.Ring,FireStyle.Saturn,FireStyle.Crackle,FireStyle.Strobe,FireStyle.Heart,FireStyle.Star,FireStyle.Double,FireStyle.Crown,FireStyle.Glitter,FireStyle.Bouquet,FireStyle.Rainbow];
+    /// <summary>Which of the old ones it's most like.</summary>
+    public static FireStyle Like(FireStyle s)=>s switch{FireStyle.Double or FireStyle.Rainbow=>FireStyle.Peony,FireStyle.Crown=>FireStyle.Willow,FireStyle.Glitter=>FireStyle.Chrysanthemum,FireStyle.Bouquet=>FireStyle.Palm,<=FireStyle.Saturn=>s,_=>FireStyle.Surprise};
     public static string NameOf(FireStyle s)=>s switch{FireStyle.Peony=>"Ball",FireStyle.Chrysanthemum=>"Dahlia",FireStyle.Willow=>"Gold rain",FireStyle.Palm=>"Palm",_=>s.ToString()};
 
     /// <summary>A number of its own for each, out of one: the same everywhere.</summary>
@@ -61,13 +65,15 @@ public sealed class FireShow
         public int Of(int n)=>Math.Min(n-1,(int)(Next()*n));
     }
 
+    static readonly int[] Bow=[1,8,0,2,7,3,4,5];                 // (red to pink, as a rainbow has them)
     /// <param name="style">A rocket's: FireStyle. A battery's: which of Shows.</param>
     /// <param name="a">Its colours, 0 to 1. Null: a different one each time.</param>
     /// <param name="high">How high a rocket goes, metres.</param>
-    public static FireShow Of(string kind,int style,Vector3? a,Vector3? b,float high,int seed)
+    /// <param name="broad">How big it opens, 1 as it comes. pace: how fast one follows the other. rounds: how many times over a battery does it.</param>
+    public static FireShow Of(string kind,int style,Vector3? a,Vector3? b,float high,int seed,float broad=1,float pace=1,int rounds=1)
     {
         var d=new Dice(seed);
-        Vector3 Hue()=>Hues[d.Of(Hues.Length)].At;
+        Vector3 Hue()=>Hues[d.Of(AnyHue)].At;
         Vector3 A()=>a??Hue();Vector3 B(Vector3 not){if(b is {} set)return set;if(a!=null)return a.Value;for(int i=0;i<6;i++){var h=Hue();if(h!=not)return h;}return Hues[0].At;}
         FireStyle Any(){FireStyle[] some=[FireStyle.Peony,FireStyle.Chrysanthemum,FireStyle.Willow,FireStyle.Palm,FireStyle.Ring,FireStyle.Crackle,FireStyle.Strobe,FireStyle.Saturn,FireStyle.Peony,FireStyle.Chrysanthemum];return some[d.Of(some.Length)];}
         var shots=new List<Shot>();
@@ -77,7 +83,18 @@ public sealed class FireShow
             case "rocket":
             {
                 var c=A();var lean=new Vector3(d.Between(-.05f,.05f),d.Between(-.05f,.05f),1);
-                Add(Fuse,.75f+high*.031f,high,lean,(FireStyle)style,c,B(c),4.2f+high*.23f,0);break;
+                Add(Fuse,.75f+high*.031f,high,lean,Like((FireStyle)style),c,B(c),4.2f+high*.23f,0);
+                // (more than one in it: they go up together, the others open right after)
+                var one=shots[0];void Then(FireStyle s,float after,float by,Vector3 c2,Vector3 e2)=>shots.Add(one with {Style=s,Climbs=one.Climbs+after,Wide=one.Wide*by,A=c2,B=e2,Along=true});
+                switch((FireStyle)style)
+                {
+                    case FireStyle.Double:Then(FireStyle.Peony,.42f,.62f,one.B,one.A);break;
+                    case FireStyle.Crown:Then(FireStyle.Ring,.10f,.95f,one.B,one.A);Then(FireStyle.Strobe,.55f,.45f,Hues[6].At,one.A);break;
+                    case FireStyle.Glitter:Then(FireStyle.Strobe,.30f,1.15f,one.B,Hues[6].At);break;
+                    case FireStyle.Bouquet:Then(FireStyle.Crackle,.35f,.70f,one.B,one.A);Then(FireStyle.Peony,.05f,.40f,one.B,one.B);break;
+                    case FireStyle.Rainbow:for(int i=0;i<4;i++){var h=Hues[Bow[(i*2+seed)%Bow.Length]].At;Then(FireStyle.Peony,.12f+.13f*i,.82f-.17f*i,h,h);}break;
+                }
+                break;
             }
             case "cake":
             {
@@ -93,6 +110,7 @@ public sealed class FireShow
                 var gold=a??Hues[0].At;var white=Hues[6].At;
                 void Gold(int n,float every,float spread,FireStyle s,float tall,float wide){for(int i=0;i<n;i++)Add(t+i*every,.7f+tall*.030f,tall,Fan(n==1?0:spread*(2f*i/(n-1)-1)),s,gold,b??white,wide,Tube());t+=(n-1)*every;}
                 const float slow=1.3f;
+                for(int round=0;round<rounds;round++){if(round>0)t+=1.1f*slow;
                 switch(style)
                 {
                     case 1:
@@ -109,10 +127,32 @@ public sealed class FireShow
                     default:
                         Row(4,.85f,.14f,FireStyle.Surprise,up*.75f,up*.22f,false);t+=1.0f*slow;Row(5,.12f,.34f,FireStyle.Palm,up*.68f,up*.19f);t+=1.3f*slow;Row(3,.65f,.16f,FireStyle.Surprise,up*.85f,up*.24f,false);t+=.9f*slow;
                         Row(5,.12f,-.34f,FireStyle.Crackle,up*.68f,up*.19f);t+=1.2f*slow;Row(2,.5f,.12f,FireStyle.Saturn,up*.9f,up*.25f,false);t+=1.1f*slow;Row(6,.22f,.26f,FireStyle.Surprise,up,up*.27f,false);break;
+                    case 4:
+                        Row(7,.13f,.42f,FireStyle.Peony,up*.72f,up*.18f);t+=.35f*slow;Row(7,.13f,-.42f,FireStyle.Crackle,up*.72f,up*.17f);t+=1.3f*slow;Row(5,.015f,.40f,FireStyle.Palm,up*.85f,up*.22f);t+=1.8f*slow;
+                        Row(7,.10f,.46f,FireStyle.Chrysanthemum,up*.8f,up*.20f);t+=.2f*slow;Row(7,.10f,-.46f,FireStyle.Strobe,up*.8f,up*.20f);t+=1.4f*slow;Row(5,.015f,.36f,FireStyle.Willow,up,up*.27f);break;
+                    case 5:
+                    {
+                        void Bows(FireStyle s,float every,float spread,float tall,float wide){for(int i=0;i<Bow.Length;i++){var h=Hues[Bow[i]].At;Add(t+i*every,.7f+tall*.030f,tall,Fan(spread*(2f*i/(Bow.Length-1)-1)),s,h,h,wide,Tube());}t+=(Bow.Length-1)*every;}
+                        Bows(FireStyle.Peony,.50f,.20f,up*.80f,up*.22f);t+=1.1f*slow;Bows(FireStyle.Ring,.09f,.44f,up*.70f,up*.17f);t+=1.4f*slow;Bows(FireStyle.Chrysanthemum,.14f,-.34f,up,up*.25f);break;
+                    }
+                    case 6:
+                        Row(3,.8f,.16f,FireStyle.Ring,up*.8f,up*.24f,false);t+=1.0f*slow;Row(5,.13f,.36f,FireStyle.Ring,up*.68f,up*.18f);t+=1.3f*slow;Row(3,.6f,.20f,FireStyle.Saturn,up*.9f,up*.25f,false);t+=1.1f*slow;
+                        Row(5,.13f,-.36f,FireStyle.Ring,up*.68f,up*.18f);t+=1.2f*slow;Row(6,.22f,.28f,FireStyle.Saturn,up,up*.26f,false);break;
+                    case 7:
+                        Row(3,.8f,.16f,FireStyle.Star,up*.8f,up*.23f,false);t+=1.1f*slow;Row(5,.13f,.34f,FireStyle.Strobe,up*.68f,up*.18f);t+=1.5f*slow;Row(2,.45f,.18f,FireStyle.Star,up*.9f,up*.25f,false);t+=1.2f*slow;
+                        Row(5,.13f,-.34f,FireStyle.Crackle,up*.68f,up*.17f);t+=1.2f*slow;Row(5,.20f,.30f,FireStyle.Star,up,up*.24f,false);t+=.3f*slow;Row(3,.2f,.20f,FireStyle.Strobe,up*.85f,up*.23f,false);break;
+                    case 8:
+                        Row(4,.75f,.16f,FireStyle.Chrysanthemum,up*.85f,up*.26f,false);t+=1.2f*slow;Row(5,.14f,.34f,FireStyle.Peony,up*.68f,up*.19f);t+=1.2f*slow;Row(3,.55f,.20f,FireStyle.Chrysanthemum,up*.95f,up*.28f,false);t+=1.2f*slow;
+                        Row(5,.14f,-.34f,FireStyle.Peony,up*.70f,up*.20f);t+=1.0f*slow;Row(6,.20f,.28f,FireStyle.Chrysanthemum,up,up*.29f,false);break;
+                    case 9:
+                        Row(3,.7f,.14f,FireStyle.Surprise,up*.8f,up*.23f,false);t+=.8f*slow;Row(5,.12f,.34f,FireStyle.Palm,up*.68f,up*.19f);t+=1.0f*slow;Row(6,.16f,.30f,FireStyle.Surprise,up*.85f,up*.22f,false);t+=.6f*slow;
+                        Row(7,.09f,-.42f,FireStyle.Crackle,up*.66f,up*.17f);t+=.4f*slow;Row(8,.10f,.36f,FireStyle.Surprise,up*.9f,up*.24f,false);t+=.25f*slow;Row(7,.06f,.44f,FireStyle.Willow,up*1.05f,up*.30f);t+=.2f*slow;Row(9,.07f,-.40f,FireStyle.Surprise,up,up*.27f,false);break;
+                }
                 }
                 break;
             }
         }
+        if(broad!=1||pace!=1)for(int i=0;i<shots.Count;i++)shots[i]=shots[i] with {Wide=shots[i].Wide*broad,At=Fuse+(shots[i].At-Fuse)/pace};
         float ends=Fuse,empty=Fuse;
         foreach(var s in shots){ends=MathF.Max(ends,s.At+s.Climbs+Lasting(s.Style)+.3f);empty=MathF.Max(empty,s.At);}
         if(kind=="sparkler")ends=empty=float.PositiveInfinity;
@@ -133,12 +173,12 @@ public sealed class FireShow
             if(t<0||t>s.Climbs+Lasting(s.Style)+.4f)continue;
             var (from,turn)=tube(i);
             var way=Vector3.Transform(s.Way,turn);
-            if(was<s.At)sounds.Add(new(Kind=="rocket"?"rocket":"lift",from,1));
+            if(was<s.At&&!s.Along)sounds.Add(new(Kind=="rocket"?"rocket":"lift",from,1));
             var up=way;                                         // (straight on, and slower and slower)
-            var top=from+up*s.High+Sideways(s,s.Climbs);
+            var top=from+up*s.High+Sideways(s,s.Climbs);         // (one that went along: where the other's got to)
             // on its way
             float tail=Kind=="rocket"?.75f:.5f;
-            if(t<s.Climbs+tail)
+            if(t<s.Climbs+tail&&!s.Along)
             {
                 var hue=Kind=="rocket"?Hues[0].At:Vector3.Lerp(s.A,Hues[0].At,.5f);
                 to.Add(new(){At=from,Age=t,Axis=up,Kind=2,Side=Bend(s),Own=s.Own,First=hue,Strong=.75f,Then=Hues[8].At,Turns=.5f,Speed=s.Climbs,Drag=3.2f,Falls=2.4f,Unlike=s.High,
