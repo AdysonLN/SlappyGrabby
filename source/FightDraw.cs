@@ -46,11 +46,15 @@ internal sealed partial class Fight {
         var min = at - new Vector2(size.X / 2, size.Y);
         var max = min + size;
         var share = Math.Clamp(side.Hp / (float)FightMaxHp, 0f, 1f);
-        draw.AddRectFilled(min - new Vector2(1, 1), max + new Vector2(1, 1), 0xD0000000, 3 * scale);
+        var pad = new Vector2(5 * scale, ImGui.GetTextLineHeight() + 6 * scale);
+        var top = min - pad;
+        var panel = size + pad + new Vector2(5 * scale);
+        draw.AddRectFilled(top, top + panel, 0xF2171616, 5 * scale);
+        draw.AddRect(top, top + panel, mine ? 0xFFD9D9D9u : 0x38FFFFFFu, 5 * scale);
+        draw.AddRectFilled(min, max, 0x38FFFFFF, 2 * scale);
         // (green, through yellow, to red as it empties)
         var colour = ImGui.GetColorU32(new Vector4(Math.Clamp(2 - 2 * share, 0, 1) * 0.9f + 0.1f, Math.Clamp(2 * share, 0, 1) * 0.8f, 0.15f, 1f));
         if(share > 0) draw.AddRectFilled(min, new Vector2(min.X + size.X * share, max.Y), colour, 2 * scale);
-        if(mine) draw.AddRect(min - new Vector2(1, 1), max + new Vector2(1, 1), 0xFFFFFFFF, 3 * scale);
         var tag = side.Down ? "  KO" : side.Stagger ? "  Staggered" : side.Block ? "  Block" : string.Empty;
         Span<char> label = stackalloc char[24];
         label.TryWrite($"{side.Hp}{tag}", out var length);
@@ -106,11 +110,17 @@ internal sealed class FightWindow(Fight fight, Consents consents, Settings confi
         DrawFight(now);
     }
 
+    private readonly GameView fightHelp = new("fighthelp");
     private void DrawFight(double now) {
         if(Objects.LocalPlayer is not { } self) return;
         if(fight.HasOverheads) fight.DrawOverheads(self.Address, now, UiScale);
         if(GameGui.GameUiHidden) return;
-        if(fight.ShowBar) DrawFightBar(now);
+        if(fight.ShowBar) {
+            GamePanels.Controls(ImGui.GetForegroundDrawList(), fightHelp, config, Save, GameRoom.Now, "Fight controls", UiScale, 1, "",
+                ("1", FightMoves[0].Name), ("2", FightMoves[1].Name), ("3", FightMoves[2].Name), ("4", FightMoves[3].Name),
+                ("5", "Heal"), ("F", "Hold to block"));
+            DrawFightBar(now);
+        }
         else fight.BlockButton(false);
         if(fight.Down) DrawKnockedOut(now);
     }
@@ -129,12 +139,13 @@ internal sealed class FightWindow(Fight fight, Consents consents, Settings confi
         barAt = Vector2.Clamp(barAt, viewport.Pos, viewport.Pos + viewport.Size - bar);
         ImGui.SetNextWindowPos(barAt, ImGuiCond.Always);
         ImGui.SetNextWindowSize(bar, ImGuiCond.Always);
-        ImGui.SetNextWindowBgAlpha(0.4f);
+        ImGui.SetNextWindowBgAlpha(0f);
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
                     ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav;
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 10 * scale);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 8 * scale);
         if(ImGui.Begin("##slappyfight", flags)) {
+            GamePanels.Panel(ImGui.GetWindowDrawList(), ImGui.GetWindowPos(), bar, scale, 1);
             // the handle: drag it to move the bar (double-click: back to where it starts)
             using(SharpFonts.Icon()) ImGui.Button(DragButton, small);
             if(ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 0)) {
@@ -176,9 +187,7 @@ internal sealed class FightWindow(Fight fight, Consents consents, Settings confi
         var left = which < 5 ? (float)Math.Max(0, fight.ReadyAt(which) - now) : 0f;
         var off = fight.FightCantAct || (which < FightHeal && fight.Blocking);
         var on = which == FightBlock && fight.Blocking;
-        var back = on ? 0xFF906030u : held && !off ? 0xFF505050u : hovered && !off ? 0xFF3C3C3Cu : 0xFF282828u;
-        draw.AddRectFilled(min, max, back, 8 * scale);
-        draw.AddRect(min, max, on ? 0xFFFFC080u : 0xFF707070u, 8 * scale);
+        GamePanels.Action(draw, (min + max) / 2, size / 2, scale, off ? .55f : 1, hovered && !off, on);
         var ink = off ? 0xFF808080u : 0xFFFFFFFFu;
         if(which == FightHeal) {
             // a green +
@@ -201,7 +210,7 @@ internal sealed class FightWindow(Fight fight, Consents consents, Settings confi
         // the cooldown: a shade wiping down off it, and the seconds left
         if(left > 0 && cooldown > 0) {
             var share = Math.Clamp(left / cooldown, 0f, 1f);
-            draw.AddRectFilled(new Vector2(min.X, max.Y - (max.Y - min.Y) * share), max, 0xB0000000, 8 * scale);
+            draw.AddRectFilled(new Vector2(min.X, max.Y - (max.Y - min.Y) * share), max, 0xB0000000, 5 * scale);
             if(cooldown >= 1) {
                 Span<char> label = stackalloc char[16];
                 int length;

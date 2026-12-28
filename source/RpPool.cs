@@ -30,7 +30,12 @@ internal sealed partial class PoolTables(GameParts parts) : Game(parts) {
     internal override void Menu(RpItem item, nint me) => PoolMenu(item);
     internal override void MenuOfYours(RpItem item, nint me) {
         var p = item.P;
-        for(var i = 0; i < RpPoolPoses.Length; i++) if(ImGui.Selectable(RpPoolPoses[i], p.Pose == i) && RpAdopt(item)) props.Scene?.SetPose(me, p.Id, i);
+        Look.PanelHeading("Placement", Dalamud.Interface.FontAwesomeIcon.ArrowsAlt, 234 * UiScale);
+        var width = (234 * UiScale - ImGui.GetStyle().ItemSpacing.X) / 2;
+        for(var i = 0; i < RpPoolPoses.Length; i++) {
+            if(i > 0) ImGui.SameLine();
+            if(Look.PanelChoice(i == 0 ? "Full table" : "Tabletop", width, p.Pose == i) && RpAdopt(item)) props.Scene?.SetPose(me, p.Id, i);
+        }
         ImGui.SetNextItemWidth(150 * UiScale);
         var big = p.Size * 100;
         if(ImGui.SliderFloat("Size", ref big, PoolSmallest * 100, PoolBiggest * 100, "%.0f%%")) PoolSized(item, big / 100);
@@ -396,10 +401,17 @@ internal sealed partial class PoolTables(GameParts parts) : Game(parts) {
     private void PoolMenu(RpItem item) {
         var live = PoolLiveOf(PoolKey(item)); var g = live.Next ?? live.Game;
         void Set(bool doubles, bool free) { if(g.Set(doubles, free) is { } set) { PoolPut(live, set); live.Told = set.Say(); poolSaidAt = 0; } }
-        if(g.In <= 1 && g.Shot == null) { if(ImGui.MenuItem("2 against 2", string.Empty, g.Doubles)) Set(!g.Doubles, g.Free); if(ImGui.MenuItem("No rules, just hit them", string.Empty, g.Free)) Set(g.Doubles, !g.Free); }
-        if(ImGui.MenuItem("Walk round to my shot", string.Empty, config.RpPoolWalks)) { config.RpPoolWalks ^= true; Save(); }
-        if(ImGui.MenuItem("Hide who walks into the table", string.Empty, config.RpPoolHides)) { config.RpPoolHides ^= true; Save(); }
-        if(ImGui.MenuItem("Left-handed", string.Empty, config.RpPoolLeft)) { config.RpPoolLeft ^= true; Save(); }
+        if(g.In <= 1 && g.Shot == null) {
+            Look.PanelHeading("Rules", Dalamud.Interface.FontAwesomeIcon.Gamepad, 234 * UiScale);
+            var doubles = g.Doubles;
+            var free = g.Free;
+            if(UiToggle("Doubles (2 vs 2)", ref doubles)) Set(doubles, g.Free);
+            if(UiToggle("Free play", ref free)) Set(g.Doubles, free);
+        }
+        Look.PanelHeading("Player", Dalamud.Interface.FontAwesomeIcon.User, 234 * UiScale);
+        if(UiToggle("Walk to shot", ref config.RpPoolWalks)) Save();
+        if(UiToggle("Hide players inside table", ref config.RpPoolHides)) Save();
+        if(UiToggle("Left-handed", ref config.RpPoolLeft)) Save();
     }
     internal const float PoolSmallest = .70f, PoolBiggest = 1.35f;
     private void PoolSized(RpItem item, float to) { if(!RpAdopt(item)) return; item.P.Size = Math.Clamp(to, PoolSmallest, PoolBiggest); props.Scene?.Put(item.P.Id, item.P.PutAt, item.P.PutYaw); PoolLiveOf(PoolKey(item)).Stirs = true; }

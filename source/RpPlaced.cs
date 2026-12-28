@@ -304,15 +304,39 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         if(rpMenuOpens) { ImGui.OpenPopup("##menu"); rpMenuOpens = false; }
         if(!PluginTip.BeginPopup("##menu")) return;
         if(props.Find(rpMenuFor, out var item) && item.P is { Placed: true, Busy: false }) {
-            ImGui.TextDisabled(RpName(item.P));
-            ImGui.TextDisabled("Owner: " + makers.NameOf(item));
-            RpPlacedMore(item, me);
-            if(!PropScene.Fixture(item.P.Rig.Kind)) for(var side = 0; side < 2; side++) {
-                ImGui.BeginDisabled(!propDoings.FreeHand(me, side));
-                if(ImGui.Selectable(side == 0 ? "Take in left hand" : "Take in right hand")) propDoings.RpTakeUp(item, side);
-                ImGui.EndDisabled();
+            var game = item.P.Rig.Kind is "hoop" or "dartboard" || props.Games.Of(item) != null;
+            if(game) {
+                ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(8, 7) * UiScale);
+                try {
+                    Look.PanelHeading(RpName(item.P), Dalamud.Interface.FontAwesomeIcon.Gamepad, 234 * UiScale);
+                    ImGui.TextDisabled("Owner: " + makers.NameOf(item));
+                    if(!GameList.NotYours(item)) {
+                        var playing = props.Games.Played(item);
+                        var locked = item.Locked || playing;
+                        ImGui.BeginDisabled(playing);
+                        if(UiToggle(playing ? "Locked during play" : "Lock position", ref locked)) item.Locked = locked;
+                        ImGui.EndDisabled();
+                    }
+                    RpPlacedMore(item, me);
+                    if(!GameList.NotYours(item)) {
+                        ImGui.Separator();
+                        ImGui.PushStyleColor(ImGuiCol.Text, Look.Coral);
+                        var remove = ImGui.Selectable("Put away");
+                        ImGui.PopStyleColor();
+                        if(remove && propOwners.RpAdopt(item)) props.Remove(item.P.Id);
+                    }
+                } finally { ImGui.PopStyleVar(); }
+            } else {
+                ImGui.TextDisabled(RpName(item.P));
+                ImGui.TextDisabled("Owner: " + makers.NameOf(item));
+                RpPlacedMore(item, me);
+                if(!PropScene.Fixture(item.P.Rig.Kind)) for(var side = 0; side < 2; side++) {
+                    ImGui.BeginDisabled(!propDoings.FreeHand(me, side));
+                    if(ImGui.Selectable(side == 0 ? "Take in left hand" : "Take in right hand")) propDoings.RpTakeUp(item, side);
+                    ImGui.EndDisabled();
+                }
+                if(!GameList.NotYours(item) && ImGui.Selectable("Put away") && propOwners.RpAdopt(item)) props.Remove(item.P.Id);
             }
-            if(!GameList.NotYours(item) && ImGui.Selectable("Put away") && propOwners.RpAdopt(item)) props.Remove(item.P.Id);
         } else ImGui.CloseCurrentPopup();
         PluginTip.EndPopup();
     }

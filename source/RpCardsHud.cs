@@ -10,7 +10,7 @@ using static GrabbySlappy.PoolTables;
 
 namespace GrabbySlappy;
 
-// Card tables on the screen, made of the bubbles' glass: what's played there and for how much over each one near you; what you're told before you sit down;
+// Card tables on the screen: what's played there and for how much over each one near you; what you're told before you sit down;
 // over everybody at it how much they've got; and, once it's your turn, your cards and what you can do. All of it one window that lets the mouse through.
 internal sealed partial class CardTables {
     internal static readonly Vector4 CardWhite = Vector4.One, CardDim = new(1, 1, 1, .70f), CardWarm = new(1, .80f, .50f, 1), CardBad = new(1, .55f, .46f, 1), CardGood = new(.62f, .95f, .66f, 1);
@@ -18,26 +18,19 @@ internal sealed partial class CardTables {
 
     // ---- made of
 
-    /// <summary>The bubbles' glass, any size: its corners round, the rest of it drawn out.</summary>
-    internal static void CardGlass(ImDrawListPtr draw, Vector2 min, Vector2 size, float alpha, float dark = .50f, float corner = 0) {
-        var c = corner <= 0 ? size.Y / 2 : MathF.Min(corner, size.Y / 2); var k = c / 14; var picture = BubblePicture("pill", 256); var glass = ImGui.GetColorU32(new Vector4(1, 1, 1, .95f * alpha)); draw.AddRectFilled(min + new Vector2(2 * k), min + size - new Vector2(2 * k), ImGui.GetColorU32(new Vector4(.04f, .055f, .09f, dark * alpha)), c * .86f);
-        const float left = 9 / 256f, right = 247 / 256f, top = 35 / 128f, low = 91 / 128f, end = 30 / 256f, half = 28 / 128f; var w = MathF.Min(c * 30 / 28, size.X / 2); Span<float> x = stackalloc float[] { 0, w, size.X - w, size.X }, u = stackalloc float[] { left, left + end, right - end, right }, y = stackalloc float[] { 0, c, size.Y - c, size.Y }, v = stackalloc float[] { top, top + half, low - half, low };
-        for(var i = 0; i < 3; i++) for(var j = 0; j < 3; j++) if(x[i + 1] - x[i] > .5f && y[j + 1] - y[j] > .5f && !(i == 1 && j == 1)) draw.AddImage(picture, min + new Vector2(x[i], y[j]), min + new Vector2(x[i + 1], y[j + 1]), new Vector2(u[i], v[j]), new Vector2(u[i + 1], v[j + 1]), glass);
+    internal static void CardText(ImDrawListPtr draw, string text, Vector2 at, float size, Vector4 ink, int side = 0) =>
+        GamePanels.Text(draw, text, at, size, ink, 1, side);
+    internal bool CardHit(Vector2 at, Vector2 half, bool can, out bool over) { var mouse = ImGui.GetMousePos(); over = !GamePanels.ControlsOver && MathF.Abs(mouse.X - at.X) < half.X && MathF.Abs(mouse.Y - at.Y) < half.Y && cardHeldSlider == 0; cardOver |= over; cardButton |= over && can; return over && can && ImGui.IsMouseClicked(ImGuiMouseButton.Left); }
+    /// <summary>One of its actions. (Ink: warm for what goes on, bad for what ends it.)</summary>
+    internal bool CardPill(ImDrawListPtr draw, string says, Vector2 at, float wide, float k, float a, bool can = true, Vector4? ink = null, float size = 14, float high = 30, bool selected = false) {
+        var half = new Vector2(wide, high * k) / 2; var pressed = CardHit(at, half, can, out var over);
+        GamePanels.Action(draw, at, half, k, a * (can ? 1 : .55f), over && can, selected);
+        CardText(draw, says, at, size * k, (ink ?? CardWhite) with { W = a * (can ? 1 : .5f) }); return pressed;
     }
-    /// <summary>How wide it's drawn: in the very font it's drawn in, a small one's letters stand further apart.</summary>
-    internal static float CardWide(string text, float size) => ImGui.CalcTextSizeA(SharpFonts.For(size), size, float.MaxValue, 0, text, out _).X;
-    internal static void CardText(ImDrawListPtr draw, string text, Vector2 at, float size, Vector4 ink, int side = 0) {
-        if(text.Length == 0) return; var min = at - new Vector2(side == 0 ? CardWide(text, size) / 2 : side > 0 ? CardWide(text, size) : 0, size / 2); min = new(MathF.Round(min.X), MathF.Round(min.Y)); var font = SharpFonts.For(size); draw.AddText(font, size, min + Vector2.One, ImGui.GetColorU32(new Vector4(0, 0, 0, .75f * ink.W)), text); draw.AddText(font, size, min, ImGui.GetColorU32(ink), text);
-    }
-    internal bool CardHit(Vector2 at, Vector2 half, bool can, out bool over) { var mouse = ImGui.GetMousePos(); over = MathF.Abs(mouse.X - at.X) < half.X && MathF.Abs(mouse.Y - at.Y) < half.Y && cardHeldSlider == 0; cardOver |= over; cardButton |= over && can; return over && can && ImGui.IsMouseClicked(ImGuiMouseButton.Left); }
-    /// <summary>One of its buttons: a pill. (Ink: warm for what goes on, bad for what ends it.)</summary>
-    internal bool CardPill(ImDrawListPtr draw, string says, Vector2 at, float wide, float k, float a, bool can = true, Vector4? ink = null, float size = 14, float high = 30) {
-        var half = new Vector2(wide, high * k) / 2; var pressed = CardHit(at, half, can, out var over); if(over && can) half *= 1.035f; CardGlass(draw, at - half, half * 2, a * (can ? 1 : .55f), over && can ? .34f : .56f); CardText(draw, says, at, size * k, (ink ?? CardWhite) with { W = a * (can ? 1 : .5f) }); return pressed;
-    }
-    internal bool CardSmall(ImDrawListPtr draw, Vector2 at, FontAwesomeIcon icon, string glass, string tip, float k, float a, bool lit = false) { var pressed = CardHit(at, new(12 * k), true, out var over); var size = 27 * k * (over ? 1.1f : 1); Image(draw, glass, at, size, a); BubbleIcon(draw, at, icon, lit ? CardWarm with { W = a } : new(1, 1, 1, a), size * .42f); if(over) BubblePill(tip, at + new Vector2(0, at.Y - ImGui.GetMainViewport().Pos.Y < 50 * k ? 25 * k : -25 * k), 0, a, k, false); return pressed; }
+    internal bool CardSmall(ImDrawListPtr draw, Vector2 at, FontAwesomeIcon icon, string tip, float k, float a, bool lit = false) { var pressed = CardHit(at, new(12 * k), true, out var over); GamePanels.Tool(draw, at, icon, tip, k, a, over, lit); return pressed; }
     /// <summary>How much, between so much and so much: a line to pull along. The further up, the bigger the steps.</summary>
     private long CardSlide(ImDrawListPtr draw, int id, Vector2 at, float wide, long value, long least, long most, long step, float k, float a) {
-        least = Math.Max(1, least); most = Math.Max(least, most); var span = Math.Log((double)most / least); var t = span < 1e-6 ? 1 : (float)Math.Clamp(Math.Log((double)Math.Max(value, least) / least) / span, 0, 1); var mouse = ImGui.GetMousePos(); var min = at - new Vector2(wide / 2, 0); var over = MathF.Abs(mouse.Y - at.Y) < 11 * k && mouse.X > min.X - 9 * k && mouse.X < min.X + wide + 9 * k; cardOver |= over || cardHeldSlider == id; cardButton |= over || cardHeldSlider == id;
+        least = Math.Max(1, least); most = Math.Max(least, most); var span = Math.Log((double)most / least); var t = span < 1e-6 ? 1 : (float)Math.Clamp(Math.Log((double)Math.Max(value, least) / least) / span, 0, 1); var mouse = ImGui.GetMousePos(); var min = at - new Vector2(wide / 2, 0); var over = !GamePanels.ControlsOver && MathF.Abs(mouse.Y - at.Y) < 11 * k && mouse.X > min.X - 9 * k && mouse.X < min.X + wide + 9 * k; cardOver |= over || cardHeldSlider == id; cardButton |= over || cardHeldSlider == id;
         if(over && ImGui.IsMouseClicked(ImGuiMouseButton.Left) && cardHeldSlider == 0) cardHeldSlider = id; if(cardHeldSlider == id) { if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) cardHeldSlider = 0; else { t = Math.Clamp((mouse.X - min.X) / wide, 0, 1); value = t >= 1 ? most : t <= 0 ? least : CardStep_((long)(least * Math.Exp(span * t)), step, least, most); } }
         if(over && ImGui.GetIO().MouseWheel != 0) value = CardStep_(value + (long)MathF.Sign(ImGui.GetIO().MouseWheel) * Math.Max(step, CardRules.Round(value / 20.0)), step, least, most);
         draw.AddRectFilled(min - new Vector2(0, 3 * k), min + new Vector2(wide, 3 * k), ImGui.GetColorU32(new Vector4(1, 1, 1, .20f * a)), 3 * k); draw.AddRectFilled(min - new Vector2(0, 3 * k), min + new Vector2(wide * t, 3 * k), ImGui.GetColorU32(CardWarm with { W = .85f * a }), 3 * k); var knob = min + new Vector2(wide * t, 0); draw.AddCircleFilled(knob, 8 * k, ImGui.GetColorU32(new Vector4(1, 1, 1, .96f * a)), 24); draw.AddCircle(knob, 8 * k, ImGui.GetColorU32(new Vector4(0, 0, 0, .28f * a)), 24, k); return value;
@@ -61,8 +54,19 @@ internal sealed partial class CardTables {
 
     internal static string CardStakes(CardGame g) => g.Kind == CardKind.Poker ? $"blinds {CardRules.Short(g.Small)} / {CardRules.Short(g.Big)}" : g.Kind == CardKind.Roulette ? $"chips of {CardRules.Short(g.Big)}, up to {CardRules.Short(g.Top)} on a number" : $"bets {CardRules.Short(g.Big)} to {CardRules.Short(g.Top)}";
     internal static string CardCalled(CardKind kind) => kind switch { CardKind.Poker => "Poker", CardKind.Blackjack => "Blackjack", _ => "Roulette" };
-    /// <summary>What's over a table before you're at it.</summary>
-    internal static string CardOver(CardGame g) => $"{CardCalled(g.Kind)}   at least {CardRules.Short(g.Min)}   {g.Seats.Length - g.Room}/{g.Seats.Length}";
+    private readonly GameView pokerHelp = new("pokerhelp"), blackjackHelp = new("blackjackhelp"), rouletteHelp = new("roulettehelp");
+
+    private void CardControls(CardGame game, GameRoom view, float k) {
+        var panel = game.Kind switch { CardKind.Roulette => rouletteHelp, CardKind.Blackjack => blackjackHelp, _ => pokerHelp };
+        var wheel = game.Kind == CardKind.Roulette && !cardIsDealer;
+        GamePanels.Controls(ImGui.GetForegroundDrawList(), panel, config, its.Save, view, "Table controls", k, cardIn, "",
+            ("LMB", wheel ? "Select chip / place bet" : "Choose action"),
+            (wheel ? "RMB" : "", "Remove chip"),
+            (wheel || cardIsDealer ? "" : "Scroll", "Adjust bet on slider"),
+            ("RMB", "Options on status bar"));
+        cardOver |= GamePanels.ControlsOver;
+    }
+
     internal static string CardDid(CardAct act, long much) => act switch { CardAct.Fold => "Folds", CardAct.Check => "Checks", CardAct.Call => "Calls " + CardRules.Short(much), CardAct.Raise => "Raises to " + CardRules.Short(much), CardAct.AllIn => "All in", CardAct.Bet => much > 0 ? "Bets " + CardRules.Short(much) : string.Empty, CardAct.Hit => "Hit", CardAct.Stand => "Stand", CardAct.Double => "Doubles", CardAct.Split => "Splits", CardAct.Won => "Wins " + CardRules.Short(much), CardAct.Lost => "Loses " + CardRules.Short(much), CardAct.Even => "Even", CardAct.Gone => "Gone", _ => string.Empty };
 
     // ---- drawn
@@ -74,10 +78,11 @@ internal sealed partial class CardTables {
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoInputs;
         try { if(ImGui.Begin("##slappycards", flags)) {
             var draw = ImGui.GetWindowDrawList(); var playing = cardMine.Length > 0 && cardLives.TryGetValue(cardMine, out var at) && at.Game is { Closed: false } && (cardIsDealer || at.Game.SeatOf(CardMe) >= 0) ? at : null; cardIn += ((playing != null ? 1 : 0) - cardIn) * (1 - MathF.Exp(-dt * 10));
+            if(playing != null) CardControls(playing.Game!, view, k);
             foreach(var live in cardLives.Values) if(live.Seen == renderFrame && live.Off < CardSees && live != playing) CardPillOver(draw, live, k);
             if(playing != null && CardItem(cardMine) is { } item) { CardTags(draw, playing, item, k); CardStrip(draw, view, playing, k); CardActs(draw, view, playing, k); CardPanel(draw, view, playing, k); CardPlayers(draw, view, playing, k); CardResult(draw, view, playing.Game!, k); }
             DrawCardStay(draw, view, playing, k);
-            CardDebts(draw, view, k, playing != null); var warn = (float)(RpClock - cardWarnAt); if(cardWarn.Length > 0 && warn < 7) { var a = MathF.Min(1, (7 - warn) * 2) * MathF.Min(1, warn * 5); var wide = BubbleWide(cardWarn, 14 * k) + 40 * k; var mid = view.Pos + new Vector2(view.Size.X / 2, view.Size.Y * .20f); CardGlass(draw, mid - new Vector2(wide, 32 * k) / 2, new(wide, 32 * k), a, .62f); CardText(draw, cardWarn, mid, 14 * k, CardBad with { W = a }); }
+            CardDebts(draw, view, k, playing != null); var warn = (float)(RpClock - cardWarnAt); if(cardWarn.Length > 0 && warn < 7) { var a = MathF.Min(1, (7 - warn) * 2) * MathF.Min(1, warn * 5); var wide = GamePanels.Wide(cardWarn, 14 * k) + 40 * k; var mid = view.Pos + new Vector2(view.Size.X / 2, view.Size.Y * .20f); GamePanels.Panel(draw, mid - new Vector2(wide, 32 * k) / 2, new(wide, 32 * k), k, a); CardText(draw, cardWarn, mid, 14 * k, CardBad with { W = a }); }
         }
         } finally { ImGui.End(); ImGui.PopStyleVar(2); }   // (whatever happens in there: nothing of ours left on the next window)
         if(cardOver || cardHeldSlider != 0) ImGui.SetNextFrameWantCaptureMouse(true);
@@ -86,16 +91,42 @@ internal sealed partial class CardTables {
     /// <summary>Over a table you're near: what it is, what you need for it, who's at it.</summary>
     private void CardPillOver(ImDrawListPtr draw, CardLive live, float k) {
         if(!props.Find(live.Item, out var item) || !GameGui.WorldToScreen(CardFrameOf(item.P).World(Vector2.Zero, .62f), out var on)) return; var a = Math.Clamp((CardSees - live.Off) * 1.6f, 0, 1); var g = live.Game is { Closed: false } open ? open : null; var near = live.Off <= CardJoins; if(cardAsks == live.Key) return;
-        if(g == null) { if(!live.Mine) { CardLabel(CardCalled(CardKindOf(item.P)) + "   not open yet", false); return; } if(CardLabel(near ? "Open the table" : "Your table   come closer to open it", near)) { cardAsks = live.Key; cardOpens = true; cardMoney = 0; cardAcceptAt = RpClock; } return; }
-        var full = g.Room == 0; if(CardLabel(CardOver(g), near && !full && cardMine.Length == 0) ) { (cardAsks, cardOpens, cardPlace, cardMoney, cardTyped, cardAcceptAt) = (live.Key, false, -1, 0, string.Empty, RpClock); }
-        CardText(draw, cardMine.Length > 0 ? CardStakes(g) : full ? "Full" : near ? "Click to sit down" : CardStakes(g) + (g.Hosted || g.Banked ? "" : ", no dealer"), on + new Vector2(0, 27 * k), 12 * k, CardDim with { W = .8f * a });
-        // (its owner: the way to close it, or to change it)
-        if(live.Mine && live.Keep != null && !g.Hosted && near && g.Taken == 0 && CardSmall(draw, on + new Vector2(BubbleWide(CardOver(g), 15 * k) / 2 + 38 * k, 0), FontAwesomeIcon.Cog, "settings_base", "Change what it's played for", k, a)) { cardAsks = live.Key; cardOpens = true; cardAcceptAt = RpClock; }
-        bool CardLabel(string says, bool can) { var wide = BubbleWide(says, 15 * k) + 36 * k; var half = new Vector2(wide, 32 * k) / 2; var pressed = CardHit(on, half, can, out var over); if(over && can) half *= 1.04f; CardGlass(draw, on - half, half * 2, a, over && can ? .36f : .50f); CardText(draw, says, on, 15 * k, new(1, 1, 1, a * (can || !near ? 1 : .8f))); return pressed; }
+        if(g == null) { if(!live.Mine) { CardLabel(CardCalled(CardKindOf(item.P)) + " ? Closed", false); return; } if(CardLabel(near ? "Open table" : "Move closer to open table", near)) { cardAsks = live.Key; cardOpens = true; cardMoney = 0; cardAcceptAt = RpClock; } return; }
+        var join = near && g.Room > 0 && cardMine.Length == 0;
+        var edit = live.Mine && live.Keep != null && !g.Hosted && near && g.Taken == 0;
+        var name = CardCalled(g.Kind);
+        var seats = $"{g.Seats.Length - g.Room}/{g.Seats.Length} seats";
+        var minimum = $"Min. {CardRules.Short(g.Min)}";
+        var hint = cardMine.Length > 0 ? CardStakes(g) : g.Room == 0 ? "Table full" : near ? "Sit down" : CardStakes(g) + (g.Hosted || g.Banked ? "" : ", no dealer");
+        var info = GamePanels.Wide(minimum, 13 * k) + GamePanels.Wide(seats, 13 * k);
+        var width = MathF.Max(GamePanels.Wide(name, 15 * k) + info + 66 * k, GamePanels.Wide(hint, 13 * k) + 32 * k);
+        var size = new Vector2(width + (edit ? 40 * k : 0), 62 * k);
+        var min = on - size / 2;
+        var right = min.X + width - 12 * k;
+        var top = min.Y + 16 * k;
+        var bottom = min.Y + 46 * k;
+        var body = new Vector2(width, size.Y) / 2;
+        var pressed = CardHit(min + body, body, join, out var hover);
+        GamePanels.Panel(draw, min, size, k, a);
+        if(hover && join) draw.AddRectFilled(min, min + body * 2, GamePanels.Ink(GamePanels.White, .08f * a), 6 * k);
+        GamePanels.Text(draw, name, new(min.X + 12 * k, top), 15 * k, GamePanels.White, a, -1);
+        GamePanels.Text(draw, seats, new(right, top), 13 * k, GamePanels.Dim, a, 1);
+        var divider = right - GamePanels.Wide(seats, 13 * k) - 10 * k;
+        draw.AddLine(new(divider, top - 7 * k), new(divider, top + 7 * k), GamePanels.Ink(GamePanels.Edge, a));
+        GamePanels.Text(draw, minimum, new(divider - 10 * k, top), 13 * k, GamePanels.White, a, 1);
+        draw.AddLine(new(min.X + 12 * k, on.Y), new(right, on.Y), GamePanels.Ink(GamePanels.Edge, a));
+        var x = min.X + 12 * k;
+        if(join) x += GamePanels.Keys(draw, "LMB", new(x, bottom), 13 * k, a) + 8 * k;
+        GamePanels.Text(draw, hint, new(x, bottom), 13 * k, join ? GamePanels.White : GamePanels.Dim, a, -1);
+        if(pressed) (cardAsks, cardOpens, cardPlace, cardMoney, cardTyped, cardAcceptAt) = (live.Key, false, -1, 0, string.Empty, RpClock);
+        if(edit && CardSmall(draw, new(min.X + width + 16 * k, on.Y), FontAwesomeIcon.Cog, "Table settings", k, a)) {
+            cardAsks = live.Key; cardOpens = true; cardAcceptAt = RpClock;
+        }
+        bool CardLabel(string says, bool can) { var wide = GamePanels.Wide(says, 15 * k) + 36 * k; var half = new Vector2(wide, 32 * k) / 2; var pressed = CardHit(on, half, can, out var over); GamePanels.Action(draw, on, half, k, a, over && can); CardText(draw, says, on, 15 * k, new(1, 1, 1, a * (can || !near ? 1 : .8f))); return pressed; }
     }
 
     internal static float CardLines(ImDrawListPtr draw, string text, Vector2 at, float wide, float size, Vector4 ink) {
-        var y = at.Y; var line = string.Empty; foreach(var word in text.Split(' ')) { var next = line.Length == 0 ? word : line + " " + word; if(CardWide(next, size) > wide && line.Length > 0) { CardText(draw, line, new(at.X, y), size, ink, -1); y += size * 1.38f; line = word; } else line = next; } CardText(draw, line, new(at.X, y), size, ink, -1); return y + size * 1.38f;
+        var y = at.Y; var line = string.Empty; foreach(var word in text.Split(' ')) { var next = line.Length == 0 ? word : line + " " + word; if(GamePanels.Wide(next, size) > wide && line.Length > 0) { CardText(draw, line, new(at.X, y), size, ink, -1); y += size * 1.38f; line = word; } else line = next; } CardText(draw, line, new(at.X, y), size, ink, -1); return y + size * 1.38f;
     }
     // ---- everybody at it, and how they stand
 
@@ -132,7 +163,7 @@ internal sealed partial class CardTables {
                 var bet = s.Bets[0]; if(g.Stage == CardStage.Bets && s.Who == CardMe && cardMe is { } me) { bet = 0; foreach(var b in me.Lays) bet += b.Much; } if(pays && s.In) (says, ink) = s.Did switch { CardAct.Won => ("Wins " + CardRules.Short(s.DidFor), CardGood), CardAct.Lost => ("Loses " + CardRules.Short(s.DidFor), CardBad), CardAct.Even => ("Even", CardWhite), _ => (string.Empty, ink) };
                 else if(bet > 0) (says, ink) = ("Bets " + CardRules.Short(bet) + (g.Stage == CardStage.Bets && s.Done[0] ? ", ready" : string.Empty), CardWhite); else says = g.Stage == CardStage.Bets ? "Hasn't bet yet" : "No bet";
             }
-            if(s.Gone) (says, ink) = ("Away, the seat's kept", CardWarm); else if(s.Leaves) says = "Leaves after this"; else if(s.Away && !s.In) says = "Sits out";
+            if(s.Gone) (says, ink) = ("Seat reserved", CardWarm); else if(s.Leaves) says = "Leaves after this"; else if(s.Away && !s.In) says = "Sits out";
             rows.Add(new(CardNamed(s.Who), says, ink, cards, s.Money, g.Up(i), turn, out_ || s.Folded));
         }
         return rows;
@@ -212,8 +243,8 @@ internal sealed partial class CardTables {
         ("Straight", "Five in a row", [9, 21, 33, 45, 5], 5), ("Three of a kind", "Three the same", [6, 19, 45, 38, 1], 3), ("Two pair", "Twice two the same", [10, 23, 29, 42, 13], 4), ("Pair", "Two the same", [8, 34, 13, 51, 4], 2), ("High card", "Nothing: the highest counts", [13, 11, 34, 43, 2], 1) };
     /// <summary>Every hand there is, the best on top; yours lit.</summary>
     private void CardHandsShown(ImDrawListPtr draw, GameRoom view, CardRules.Hand? now, float k0, float a) {
-        var whole = new Vector2(330, 44 + cardHandList.Length * 39) * k0; var views = config.RpGameViews ??= new(); var (min, by) = cardHandsView.Place(views, view.Pos, view.Size, whole, new((config.RpCardPlayers ? 338 : 26) * k0, view.Size.Y * .13f)); var k = k0 * by; GamePanels.Panel(draw, min, whole * by, k, a); GamePanels.Heading(draw, "Poker hands, the best first", min + new Vector2(12, 18) * k, whole.X * by - 24 * k, 14 * k, k, a); var y = min.Y + 34 * k;
-        for(var i = 0; i < cardHandList.Length; i++) { var (name, what, cards, counts) = cardHandList[i]; var lit = now is { } n && (int)n == Math.Min(8, 9 - i) && i != 0; if(lit) draw.AddRectFilled(new(min.X + 5 * k, y), new(min.X + whole.X * by - 5 * k, y + 38 * k), ImGui.GetColorU32(CardWarm with { W = .22f * a }), 5 * k); GamePanels.Text(draw, name, new(min.X + 12 * k, y + 12 * k), 13.5f * k, lit ? CardWarm : GamePanels.White, a, -1); GamePanels.Text(draw, lit ? "That's what you have" : what, new(min.X + 12 * k, y + 27 * k), 11 * k, GamePanels.Dim, a, -1); for(var c = 0; c < 5; c++) CardFace(draw, cards[c], new(min.X + (194 + c * 29) * k, y + 19 * k), 35 * k, a * (c < counts ? 1 : .38f)); y += 39 * k; }
+        var whole = new Vector2(330, 44 + cardHandList.Length * 39) * k0; var views = config.RpGameViews ??= new(); var (min, by) = cardHandsView.Place(views, view.Pos, view.Size, whole, new((config.RpCardPlayers ? 338 : 26) * k0, view.Size.Y * .13f)); var k = k0 * by; GamePanels.Panel(draw, min, whole * by, k, a); GamePanels.Heading(draw, "Hand rankings", min + new Vector2(12, 18) * k, whole.X * by - 24 * k, 14 * k, k, a); var y = min.Y + 34 * k;
+        for(var i = 0; i < cardHandList.Length; i++) { var (name, what, cards, counts) = cardHandList[i]; var lit = now is { } n && (int)n == Math.Min(8, 9 - i) && i != 0; if(lit) draw.AddRectFilled(new(min.X + 5 * k, y), new(min.X + whole.X * by - 5 * k, y + 38 * k), ImGui.GetColorU32(CardWarm with { W = .22f * a }), 5 * k); GamePanels.Text(draw, name, new(min.X + 12 * k, y + 12 * k), 13.5f * k, lit ? CardWarm : GamePanels.White, a, -1); GamePanels.Text(draw, lit ? "Your hand" : what, new(min.X + 12 * k, y + 27 * k), 11 * k, GamePanels.Dim, a, -1); for(var c = 0; c < 5; c++) CardFace(draw, cards[c], new(min.X + (194 + c * 29) * k, y + 19 * k), 35 * k, a * (c < counts ? 1 : .38f)); y += 39 * k; }
         if(cardHandsView.Pulled(draw, views, view.Pos, view.Size, whole, min, by, true, k0, a, out var over)) Save(); cardOver |= over;
     }
 
@@ -222,13 +253,19 @@ internal sealed partial class CardTables {
         var g = live.Game!; var a = cardIn; var table = CardFrameOf(item.P); var now = RpClock;
         for(var i = g.Hosted ? -1 : 0; i < g.Seats.Length; i++) {
             var s = i < 0 ? null : g.Seats[i]; if(i >= 0 && !s!.There) continue; var who = i < 0 ? g.Host : s!.Who; var mine = who == CardMe; if(mine && cardEye) continue; CardSitter? sits = null; foreach(var o in cardSits.Values) if(o.Key == live.Key && o.Seat == i) sits = o; var place = CardTable.At(g.Kind, g.Hosted, i);
-            var over = sits is { Eye: var eye, W: > .5f } && eye != default ? eye + Vector3.UnitY * (.20f * sits.Body.Hips + .04f) : table.World(place.Seat, .75f); if(!GameGui.WorldToScreen(over, out var on)) continue; on.Y -= 12 * k; var turn = i >= 0 && g.Turn == i; var name = CardNamed(who); var holds = i < 0 ? g.Kind == CardKind.Blackjack ? CardRules.Short(g.Bank) : "deals" : CardRules.Short(s!.Money);
-            float size = 13 * k, gap = 7 * k, wide = BubbleWide(name, size) + gap + BubbleWide(holds, size) + 24 * k, high = 25 * k; CardHit(on, new Vector2(wide, high) / 2, false, out var hover); var gone = live.Care?.Of(who); var dim = s is { Gone: true } || gone != null ? .55f : s is { In: false } && g.Stage is > CardStage.Shuffle and not CardStage.Bets || s is { Folded: true } ? .60f : 1; CardGlass(draw, on - new Vector2(wide, high) / 2, new(wide, high), a * MathF.Max(dim, .75f), .52f);
-            CardText(draw, name, on + new Vector2(-wide / 2 + 12 * k, 0), size, new(1, 1, 1, a * dim), -1); CardText(draw, holds, on + new Vector2(wide / 2 - 12 * k, 0), size, CardWarm with { W = a * dim }, 1);
-            if(turn) { var left = cardTurnFor == g.TurnNo ? Math.Clamp(1 - (float)(now - cardTurnAt) / g.Secs, 0, 1) : 1; draw.AddRectFilled(on + new Vector2(-wide / 2 + 12 * k, high / 2 - 3.6f * k), on + new Vector2(-wide / 2 + 12 * k + (wide - 24 * k) * left, high / 2 - 2 * k), ImGui.GetColorU32((left < .25f ? CardBad : CardWarm) with { W = a }), k); }
-            // (what they have on them: with the mouse there, and for a while as they sit down)
-            var has = i < 0 ? g.HostGil : s!.Gil; if(hover) BubblePill($"has {CardRules.Full(has)} gil on them, brought {CardRules.Short(i < 0 ? g.BankBought : s!.Bought)}", on + new Vector2(0, -26 * k), 0, a, k, false); else if(gone != null || s is { Gone: true }) CardText(draw, gone == null ? "Away, the seat's kept" : gone.Asked ? "Not back yet" : $"Back in {Math.Max(0, (int)Math.Ceiling(gone.Till - now))} s?", on + new Vector2(0, 19 * k), 11 * k, CardWarm with { W = .85f * a }); else if(!mine) CardText(draw, "has " + CardRules.Short(has), on + new Vector2(0, 19 * k), 10.5f * k, CardDim with { W = .62f * a * dim });
-            if(s is { Gone: false } && live.Scene != null) { var says = s.Away ? "Sits out" : s.Leaves ? "Leaves after this" : CardDid(s.Did, s.DidFor); if(!cardDone.TryGetValue(who, out var did) || did.No != s.DidNo) cardDone[who] = did = (s.DidNo, now); var ago = (float)(now - did.At); if(says.Length > 0 && (ago < 3.2f || s.Away || s.Did == CardAct.AllIn && s.Plays || s.Did == CardAct.Fold && s.Folded) && !hover) { var fade = s.Away || s.Folded || s.Did == CardAct.AllIn ? 1 : Math.Clamp((3.2f - ago) * 2, 0, 1); BubblePill(says, on + new Vector2(0, -26 * k * SmoothStep(MathF.Min(1, ago * 6))), 0, a * fade * (s.Folded ? .75f : 1), k, s.Folded); } }
+            var over = sits is { Eye: var eye, W: > .5f } && eye != default ? eye + Vector3.UnitY * (.20f * sits.Body.Hips + .04f) : table.World(place.Seat, .75f); if(!GameGui.WorldToScreen(over, out var on)) continue; on.Y -= 12 * k; var turn = i >= 0 && g.Turn == i; var name = CardNamed(who); var holds = i < 0 ? g.Kind == CardKind.Blackjack ? CardRules.Short(g.Bank) : "Dealer" : CardRules.Short(s!.Money);
+            var gone = live.Care?.Of(who);
+            var away = s is { Gone: true } || gone != null;
+            var dim = away ? .55f : s is { In: false } && g.Stage is > CardStage.Shuffle and not CardStage.Bets || s is { Folded: true } ? .60f : 1;
+            var has = i < 0 ? g.HostGil : s!.Gil;
+            var detail = away ? gone == null ? "Seat reserved" : gone.Asked ? "Not back yet" :
+                $"Back in {Math.Max(0, (int)Math.Ceiling(gone.Till - now))} s?" : "";
+            var left = !turn ? -1 : cardTurnFor == g.TurnNo ? Math.Clamp(1 - (float)(now - cardTurnAt) / g.Secs, 0, 1) : 1;
+            var half = GamePanels.Nameplate(draw, on, name, 13 * k, k, a, turn ? CardWarm : mine ? Look.Teal : CardWhite, holds, detail, dim, left);
+            CardHit(on, half, false, out var hover);
+            if(hover) GamePanels.Details(on - new Vector2(0, 18 * k), name, k, a,
+                ("Gil on hand", CardRules.Full(has)), ("Buy-in", CardRules.Short(i < 0 ? g.BankBought : s!.Bought)));
+            if(s is { Gone: false } && live.Scene != null) { var says = s.Away ? "Sitting out" : s.Leaves ? "Leaving after this round" : CardDid(s.Did, s.DidFor); if(!cardDone.TryGetValue(who, out var did) || did.No != s.DidNo) cardDone[who] = did = (s.DidNo, now); var ago = (float)(now - did.At); if(says.Length > 0 && (ago < 3.2f || s.Away || s.Did == CardAct.AllIn && s.Plays || s.Did == CardAct.Fold && s.Folded) && !hover) { var fade = s.Away || s.Folded || s.Did == CardAct.AllIn ? 1 : Math.Clamp((3.2f - ago) * 2, 0, 1); GamePanels.Hint(says, on - new Vector2(0, 28 * k), a * fade * (s.Folded ? .75f : 1), k, s.Folded); } }
         }
         if(g.Turn >= 0 && cardTurnFor != g.TurnNo) (cardTurnFor, cardTurnAt) = (g.TurnNo, now);
         // how much lies where
@@ -241,16 +278,16 @@ internal sealed partial class CardTables {
 
     /// <summary>What's played, for how much, how you stand; the ways of looking at it and out of it.</summary>
     private void CardStrip(ImDrawListPtr draw, GameRoom view, CardLive live, float k) {
-        var g = live.Game!; var a = cardIn; var seat = g.SeatOf(CardMe); var up = cardIsDealer ? g.Banked ? g.Bank - g.BankBought : 0 : seat >= 0 ? g.Up(seat) : 0; string first = CardCalled(g.Kind), mid = CardStakes(g), last = cardIsDealer && g.Kind == CardKind.Poker ? "you deal" : (up >= 0 ? "+" : "-") + CardRules.Short(Math.Abs(up)); float wide = BubbleWide(first, 15 * k) + BubbleWide(mid, 13 * k) + BubbleWide(last, 15 * k) + 76 * k, high = 32 * k;
-        var at = config.RpCardAt.X < 0 ? view.Pos + new Vector2(view.Size.X / 2, 46 * k) : view.At(config.RpCardAt, new(wide / 2, high)); at.X = MathF.Max(at.X, view.Pos.X + MathF.Min(wide / 2 + 164 * k, view.Size.X / 2 + 90 * k)); var mouse = ImGui.GetMousePos(); var over = MathF.Abs(mouse.X - at.X) < wide / 2 && MathF.Abs(mouse.Y - at.Y) < high / 2 && cardHeldSlider == 0; cardOver |= over || cardStripDrag; if(over && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) its.Handles.OpenFor(live.Item); if(over && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) (cardStripDrag, cardStripGrab) = (true, at - mouse); if(cardStripDrag) { if(ImGui.IsMouseDown(ImGuiMouseButton.Left)) config.RpCardAt = mouse + cardStripGrab - view.From; else { cardStripDrag = false; Save(); } }
-        CardGlass(draw, at - new Vector2(wide, high) / 2, new(wide, high), a, .55f); CardText(draw, first, new(at.X - wide / 2 + 18 * k, at.Y), 15 * k, new(1, 1, 1, a), -1); CardText(draw, mid, new(at.X - wide / 2 + BubbleWide(first, 15 * k) + 38 * k, at.Y), 13 * k, CardDim with { W = .75f * a }, -1); CardText(draw, last, new(at.X + wide / 2 - 18 * k, at.Y), 15 * k, (last[0] == '-' ? CardBad : last[0] == '+' && up > 0 ? CardGood : CardWhite) with { W = a }, 1);
-        var x = at.X + wide / 2 + 17 * k; if(CardSmall(draw, new(x, at.Y), FontAwesomeIcon.Times, "settings_base", cardIsDealer ? "Close the table, and settle up" : g.Quiet || seat >= 0 && !g.Seats[seat].Plays ? "Get up, and settle up" : "Get up: folds this hand", k, a)) { if(cardLeaveAt > 0 && RpClock - cardLeaveAt < 4) { cardLeaveAt = 0; CardGetUp(); return; } cardLeaveAt = RpClock; } if(RpClock - cardLeaveAt < 4) CardText(draw, "Once more to leave", new(x + 18 * k, at.Y), 12 * k, CardWarm with { W = a }, -1);
+        var g = live.Game!; var a = cardIn; var seat = g.SeatOf(CardMe); var up = cardIsDealer ? g.Banked ? g.Bank - g.BankBought : 0 : seat >= 0 ? g.Up(seat) : 0; string first = CardCalled(g.Kind), mid = CardStakes(g), last = cardIsDealer && g.Kind == CardKind.Poker ? "you deal" : (up >= 0 ? "+" : "-") + CardRules.Short(Math.Abs(up)); float wide = GamePanels.Wide(first, 15 * k) + GamePanels.Wide(mid, 13 * k) + GamePanels.Wide(last, 15 * k) + 76 * k, high = 32 * k;
+        var at = config.RpCardAt.X < 0 ? view.Pos + new Vector2(view.Size.X / 2, 46 * k) : view.At(config.RpCardAt, new(wide / 2, high)); at.X = MathF.Max(at.X, view.Pos.X + MathF.Min(wide / 2 + 164 * k, view.Size.X / 2 + 90 * k)); var mouse = ImGui.GetMousePos(); var over = !GamePanels.ControlsOver && MathF.Abs(mouse.X - at.X) < wide / 2 && MathF.Abs(mouse.Y - at.Y) < high / 2 && cardHeldSlider == 0; cardOver |= over || cardStripDrag; if(over && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) its.Handles.OpenFor(live.Item); if(over && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) (cardStripDrag, cardStripGrab) = (true, at - mouse); if(cardStripDrag) { if(ImGui.IsMouseDown(ImGuiMouseButton.Left)) config.RpCardAt = mouse + cardStripGrab - view.From; else { cardStripDrag = false; Save(); } }
+        GamePanels.Panel(draw, at - new Vector2(wide, high) / 2, new(wide, high), k, a); CardText(draw, first, new(at.X - wide / 2 + 18 * k, at.Y), 15 * k, new(1, 1, 1, a), -1); CardText(draw, mid, new(at.X - wide / 2 + GamePanels.Wide(first, 15 * k) + 38 * k, at.Y), 13 * k, CardDim with { W = .75f * a }, -1); CardText(draw, last, new(at.X + wide / 2 - 18 * k, at.Y), 15 * k, (last[0] == '-' ? CardBad : last[0] == '+' && up > 0 ? CardGood : CardWhite) with { W = a }, 1);
+        var x = at.X + wide / 2 + 17 * k; if(CardSmall(draw, new(x, at.Y), FontAwesomeIcon.Times, cardIsDealer ? "Close the table, and settle up" : g.Quiet || seat >= 0 && !g.Seats[seat].Plays ? "Get up, and settle up" : "Get up: folds this hand", k, a)) { if(cardLeaveAt > 0 && RpClock - cardLeaveAt < 4) { cardLeaveAt = 0; CardGetUp(); return; } cardLeaveAt = RpClock; } if(RpClock - cardLeaveAt < 4) CardText(draw, "Once more to leave", new(x + 18 * k, at.Y), 12 * k, CardWarm with { W = a }, -1);
         x = at.X - wide / 2 - 17 * k; Vector2 Next() { var on = new Vector2(x, at.Y); x -= 28 * k; return on; } if(cardSat && !cardEyeAsked) { cardEyeAsked = true; CardLook(config.RpCardEye, config.RpCardAbove); } if(!cardSat) cardEyeAsked = false;
-        if(CardSmall(draw, Next(), FontAwesomeIcon.Eye, "cum_base", cardEye ? "First person: click to go back behind you" : "First person", k, a, cardEye)) CardLooks(!cardEye, false); if(CardSmall(draw, Next(), FontAwesomeIcon.ArrowDown, "cum_base", cardAbove ? "Top down: click to go back behind you" : "Top down", k, a, cardAbove)) CardLooks(false, !cardAbove);
-        if(seat >= 0) { var s = g.Seats[seat]; if(CardSmall(draw, Next(), s.Away ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause, "settings_base", s.Away ? "Play on" : "Sit out the next hands", k, a)) cardMe?.Want(CardWant.Away, s.Away ? 0 : 1); }
-        if(g.Kind != CardKind.Blackjack && CardSmall(draw, Next(), FontAwesomeIcon.Users, "settings_base", config.RpCardPlayers ? "Put the players away" : "Everybody here, and how they stand", k, a, config.RpCardPlayers)) { config.RpCardPlayers ^= true; Save(); }
-        if(g.Kind == CardKind.Poker && CardSmall(draw, Next(), FontAwesomeIcon.Question, "settings_base", cardHands ? "Put the list of hands away" : "Which hands there are, the best first", k, a, cardHands)) cardHands ^= true;
-        if(seat >= 0) { var s = g.Seats[seat]; if(g.Quiet && CardGil() > s.Money && (g.Most == 0 || s.Money < g.Most) && CardSmall(draw, Next(), FontAwesomeIcon.Plus, "heart_base", "Bring " + CardRules.Short(CardTopUp(g, s)) + " more", k, a)) cardMe?.Want(CardWant.More, CardTopUp(g, s)); }
+        if(CardSmall(draw, Next(), FontAwesomeIcon.Eye, cardEye ? "Exit first person" : "First person", k, a, cardEye)) CardLooks(!cardEye, false); if(CardSmall(draw, Next(), FontAwesomeIcon.ArrowDown, cardAbove ? "Top down: click to go back behind you" : "Top down", k, a, cardAbove)) CardLooks(false, !cardAbove);
+        if(seat >= 0) { var s = g.Seats[seat]; if(CardSmall(draw, Next(), s.Away ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause, s.Away ? "Resume" : "Sit out the next hands", k, a, s.Away)) cardMe?.Want(CardWant.Away, s.Away ? 0 : 1); }
+        if(g.Kind != CardKind.Blackjack && CardSmall(draw, Next(), FontAwesomeIcon.Users, config.RpCardPlayers ? "Put the players away" : "Everybody here, and how they stand", k, a, config.RpCardPlayers)) { config.RpCardPlayers ^= true; Save(); }
+        if(g.Kind == CardKind.Poker && CardSmall(draw, Next(), FontAwesomeIcon.Question, cardHands ? "Put the list of hands away" : "Which hands there are, the best first", k, a, cardHands)) cardHands ^= true;
+        if(seat >= 0) { var s = g.Seats[seat]; if(g.Quiet && CardGil() > s.Money && (g.Most == 0 || s.Money < g.Most) && CardSmall(draw, Next(), FontAwesomeIcon.Plus, "Bring " + CardRules.Short(CardTopUp(g, s)) + " more", k, a)) cardMe?.Want(CardWant.More, CardTopUp(g, s)); }
         var says = !cardIsDealer && !cardSat ? cardRing != null ? config.RpCardWalks ? "On your way to your seat" : "Go to your seat" : "Stand still to sit down" : g.Kind == CardKind.Poker ? g.Taken < 2 ? "Waiting for somebody to play with" : g.Stage is CardStage.Open or CardStage.Shuffle ? "Shuffling" : string.Empty : g.Stage == CardStage.Bets ? cardIsDealer ? g.Taken == 0 ? "Waiting for players" : "They place their bets" : string.Empty : string.Empty; CardText(draw, says, at + new Vector2(0, high / 2 + 12 * k), 13 * k, new(1, 1, 1, a));
         var under = says.Length > 0 ? 29 : 13; if(g.Kind == CardKind.Roulette && g.Past.Count > 0) { WheelPast(draw, at + new Vector2(0, high / 2 + (under + 4) * k), g, k, a); under += 26; }
         if(g.Banked && live.Checked) { var by = at + new Vector2(0, high / 2 + under * k); var what = g.Kind == CardKind.Roulette ? "Last number was" : "Last round's cards were"; CardText(draw, live.Fair ? what + " as promised" : what + "n't as promised", by, 11.5f * k, (live.Fair ? CardDim : CardBad) with { W = .7f * a }); }
@@ -266,8 +303,8 @@ internal sealed partial class CardTables {
     }
     private void CardActsAt(ImDrawListPtr draw, GameRoom view, CardLive live, Vector2 mid, float k) {
         var g = live.Game!; var a = cardIn; var seat = g.SeatOf(CardMe); if(cardIsDealer) { CardDeals(draw, live, mid, k, a); return; } if(seat < 0) return; var s = g.Seats[seat]; var turn = g.Turn == seat && !(cardMe?.Waits(CardWant.Do) ?? false); cardBar += ((turn || g.Kind == CardKind.Blackjack && g.Stage == CardStage.Bets ? 1 : 0) - cardBar) * .25f;
-        if(s.Away) { if(CardPill(draw, "Play on", mid + new Vector2(0, 40 * k), 120 * k, k, a, true, CardWarm, 15, 34)) cardMe?.Want(CardWant.Away, 0); return; }
-        if(s.Money < g.Big && g.Quiet && !s.In | g.Stage == CardStage.Bets && s.Bets[0] == 0) { CardText(draw, "Nothing left to play with", mid + new Vector2(0, 8 * k), 14 * k, new(1, 1, 1, a)); var more = CardTopUp(g, s); if(CardPill(draw, "Bring " + CardRules.Short(more) + " more", mid + new Vector2(0, 40 * k), 190 * k, k, a, CardGil() - s.Bought + s.Money >= more, CardWarm, 15, 34)) cardMe?.Want(CardWant.More, more); return; }
+        if(s.Away) { if(CardPill(draw, "Resume", mid + new Vector2(0, 40 * k), 120 * k, k, a, true, CardWarm, 15, 34)) cardMe?.Want(CardWant.Away, 0); return; }
+        if(s.Money < g.Big && g.Quiet && !s.In | g.Stage == CardStage.Bets && s.Bets[0] == 0) { CardText(draw, "Not enough chips", mid + new Vector2(0, 8 * k), 14 * k, new(1, 1, 1, a)); var more = CardTopUp(g, s); if(CardPill(draw, "Bring " + CardRules.Short(more) + " more", mid + new Vector2(0, 40 * k), 190 * k, k, a, CardGil() - s.Bought + s.Money >= more, CardWarm, 15, 34)) cardMe?.Want(CardWant.More, more); return; }
         if(g.Kind == CardKind.Roulette) { if(CardItem(cardMine) is not { } on) return; CardWheel(draw, view, live, g, s, seat, on, k, a);
             if(wheelView.Pulled(draw, config.RpGameViews!, view.Pos, view.Size, wheelBox.Whole, wheelBox.Min, wheelBox.By, !cardButton && !wheelBox.Field, k, a, out var pulls, wheelBox.Drawn)) Save(); cardOver |= pulls; return; }
         if(g.Kind == CardKind.Poker) CardPoker(draw, live, g, s, seat, mid, turn, k, a); else CardJack(draw, live, g, s, seat, mid, turn, k, a);
@@ -284,7 +321,7 @@ internal sealed partial class CardTables {
         y += 31 * k; if(c.Most > c.Least) cardTo = CardSlide(draw, 77, new(x + 216 * k, y), 220 * k, cardTo, c.Least, c.Most, g.Small, k, b); long To(double pots) => Math.Clamp(CardStep_(g.High + (long)((g.Pot + c.Call) * pots), g.Small, c.Least, c.Most), c.Least, c.Most); var bx = x + 22 * k; foreach(var (says, to) in new[] { ("½ pot", To(.5)), ("Pot", To(1)) }) { var w = says.Length > 3 ? 48 : 36; if(CardPill(draw, says, new(bx, y), w * k, k, b, true, cardTo == to ? CardWarm : CardDim, 11.5f, 22)) cardTo = to; bx += 44 * k; }
         CardTime(draw, new(x, mid.Y + 42 * k), g, k, b);
     }
-    internal static void CardShade(ImDrawListPtr draw, Vector2 min, Vector2 max, float k, float a) => draw.AddRectFilled(min, max, ImGui.GetColorU32(new Vector4(.04f, .055f, .09f, .46f * a)), 14 * k);
+    internal static void CardShade(ImDrawListPtr draw, Vector2 min, Vector2 max, float k, float a) => GamePanels.Panel(draw, min, max - min, k, a);
     private void CardTime(ImDrawListPtr draw, Vector2 at, CardGame g, float k, float a) { if(cardTurnFor != g.TurnNo) return; var left = g.Secs - (float)(RpClock - cardTurnAt); CardText(draw, Math.Max(0, (int)MathF.Ceiling(left)) + " s", at + new Vector2(330 * k + 16 * k, -20 * k), 15 * k, (left < 6 ? CardBad : CardWarm) with { W = a }); }
     private void CardJack(ImDrawListPtr draw, CardLive live, CardGame g, CardSeat s, int seat, Vector2 mid, bool turn, float k, float a) {
         if(g.Stage == CardStage.Bets) {
@@ -297,12 +334,12 @@ internal sealed partial class CardTables {
     }
     /// <summary>The dealer's: on with it. (It goes on by itself after a while.)</summary>
     private void CardDeals(ImDrawListPtr draw, CardLive live, Vector2 mid, float k, float a) {
-        var g = live.Game!; if(live.Keep is not { } keep || !keep.Asks(RpClock)) return; cardActsBox = (mid + new Vector2(-100, 6) * k, mid + new Vector2(100, 72) * k); var says = g.Kind == CardKind.Roulette ? "Spin it" : g.Kind == CardKind.Blackjack ? "Deal" : g.Stage switch { CardStage.First => "Deal the flop", CardStage.Flop => "Deal the turn", CardStage.Turn => "Deal the river", CardStage.River => "Show the cards", _ => "Next hand" }; if(CardPill(draw, says, mid + new Vector2(0, 34 * k), BubbleWide(says, 16 * k) + 50 * k, k, a, true, CardWarm, 16, 38)) cardMe?.Want(CardWant.Deal); CardText(draw, "or it goes on by itself", mid + new Vector2(0, 62 * k), 11.5f * k, CardDim with { W = .6f * a });
+        var g = live.Game!; if(live.Keep is not { } keep || !keep.Asks(RpClock)) return; cardActsBox = (mid + new Vector2(-100, 6) * k, mid + new Vector2(100, 72) * k); var says = g.Kind == CardKind.Roulette ? "Spin it" : g.Kind == CardKind.Blackjack ? "Deal" : g.Stage switch { CardStage.First => "Deal the flop", CardStage.Flop => "Deal the turn", CardStage.Turn => "Deal the river", CardStage.River => "Show the cards", _ => "Next hand" }; if(CardPill(draw, says, mid + new Vector2(0, 34 * k), GamePanels.Wide(says, 16 * k) + 50 * k, k, a, true, CardWarm, 16, 38)) cardMe?.Want(CardWant.Deal); CardText(draw, "or it goes on by itself", mid + new Vector2(0, 62 * k), 11.5f * k, CardDim with { W = .6f * a });
     }
 
     /// <summary>Who owes whom, till it's paid.</summary>
     private void CardDebts(ImDrawListPtr draw, GameRoom view, float k, bool playing) {
         var owed = config.RpCardOwed; if(owed == null || owed.Count == 0) { cardOwesOpen = false; return; } if(cardTold > 0) { cardOwesOpen = !playing; cardTold = 0; } long mine = 0, theirs = 0; foreach(var o in owed) if(o.Mine) mine += o.Much; else theirs += o.Much; var views = config.RpGameViews ??= new();
-        if(!cardOwesOpen) { var says = mine > 0 && theirs > 0 ? $"You owe {CardRules.Short(mine)}, get {CardRules.Short(theirs)}" : mine > 0 ? "You owe " + CardRules.Short(mine) : "You get " + CardRules.Short(theirs); var half = new Vector2(BubbleWide(says, 14 * k) + 34 * k, 30 * k) / 2; var at = cardOwedSpot.Place(views, view, view.Pos + new Vector2(view.Size.X - 150 * k, view.Size.Y * .40f), -half, half); CardPill(draw, says, at, half.X * 2, k, .92f, true, mine > 0 ? CardWarm : CardGood); if(cardOwedSpot.Pulled(views, view, at, at - half, at + half, true, out var over)) { if(cardOwedSpot.Moved) Save(); else cardOwesOpen = true; } cardOver |= over; return; }
+        if(!cardOwesOpen) { var says = mine > 0 && theirs > 0 ? $"You owe {CardRules.Short(mine)}, get {CardRules.Short(theirs)}" : mine > 0 ? "You owe " + CardRules.Short(mine) : "You get " + CardRules.Short(theirs); var half = new Vector2(GamePanels.Wide(says, 14 * k) + 34 * k, 30 * k) / 2; var at = cardOwedSpot.Place(views, view, view.Pos + new Vector2(view.Size.X - 150 * k, view.Size.Y * .40f), -half, half); CardPill(draw, says, at, half.X * 2, k, .92f, true, mine > 0 ? CardWarm : CardGood); if(cardOwedSpot.Pulled(views, view, at, at - half, at + half, true, out var over)) { if(cardOwedSpot.Moved) Save(); else cardOwesOpen = true; } cardOver |= over; return; }
     }
 }

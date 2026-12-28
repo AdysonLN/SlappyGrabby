@@ -30,6 +30,7 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
     internal override void Menu(RpItem item, nint me) => RaceMenu(item);
     internal override void MenuOfYours(RpItem item, nint me) {
         var p = item.P;
+        Look.PanelHeading("Track", Dalamud.Interface.FontAwesomeIcon.ArrowsAlt, 234 * UiScale);
         ImGui.SetNextItemWidth(150 * UiScale);
         var wide = p.Size / RaceSmallest * 100;
         if(ImGui.SliderFloat("Size", ref wide, 100, RaceBiggest / RaceSmallest * 100, "%.0f%%", ImGuiSliderFlags.AlwaysClamp) && RpAdopt(item)) { config.RpRaceSize = p.Size = Math.Clamp(wide / 100 * RaceSmallest, RaceSmallest, RaceBiggest); props.Scene?.Put(p.Id, p.PutAt, p.PutYaw); }
@@ -211,6 +212,8 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
 
     /// <summary>(Its menu.)</summary>
     private void RaceMenu(RpItem item) {
-        var key = PoolKey(item); if(!raceLives.TryGetValue(key, out var live)) return; if(live.Keep is { Running: true } keep && ImGui.MenuItem("Stop the race")) keep.Stop(); if(raceMine == key && ImGui.MenuItem("Get out")) RaceLeave(); ImGui.SetNextItemWidth(150 * UiScale); var head = config.RpRaceHead * 100; if(ImGui.SliderFloat("Heads", ref head, 100, 320, "%.0f%%")) config.RpRaceHead = Math.Clamp(head / 100, 1, 3.2f); if(ImGui.IsItemDeactivatedAfterEdit()) Save();
+        var key = PoolKey(item); if(!raceLives.TryGetValue(key, out var live)) return; if(live.Keep is { Running: true } keep && ImGui.MenuItem("Stop the race")) keep.Stop(); if(raceMine == key && ImGui.MenuItem("Leave race")) RaceLeave();
+        Look.PanelHeading("Drivers", Dalamud.Interface.FontAwesomeIcon.User, 234 * UiScale);
+        ImGui.SetNextItemWidth(150 * UiScale); var head = config.RpRaceHead * 100; if(ImGui.SliderFloat("Head size", ref head, 100, 320, "%.0f%%")) config.RpRaceHead = Math.Clamp(head / 100, 1, 3.2f); if(ImGui.IsItemDeactivatedAfterEdit()) Save();
     }
 }

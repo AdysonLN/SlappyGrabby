@@ -116,7 +116,10 @@ internal sealed partial class Throwing(Settings config, Props props, PropHands p
         if(goal.What == RpAt.Hoop) RpShotMark(draw, goal.At, to, mark.Side, mark.Most, fits);
         else if(goal.What == RpAt.Board && fits) { if(GameGui.WorldToScreen(to, out var dot)) { draw.AddCircle(dot, 7 * UiScale, 0x90000000u, 20, 4.4f * UiScale); draw.AddCircle(dot, 7 * UiScale, 0xFF66CCFFu, 20, 2.2f * UiScale); draw.AddCircleFilled(dot, 2 * UiScale, 0xFF66CCFFu); } } else RpLandMark(draw, lands, normal, fits, tumbling.RpBreaksAt(item) > 0, shape.Far);
         var why = fits ? null : far <= .6f ? "Too close." : !hit ? "Nothing there to hit." : "That's behind you.";
-        if(plays) RpPlayTip(p, goal, them.Hit, why); else PluginTip.Show(whom != 0 ? $"{RpName(p.Type)} at {propSharing.RpFirstName(whom)}" : RpName(p.Type), why, ("Throw", "LMB"), ("Throw, take another", "Shift + LMB"), ("Never mind", "RMB"));
+        if(plays) {
+            var title = goal.What == RpAt.Spot && them.Hit != 0 ? $"{RpName(p.Type)} at {propSharing.RpFirstName(them.Hit)}" : RpName(p.Type);
+            if(ballGame.PlayControls(p.Rig.Kind == "dart", goal.What == RpAt.Hoop, title, why, UiScale)) return true;
+        } else PluginTip.Show(whom != 0 ? $"{RpName(p.Type)} at {propSharing.RpFirstName(whom)}" : RpName(p.Type), why, ("Throw", "LMB"), ("Throw, take another", "Shift + LMB"), ("Never mind", "RMB"));
         propFaces.Heads.LookAt(me.Address, lands, .2f);
         if(fits && RpClock - rpAimsSince > .15 && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) RpThrowTo(item, to, 0, plays ? p.Rig.Kind == "dart" : io.KeyShift, whom, goal);
         return true;

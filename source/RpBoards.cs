@@ -189,7 +189,10 @@ internal sealed partial class BoardTables(GameParts parts) : Game(parts) {
 
     /// <summary>(Its menu.)</summary>
     private void BoardMenu(RpItem item) {
-        var key = PoolKey(item); if(!boardLives.TryGetValue(key, out var live)) return; var mine = live.Keep != null; if(mine && !BoardPlayed(item)) { for(var i = 0; i < RpBoardGamePoses.Length; i++) if(ImGui.Selectable(RpBoardGamePoses[i], item.P.Pose == i) && RpAdopt(item)) { props.Scene?.SetPose(item.P.Owner, item.P.Id, i); live.Scene.Stirs = true; } ImGui.Separator(); if(ImGui.MenuItem("What's played, for how much")) { boardAsks = key; Games.Cards.cardAcceptAt = RpClock; } }
-        if(ImGui.MenuItem("Walk to my seat", string.Empty, config.RpCardWalks)) { config.RpCardWalks ^= true; Save(); } if(ImGui.MenuItem("The board on my screen too", string.Empty, config.RpBoardFlat)) { config.RpBoardFlat ^= true; Save(); } if(boardMine == key && ImGui.MenuItem("Get up")) BoardUp();
+        var key = PoolKey(item); if(!boardLives.TryGetValue(key, out var live)) return; var mine = live.Keep != null; if(mine && !BoardPlayed(item)) { for(var i = 0; i < RpBoardGamePoses.Length; i++) if(ImGui.Selectable(RpBoardGamePoses[i], item.P.Pose == i) && RpAdopt(item)) { props.Scene?.SetPose(item.P.Owner, item.P.Id, i); live.Scene.Stirs = true; } ImGui.Separator(); if(ImGui.MenuItem("Game and stakes")) { boardAsks = key; Games.Cards.cardAcceptAt = RpClock; } }
+        Look.PanelHeading("Player", Dalamud.Interface.FontAwesomeIcon.User, 234 * UiScale);
+        if(UiToggle("Walk to seat", ref config.RpCardWalks)) Save();
+        if(UiToggle("Show flat board", ref config.RpBoardFlat)) Save();
+        if(boardMine == key && ImGui.MenuItem("Leave table")) BoardUp();
     }
 }

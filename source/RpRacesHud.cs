@@ -11,7 +11,7 @@ using static GrabbySlappy.PoolTables;
 
 namespace GrabbySlappy;
 
-// What's on the screen of a race: over the track what's going on and the way in; before it, which kart, how many rounds, who's ready; in it, where you are, which round, what you've got, a little map; after it, how it came out. The bubbles' glass, as everywhere.
+// What's on the screen of a race: over the track what's going on and the way in; before it, which kart, how many rounds, who's ready; in it, where you are, which round, what you've got, a little map; after it, how it came out.
 internal sealed partial class Races {
     internal static readonly uint[] RaceInk = { 0xd8352c, 0xf07f1f, 0xf4c622, 0x93c83d, 0x2f9e4f, 0x1fa7a0, 0x4db8ea, 0x2c5fd0, 0x7a4fd0, 0xef6fa8, 0xf2f0ea, 0x2b2d33, 0x8a5a35, 0xa8e6c4, 0xffb59a, 0x9aa3b0 };
     internal static readonly string[] RaceColours = { "Red", "Orange", "Yellow", "Lime", "Green", "Teal", "Sky blue", "Blue", "Violet", "Pink", "White", "Black", "Brown", "Mint", "Peach", "Silver" };
@@ -29,8 +29,8 @@ internal sealed partial class Races {
         if(raceOver) ImGui.SetNextFrameWantCaptureMouse(true);
     }
     internal static void RaceText_(ImDrawListPtr draw, string text, Vector2 at, float size, Vector4 ink, int side = 0) => PoolText(draw, text, at, size, ink, side);
-    private bool RaceHit(Vector2 at, Vector2 half, out bool over) { var mouse = ImGui.GetMousePos(); over = MathF.Abs(mouse.X - at.X) < half.X && MathF.Abs(mouse.Y - at.Y) < half.Y; raceOver |= over; return over && ImGui.IsMouseClicked(ImGuiMouseButton.Left); }
-    private bool RacePill(ImDrawListPtr draw, string says, Vector2 at, float size, float a, Vector4 ink, float wide = 0, bool can = true) { var half = new Vector2(MathF.Max(wide, BubbleWide(says, size) + size * 2.2f), size * 2.05f) / 2; var pressed = RaceHit(at, half, out var over) && can; if(over && can) half *= 1.04f; PoolGlass(draw, at - half, half * 2, a, over && can ? .34f : .52f); RaceText_(draw, says, at, size, ink with { W = ink.W * a * (can ? 1 : .5f) }); return pressed; }
+    private bool RaceHit(Vector2 at, Vector2 half, out bool over) { var mouse = ImGui.GetMousePos(); over = !GamePanels.ControlsOver && MathF.Abs(mouse.X - at.X) < half.X && MathF.Abs(mouse.Y - at.Y) < half.Y; raceOver |= over; return over && ImGui.IsMouseClicked(ImGuiMouseButton.Left); }
+    private bool RacePill(ImDrawListPtr draw, string says, Vector2 at, float size, float a, Vector4 ink, float wide = 0, bool can = true) { var half = new Vector2(MathF.Max(wide, GamePanels.Wide(says, size) + size * 2.2f), size * 2.05f) / 2; var pressed = RaceHit(at, half, out var over) && can; GamePanels.Action(draw, at, half, size / 15f, a, over && can); RaceText_(draw, says, at, size, ink with { W = ink.W * a * (can ? 1 : .5f) }); return pressed; }
     internal string RaceNamed(RaceLive live, int kart) => live.World.Told.Who[kart].TrimStart(RaceTold.Left) is var who && who == raceMe ? "You" : (live.Who[kart] != 0 ? live.Who[kart] : RaceWho(who)) is var a && a != 0 && pairs.NameOf(a) is { Length: > 0 } name ? name.Split(' ')[0] : "Somebody";
     internal static string RaceTime(double t) => t < 0 ? "not in" : $"{(int)(t / 60)}:{t % 60:00.00}";
     /// <summary>One of the things there are, as a picture.</summary>
@@ -44,7 +44,6 @@ internal sealed partial class Races {
 
     /// <summary>In it.</summary>
     private double raceToldAt;
-    internal static void PoolGlassRound(ImDrawListPtr draw, Vector2 at, float r, float a) { draw.AddCircleFilled(at, r, ImGui.GetColorU32(new Vector4(.04f, .055f, .09f, .50f * a)), 40); draw.AddCircle(at, r, ImGui.GetColorU32(new Vector4(1, 1, 1, .55f * a)), 40, 1.8f); draw.PathArcTo(at, r * .84f, -2.6f, -.9f, 18); draw.PathStroke(ImGui.GetColorU32(new Vector4(1, 1, 1, .28f * a)), ImDrawFlags.None, r * .07f); }
     /// <summary>The road from above, everybody on it.</summary>
     internal static void RaceMap(ImDrawListPtr draw, RaceLive live, Vector2 min, Vector2 size, float k, float a) {
         var t = live.World.Track; var by = MathF.Min(size.X / (2 * t.HalfX), size.Y / (2 * t.HalfY)); var mid = min + size / 2; Vector2 On(Vector3 p) => mid + new Vector2(p.X, -p.Y) * by; const int every = 5;

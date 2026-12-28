@@ -18,7 +18,7 @@ using static GrabbySlappy.Races;
 namespace GrabbySlappy;
 
 // The games' menus: windows as Signs, Props and Faces are. Opening a table, sitting down at one, what a board's set up for, who owes whom, the race before it starts and how it came out. Each is there for as long as there's something to say
-// in it. (What's on the screen while you play stays in the bubbles' glass: the ...Hud.cs files)
+// in it. (The in-game HUDs share GamePanels)
 internal sealed partial class GameHub {
     private CardMenuWindow cardMenu = null!; private BoardMenuWindow boardMenu = null!; private OwedWindow owedMenu = null!; private RaceMenuWindow raceMenu = null!; private FireMenuWindow fireMenu = null!;
     /// <summary>The window it's all started from.</summary>

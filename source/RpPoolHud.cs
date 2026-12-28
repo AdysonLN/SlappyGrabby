@@ -9,9 +9,7 @@ using static GrabbySlappy.CardTables;
 
 namespace GrabbySlappy;
 
-// What there's to see of a game of pool on the screen: over the table a glass pill to join it by, and while you're in it a scoreboard - one long pill as the
-// bubbles are made: who's playing, what each still has to get in, the score, whose shot it is. With your shot a little plan of the table under it, the white
-// ball to set the spin on, and how hard.
+// Pool scoreboard, table plan and draggable controls.
 internal sealed partial class PoolTables {
     internal static readonly Vector3[] PoolInks = { new(.96f, .94f, .88f), new(.93f, .72f, .14f), new(.16f, .32f, .74f), new(.82f, .19f, .15f), new(.42f, .24f, .66f), new(.92f, .45f, .13f), new(.12f, .50f, .28f), new(.55f, .13f, .18f), new(.10f, .10f, .12f) };
     internal static Vector3 PoolInk(int ball) => ball == 0 ? PoolInks[0] : ball == 8 ? PoolInks[8] : PoolInks[(ball - 1) % 8 + 1];
@@ -44,30 +42,19 @@ internal sealed partial class PoolTables {
 
     /// <summary>One of its buttons: the mouse on it, pressed.</summary>
     private bool PoolButton(Vector2 at, Vector2 half, bool can, out bool over) {
-        var mouse = ImGui.GetMousePos(); over = MathF.Abs(mouse.X - at.X) < half.X && MathF.Abs(mouse.Y - at.Y) < half.Y && !poolHeld; poolOver |= over;
+        var mouse = ImGui.GetMousePos(); over = !GamePanels.ControlsOver && MathF.Abs(mouse.X - at.X) < half.X && MathF.Abs(mouse.Y - at.Y) < half.Y && !poolHeld; poolOver |= over;
         return over && can && ImGui.IsMouseClicked(ImGuiMouseButton.Left);
     }
 
-    /// <summary>A long pill of the bubbles' glass: its ends round, however long and high.</summary>
-    internal static void PoolGlass(ImDrawListPtr draw, Vector2 min, Vector2 size, float alpha, float dark = .46f) {
-        var k = size.Y / 25; var glass = ImGui.GetColorU32(new Vector4(1, 1, 1, .95f * alpha)); var picture = BubblePicture("pill", 256);
-        draw.AddRectFilled(min + new Vector2(2 * k), min + size - new Vector2(2 * k), ImGui.GetColorU32(new Vector4(.04f, .055f, .09f, dark * alpha)), size.Y * .42f);
-        const float left = 9 / 256f, width = 238 / 256f, top = 35 / 128f, tall = 56 / 128f, end = 30 / 256f; var cap = MathF.Min(30 * size.Y / 56, size.X / 2);
-        void Piece(float x0, float x1, float u0, float u1) => draw.AddImage(picture, min + new Vector2(x0, 0), min + new Vector2(x1, size.Y), new Vector2(u0, top), new Vector2(u1, top + tall), glass);
-        Piece(0, cap, left, left + end); if(size.X > 2 * cap) Piece(cap, size.X - cap, left + end, left + width - end); Piece(size.X - cap, size.X, left + width - end, left + width);
-    }
-    internal static void PoolText(ImDrawListPtr draw, string text, Vector2 at, float size, Vector4 ink, int side = 0) {
-        var min = at - new Vector2(side == 0 ? BubbleWide(text, size) / 2 : side > 0 ? BubbleWide(text, size) : 0, size / 2); min = new(MathF.Round(min.X), MathF.Round(min.Y)); var font = SharpFonts.For(size);
-        draw.AddText(font, size, min + Vector2.One, ImGui.GetColorU32(new Vector4(0, 0, 0, .75f * ink.W)), text); draw.AddText(font, size, min, ImGui.GetColorU32(ink), text);
-    }
+    internal static void PoolText(ImDrawListPtr draw, string text, Vector2 at, float size, Vector4 ink, int side = 0) =>
+        GamePanels.Text(draw, text, at, size, ink, 1, side);
 
     private void PoolJoinPill(ImDrawListPtr draw, nint me, float k) {
         var gone = RpClock - poolAskedAt; if(gone > 12 || PoolItem(poolAsked) is not { } item || !Root(me, out var at, out _, out _)) { poolAsked = string.Empty; return; }
         var table = PoolFrameOf(item.P); if(!GameGui.WorldToScreen(table.World(Vector2.Zero, .34f * MathF.Max(item.P.Size, .5f)), out var on)) return;
         var g = PoolLiveOf(poolAsked).Game; var near = PoolOff(item.P, at) <= PoolJoins; var (says, can) = PoolJoinSays(g, near, false); var fade = (float)Math.Clamp((12 - gone) * 2, 0, 1);
-        float size = 15 * k, high = 31 * k, wide = BubbleWide(says, size) + 34 * k; var pressed = PoolButton(on, new Vector2(wide, high) / 2, can, out var over); if(over) poolAskedAt = RpClock - 3;
-        if(over && can) (wide, high) = (wide * 1.04f, high * 1.04f);
-        GamePanels.Panel(draw, on - new Vector2(wide, high) / 2, new(wide, high), k, fade, over && can ? .80f : 1); PoolText(draw, says, on, size, new(1, 1, 1, fade * (can ? 1 : .6f)));
+        float size = 15 * k, high = 31 * k, wide = GamePanels.Wide(says, size) + 34 * k; var pressed = PoolButton(on, new Vector2(wide, high) / 2, can, out var over); if(over) poolAskedAt = RpClock - 3;
+        GamePanels.Action(draw, on, new Vector2(wide, high) / 2, k, fade, over && can); PoolText(draw, says, on, size, new(1, 1, 1, fade * (can ? 1 : .6f)));
         // (before anybody's in it: for two, or for four)
         if(g.In <= 1 && g.Shot == null) {
             var by = on + new Vector2(0, high * .5f + 15 * k); var turns = PoolButton(by, new Vector2(38 * k, 10 * k), near, out var two); PoolText(draw, g.Doubles ? "2 against 2" : "1 against 1", by, 12 * k, new(1, 1, 1, fade * (two ? 1 : .75f)));
@@ -93,12 +80,12 @@ internal sealed partial class PoolTables {
 
     private void PoolBoard(ImDrawListPtr draw, GameRoom view, nint me, PoolLive live, RpItem on, float k) {
         var g = live.Game; var a = poolBoard; var turnMine = PoolTurnMine(live); var side = g.SeatOf(PoolMe) & 1;
+        PoolHelp(view, g, side, turnMine, k, a);
         float wide = (g.Free ? 224 : 326) * k, high = 48 * k;
         // (where it was left; else up on the left, the table in the middle to be seen past it)
         var at = config.RpPoolAt.X < 0 ? view.Pos + new Vector2(MathF.Max(view.Size.X * .24f, wide / 2 + 72 * k), 74 * k) : view.At(config.RpPoolAt, new(wide / 2, high));
-        var min = at - new Vector2(wide, high) / 2; var mouse = ImGui.GetMousePos(); var over = mouse.X > min.X && mouse.X < min.X + wide && mouse.Y > min.Y && mouse.Y < min.Y + high && !poolHeld; poolOver |= over || poolBoardDrag;
+        var min = at - new Vector2(wide, high) / 2; var mouse = ImGui.GetMousePos(); var over = !GamePanels.ControlsOver && mouse.X > min.X && mouse.X < min.X + wide && mouse.Y > min.Y && mouse.Y < min.Y + high && !poolHeld; poolOver |= over || poolBoardDrag;
         if(over && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) its.Handles.OpenFor(on.P.Id);
-        if(over && !poolBoardDrag) BubblePill("Right-click: options", at - new Vector2(0, high / 2 + 14 * k), 0, a, k, false);
         if(over && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) (poolBoardDrag, poolBoardGrab) = (true, at - mouse);
         if(poolBoardDrag) { if(ImGui.IsMouseDown(ImGuiMouseButton.Left)) config.RpPoolAt = mouse + poolBoardGrab - view.From; else { poolBoardDrag = false; Save(); } }
         GamePanels.Panel(draw, min, new(wide, high), k, a);
@@ -117,34 +104,42 @@ internal sealed partial class PoolTables {
         // under it: what just happened, whose shot it is
         var says = g.Winner >= 0 ? g.Winner == side ? "You win" : PoolName(g.Who[g.Winner].Length > 0 ? g.Who[g.Winner] : g.Who[g.Winner + 2]) + " wins" : live.Run != null || g.Shot != null ? string.Empty : g.Alone(side) && !g.Broken ? "Waiting for someone. Play on alone if you like"
             : turnMine ? poolPlacing ? "Put the white one down" : poolRing != null ? config.RpPoolWalks ? "On your way" : "Go to the ring" : poolHeld ? "Let go to hit" : "Your shot" : PoolName(g.Who[g.Turn]) + "'s shot";
-        var news = PoolWords(g.News, turnMine); var line = RpClock - poolTugged < 3.5 ? "You're playing. To walk off, leave with the cross on the right" : news.Length > 0 && says.Length > 0 ? news + ".  " + says : news + says; if(line.Length > 0) GamePanels.KeyLine(draw, at + new Vector2(0, high / 2 + 19 * k), 14 * k, k, a, (string.Empty, line));
-        PoolHelp(draw, view, g, side, turnMine, k, a);
+        var news = PoolWords(g.News, turnMine); var line = RpClock - poolTugged < 3.5 ? "Use the close button to leave the table" : news.Length > 0 && says.Length > 0 ? news + ".  " + says : news + says; if(line.Length > 0) GamePanels.KeyLine(draw, at + new Vector2(0, high / 2 + 19 * k), 14 * k, k, a, (string.Empty, line));
         // the little ones at its ends: how it's looked at, out of it. Once it's over: again
         var left = at - new Vector2(wide / 2 + 17 * k, 0); var right = at + new Vector2(wide / 2 + 17 * k, 0);
-        if(PoolSmall(draw, right, FontAwesomeIcon.Times, "settings_base", "Leave", k, a)) { PoolLeave(); return; }
-        if(g.Winner >= 0) { if(PoolSmall(draw, left, FontAwesomeIcon.Redo, "heart_base", "Play again", k, a)) PoolPut(live, g.Again()); }
-        else if(PoolSmall(draw, left, poolEye switch { PoolEye.Cue => FontAwesomeIcon.Eye, PoolEye.Above => FontAwesomeIcon.ArrowDown, _ => FontAwesomeIcon.Map }, "cum_base", poolEye switch { PoolEye.Cue => "Along the cue: click for another view", PoolEye.Above => "From above: click for another view", _ => "On the plan: click for another view" }, k, a)) { var next = (PoolEye)(((int)poolEye + 1) % 3); config.RpPoolEye = next == PoolEye.Plan ? 3 : (int)next; Save(); PoolLook(next); }
-        if(PoolSmall(draw, left - new Vector2(28 * k, 0), FontAwesomeIcon.Question, "settings_base", config.RpGameHelp ? "Hide the help" : "Show the help", k, a)) { config.RpGameHelp ^= true; Save(); }
+        if(PoolSmall(draw, right, FontAwesomeIcon.Times, "Leave", k, a)) { PoolLeave(); return; }
+        if(g.Winner >= 0) { if(PoolSmall(draw, left, FontAwesomeIcon.Redo, "Play again", k, a)) PoolPut(live, g.Again()); }
+        else if(PoolSmall(draw, left, poolEye switch { PoolEye.Cue => FontAwesomeIcon.Eye, PoolEye.Above => FontAwesomeIcon.ArrowDown, _ => FontAwesomeIcon.Map }, poolEye switch { PoolEye.Cue => "Along the cue: click for another view", PoolEye.Above => "From above: click for another view", _ => "On the plan: click for another view" }, k, a)) { var next = (PoolEye)(((int)poolEye + 1) % 3); config.RpPoolEye = next == PoolEye.Plan ? 3 : (int)next; Save(); PoolLook(next); }
+        if(PoolSmall(draw, left - new Vector2(28 * k, 0), FontAwesomeIcon.Question, config.RpGameHelp ? "Hide rules" : "Show rules", k, a)) { config.RpGameHelp ^= true; Save(); }
         // (somebody's asleep over it)
-        if(!turnMine && g.Winner < 0 && live.Run == null && g.Shot == null && RpClock - live.TurnAt > PoolSlow && PoolSmall(draw, right + new Vector2(28 * k, 0), FontAwesomeIcon.Forward, "settings_base", "Pass them over", k, a) && g.Skip() is { } skipped) PoolPut(live, skipped);
+        if(!turnMine && g.Winner < 0 && live.Run == null && g.Shot == null && RpClock - live.TurnAt > PoolSlow && PoolSmall(draw, right + new Vector2(28 * k, 0), FontAwesomeIcon.Forward, "Skip inactive player", k, a) && g.Skip() is { } skipped) PoolPut(live, skipped);
         PoolPlan(draw, view, at + new Vector2(0, high / 2 + 40 * k), at + new Vector2(wide / 2 + 58 * k, 0), live, on, me, k, a, turnMine);
     }
-    private bool PoolSmall(ImDrawListPtr draw, Vector2 at, FontAwesomeIcon icon, string glass, string tip, float k, float a) {
-        var pressed = PoolButton(at, new(12 * k), true, out var over); var size = 26 * k * (over ? 1.08f : 1); GamePanels.Panel(draw, at - new Vector2(size / 2), new(size), k, a, 1, 6); if(over) draw.AddRectFilled(at - new Vector2(size / 2), at + new Vector2(size / 2), ImGui.GetColorU32(new Vector4(1, 1, 1, .12f * a)), 6 * k); BubbleIcon(draw, at, icon, new(1, 1, 1, a), size * .42f);
-        if(over) BubblePill(tip, at + new Vector2(0, -25 * k), 0, a, k, false); return pressed;
+    private bool PoolSmall(ImDrawListPtr draw, Vector2 at, FontAwesomeIcon icon, string tip, float k, float a) {
+        var pressed = PoolButton(at, new(12 * k), true, out var over);
+        GamePanels.Tool(draw, at, icon, tip, k, a, over, icon == FontAwesomeIcon.Question && config.RpGameHelp);
+        return pressed;
     }
 
-    /// <summary>The table small and flat, to aim on; the white ball to set the spin on beside it, how hard round that.</summary>
-    /// <summary>What the mouse does just now, and what it's all about: there for as long as you play, or put away with the question mark.</summary>
-    private void PoolHelp(ImDrawListPtr draw, GameRoom view, PoolGame g, int side, bool mine, float k, float a) {
-        if(!config.RpGameHelp || g.Winner >= 0) return; var rows = new List<(string, string)>(); var where = poolEye switch { PoolEye.Cue => string.Empty, PoolEye.Above => " on the table", _ => " on the plan" };
-        if(!mine) { rows.Add(("LMB", "On the left button: another view")); rows.Add(("RMB", "On the scoreboard: options")); }
-        else if(poolPlacing) rows.Add(("LMB", "Put the white ball down" + where));
-        else { rows.Add(poolEye == PoolEye.Cue ? ("RMB", "Drag: turn, higher, lower") : ("Mouse", "Aim" + where)); rows.Add(("Scroll", poolEye == PoolEye.Cue ? "Turn" : "Aim finely")); rows.Add(("LMB", poolHeld ? "Pull back for power, let go to hit" : "Hold, pull back, let go: hit")); if(poolHeld) rows.Add(("RMB", "Not yet")); }
-        var whose = g.Free ? string.Empty : g.GroupOf(side) switch { 0 => "You have the full ones. ", 1 => "You have the striped ones. ", _ => "Whoever pots one first has that kind: full or striped. " };
-        var tip = g.Free ? "Just for fun: pot whatever you like." : (g.Aims(side) == 2 ? "Only the black one's left: pot it, and you win. " : whose + "Pot all of yours, then the black one. ") + "Miss, and it's their shot. The white one in a pocket, or somebody else's ball hit first: they may put it down where they like. The black one too early, and you've lost.";
-        const float natural = 250; var rowsNow = rows.ToArray(); var whole = GamePanels.Hints(draw, default, "How to play", rowsNow, tip, natural * k, k, a, false); var views = config.RpGameViews ??= new(); var (min, by) = poolHelpView.Place(views, view.Pos, view.Size, whole, new(24 * k, poolEye == PoolEye.Plan ? MathF.Max(view.Size.Y * .34f, 176 * k + ((float)PoolTable.Width * 150 + 26) * k) : view.Size.Y * .34f));
-        GamePanels.Hints(draw, min, "How to play", rowsNow, tip, natural * k * by, k * by, a); if(poolHelpView.Pulled(draw, views, view.Pos, view.Size, whole, min, by, true, k, a, out var over)) Save(); poolOver |= over && !poolHeld;
+    private void PoolHelp(GameRoom view, PoolGame g, int side, bool mine, float k, float a) {
+        if(g.Winner >= 0) return;
+        var aim = mine && !poolPlacing;
+        var cue = poolEye == PoolEye.Cue;
+        var tip = !config.RpGameHelp ? "" : g.Free ? "Free play. Pot any ball." :
+            g.Aims(side) == 2 ? "Pot the black ball to win." :
+            g.GroupOf(side) switch {
+                0 => "Pot the solids, then the black ball.",
+                1 => "Pot the stripes, then the black ball.",
+                _ => "The first ball potted decides solids or stripes. Clear your group, then pot black."
+            };
+        GamePanels.Controls(ImGui.GetForegroundDrawList(), poolHelpView, config, its.Save, view, "Pool controls", k, a, tip,
+            (aim ? cue ? "RMB" : "Mouse" : "", cue ? "Drag to aim" : poolEye == PoolEye.Above ? "Aim on table" : "Aim on plan"),
+            (aim ? "Scroll" : "", cue ? "Turn" : "Fine aim"),
+            (mine ? "LMB" : "", poolPlacing ? "Place cue ball" : "Pull back, release to shoot"),
+            (poolHeld ? "RMB" : "", "Cancel shot"),
+            ("LMB", "Switch view on scoreboard"),
+            ("RMB", "Options on scoreboard"));
+        poolOver |= GamePanels.ControlsOver && !poolHeld;
     }
     private static readonly GameView poolHelpView = new("poolhelp"), poolPlanView = new("pool");
     private void PoolPlan(ImDrawListPtr draw, GameRoom view, Vector2 top, Vector2 beside, PoolLive live, RpItem on, nint me, float k, float a, bool turnMine) {
@@ -167,7 +162,7 @@ internal sealed partial class PoolTables {
         if(poolSpinning) { var to = (ImGui.GetMousePos() - spin) / big; if(to.Length() < .09f) to = default; if(to.Length() > .5f) to *= .5f / to.Length(); poolSpin = new(to.X, -to.Y); poolOver = true; }
         draw.AddCircleFilled(spin + new Vector2(poolSpin.X, -poolSpin.Y) * big, 3.4f * k, ImGui.GetColorU32(new Vector4(.85f, .17f, .16f, a)), 16);
         void Ring(float share, Vector4 ink) { if(share <= .003f) return; draw.PathArcTo(spin, big + 5 * k, -MathF.PI / 2, -MathF.PI / 2 + MathF.Tau * MathF.Min(share, .9999f), 48); draw.PathStroke(ImGui.GetColorU32(ink with { W = ink.W * a }), ImDrawFlags.None, 3.2f * k); }
-        Ring(1, new(1, 1, 1, .16f)); var power = MathF.Max(act.Pull, poolPower); Ring(power, Vector4.Lerp(new(1, .82f, .48f, 1), new(1, .33f, .24f, 1), power)); if(over && !poolSpinning) BubblePill("Where your cue hits it. High: it rolls on. Low: it comes back", spin + new Vector2(0, big + 20 * k), 0, a, k, false);
+        Ring(1, new(1, 1, 1, .16f)); var power = MathF.Max(act.Pull, poolPower); Ring(power, Vector4.Lerp(new(1, .82f, .48f, 1), new(1, .33f, .24f, 1), power)); if(over && !poolSpinning) GamePanels.Hint("Aim high for topspin or low for backspin", spin + new Vector2(0, big + 20 * k), a, k);
     }
     private bool poolSpinning;
 
