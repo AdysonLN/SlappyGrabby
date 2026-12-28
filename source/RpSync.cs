@@ -28,7 +28,7 @@ internal sealed partial class PropOwners {
 // screen has the pack too and works the rest out by itself. Older plugins don't know the word, and leave it.
 internal sealed partial class PropWords(Settings config, Props props, PropPack propPack, PropHands propHands, DrinkColour drinkColour,
     PropOwners owners, PropSharing sharing, PropMessages messages, Pairs pairs, PairRoster pairRoster,
-    PlacedProps placedProps, Tumbling tumbling, Throwing throwing) {
+    PlacedProps placedProps, Tumbling tumbling, Throwing throwing, PropMakers makers) {
     private const int RpSentLength = 24, RpSentNow = 33;   // (at least; as many as there are now)
 
     internal string RpState(int without) => RpStateOfMine(without) + sharing.RpSharingSays() + RpAskFor();
@@ -267,6 +267,7 @@ internal sealed partial class PropWords {
         var p = item.P;
         (item.Key, item.Touched, item.Host) = (said.Key, said.Touched, said.Host);
         props.Exchanges.Told(p.Id, tells.Lets);
+        makers.Heard(item, remote, tells.By);
         p.AsGripped = p.Rig.Kind == "drink" ? tells.Gripped : null;
         p.GoesBack = tells.Back && p.AsGripped != null;
         scene.Make(p.Id, tells.Made > 0, tells.Made > 1);

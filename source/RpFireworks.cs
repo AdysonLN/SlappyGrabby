@@ -359,7 +359,7 @@ internal sealed partial class Fireworks(GameParts parts) : Game(parts) {
         if(!FireMine(item)) {
             if(FireReady(item) && LetsIn(item) && ImGui.Selectable("Light it")) FireLight(item, free);
             FireLooks();
-            ImGui.TextDisabled($"{RpFirstName((nint)p.Owner)}'s. Only they can move it.");
+            ImGui.TextDisabled("Only they can move it.");
             return;
         }
         if(over) { if(ImGui.Selectable("Put a new one in")) FireAgain(item); }

@@ -21,8 +21,12 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         if(SelfActor() is not { } me || !propPack.Ready() || !propPack.Rigs!.TryGetValue(type, out var rig) || !Root(me.Address, out var at, out var turn, out _)) return;
         var game = props.Games.Of(rig.Kind);
         if(game?.Chosen(id, type) == true) return;
-        if(game?.Several != true) foreach(var had in props.All.Where(i => i.From.Length == 0 && !i.Going && i.P.Type == type && (type != "rp_cardtable" || i.P.Pose == pose) && i.P.Placed).ToArray()) {   // (one of each)
-            if(props.Games.HeldFast(had)) { propDoings.Say(props.Games.Played(had) ? "There's a game on at yours." : "Yours is locked where it is. Right-click it to unlock it."); return; }
+        // (one game at a time, whichever: another one, and the one before goes. Not while it's played, nor locked)
+        var before = string.Empty;
+        if(game?.Several != true) foreach(var had in props.All.Where(YourGame).ToArray()) {
+            var same = had.P.Type == type && (type != "rp_cardtable" || had.P.Pose == pose);
+            if(props.Games.HeldFast(had)) { propDoings.Say(NotNow(had, same)); return; }
+            if(!same) before = RpName(had.P);
             props.Remove(had.P.Id);
         }
         if(propDoings.Equip(me.Address, -1, type, 1) is not { } item || props.Scene is not { } scene) return;
@@ -34,8 +38,17 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         if(map.Hits(spot with { Y = at.Y + 1.5f }, -Vector3.UnitY, 4) is { } ground) spot = ground.At; else spot.Y = at.Y;
         var back = at - spot;
         RpStandAt(scene, item, spot, MathF.Atan2(back.X, back.Z), false);
-        propDoings.Say(game?.PutUpSays(type) ?? (type == "rp_hoop" ? "Shift + drag moves it. Right-click for its height." : "Shift + drag moves it. Near a wall it hangs itself up."));
+        if(before.Length > 0) propDoings.Say($"{before} put away: one game at a time.");
+        else propDoings.Say(game?.PutUpSays(type) ?? (type == "rp_hoop" ? "Shift + drag moves it. Right-click for its height." : "Shift + drag moves it. Near a wall it hangs itself up."));
     }
+    /// <summary>A game you've put up yourself. (Not a card table you only mind for somebody who's gone; fireworks are none.)</summary>
+    private bool YourGame(RpItem item) => item.From.Length == 0 && item.Minds.Length == 0 && !item.Test && !item.Going && item.P.Placed && PropScene.Fixture(item.P.Rig.Kind) && props.Games.Of(item)?.Several != true;
+    private string NotNow(RpItem had, bool same) => (props.Games.Played(had), same) switch {
+        (true, true) => "There's a game on at yours.",
+        (true, false) => $"One game at a time: there's one on at yours ({RpName(had.P)}).",
+        (false, true) => "Yours is locked where it is. Right-click it to unlock it.",
+        _ => $"One game at a time: yours ({RpName(had.P)}) is locked. Right-click it to unlock it.",
+    };
     private void RpStandAt(PropScene scene, RpItem item, Vector3 spot, float yaw, bool sliding) {
         if(item.P.Rig.Kind == "dartboard") {
             var wall = RpWallBy(spot, item.P.Size);
@@ -79,7 +92,7 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         if(p.Rig.Kind == "dartboard" && ImGui.Selectable("Take my darts out")) RpDartsOut(me, propDoings.RpHandFor(me, p.Grip.At));
         if(GameList.NotYours(item)) {
             game?.Menu(item, me);
-            ImGui.TextDisabled($"{PropSharing.FirstName(pairs.NameOf((nint)p.Owner))}'s. Only they can move it.");
+            ImGui.TextDisabled("Only they can move it.");
             return;
         }
         // (yours: locked, it stays where it is. A game on at it locks it by itself)

@@ -171,7 +171,7 @@ internal sealed class PlacedProps(Props props, Func<long> lifted, Func<long, boo
 internal sealed partial class PropHandles(Settings config, Props props, PlacedProps placedProps, PropGhost propGhost, PropModels propModels,
     PropDoings propDoings, PropOwners propOwners, PropFaces propFaces, MouseOwner mouseOwner, SurfaceLook surfaceLook, TipsyScreen tipsyScreen,
     PropHands propHands, HandleGhost handleGhost, HandleScreen handleScreen, Grabbing grabbing, PropOffers propOffers, Overlay overlay, Action Save, LeanView leanView,
-    PropMenus menus, BallGame ballGame, Tumbling tumbling, Throwing throwing) {
+    PropMenus menus, BallGame ballGame, Tumbling tumbling, Throwing throwing, PropMakers makers) {
     private long rpPlacedOn, rpPressed;
     private Vector2 rpPressedAt;
     private bool OverPlaced => rpPlacedOn != 0;
@@ -305,6 +305,7 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         if(!PluginTip.BeginPopup("##menu")) return;
         if(props.Find(rpMenuFor, out var item) && item.P is { Placed: true, Busy: false }) {
             ImGui.TextDisabled(RpName(item.P));
+            ImGui.TextDisabled("Owner: " + makers.NameOf(item));
             RpPlacedMore(item, me);
             if(!PropScene.Fixture(item.P.Rig.Kind)) for(var side = 0; side < 2; side++) {
                 ImGui.BeginDisabled(!propDoings.FreeHand(me, side));
