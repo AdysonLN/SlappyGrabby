@@ -23,7 +23,7 @@ public sealed class RaceCar {
     private void Push(float long_) => Boost = MathF.Min(3.4f, Boost + long_);
     /// <summary>Somebody's hopped right beside it.</summary>
     public void Shoved(Vector2 way) { if(Safe > 0 || InAir || Spin > 0 || Done) return; Speed += way * 1.25f; (Slide, Charge) = (0, 0); Safe = MathF.Max(Safe, .65f); }   // (Flip: over in the air, 0 to 1; Draft: how long right behind somebody; revs: gas before it's green)
-    public bool Umbrella, InAir, OffRoad, Backwards, Burns; public float Nitro, Dizzy; private bool left_; private float against;   // (Nitro: how full that is, 0 to 1; Burns: it's being used; Dizzy: seconds yet, after something's hit it)
+    public bool Umbrella, InAir, OffRoad, Backwards, Burns; public float Nitro, Dizzy; private bool left_;   // (Nitro: how full that is, 0 to 1; Burns: it's being used; Dizzy: seconds yet, after something's hit it)
     public const float NitroLasts = 2.6f, NitroLeast = .10f, StartBest = .30f, StartGood = .80f;
     /// <summary>Some more in the tank: for a slide, a trick, landing where it's painted.</summary>
     public void Fills(float some) => Nitro = Math.Clamp(Nitro + some, 0, 1);
@@ -39,7 +39,7 @@ public sealed class RaceCar {
 
     public void Place(float s, float off) {
         S = Track.Wrap(s); Off = off; Run = s > Track.Length / 2 ? s - Track.Length : s; At = Track.Point(s, off); var w = Track.Along(s); Yaw = MathF.Atan2(w.Y, w.X); Speed = default; Hint = (int)(S / Track.Step) % Track.Count; Ground = At.Z;
-        (Up, Steer, Charge, Boost, Spin, Safe, Big, Size, Slip, Slide, Lap, Time, DoneAt, wrong) = (0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0); Umbrella = InAir = OffRoad = Backwards = slideWas = hopped = tricked = false; (Flip, Draft, revs, Ramp, AirFor, fall, perfect) = (0, 0, 0, -1, 0, Drop, false); (Nitro, Dizzy, Burns, left_, against) = (0, 0, false, false, 0); Before = (At, Yaw, S, Off, 0, 1, 0, 0);
+        (Up, Steer, Charge, Boost, Spin, Safe, Big, Size, Slip, Slide, Lap, Time, DoneAt, wrong) = (0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0); Umbrella = InAir = OffRoad = Backwards = slideWas = hopped = tricked = false; (Flip, Draft, revs, Ramp, AirFor, fall, perfect) = (0, 0, 0, -1, 0, Drop, false); (Nitro, Dizzy, Burns, left_) = (0, 0, false, false); Before = (At, Yaw, S, Off, 0, 1, 0, 0);
     }
     public bool Hit() { if(Safe > 0 || Spin > 0 || Big > 0) return false; if(Umbrella) { Umbrella = false; Safe = .8f; return false; } (Spin, Slide, Charge, Boost, Dizzy, Burns) = (1.05f, 0, 0, 0, 2.6f, false); Up = MathF.Max(Up, .55f); InAir = true; At.Z += .002f; return true; }
     public void Fizz(float long_) => Boost = MathF.Max(Boost, long_);
@@ -54,7 +54,7 @@ public sealed class RaceCar {
             else if(on.Gas > .5f) { left_ = true; if(Time < .25) { Boost = Time < .10 ? 1.7f : .85f; did |= RaceDid.Rocket | RaceDid.Boost | (Time < .10 ? RaceDid.Perfect : 0); } } else if(Time > .25) left_ = true;
         }
         // (the tank: as long as it's held)
-        var burnt = Burns; Burns = on.Nitro && goes && !Done && Spin <= 0 && Nitro > (Burns ? 0 : NitroLeast); if(Burns) { Nitro = MathF.Max(0, Nitro - Dt / NitroLasts); Boost = MathF.Max(Boost, .12f); if(!burnt) did |= RaceDid.Nitro | RaceDid.Boost; }
+        var burnt = Burns; Burns = on.Nitro && goes && !Done && Spin <= 0 && Slide == 0 && Nitro > (Burns ? 0 : NitroLeast); if(Burns) { Nitro = MathF.Max(0, Nitro - Dt / NitroLasts); Boost = MathF.Max(Boost, .12f); if(!burnt) did |= RaceDid.Nitro | RaceDid.Boost; }
         var pressed = on.Slide && !slideWas; slideWas = on.Slide; if(goes) Time += Dt; if(!goes || Done && Spin <= 0 && Along < .02f && Done) on = goes ? new RaceInput { Steer = 0 } : new RaceInput { Steer = on.Steer };
         Safe = MathF.Max(0, Safe - Dt); Big = MathF.Max(0, Big - Dt); Size += ((Big > 0 ? 1.55f : 1) - Size) * (1 - MathF.Exp(-Dt * 9)); // (into it by and by, a tap's only a little; out of it at once)
         var wants = Math.Clamp(on.Steer, -1, 1); var eases = Dt * (Slide != 0 ? 7f : MathF.Abs(wants) < MathF.Abs(Steer) || wants * Steer < 0 ? 11f : 4.6f); Steer += Math.Clamp(wants - Steer, -eases, eases);
@@ -65,23 +65,23 @@ public sealed class RaceCar {
             else if(on.Gas > .05f) v += v < top ? on.Gas * Dt * 6.3f * MathF.Max(.10f, 1.05f - MathF.Max(0, v) / top) * (v < 0 ? 2.5f : 1) : -Dt * MathF.Min(4.0f, (v - top) * 2.6f + .2f);
             else if(on.Gas < -.05f) v += v > .02f ? on.Gas * Dt * 5.0f : v > -Top * .32f ? on.Gas * Dt * 2.0f : 0;
             else v -= MathF.Sign(v) * MathF.Min(MathF.Abs(v), Dt * (.45f + .40f * MathF.Abs(v)));
-            // (the slide: begun while it's turned or the road does, over once it's let go, or too slow)
-            var road = Track.BendAt(S + v * .10f);
-            if(Slide == 0) { if(on.Slide && !InAir && goes && v > Top * .40f && (MathF.Abs(on.Steer) > .3f || MathF.Abs(road) > .14f / RaceTrack.Grown && !pressed)) { Slide = MathF.Abs(on.Steer) > .3f ? MathF.Sign(on.Steer) : MathF.Sign(road); Charge = against = 0; last3 = 0; Up = .30f; InAir = hopped = true; At.Z += .001f; did |= RaceDid.Hopped; } else if(pressed && !InAir && goes && v > Top * .3f) { Up = .36f; InAir = hopped = true; At.Z += .001f; did |= RaceDid.Hopped; } }
+            // (the slide: begun as it's steered, over once it's let go, or too slow)
+            if(Slide == 0) { if(on.Slide && !InAir && goes && v > Top * .40f && MathF.Abs(on.Steer) > .3f) { Slide = MathF.Sign(on.Steer); Charge = 0; last3 = 0; Up = .30f; InAir = hopped = true; At.Z += .001f; did |= RaceDid.Hopped; } else if(pressed && !InAir && goes && v > Top * .3f) { Up = .36f; InAir = hopped = true; At.Z += .001f; did |= RaceDid.Hopped; } }
             else if(!on.Slide || v < Top * .35f) { var s = Sparks; Slide = 0; Charge = 0; if(s > 0 && v >= Top * .35f) { Fills(s * .05f); Push(s switch { 3 => 1.6f, 2 => 1.05f, _ => .55f }); did |= RaceDid.Boost; } }
             float turn;
-            // (sliding, it goes round with the road by itself; the wheel only takes it further in or further out, and no further than there's road. Turned the other way for a moment, it's a slide that way)
+            // (sliding, it goes round the way it was thrown, whatever the road does: steered in it's tight, left alone it runs wide, steered out it's next to straight on. It's yours to keep on the road)
             if(Slide != 0) {
-                var w = Track.Along(S); var lies = MathF.Atan2(w.X * f.Y - w.Y * f.X, Vector2.Dot(w, f)); var room = Track.HalfAt(S); var side_ = MathF.Sign(Steer); var over = Math.Clamp((Off * side_ / room - .42f) / .34f, 0, 1); turn = v * road / MathF.Max(.4f, 1 - road * Off) + (Steer * .50f * (1 - over) - side_ * over * .10f - lies) * 6f; if(!InAir) { Charge += Dt; Fills(Dt * .11f); } if(Sparks > last3) did |= RaceDid.Spark; last3 = Sparks; against = Steer * Slide < -.5f && turn * Slide < 0 ? against + Dt : 0; if(against > .22f) (Slide, against) = (-Slide, 0); }
+                var into = Steer * Slide; turn = Slide * MathF.Max(0, v) * (into >= 0 ? float.Lerp(SlideFree, SlideIn, into) : float.Lerp(SlideFree, SlideOut, -into)); var w = Track.Along(S);
+                if(!InAir && Vector2.Dot(Speed, w) > Top * .3f) { Charge += Dt; Fills(Dt * .11f); } if(Sparks > last3) did |= RaceDid.Spark; last3 = Sparks; }
             else { var t = Math.Clamp(MathF.Abs(v) / Top, 0, 1.3f); turn = Steer * MathF.Max(MathF.Abs(v), on.Gas > .05f && MathF.Abs(Steer) > .3f ? .14f : 0) * MathF.Sign(v < -.02f ? -1 : 1) / (.30f + 1.36f * t); }
-            // (near the edge and on the way out: turned back along the road a little, as much as it needs. Steered out on purpose, less)
-            if(goes && v > 0) { var w = Track.Along(S); var out_ = MathF.Sign(Off); var go = Speed.LengthSquared() > .05f ? Vector2.Normalize(Speed) : f; var aim = MathF.Atan2(w.X * go.Y - w.Y * go.X, Vector2.Dot(w, go));   // (by the way it goes, not by its nose)
-                 var near = Math.Clamp((MathF.Abs(Off) / MathF.Max(.1f, Track.HalfAt(S)) - Helps) / (1 - Helps), 0, 1); if(aim * out_ > 0) turn -= aim * near * (on.Steer * out_ > .3f && Slide == 0 ? 4.5f : Slide != 0 ? 11.0f : 8.0f) * MathF.Min(1, v / Top + .2f); }
+            // (near the edge and on the way out: turned back along the road a little, as much as it needs. Steered out on purpose, less; in a slide, not at all)
+            if(goes && v > 0 && Slide == 0) { var w = Track.Along(S); var out_ = MathF.Sign(Off); var go = Speed.LengthSquared() > .05f ? Vector2.Normalize(Speed) : f; var aim = MathF.Atan2(w.X * go.Y - w.Y * go.X, Vector2.Dot(w, go));   // (by the way it goes, not by its nose)
+                 var near = Math.Clamp((MathF.Abs(Off) / MathF.Max(.1f, Track.HalfAt(S)) - Helps) / (1 - Helps), 0, 1); if(aim * out_ > 0) turn -= aim * near * (on.Steer * out_ > .3f ? 4.5f : 8.0f) * MathF.Min(1, v / Top + .2f); }
             Yaw += turn * Dt * (InAir ? Ramp >= 0 ? .75f : .55f : 1); if(!InAir) side *= MathF.Exp(-Dt * 12);
         }
         // (the front's turned: what it had is a bit sideways now)
         Speed = f * v + side; Slip += (SlipOf(Slide, Steer) - Slip) * (1 - MathF.Exp(-Dt * 10)); var pace = Speed.Length(); f = Front;
-        if((!InAir || Ramp >= 0) && Spin <= 0 && pace > .01f) { var grip = 1 - MathF.Exp(-Dt * (InAir ? 7 : 15));   // (thrown by a ramp it's steered as well: over to where it's to land)
+        if((!InAir || Ramp >= 0) && Spin <= 0 && pace > .01f) { var grip = 1 - MathF.Exp(-Dt * (InAir ? 7 : Slide != 0 ? 8.5f : 15));   // (thrown by a ramp it's steered as well: over to where it's to land)
             var dir = Vector2.Lerp(Speed / pace, v < 0 ? -f : f, grip); Speed = Vector2.Normalize(dir) * pace; }
         // right behind somebody for a while: pulled along, and past them
         var behind = false; if(others != null && goes && v > Top * .7f && Spin <= 0 && Boost <= 0) foreach(var o in others) { var d = new Vector2(o.At.X - At.X, o.At.Y - At.Y); if(Vector2.Dot(d, f) is > .16f and < 2.2f && MathF.Abs(f.X * d.Y - f.Y * d.X) < .15f && Vector2.Dot(o.Speed, f) > Top * .55f) { behind = true; break; } }
@@ -119,5 +119,6 @@ public sealed class RaceCar {
         var lap = (int)MathF.Floor(Run / Track.Length); if(lap > Lap) { Lap = lap; if(!Done) { did |= RaceDid.Lap; if(Lap >= Laps) { DoneAt = Time - (Run - Laps * Track.Length) / MathF.Max(.3f, pace); did |= RaceDid.Done; } } }
         return did;
     }
-    private float last; private const float Helps = .58f;         // (from how far out on the road it's helped)
+    private float last; private const float Helps = .58f; public const float SlideFree = .14f, SlideIn = .58f, SlideOut = -.03f;   // (how tight a slide is, 1/m: left alone, steered in, steered out. The bends are up to .32)
+            // (from how far out on the road it's helped)
 }

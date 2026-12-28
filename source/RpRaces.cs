@@ -49,7 +49,7 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
         public string Key = string.Empty, Line = string.Empty; public long Item; public int Seen; public double SeenAt, ToldAt, StirsTill, StreamAt = -99; public RaceKeeper? Keep; public RaceWorld World = null!; public Part[]? Parts; public float Off, Turns; public bool Known; public string Stream = string.Empty;
         public readonly Quaternion[] Turn = new Quaternion[RaceTold.Karts]; public readonly Vector3[] At = new Vector3[RaceTold.Karts]; public readonly float[] Bumps = new float[RaceTold.Karts], Squash = new float[RaceTold.Karts], SquashBy = new float[RaceTold.Karts], Kick = new float[RaceTold.Karts]; public readonly bool[] Boosts = new bool[RaceTold.Karts], Flew = new bool[RaceTold.Karts]; public readonly nint[] Who = new nint[RaceTold.Karts]; public readonly RaceHeard[] Was = new RaceHeard[RaceTold.Karts]; public int Lamp = -1; public RacePhase Phase;
     }
-    internal struct RaceHeard { public bool Boost, Spin, Umbrella, InAir, Big, Done; public int Slide; }   // (how a kart was, for what's to be heard of it)
+    internal struct RaceHeard { public bool Boost, Burns, Spin, Umbrella, InAir, Big, Done; }   // (how a kart was, for what's to be heard of it)
     internal readonly Dictionary<string, RaceLive> raceLives = new(); internal string raceMine = string.Empty, raceSaid = string.Empty, raceStream = string.Empty; internal double raceSaidAt, raceEpoch = -1; internal readonly RaceWish raceWish = new(); private float raceAway;
     internal double? raceTestNow;                                // (the tests: theirs)
     internal double RaceNow { get { if(raceTestNow is { } t) return t; if(raceEpoch < 0) raceEpoch = RpClock; return RpClock - raceEpoch; } }
