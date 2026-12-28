@@ -31,8 +31,8 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
     internal override void MenuOfYours(RpItem item, nint me) {
         var p = item.P;
         ImGui.SetNextItemWidth(150 * UiScale);
-        var wide = p.Size * 100;
-        if(ImGui.SliderFloat("Size", ref wide, 25, 200, "%.0f%%") && RpAdopt(item)) { config.RpRaceSize = p.Size = Math.Clamp(wide / 100, .25f, 2f); props.Scene?.Put(p.Id, p.PutAt, p.PutYaw); }
+        var wide = p.Size / RaceSmallest * 100;
+        if(ImGui.SliderFloat("Size", ref wide, 100, RaceBiggest / RaceSmallest * 100, "%.0f%%", ImGuiSliderFlags.AlwaysClamp) && RpAdopt(item)) { config.RpRaceSize = p.Size = Math.Clamp(wide / 100 * RaceSmallest, RaceSmallest, RaceBiggest); props.Scene?.Put(p.Id, p.PutAt, p.PutYaw); }
         if(ImGui.IsItemDeactivatedAfterEdit()) Save();
         var foot = its.Balls.RpFootOf(item);
         ImGui.SetNextItemWidth(150 * UiScale);
@@ -49,6 +49,7 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
         public string Key = string.Empty, Line = string.Empty; public long Item; public int Seen; public double SeenAt, ToldAt, StirsTill, StreamAt = -99; public RaceKeeper? Keep; public RaceWorld World = null!; public Part[]? Parts; public float Off, Turns; public bool Known; public string Stream = string.Empty;
         public readonly Quaternion[] Turn = new Quaternion[RaceTold.Karts]; public readonly Vector3[] At = new Vector3[RaceTold.Karts]; public readonly float[] Bumps = new float[RaceTold.Karts], Squash = new float[RaceTold.Karts], SquashBy = new float[RaceTold.Karts], Kick = new float[RaceTold.Karts]; public readonly bool[] Boosts = new bool[RaceTold.Karts], Flew = new bool[RaceTold.Karts]; public readonly nint[] Who = new nint[RaceTold.Karts]; public readonly RaceHeard[] Was = new RaceHeard[RaceTold.Karts]; public int Lamp = -1; public RacePhase Phase;
     }
+    internal const float RaceSmallest = .25f, RaceBiggest = .5f;   // (of the size it's made in: said as 100 and 200 %)
     internal struct RaceHeard { public bool Boost, Burns, Spin, Umbrella, InAir, Big, Done; }   // (how a kart was, for what's to be heard of it)
     internal readonly Dictionary<string, RaceLive> raceLives = new(); internal string raceMine = string.Empty, raceSaid = string.Empty, raceStream = string.Empty; internal double raceSaidAt, raceEpoch = -1; internal readonly RaceWish raceWish = new(); private float raceAway;
     internal double? raceTestNow;                                // (the tests: theirs)

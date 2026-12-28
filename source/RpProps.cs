@@ -115,7 +115,7 @@ internal sealed class Props(PropPack pack, Settings config, Props.Others others)
         var slot = test != 0 ? test : FreeSlot(who);
         if(slot == 0) { why = "Too many props around."; return null; }
         try {
-            var size = pack.Rigs![type].Kind == "race" ? mine ? Math.Clamp(config.RpRaceSize, .25f, 2f) : 1 : PropScene.Fixture(pack.Rigs![type].Kind) ? 1 : others.Hands().RpSizeFor(who, side == 1 ? 1 : 0, pack.Rigs![type].Kind == "purse") * RpTypeSize(type);
+            var size = pack.Rigs![type].Kind == "race" ? mine ? Math.Clamp(config.RpRaceSize, Races.RaceSmallest, Races.RaceBiggest) : 1 : PropScene.Fixture(pack.Rigs![type].Kind) ? 1 : others.Hands().RpSizeFor(who, side == 1 ? 1 : 0, pack.Rigs![type].Kind == "purse") * RpTypeSize(type);
             var item = new RpItem { P = side is 0 or 1 ? scene.Equip(who, RpHand(side), type, fill, size) : scene.Arrive(who, type, fill, size), Slot = slot, Test = test != 0 };
             // (yours as you've last held one, or as they come; a pair's: as they say)
             if(mine && item.P.Rig.Zones.Length == 4) { scene.SetPose(who, item.P.Id, config.RpPoses?.GetValueOrDefault(type) ?? 0); if(config.RpDyes?.GetValueOrDefault(type) is { } dyes && PropDyes.RpDyesFit(dyes)) item.Dyes = dyes; }

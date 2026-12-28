@@ -60,7 +60,7 @@ They belong in `source/`, and git ignores them there. **`tests\assets.ps1` fetch
 
 ### Before adding a game version to `RpGameSound.KnownOn`
 
-The list is empty. First establish how to keep the equalizer alive between the final read and the swap, both taking it and giving it back. A successful read can't prevent the object being unmapped. No lock in ClientStructs is known to protect both swaps during device changes.
+On the list is `2026.11.25.0000.0000`, switched on at the plugin owner's word. Step 1 was done for it in the game's file; steps 2 and 3 are still to be gone through, and what follows is still open. First establish how to keep the equalizer alive between the final read and the swap, both taking it and giving it back. A successful read can't prevent the object being unmapped. No lock in ClientStructs is known to protect both swaps during device changes.
 
 1. Check the table has at most 16 functions, with `IsBypassed` at slot 2 and `Process` at 5. Verify the sound block against `piece` in `SlappyEars.c`. It starts with a pointer to interleaved floats followed by three 32-bit integers in order (`other`, frames, channels). Check 48 kHz, 1 to 8192 frames and 2, 8 or 16 channels.
 2. In the game try stereo and spatial sound. Switch devices while drunk. Turn the effect off, turn the plugin off and log out. Check that the game's sound returns to normal each time.

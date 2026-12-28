@@ -37,6 +37,8 @@ internal static partial class PropNames {
     internal const string RpGamesGroup = "Games";           // (its props are in the Games window, not in the RP Props one: GamesWindow.cs)
     internal const string RpJack = "rp_blackjack", RpCheckers = "rp_checkers";   // (checkers: the chess board, its other game)
     internal static readonly (RpTab Tab, string Title, FontAwesomeIcon Icon, (string Type, string Name)[] Props)[] RpMenu = Array.ConvertAll(RpGroups, g => g with { Props = g.Props.SelectMany(one => one.Type == "rp_cardtable" ? new[] { one, (RpJack, "Blackjack") } : one.Type == "rp_chess" ? new[] { one, (RpCheckers, "Checkers") } : new[] { one }).ToArray() });
+    /// <summary>What the RP Props window has: all of it but the games, that have a window of their own - and the balls, that are in both.</summary>
+    internal static readonly (RpTab Tab, string Title, FontAwesomeIcon Icon, (string Type, string Name)[] Props)[] RpInWindow = Array.ConvertAll(RpMenu, g => g.Title == RpGamesGroup ? (g.Tab, "Balls", g.Icon, Array.FindAll(g.Props, one => one.Type is "rp_basketball" or "rp_volleyball")) : g);
     /// <summary>What a button puts up: the model, and which way.</summary>
     internal static (string Type, int Pose) RpOfMenu(string id) => id == RpJack ? ("rp_cardtable", 1) : id == RpCheckers ? ("rp_chess", 0) : (id, 0);
 
@@ -413,7 +415,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
         float Rows(int count) => ((count + 1) / 2) * (row + between) - between;
         // (what's on a tab; how much each open one has; the headings, the button over them, and what's between it all)
         ((RpTab Tab, string Title, FontAwesomeIcon Icon, (string Type, string Name)[] Props)[] Groups, float[] Needs, float Heads) On(RpTab on) {
-            var there = Array.FindAll(RpMenu, g => g.Tab == on && g.Title != RpGamesGroup && (dev || Array.Exists(g.Props, one => !RpDevOnly(one.Type))));
+            var there = Array.FindAll(RpInWindow, g => g.Tab == on && (dev || Array.Exists(g.Props, one => !RpDevOnly(one.Type))));
             var each = Array.ConvertAll(there, g => config.RpSections.GetValueOrDefault(g.Title) ? Rows(dev ? g.Props.Length : g.Props.Count(one => !RpDevOnly(one.Type))) : 0);
             return (there, each, there.Length * (1.6f * em + between) + each.Count(n => n > 0) * 2 * between + (on is RpTab.Bar or RpTab.Cafe ? ImGui.GetFrameHeight() + between : 0));
         }

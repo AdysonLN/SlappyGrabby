@@ -25,7 +25,10 @@ internal sealed unsafe class RpGameSound(RpGameSound.Finds finds, RpGameSound.Re
     // 1 to 8192 frames and 2, 8 or 16 channels.
     // Try stereo and spatial sound, switching devices while drunk, off, logout, twenty reloads
     // and upstream's plugin loaded together with ours. See testing.md.
-    private static readonly string[] KnownOn = [];
+    // 2026.11.25: the table's looked at in the game's file (six functions; 2 reads its switch, 5 takes the piece as SlappyEars.c has it), and upstream's
+    // 0.1.1933 has done the same swap on it since 26 December, no crash told of. Still open is what's said above: nothing keeps the equalizer alive while
+    // it's swapped, a device changed at that very moment could crash the game. On all the same because its owner asked for it, knowing that.
+    private static readonly string[] KnownOn = ["2026.11.25.0000.0000"];
     internal static bool Available(Func<string> version) {
         try { return KnownOn.Length != 0 && Array.IndexOf(KnownOn, version()) >= 0; }
         catch(Exception) { return false; }
