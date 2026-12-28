@@ -401,6 +401,6 @@ internal sealed partial class PoolTables(GameParts parts) : Game(parts) {
         if(ImGui.MenuItem("Hide who walks into the table", string.Empty, config.RpPoolHides)) { config.RpPoolHides ^= true; Save(); }
         if(ImGui.MenuItem("Left-handed", string.Empty, config.RpPoolLeft)) { config.RpPoolLeft ^= true; Save(); }
     }
-    internal const float PoolSmallest = .30f, PoolBiggest = 1.35f;
+    internal const float PoolSmallest = .70f, PoolBiggest = 1.35f;
     private void PoolSized(RpItem item, float to) { if(!RpAdopt(item)) return; item.P.Size = Math.Clamp(to, PoolSmallest, PoolBiggest); props.Scene?.Put(item.P.Id, item.P.PutAt, item.P.PutYaw); PoolLiveOf(PoolKey(item)).Stirs = true; }
 }

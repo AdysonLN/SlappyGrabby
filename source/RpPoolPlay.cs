@@ -26,6 +26,11 @@ internal sealed partial class PoolTables {
     private PoolStand? poolSpot; private Vector2 poolSpotWay, poolSpotBall; private float poolSpotSize;
     private Vector2 poolItemBeyond;
     private Vector3? poolRing;                                   // (where to go for it, on the floor)
+    /// <summary>At a table in a game: you stay where you are. But not when you've to find your place for a shot by yourself (it isn't done for you, or something was in the way).</summary>
+    internal bool PoolHolds => poolMine.Length > 0 && (poolRing == null || PoolWalksThem && poolStuck < 2.5f);
+    /// <summary>...and are walked there just now: only your own keys are taken.</summary>
+    internal bool PoolWalking => poolRing != null;
+    internal double poolTugged = -9;                             // (somebody tried to walk off)
     private bool PoolWalksThem => config.RpPoolWalks && walkHook;
     // (what keeps them from it - a wall, a chair, a table that's really there: seen by their not getting on. First the other way round, then from as near as they've got, and if
     // that won't do either it's hit all the same: a shot's never kept waiting for the walk)

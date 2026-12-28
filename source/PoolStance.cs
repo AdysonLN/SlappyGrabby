@@ -79,7 +79,7 @@ internal sealed partial class PoolTables {
             cost += least;
             // the other: under its elbow, that's back from the shoulder
             var line = Vector2.Dot(ball - sg, way) - r; var aside = MathF.Abs(Vector2.Dot(sg - ball, left));
-            var grip = Math.Clamp(line + .26f * armG, bridge + .42f * armG, cue - .07f);
+            var end = cue - .07f; var grip = Math.Clamp(line + .26f * armG, MathF.Min(bridge + .42f * armG, end), end);
             var gz = s.Tip + PoolSlope(s, r, over, bridge, nose, rail, k) * grip; var gd = MathF.Sqrt((line - grip) * (line - grip) + aside * aside + (gz - zG) * (gz - zG));
             var gs = MathF.Max(0, gd - .95f * armG); cost += 140 * gs * gs + 6 * gs + .9f * aside * aside + .5f * (grip - line - .26f * armG) * (grip - line - .26f * armG);
             if(cost >= best) return;
