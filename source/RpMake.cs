@@ -8,7 +8,10 @@ using SlappyProps;
 namespace GrabbySlappy;
 
 // A drink made: picked by its name, into the hand in the right glass.
-internal sealed class PropMenus(Props props, PropDoings propDoings, PropOwners propOwners) {
+internal sealed class PropMenus(Props props, PropDoings propDoings, PropOwners propOwners, PropMakers makers) {
+    /// <summary>Whose it was in the first place, on top of its menu.</summary>
+    internal void RpDrawOwner(RpItem item) => ImGui.TextDisabled("Owner: " + makers.NameOf(item));
+
     private RpRecipes.Shelf rpShelf = RpRecipes.Shelf.Cocktails;
     private string rpLooksFor = string.Empty;
     private bool rpSlowly;

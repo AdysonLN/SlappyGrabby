@@ -16,7 +16,7 @@ namespace GrabbySlappy;
 // waking them up, a hand on the shoulder, carrying them off.
 /// <param name="ends">What goes on with you, and ends as you go down.</param>
 /// <param name="clock">Seconds, the same on every screen.</param>
-internal sealed partial class PassedOut(Settings config, Tipsiness tipsiness, Dictionary<string, RemotePlayer> remotes, PassedOut.Around around, PassedOut.Limbs limbs, PassedOut.End[] ends, Func<double> clock) {
+internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary<string, RemotePlayer> remotes, PassedOut.Around around, PassedOut.Limbs limbs, PassedOut.End[] ends, Func<double> clock) {
     /// <param name="Me">Who you are now: in GPose, who you pose as.</param>
     /// <param name="Pairs">The pair a character is, their copy too.</param>
     /// <param name="Kept">A duty, a fight, GPose, another plugin's animation with you in it: nobody passes out now, and whoever's out gets up.</param>
@@ -243,7 +243,7 @@ internal sealed partial class PassedOut(Settings config, Tipsiness tipsiness, Di
         // (down on the floor, not as high off it as the shoes had them: off as they come down, on again as they get up. Slumped over something,
         // sat on a chair: the shoes still stand on the floor. From how they're drawn here, a pair's too)
         if(o.Way <= RpOutPose.Way.Wall) {
-            var lift = Stood.Heels(who);
+            var lift = stood.Heels(who);
             o.Heels = o.Heels < 0 ? lift : o.Heels + (lift - o.Heels) * (1 - MathF.Exp(-dt * 8));
             hips.Y -= o.Heels / size * RpOutPose.OffShoes(hips.Y);
         }
@@ -253,7 +253,7 @@ internal sealed partial class PassedOut(Settings config, Tipsiness tipsiness, Di
         before.Clear();
         touched.Clear();
         // (swaying till now: down from that, not from how the game has them stand)
-        var sways = w < 1 && Stood.Sways(who) && !FarFromCamera(who);
+        var sways = w < 1 && stood.Sways(who) && !FarFromCamera(who);
         Span<hkQsTransformf> asIs = stackalloc hkQsTransformf[count];
         for(var i = 0; i < count; i++) {
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
@@ -301,7 +301,8 @@ internal sealed partial class PassedOut(Settings config, Tipsiness tipsiness, Di
     internal float Wave(nint who) => who == around.Me() ? sleepy.Wave : around.Pairs.For(who)?.PassingOut.OutWaveShown ?? 0;
 
     /// <summary>How far they were as they went: how high their shoes lift them, whether they sway. (Those are made after this.)</summary>
-    internal (Func<nint, float> Heels, Func<nint, bool> Sways) Stood { get; set; } = (static _ => 0, static _ => false);
+    private (Func<nint, float> Heels, Func<nint, bool> Sways) stood = (static _ => 0, static _ => false);
+    internal void Stands(Func<nint, float> heels, Func<nint, bool> sways) => stood = (heels, sways);
     /// <summary>How much of it there is over what they'd do else, 0 to 1. Only as it begins and ends less than all.</summary>
     internal float Over(nint who) => shown.TryGetValue(who, out var o) ? MathF.Max(o.W, .001f) : 0;
 
@@ -327,6 +328,26 @@ internal sealed partial class PassedOut(Settings config, Tipsiness tipsiness, Di
         var at = clock() - Math.Clamp(age, 0, 1e5f);
         if(remote.PassingOut.Out is { } had && had.Stage == (RpSleepy.Stage)stage && had.Way == (RpOutPose.Way)way && Math.Abs(had.At - at) < 1.5) return;
         remote.PassingOut.Out = new OutBody { Stage = (RpSleepy.Stage)stage, Way = (RpOutPose.Way)way, Mirror = mirror != 0, At = at, Shift = new Vector2(0, Math.Clamp(shift, -.6f, .6f)) };
+    }
+
+    // ---- a pair's, as it's seen here (RpOutShown.cs)
+
+    /// <summary>(The UI, every frame) a pair's, a frame on.</summary>
+    private static void OutTheirs(RemotePlayer remote, float dt) {
+        // (the wave before it: said a few times a second, in tenths)
+        remote.PassingOut.OutWaveShown += (remote.PassingOut.OutWave - remote.PassingOut.OutWaveShown) * (1 - MathF.Exp(-dt * 8));
+        if(remote.PassingOut.OutWave <= 0 && remote.PassingOut.OutWaveShown < .004f) remote.PassingOut.OutWaveShown = 0;
+        remote.PassingOut.OutSeenFor += dt;
+        var (said, shown) = (remote.PassingOut.Out, remote.PassingOut.OutShown);
+        if(said == null && shown == null) return;
+        var way = shown?.Way ?? said!.Way;
+        var (stage, played) = RpOutShown.Step(shown == null ? 0 : (int)shown.Stage, shown?.Played ?? 0, dt, said == null ? 0 : (int)said.Stage, said == null ? 0 : (float)Math.Max(0, RpClock - said.At),
+            RpOutPose.Falls(way), RpOutPose.Rises(way), remote.PassingOut.OutSeenFor < 4);
+        if(stage == 0) { remote.PassingOut.OutShown = null; return; }
+        if(shown == null) remote.PassingOut.OutShown = shown = new OutBody { Way = said!.Way, Mirror = said.Mirror, Shift = said.Shift, W = stage == 2 ? 1 : 0 };
+        // (another way of lying than was thought: over to that)
+        else if(said != null && stage != 3 && (said.Way != shown.Way || said.Mirror != shown.Mirror)) (shown.Way, shown.Mirror, shown.Shift) = (said.Way, said.Mirror, said.Shift);
+        (shown.Stage, shown.Played, shown.At) = ((RpSleepy.Stage)stage, played, RpClock - played);
     }
 }
 

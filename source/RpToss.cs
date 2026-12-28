@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Ape.Posing;
+using static SlappyProps.SceneMath;
 
 namespace SlappyProps;
 

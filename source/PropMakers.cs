@@ -20,22 +20,22 @@ internal sealed class PropMakers(Props props, Pairs pairs) {
     private static bool Is(string ident, string by) => ident.Length >= Long && ident.StartsWith(by, StringComparison.Ordinal);
 
     /// <summary>(Just there) one of yours.</summary>
-    internal void Made(RpItem item) { if(!item.Test && (nint)item.P.Owner == props.Me) item.By = Mine; }
+    internal void Made(RpItem item) { if(!item.Test && (nint)item.P.Owner == props.Me) item.Whose.Made(Mine); }
 
     /// <summary>A pair's: whose they say it is - nobody's: their own. Known once, that's how it stays.</summary>
     internal void Heard(RpItem item, RemotePlayer remote, string by) {
-        if(item.By.Length > 0) return;
-        item.By = by.Length > 0 ? by : Short(remote.Ident);
-        Look(item.By);   // (while they're still about)
+        if(item.Whose.By.Length > 0) return;
+        item.Whose.Made(by.Length > 0 ? by : Short(remote.Ident));
+        Look(item.Whose.By);   // (while they're still about)
     }
 
     /// <summary>What pairs are told of it: only if it isn't yours.</summary>
-    internal static string Says(RpItem item) => item.By.Length == Long && item.By != Mine ? item.By : string.Empty;
+    internal static string Says(RpItem item) => item.Whose.By.Length == Long && item.Whose.By != Mine ? item.Whose.By : string.Empty;
 
     /// <summary>What they're called.</summary>
     internal string NameOf(RpItem item) {
-        if(item.By.Length == 0 ? item.From.Length == 0 : item.By == Mine) return "You";
-        return Look(item.By) ?? "Somebody who isn't here";
+        if(item.Whose.By.Length == 0 ? item.From.Length == 0 : item.Whose.By == Mine) return "You";
+        return Look(item.Whose.By) ?? "Somebody who isn't here";
     }
 
     private string? Look(string by) {

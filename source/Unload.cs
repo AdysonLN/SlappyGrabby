@@ -50,7 +50,7 @@ public sealed partial class Plugin {
         new("consents", consents.ConsentsForget, Unloaded, TurnedOff, LoggedOut),   // (every "once", and what's kept of it: ConsentRules.cs)
         new("toys", ownToys.StopToys, TurnedOff, LoggedOut),
         new("toys in hand", toybox.TurnOff, TurnedOff),
-        new("games", games.Off, Unloaded, TurnedOff, LoggedOut),   // (before the props go: everybody up, the cameras and the game's bars back - GamesFrame.cs)
+        new("games", games.Off, Unloaded, TurnedOff, LoggedOut),   // (before the props go: everybody up, the cameras and the game's bars back - GameHub.cs)
         new("props", props.Clear, Unloaded, TurnedOff),
         new("passed out", passedOut.Clear, Unloaded, TurnedOff, LoggedOut),   // (nothing's refused for it any more either)
         new("hug", hugging.End, TurnedOff, LoggedOut),

@@ -1,18 +1,22 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System;
 
 namespace SlappyProps;
 
 // A card table's game as everybody sees it: who sits where, with how much, what's been bet, what lies open, whose turn it is, who owes whom. Whoever put
 // the table up keeps it: their plugin takes what the others say they do, sees that it's allowed, and tells the table how it is now - one line of letters.
-// Nothing hidden is ever in it: a card nobody's to see yet is told as that, and theirs doesn't know it either (CardSecrets.cs).
+// Nothing hidden is ever in it: a card nobody's to see yet is told as that, and theirs doesn't know it either (CardLocks.cs).
 internal enum CardKind : byte { Poker, Blackjack, Roulette, Board }   // (Board: only a place to sit; its games are BoardGame.cs')
+/// <summary>How far a hand has got.</summary>
 internal enum CardStage : byte { Open, Shuffle, Deal, First, Flop, Turn, River, Show, Bets, Play, Dealer, Pay }
+/// <summary>What somebody at a table did last.</summary>
 internal enum CardAct : byte { None, Fold, Check, Call, Raise, AllIn, Blind, Bet, Hit, Stand, Double, Split, Won, Lost, Even, Gone }
 
-internal sealed partial class CardSeat {
+/// <summary>A place at a card table: who has it, their chips and cards, what they did last.</summary>
+internal sealed class CardSeat {
+    public readonly List<WheelBet> Lays = new();                 // (roulette: what they've bet, on what)
     public string Who = string.Empty;                            // (four letters: PoolGame-like, what a pair's known by)
     public long Money, Bought, Gil, Settled;                     // (in front of them; brought to the table so far; all they have on them, as they say; agreed on already with somebody who left)
     public long Bet, Put, Won;                                   // (this round of betting; this hand; back out of it)
@@ -23,6 +27,7 @@ internal sealed partial class CardSeat {
     public readonly long[] Bets = new long[2]; public readonly bool[] Done = new bool[2];
     public bool There => Who.Length > 0;
     public bool Plays => There && In && !Folded;
+    internal bool May => There && !Away && !Leaves && !Gone && Money > 0;   // (dealt in with the next hand)
     public long Holds => Money + Put;                            // (theirs still, whatever's out there in the middle)
     internal void Clear() { (Who, Money, Bought, Gil, Settled, Heard) = (string.Empty, 0, 0, 0, 0, 0); (Away, Leaves, Gone, Out, Did, DidFor) = (false, false, false, false, CardAct.None, 0); Round(); }
     internal void Round() { (Bet, Put, Won, In, Folded, Acted) = (0, 0, 0, false, false, false); foreach(var h in Hands) h.Clear(); Bets[0] = Bets[1] = 0; Done[0] = Done[1] = false; Lays.Clear(); }
@@ -31,27 +36,42 @@ internal sealed partial class CardSeat {
 /// <summary>Somebody owes somebody. Sent: they say it's paid; Got: the other one says so too.</summary>
 internal sealed class CardDebt { public string From = string.Empty, To = string.Empty; public long Much; public bool Sent, Got; }
 
-internal sealed partial class CardGame {
+/// <summary>Who owes whom at a table.</summary>
+internal sealed class CardDebts : List<CardDebt> {
+    internal void Owes(string from, string to, long much) {
+        if(from == to) return;
+        // (what they owe each other already goes against it)
+        if(Find(d => d.From == to && d.To == from && !d.Sent) is { } back) { var off = Math.Min(back.Much, much); back.Much -= off; much -= off; if(back.Much == 0) Remove(back); }
+        if(much <= 0) return; if(Find(d => d.From == from && d.To == to && !d.Sent) is { } had) had.Much += much; else Add(new CardDebt { From = from, To = to, Much = much });
+        if(Count > 24) RemoveAll(d => d.Got);
+    }
+    internal bool Paid(string who, string other, bool got) { foreach(var d in this) { if(!got && d.From == who && d.To == other && !d.Sent) { d.Sent = true; return true; } if(got && d.To == who && d.From == other && !d.Got) { d.Sent = d.Got = true; return true; } } return false; }
+}
+
+/// <summary>A card table's game as everybody at it knows it: the places, the cards, the chips, whose turn it is.</summary>
+internal sealed class CardGame {
     internal const int PokerSeats = 6, JackSeats = 5;
-    public int No, Round, Button = -1, Turn = -1, Which, TurnNo;  // (No: changed so many times. Which: a split pair's first or second hand. TurnNo: a new one for each turn)
-    public CardKind Kind; public CardStage Stage; public bool Hosted;
-    public string Host = string.Empty; public long HostGil, Bank, BankBought, HostSettled;   // (Bank: what the dealer plays with at blackjack)
-    public long Min, Most, Small, Big, Top;                      // (to join: at least, at most (0: whatever); its smallest chip; the big blind, or the least to bet; the most to bet)
-    public long High, Raise;                                     // (the highest bet this round; the least to go over it by)
-    public readonly List<int> Table = new();                     // (poker: the cards in the middle; blackjack: the dealer's)
-    public CardSeat[] Seats = Array.Empty<CardSeat>();
-    public readonly List<CardDebt> Debts = new();
-    public int Secs = 30;                                        // (to think)
-    public int House;                                            // (blackjack: what may be split - 0 whatever's worth the same, 1 the same card only, 2 nothing; and four times how many cards win if they aren't over, 0: never)
+    public int No { get; private set; } public int Round { get; private set; } public int Button { get; private set; } = -1; public int Turn { get; private set; } = -1; public int Which { get; private set; }
+    public int TurnNo { get; private set; }  // (No: changed so many times. Which: a split pair's first or second hand. TurnNo: a new one for each turn)
+    public CardKind Kind { get; private set; } public CardStage Stage { get; private set; } public bool Hosted { get; private set; }
+    internal bool AutomaticWheel => Kind == CardKind.Roulette && !Hosted;
+    public string Host { get; private set; } = string.Empty; public long HostGil { get; private set; } public long Bank { get; private set; } public long BankBought { get; private set; } private long HostSettled;   // (Bank: what the dealer plays with at blackjack)
+    public long Min { get; private set; } public long Most { get; private set; } public long Small { get; private set; } public long Big { get; private set; }
+    public long Top { get; private set; }                      // (to join: at least, at most (0: whatever); its smallest chip; the big blind, or the least to bet; the most to bet)
+    public long High { get; private set; } private long Raise;                                     // (the highest bet this round; the least to go over it by)
+    public List<int> Table { get; } = new();                     // (poker: the cards in the middle; blackjack: the dealer's)
+    public CardSeat[] Seats { get; private set; } = Array.Empty<CardSeat>();
+    public CardDebts Debts { get; } = new();
+    internal const int BlackjackSeconds = 45;
+    public int Secs { get; private set; } = 30;                                        // (to think)
+    private int House;                                            // (blackjack: what may be split - 0 whatever's worth the same, 1 the same card only, 2 nothing; and four times how many cards win if they aren't over, 0: never)
     internal int Splits { get => House & 3; set => House = House & ~3 | Math.Clamp(value, 0, 2); }
     internal int Charlie { get => House >> 2; set => House = House & 3 | (value is >= 5 and <= 7 ? value : 0) << 2; }
-    /// <summary>So many cards and not over: won, whatever the dealer has.</summary>
-    internal bool Charlies(IReadOnlyList<int> hand) => Charlie > 0 && hand.Count >= Charlie && CardRules.Total(hand).Total <= 21;
-    public bool Closed;                                          // (its owner's gone from it: only what's owed is left of it)
-    public bool Fair = true;                                     // (blackjack: the last round's cards were what had been promised. As it's worked out here, not told)
+    public bool Closed { get; private set; }                                          // (its owner's gone from it: only what's owed is left of it)
 
     internal static CardGame Make(CardKind kind, bool hosted, long min, long most, long big = 0) {
         var g = new CardGame { Kind = kind, Hosted = hosted || kind == CardKind.Blackjack, Seats = Enumerable.Range(0, kind == CardKind.Poker ? hosted ? PokerSeats - 1 : PokerSeats : JackSeats).Select(_ => new CardSeat()).ToArray() };
+        if(kind == CardKind.Blackjack) g.Secs = BlackjackSeconds;
         g.Stakes(min, most, big); return g;
     }
     /// <summary>What it's played for: at poker the blinds go by the least somebody comes with (a fiftieth), at blackjack the least to bet (a twentieth).</summary>
@@ -68,6 +88,23 @@ internal sealed partial class CardGame {
     internal bool Betting => Stage is >= CardStage.First and <= CardStage.River && Turn >= 0;
     internal long Pot => Seats.Sum(s => s.Put);
     internal long InMiddle => Seats.Sum(s => s.Put - s.Bet);
+
+    // ---- what whoever keeps it does with it
+    /// <summary>Another way now: told anew.</summary>
+    internal void Changed(int by = 1) => No += by;
+    internal void Opens(int no, string host, long gil) => (No, Host, HostGil) = (no, host, gil);
+    internal void Closes() { Changed(); Closed = true; }
+    internal void BankIs(long much) => Bank = BankBought = much;
+    /// <summary>Paid out by the bank, or in to it.</summary>
+    internal void BankPays(long much) => Bank -= much;
+    internal void HostHas(long gil) => HostGil = gil;
+    /// <summary>On to that; whose turn it is stays as it is.</summary>
+    internal void To(CardStage stage) => Stage = stage;
+    internal void NobodysTurn() => Turn = -1;
+    /// <summary>A new round against the bank, nothing lying there yet.</summary>
+    internal void BankRound() { Round++; Table.Clear(); Which = 0; }
+    /// <summary>The same one's again: so long to think.</summary>
+    internal void TurnAnew() => TurnNo = (TurnNo + 1) & 1023;
 
     // ---- in and out
 
@@ -93,29 +130,21 @@ internal sealed partial class CardGame {
     /// <summary>Out of their seat, what's between them and the others written down.</summary>
     private void Clear(int i) {
         var s = Seats[i]; if(!s.There) return;
-        if(Banked) { var won = s.Money - s.Bought; if(won > 0) Owes(Host, s.Who, won); else if(won < 0) Owes(s.Who, Host, -won); HostSettled -= won; }
+        if(Banked) { var won = s.Money - s.Bought; if(won > 0) Debts.Owes(Host, s.Who, won); else if(won < 0) Debts.Owes(s.Who, Host, -won); HostSettled -= won; }
         else {
             // (with whoever's as far the other way: those most of it, first)
             var left = s.Holds - s.Bought - s.Settled;
             foreach(var o in Seats.Where(o => o != s && o.There).Select(o => (Seat: o, Up: o.Holds - o.Bought - o.Settled)).Where(o => Math.Sign(o.Up) == -Math.Sign(left)).OrderByDescending(o => Math.Abs(o.Up)).ToArray()) {
                 var much = Math.Min(Math.Abs(left), Math.Abs(o.Up)); if(much <= 0) break;
-                if(left < 0) { Owes(s.Who, o.Seat.Who, much); o.Seat.Settled += much; left += much; } else { Owes(o.Seat.Who, s.Who, much); o.Seat.Settled -= much; left -= much; }
+                if(left < 0) { Debts.Owes(s.Who, o.Seat.Who, much); o.Seat.Settled += much; left += much; } else { Debts.Owes(o.Seat.Who, s.Who, much); o.Seat.Settled -= much; left -= much; }
             }
         }
         s.Clear(); if(Button == i && Taken == 0) Button = -1;
-    }
-    private void Owes(string from, string to, long much) {
-        if(from == to) return;
-        // (what they owe each other already goes against it)
-        if(Debts.Find(d => d.From == to && d.To == from && !d.Sent) is { } back) { var off = Math.Min(back.Much, much); back.Much -= off; much -= off; if(back.Much == 0) Debts.Remove(back); }
-        if(much <= 0) return; if(Debts.Find(d => d.From == from && d.To == to && !d.Sent) is { } had) had.Much += much; else Debts.Add(new CardDebt { From = from, To = to, Much = much });
-        if(Debts.Count > 24) Debts.RemoveAll(d => d.Got);
     }
     /// <summary>Everybody up: all that's between them, in as few goes as there are.</summary>
     internal void SettleAll() { for(var again = 0; again < Seats.Length; again++) { var i = -1; long most = -1; for(var k = 0; k < Seats.Length; k++) if(Seats[k].There && Math.Abs(Seats[k].Holds - Seats[k].Bought - Seats[k].Settled) is var up && up > most) (i, most) = (k, up); if(i < 0) return; Clear(i); } }
     /// <summary>How somebody stands: up (or down) that much, with what's been agreed on already.</summary>
     internal long Up(int i) => Seats[i].Holds + (Banked ? Seats[i].Bets[0] + Seats[i].Bets[1] : 0) - Seats[i].Bought - Seats[i].Settled;
-    internal bool Paid(string who, string other, bool got) { foreach(var d in Debts) { if(!got && d.From == who && d.To == other && !d.Sent) { d.Sent = true; return true; } if(got && d.To == who && d.From == other && !d.Got) { d.Sent = d.Got = true; return true; } } return false; }
 
     /// <summary>(While it all stands still) up at once, what they'd bet with them.</summary>
     internal void LeaveNow(string who) { if(SeatOf(who) is not (>= 0 and var i)) return; var s = Seats[i]; s.Money += s.Bets[0] + s.Bets[1]; s.Bets[0] = s.Bets[1] = 0; s.Lays.Clear(); Clear(i); if(Turn == i) JackNext(); }
@@ -132,19 +161,18 @@ internal sealed partial class CardGame {
     internal void BankVoid() { foreach(var s in Seats) if(s.In || s.Bets[0] > 0) { s.Money += s.Bets[0] + s.Bets[1]; s.Bets[0] = s.Bets[1] = 0; s.Lays.Clear(); } foreach(var s in Seats) s.Round(); Table.Clear(); (Stage, Turn, Which) = (CardStage.Open, -1, 0); }
     /// <summary>Somebody else is the bank from now on: what it came to with the one before's written down, everybody plays on with what's in front of them.</summary>
     internal void NewBank(string who, long money, long gil) {
-        BankVoid(); foreach(var s in Seats) { if(!s.There) continue; var won = s.Money - s.Bought; if(won > 0) Owes(Host, s.Who, won); else if(won < 0) Owes(s.Who, Host, -won); s.Bought = s.Money; s.Settled = 0; }
+        BankVoid(); foreach(var s in Seats) { if(!s.There) continue; var won = s.Money - s.Bought; if(won > 0) Debts.Owes(Host, s.Who, won); else if(won < 0) Debts.Owes(s.Who, Host, -won); s.Bought = s.Money; s.Settled = 0; }
         if(SeatOf(who) is >= 0 and var i) Clear(i); money = money / Small * Small; (Host, HostGil, Bank, BankBought, HostSettled) = (who, gil, money, money, 0); Between(); Stage = CardStage.Open;
     }
 
     // ---- poker
 
-    internal bool May(int i) => Seats[i] is { There: true, Away: false, Leaves: false, Gone: false } s && s.Money > 0;
-    internal int[] Players() => Enumerable.Range(0, Seats.Length).Where(May).ToArray();
+    internal int[] Players() => Enumerable.Range(0, Seats.Length).Where(i => Seats[i].May).ToArray();
     private int After(int i, Func<CardSeat, bool> which) { for(var k = 1; k <= Seats.Length; k++) { var n = (i + k + Seats.Length) % Seats.Length; if(which(Seats[n])) return n; } return -1; }
 
     /// <summary>A new hand: the button on, the blinds in, two each. False: there aren't two of them.</summary>
     internal bool PokerStart(int[] who) {
-        if(who.Length < 2 || !who.All(May)) return false;
+        if(who.Length < 2 || !who.All(i => Seats[i].May)) return false;
         foreach(var s in Seats) s.Round(); Table.Clear(); Round++; (High, Raise, Turn, Which) = (0, Big, -1, 0);
         foreach(var i in who) { Seats[i].In = true; Seats[i].Hands[0].Add(CardRules.Hidden); Seats[i].Hands[0].Add(CardRules.Hidden); }
         Button = After(Button, s => s.In); Stage = CardStage.Deal; return true;
@@ -157,7 +185,7 @@ internal sealed partial class CardGame {
     }
     private bool Waits(CardSeat s) => s.Plays && s.Money > 0 && (!s.Acted || s.Bet < High);
     private void Next(int from) {
-        TurnNo = (TurnNo + 1) & 1023;
+        TurnAnew();
         if(Alone()) return;
         // (only one with anything left to bet, and nothing to call: it's played out)
         var can = Seats.Count(s => s.Plays && s.Money > 0); var next = After(from, Waits);
@@ -195,99 +223,61 @@ internal sealed partial class CardGame {
     }
     internal void Street(CardStage stage, int[] cards) { Stage = stage; Table.AddRange(cards); }
     /// <summary>The cards of that round lie there: whoever's first left of the button.</summary>
-    internal void StreetBegins() { TurnNo = (TurnNo + 1) & 1023; Turn = Seats.Count(s => s.Plays && s.Money > 0) > 1 ? After(Button, Waits) : -1; }
+    internal void StreetBegins() { TurnAnew(); Turn = Seats.Count(s => s.Plays && s.Money > 0) > 1 ? After(Button, Waits) : -1; }
 
-    internal readonly record struct Pots(long Much, int[] For);
-    /// <summary>The middle, and what's beside it: each for those who put in enough for it.</summary>
-    internal List<Pots> PotsNow() {
-        var list = new List<Pots>(); long under = 0;
-        foreach(var level in Seats.Where(s => s.Plays && s.Put > 0).Select(s => s.Put).Distinct().OrderBy(v => v)) {
-            var much = Seats.Sum(s => Math.Clamp(s.Put - under, 0, level - under)); var whose = Enumerable.Range(0, Seats.Length).Where(i => Seats[i].Plays && Seats[i].Put >= level).ToArray();
-            if(list.Count > 0 && list[^1].For.SequenceEqual(whose)) list[^1] = new(list[^1].Much + much, whose); else if(much > 0) list.Add(new(much, whose)); under = level;
-        }
-        // (more than any of them has in it, from somebody who folded since: with the last one)
-        var rest = Seats.Sum(s => Math.Max(0, s.Put - under)); if(rest > 0 && list.Count > 0) list[^1] = list[^1] with { Much = list[^1].Much + rest };
-        // (all of it from those who folded or left: the one who's still in it hadn't put in anything yet)
-        if(rest > 0 && list.Count == 0 && Seats.Any(s => s.Plays)) list.Add(new(rest, Enumerable.Range(0, Seats.Length).Where(i => Seats[i].Plays).ToArray()));
-        return list;
-    }
-    /// <summary>Whose it is: all of it to the only one left, or each pot to its best hand. What doesn't divide goes to the first left of the button.</summary>
-    internal void PokerPay() {
-        if(!Seats.Any(s => s.Plays)) { PokerVoid(); return; }   // (nobody's left in it: back to where it came from)
-        var alone = Seats.Count(s => s.Plays) == 1; Span<int> seven = stackalloc int[7]; var best = new int[Seats.Length];
-        for(var i = 0; i < Seats.Length; i++) if(Seats[i].Plays && !alone) { seven.Fill(CardRules.Hidden); for(var k = 0; k < 2; k++) seven[k] = Seats[i].Hands[0][k]; for(var k = 0; k < Table.Count && k < 5; k++) seven[2 + k] = Table[k]; best[i] = CardRules.Best(seven); }
-        foreach(var pot in PotsNow()) {
-            var top = pot.For.Max(i => best[i]); var win = pot.For.Where(i => best[i] == top).OrderBy(i => (i - Button - 1 + 2 * Seats.Length) % Seats.Length).ToArray();
-            var each = pot.Much / win.Length / Small * Small; var left = pot.Much - each * win.Length;
-            foreach(var i in win) { var one = Math.Min(left, Small); if(i == win[^1]) one = left; Seats[i].Won += each + one; left -= one; }
-        }
-        foreach(var s in Seats) { if(!s.In) continue; s.Money += s.Won; s.Put = 0; if(s.Won > 0) s.Does(CardAct.Won, s.Won); }
-        Stage = CardStage.Pay; Turn = -1;
-    }
-    /// <summary>All of it back to where it came from: somebody's gone, and with them the way to the cards.</summary>
-    internal void PokerVoid() { foreach(var s in Seats) { s.Money += s.Put; s.Put = s.Bet = 0; } Stage = CardStage.Pay; Turn = -1; }
     /// <summary>Between two hands: who's leaving goes.</summary>
     internal void Between() { for(var i = 0; i < Seats.Length; i++) if(Seats[i] is { There: true } s && s.Leaves) Clear(i); Stage = Banked ? CardStage.Bets : CardStage.Open; foreach(var s in Seats) s.Round(); Table.Clear(); Turn = -1; }
 
-    // ---- blackjack
+    // ---- blackjack (what's done at it: BlackjackRules.cs)
 
-    /// <summary>Whether the dealer has enough to pay them all, that more going in: three to two at worst.</summary>
-    internal bool Covers(long more) => Seats.Sum(s => s.Bets[0] + s.Bets[1]) * 3 / 2 + more * 3 / 2 <= Bank;
-    internal bool JackBet(string who, long much) {
-        if(Kind != CardKind.Blackjack || Stage != CardStage.Bets || SeatOf(who) is not (>= 0 and var i)) return false; var s = Seats[i]; much = much / Small * Small;
-        if(much != 0 && (much < Big || much > Top || much > s.Money + s.Bets[0] || !Covers(much - s.Bets[0]))) return false;
-        s.Money += s.Bets[0] - much; s.Bets[0] = much; s.Does(CardAct.Bet, much); return true;
-    }
-    internal bool AllBet => Seats.Any(s => s.Bets[0] > 0) && Seats.All(s => !s.There || s.Away || s.Leaves || s.Gone || s.Bets[0] > 0 || s.Money < Big);
-    /// <summary>Two each, one of the dealer's face down.</summary>
-    internal bool JackDeal(Func<int> card) {
-        if(!Seats.Any(s => s.Bets[0] > 0)) return false; Round++; Table.Clear(); Which = 0;
-        foreach(var s in Seats) { s.In = s.Bets[0] > 0; foreach(var h in s.Hands) h.Clear(); s.Done[0] = s.Done[1] = false; s.Won = 0; }
-        for(var k = 0; k < 2; k++) { foreach(var s in Seats) if(s.In) s.Hands[0].Add(card()); Table.Add(card()); }
-        Stage = CardStage.Deal; Turn = -1; return true;
-    }
-    internal void JackBegins(int hidden) {
-        // (his other one looked at, if there's a ace or a ten to it: twenty-one, and it's over at once)
-        Stage = CardStage.Play; Turn = -1; var his = new List<int> { Table[0], hidden };
-        if(CardRules.Natural(his) || Seats.All(s => !s.In || CardRules.Natural(s.Hands[0]))) { Stage = CardStage.Dealer; return; }
-        foreach(var s in Seats) if(s.In && CardRules.Natural(s.Hands[0])) s.Done[0] = true; Which = 1; JackNext();
-    }
-    private void JackNext() {
-        TurnNo = (TurnNo + 1) & 1023;
+    /// <summary>Whose go it is next: their second hand, the next one's first, the dealer.</summary>
+    internal void JackNext() {
+        TurnAnew();
         if(Turn >= 0 && Which == 0 && Seats[Turn].Hands[1].Count > 0 && !Seats[Turn].Done[1]) { Which = 1; return; }
         for(var i = Turn + 1; i < Seats.Length; i++) if(Seats[i].In && !Seats[i].Done[0]) { (Turn, Which) = (i, 0); return; }
         (Turn, Which, Stage) = (-1, 0, CardStage.Dealer);
     }
-    internal (bool Double, bool Split) JackChoice(int i) {
-        var s = Seats[i]; if(Stage != CardStage.Play || Turn != i) return default; var h = s.Hands[Which]; var more = s.Bets[Which];
-        return (h.Count == 2 && s.Money >= more && Covers(more), Which == 0 && h.Count == 2 && s.Hands[1].Count == 0 && h[0] >= 0 && h[1] >= 0 && (Splits switch { 1 => CardRules.Rank(h[0]) == CardRules.Rank(h[1]), 2 => false, _ => CardRules.Worth(h[0]) == CardRules.Worth(h[1]) }) && s.Money >= more && Covers(more));
-    }
-    internal bool JackDo(string who, CardAct act, Func<int> card) {
-        if(Stage != CardStage.Play || SeatOf(who) != Turn || Turn < 0) return false; var i = Turn; var s = Seats[i]; var h = s.Hands[Which]; var (twice, split) = JackChoice(i);
-        switch(act) {
-            case CardAct.Hit: h.Add(card()); s.Does(CardAct.Hit); break;
-            case CardAct.Stand: s.Done[Which] = true; s.Does(CardAct.Stand); break;
-            case CardAct.Double: if(!twice) return false; s.Money -= s.Bets[Which]; s.Bets[Which] *= 2; h.Add(card()); s.Done[Which] = true; s.Does(CardAct.Double, s.Bets[Which]); break;
-            case CardAct.Split:
-                if(!split) return false; s.Money -= s.Bets[0]; s.Bets[1] = s.Bets[0]; var aces = CardRules.Rank(h[0]) == 0; s.Hands[1].Add(h[1]); h.RemoveAt(1); h.Add(card()); s.Hands[1].Add(card());
-                if(aces) s.Done[0] = s.Done[1] = true; s.Does(CardAct.Split, s.Bets[0]); break;
-            default: return false;
-        }
-        for(var k = 0; k < 2; k++) if(s.Hands[k].Count > 0 && (CardRules.Total(s.Hands[k]).Total >= 21 || Charlies(s.Hands[k]))) s.Done[k] = true;
-        if(s.Done[Which]) JackNext(); else TurnNo = (TurnNo + 1) & 1023; return true;
-    }
-    internal bool JackDealerDraws => Seats.Any(s => s.In && (Live(s, 0) || Live(s, 1))) && CardRules.Total(Table).Total < 17;
-    private bool Live(CardSeat s, int k) => s.Hands[k].Count > 0 && CardRules.Total(s.Hands[k]).Total <= 21 && !Charlies(s.Hands[k]) && !(k == 0 && s.Hands[1].Count == 0 && CardRules.Natural(s.Hands[0]));
-    internal void JackPay() {
-        var his = CardRules.Total(Table).Total; var natural = CardRules.Natural(Table);
+
+    // ---- told: the game as one line of letters, and read back (CardLetters.cs)
+
+    public List<int> Past { get; } = new();                      // (roulette: the last numbers, newest first)
+    /// <summary>Played against the dealer (or whoever put the table up): what's won comes from them.</summary>
+    internal bool Banked => Kind is CardKind.Blackjack or CardKind.Roulette;
+    private string? said; private int saidNo = -1;
+    /// <summary>All of it, as it's told.</summary>
+    internal string Say() {
+        if(said != null && saidNo == No) return said;
+        var t = new StringBuilder(260); t.Append('1'); void P(long v) => CardLetters.Put(t, v); void B(int v) => CardLetters.PutBits(t, v); void N(string w) => CardLetters.PutName(t, w);
+        P(No); B((Kind == CardKind.Blackjack ? 1 : 0) | (Hosted ? 2 : 0) | (Which << 2) | (Closed ? 8 : 0) | (Kind == CardKind.Roulette ? 16 : 0)); B((int)Stage); P(Round); B(Button + 1); B(Turn + 1); P(TurnNo); N(Host); P(HostGil / 1000); P(Min); P(Most); P(Small); P(Big); P(Top); P(High); P(Kind == CardKind.Blackjack ? House : Raise); P(Secs);
+        P(Table.Count); foreach(var c in Table) B(c + 1); if(Banked) { P(Bank); P(BankBought); } if(Kind == CardKind.Roulette) CardLetters.PutPast(t, Past);
         foreach(var s in Seats) {
-            if(!s.In) continue; long back = 0, bet = s.Bets[0] + s.Bets[1];
-            for(var k = 0; k < 2; k++) {
-                if(s.Hands[k].Count == 0) continue; var b = s.Bets[k]; var t = CardRules.Total(s.Hands[k]).Total; var own = s.Hands[1].Count == 0 && CardRules.Natural(s.Hands[0]);
-                back += t > 21 ? 0 : Charlies(s.Hands[k]) ? 2 * b : own && !natural ? b + b * 3 / 2 : natural && !own ? 0 : natural || t == his ? b : his > 21 || t > his ? 2 * b : 0;
-            }
-            s.Money += back; Bank -= back - bet; s.Won = back; s.Bets[0] = s.Bets[1] = 0; s.Does(back > bet ? CardAct.Won : back == bet ? CardAct.Even : CardAct.Lost, Math.Abs(back - bet));
+            if(!s.There) { B(0); continue; }
+            B(1 | (s.In ? 2 : 0) | (s.Folded ? 4 : 0) | (s.Acted ? 8 : 0) | (s.Away ? 16 : 0) | (s.Leaves ? 32 : 0)); N(s.Who); P(s.Money); P(s.Bought); P(s.Gil / 1000); P(Math.Abs(s.Settled) * 2 + (s.Settled < 0 ? 1 : 0)); P(s.Heard);
+            B((int)s.Did); P(s.DidFor); B(s.DidNo); P(s.Won); B((s.Gone ? 1 : 0) | (s.Done[0] ? 2 : 0) | (s.Done[1] ? 4 : 0) | (s.Out ? 8 : 0)); if(Kind == CardKind.Poker) { P(s.Bet); P(s.Put); } else { P(s.Bets[0]); P(s.Bets[1]); } if(Kind == CardKind.Roulette) { CardLetters.PutLays(t, s.Lays, Small); continue; }
+            for(var k = 0; k < (Kind == CardKind.Poker ? 1 : 2); k++) { B(s.Hands[k].Count); foreach(var c in s.Hands[k]) B(c + 1); }
         }
-        Stage = CardStage.Pay; Turn = -1;
+        P(Debts.Count); foreach(var d in Debts) { N(d.From); N(d.To); P(d.Much); B((d.Sent ? 1 : 0) | (d.Got ? 2 : 0)); }
+        (said, saidNo) = (t.ToString(), No); return said;
     }
+    /// <summary>Read back. Null: that's none.</summary>
+    internal static CardGame? Hear(string t) {
+        if(t.Length is < 20 or > 2600 || t[0] != '1') return null; var at = 1; var g = new CardGame(); var ok = true;
+        long L(long most = 1L << 50) { if(!ok) return 0; ok = CardLetters.Get(t, ref at, out long v, most); return v; } int I(int most) => (int)L(most); int B() { if(!ok) return 0; ok = CardLetters.Bits(t, ref at, out var v); return ok ? v : 0; }
+        string N() { if(!ok) return string.Empty; ok = CardLetters.Name(t, ref at, out var w); return w; } int Card() { var c = B() - 1; if(c >= CardRules.Deck) ok = false; return c; }
+        const long gil = 20_000_000_000;
+        g.No = I(1 << 30); var kind = B(); g.Kind = (kind & 16) != 0 ? CardKind.Roulette : (CardKind)(kind & 1); g.Hosted = (kind & 2) != 0; g.Which = kind >> 2 & 1; g.Closed = (kind & 8) != 0; g.Stage = (CardStage)Math.Min(B(), (int)CardStage.Pay); g.Round = I(1 << 30); g.Button = B() - 1; g.Turn = B() - 1; g.TurnNo = I(1023);
+        g.Host = N(); g.HostGil = L(1_000_000) * 1000; g.Min = L(gil); g.Most = L(gil); g.Small = Math.Max(1, L(gil)); g.Big = L(gil); g.Top = L(gil); g.High = L(gil); g.Raise = L(gil); if(g.Kind == CardKind.Blackjack) { (g.Splits, g.Charlie) = ((int)Math.Min(g.Raise & 3, 2), (int)Math.Min(g.Raise >> 2, 99)); g.Raise = 0; } g.Secs = I(600);
+        var n = I(21); for(var i = 0; i < n && ok; i++) g.Table.Add(Card()); if(g.Banked) { g.Bank = L(gil); g.BankBought = L(gil); } if(g.Kind == CardKind.Roulette && ok) ok = CardLetters.Past(t, ref at, g.Past) && g.Table.Count < 2 && (g.Table.Count == 0 || g.Table[0] is >= 0 and < Wheel.Numbers);
+        g.Seats = new CardSeat[g.Banked ? JackSeats : g.Hosted ? PokerSeats - 1 : PokerSeats];
+        for(var i = 0; i < g.Seats.Length; i++) {
+            var s = g.Seats[i] = new CardSeat(); var f = B(); if(!ok || f == 0) continue; (s.In, s.Folded, s.Acted, s.Away, s.Leaves) = ((f & 2) != 0, (f & 4) != 0, (f & 8) != 0, (f & 16) != 0, (f & 32) != 0);
+            s.Who = N(); if(s.Who.Length == 0) ok = false; s.Money = L(gil); s.Bought = L(gil); s.Gil = L(1_000_000) * 1000; var set = L(); s.Settled = (set & 1) != 0 ? -(set >> 1) : set >> 1; s.Heard = I(1 << 30);
+            s.Did = (CardAct)Math.Min(B(), (int)CardAct.Gone); s.DidFor = L(gil); s.DidNo = B(); s.Won = L(gil); f = B(); (s.Gone, s.Done[0], s.Done[1], s.Out) = ((f & 1) != 0, (f & 2) != 0, (f & 4) != 0, (f & 8) != 0); if(g.Kind == CardKind.Poker) { s.Bet = L(gil); s.Put = L(gil); } else { s.Bets[0] = L(gil); s.Bets[1] = L(gil); } if(g.Kind == CardKind.Roulette) { if(ok) ok = CardLetters.Lays(t, ref at, s.Lays, g.Small); continue; }
+            for(var k = 0; k < (g.Kind == CardKind.Poker ? 1 : 2); k++) { var many = B(); if(many > 21 || g.Kind == CardKind.Poker && many is not (0 or 2)) ok = false; for(var c = 0; c < many && ok; c++) s.Hands[k].Add(Card()); }
+        }
+        n = I(48); for(var i = 0; i < n && ok; i++) { var d = new CardDebt { From = N(), To = N(), Much = L(gil) }; var f = B(); (d.Sent, d.Got) = ((f & 1) != 0, (f & 2) != 0); g.Debts.Add(d); }
+        if(!ok || at != t.Length || g.Turn >= g.Seats.Length || g.Button >= g.Seats.Length || g.Kind == CardKind.Poker && g.Table.Count > 5) return null;
+        (g.said, g.saidNo) = (t, g.No); return g;
+    }
+    internal bool Newer(CardGame than) => No > than.No;
 }

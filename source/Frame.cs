@@ -6,7 +6,7 @@ using Dalamud.Bindings.ImGui;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private FrameLists MakeFrameLists(System.Collections.Concurrent.ConcurrentQueue<Action> slapsFelt) {
+    private FrameLists MakeFrameLists(System.Collections.Concurrent.ConcurrentQueue<Action> slapsFelt, DrawnDeltas drawnDeltas) {
         // (what's set on a thread while someone else's hands are worked on: nobody's - one that threw may have left it)
         Action clear = Acting.Scope.Clear;
         Action<string, Action> timed = frameWatch.RunStep, drawn = frameWatch.RunUiStep;
@@ -21,7 +21,7 @@ public sealed partial class Plugin {
                 new("loose models", looseModels.UpdateLoose),   // (the props' models: LooseModels.cs)
                 new("phone mouse", phoneMouse.On),           // (the selfie's right mouse button kept from the game: put on from the window's own thread)
                 new("passed out keys", () => passedOut.KeysTick(!keys.Typing && GameInFront()), passedOut.KeysFailed),   // (out: they don't walk off in their sleep - RpPassOut.cs)
-                new("game keys", games.Tick),                // (sat at a table, in a kart: Space, E and Q are the game's - GamesFrame.cs)
+                new("game keys", games.Tick),                // (sat at a table, in a kart: Space, E and Q are the game's - GameHub.cs)
                 new("fight keys", fight.FightKeysTick),            // (a fight's keys: read, and kept from the game, before it reads them)
                 new("photo key", photoKey.Tick),             // (the phone out: Space held - PhotoKey.cs)
                 new("combo keys", keys.ComboKeysTick),       // (a key combo held: its key kept from the game - KeyCombos.cs)
@@ -49,7 +49,7 @@ public sealed partial class Plugin {
                 new("trace: physics", () => { jitterWatch.LegTrace("physics"); headWatch.Trace("physics"); }),
                 new("crouch before hands", crouchFrame.BeforeHands),
                 new("tipsy", standing.PoseBeforeHands),
-                new("cards", games.Bodies),                  // (sat at a card table, a chess board: RpCardsBody.cs)
+                new("cards", games.Bodies),                  // (sat at a card table, a chess board: CardTablesBody.cs)
                 new("passed out bodies", passedOut.Pose),
                 new("trace: crouch-first", () => headWatch.Trace("crouch-first")),
                 new("free elbows", () => grabbing.SwingFreeElbows(ownActors.HandsShown, interaction.OverlayUp)),   // (before the hands: whatever poses an arm starts from it - FreeElbow.cs)

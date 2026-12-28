@@ -34,23 +34,3 @@ internal static class RpOutShown {
         }
     }
 }
-
-internal sealed partial class PassedOut {
-    /// <summary>(The UI, every frame) a pair's, a frame on.</summary>
-    private static void OutTheirs(RemotePlayer remote, float dt) {
-        // (the wave before it: said a few times a second, in tenths)
-        remote.PassingOut.OutWaveShown += (remote.PassingOut.OutWave - remote.PassingOut.OutWaveShown) * (1 - MathF.Exp(-dt * 8));
-        if(remote.PassingOut.OutWave <= 0 && remote.PassingOut.OutWaveShown < .004f) remote.PassingOut.OutWaveShown = 0;
-        remote.PassingOut.OutSeenFor += dt;
-        var (said, shown) = (remote.PassingOut.Out, remote.PassingOut.OutShown);
-        if(said == null && shown == null) return;
-        var way = shown?.Way ?? said!.Way;
-        var (stage, played) = RpOutShown.Step(shown == null ? 0 : (int)shown.Stage, shown?.Played ?? 0, dt, said == null ? 0 : (int)said.Stage, said == null ? 0 : (float)Math.Max(0, RpClock - said.At),
-            RpOutPose.Falls(way), RpOutPose.Rises(way), remote.PassingOut.OutSeenFor < 4);
-        if(stage == 0) { remote.PassingOut.OutShown = null; return; }
-        if(shown == null) remote.PassingOut.OutShown = shown = new OutBody { Way = said!.Way, Mirror = said.Mirror, Shift = said.Shift, W = stage == 2 ? 1 : 0 };
-        // (another way of lying than was thought: over to that)
-        else if(said != null && stage != 3 && (said.Way != shown.Way || said.Mirror != shown.Mirror)) (shown.Way, shown.Mirror, shown.Shift) = (said.Way, said.Mirror, said.Shift);
-        (shown.Stage, shown.Played, shown.At) = ((RpSleepy.Stage)stage, played, RpClock - played);
-    }
-}

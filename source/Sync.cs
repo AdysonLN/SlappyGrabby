@@ -383,7 +383,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
     internal bool SaidHere => lastHere.Length > 0;
     internal void Send(string json) => sync?.Send(json);
     /// <summary>The server passes quick little messages on, besides everybody's state (version 2 of it: a race with more than six of you).</summary>
-    internal bool Quicker { get; private set; }
+    internal bool Quicker => sync?.Quicker == true;
     /// <summary>One of those, from a pair: their code, and what it says.</summary>
     internal event Action<string, string>? Quick;
     /// <summary>A pair's gone from one area to another: their character.</summary>
@@ -571,10 +571,10 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         var localUid = Str(root, "uid");
         if(!ValidSyncUid(localUid)) return;
         roster.SetUid(localUid);
-        Quicker = root.TryGetProperty("v", out var talks) && talks.ValueKind == JsonValueKind.Number && talks.TryGetInt32(out var version) && version >= 2;
+        var quicker = root.TryGetProperty("v", out var talks) && talks.ValueKind == JsonValueKind.Number && talks.TryGetInt32(out var version) && version >= 2;
         Log.Event("sync", $"connected as {new Someone(roster.Uid, "you")}");
         syncProblem = string.Empty;
-        sync?.Connected();
+        sync?.Connected(quicker);
         SendPairs();
     }
 
@@ -735,7 +735,9 @@ internal sealed class SyncClient : IDisposable {
     private bool over;
 
     internal string Status => status;
-    internal void Connected() => status = "Connected";
+    /// <summary>It passes quick little messages on.</summary>
+    internal bool Quicker { get; private set; }
+    internal void Connected(bool quicker) => (status, Quicker) = ("Connected", quicker);
     internal int Pending => inbox.Count;
     internal string? Next() => inbox.TryDequeue(out var text) ? text : null;
 

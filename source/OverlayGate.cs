@@ -22,7 +22,7 @@ internal sealed class OverlayGate {
     private int troubles;
 
     /// <summary>What was drawn on its own and failed there: left out for a while, then tried again.</summary>
-    internal readonly Rest Looks = new(), Smoke = new(), Screen = new(), Sky = new();
+    internal readonly Rest Looks = new(), Smoke = new(), Screen = new(); internal Rest Sky { get; } = new();
 
     /// <summary>Why it's off till the next start. Null: it isn't.</summary>
     internal string? Off => off;

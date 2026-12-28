@@ -124,6 +124,7 @@ internal sealed partial class PropWords {
         said is { Length: 7 } v && scene.Toss(p.Owner, p.Id, new(v[0], v[1], v[2]), new(v[3], v[4], v[5]), v[6], true);
 }
 
+/// <summary>The RP Props window: a hand, what goes in it, what to do with it.</summary>
 internal sealed partial class PropsWindow {
     /// <summary>(The window, under a burning one) how long, what then.</summary>
     private void RpBurnSettings(float width, float gap) {

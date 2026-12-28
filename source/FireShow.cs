@@ -29,6 +29,7 @@ public readonly record struct FireLight(Vector3 At,float Reach,Vector3 Tint);
 /// <summary>Something to be heard: what, where, how loud (1: as made).</summary>
 public readonly record struct FireSound(string What,Vector3 At,float Loud);
 
+/// <summary>What a firework does once it's lit, worked out from how it's set: every shot, its sparks, its light, what's heard.</summary>
 public sealed class FireShow
 {
     /// <summary>One shot: when it goes up, how long it's on its way, where to (its tube's own way: z up), what it opens into.</summary>

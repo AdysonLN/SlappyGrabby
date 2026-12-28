@@ -61,7 +61,7 @@ internal sealed class PropGhost(Settings config, PropPack propPack, GhostPicture
             }
             // (a drink's skin goes up to the rim as it's made: left out, the glass is there)
             // (a pool table: its top alone - what's put about by the plugin lies in rows over it as it's made. A card table: the one it is of the two)
-            var shows = rig.Kind == "cards" ? open ? CardTables.CardJackBone : CardTables.CardPokerBone : rig.Kind == "board" && open ? 2 : 1;
+            var shows = rig.Kind == "cards" ? open ? CardModel.CardJackBone : CardModel.CardPokerBone : rig.Kind == "board" && open ? 2 : 1;
             bool Aside(int corner) => rig.Kind is "pool" or "cards" or "board" && U(table + 2 * data[one + 28 * BitConverter.ToUInt16(data, indices + 2 * (start + corner)) + 20]) != shows;
             for(var i = 0; i + 2 < corners; i += 3) if(!Aside(i)) for(var k = 0; k < 3; k++) triangles.Add(from + BitConverter.ToUInt16(data, indices + 2 * (start + i + k)));
         }
@@ -101,7 +101,7 @@ internal sealed class PropGhost(Settings config, PropPack propPack, GhostPicture
         var way = seen - camera;
         if(way.LengthSquared() < 1e-4f) return false;
         way = Vector3.Normalize(way);
-        var overTable = CardTables.CardFlat(camera, way, 40f, out var onTable);
+        var overTable = TableTops.Hit(camera, way, 40f, out var onTable);
         if(BGCollisionModule.RaycastMaterialFilter(camera, way, out var hit, 40f)) {
             if(overTable && Vector3.Distance(camera, onTable) < Vector3.Distance(camera, hit.Point)) { spot = onTable; return true; }
             var normal = RpNormal(hit, way);

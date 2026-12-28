@@ -8,7 +8,8 @@ namespace GrabbySlappy;
 // Down on a shot: where to stand for it, how far bent over, where along the cue each hand is. Worked out from the white ball and the way it's to go, for
 // that very body - so it's the same on every screen that knows those two, and nothing about the pose is ever told. The legs stay the game's but for a step
 // or two; from the hips up it's all this. Bent and stepped by what leans to a table already (SurfaceBody.cs), the arms by what holds a prop (RpProps.cs).
-internal sealed partial class PoolTables {
+/// <summary>Where one stands for a shot, how the cue lies then, and the stroke.</summary>
+internal static class PoolStance {
     /// <summary>A stand for a shot, over the table's middle in metres: x along it, y across, heights over the cloth.</summary>
     internal sealed class PoolStand {
         public Vector2 Hips, Faces;                              // (where the hips are, which way they look)
@@ -27,7 +28,7 @@ internal sealed partial class PoolTables {
 
     internal const float PoolCue = 1.47f, PoolGap = .014f;       // (its length; the tip off the ball before it's hit)
     internal const float PoolBent = 84, PoolArm = .945f, PoolStepOut = .15f;     // (how straight the front arm is at most; the hips off the table)
-    internal static readonly float[] PoolBridges = { .20f, .26f, .32f, .39f, .46f, .54f }, PoolBridgesSmall = { .20f, .26f, .32f, .39f, .46f, .54f, .66f, .80f, .96f, 1.12f }, PoolTurns = { 22, 38, 54, 72, 92 };
+    internal static readonly float[] PoolBridges = { .20f, .26f, .32f, .39f, .46f, .54f }, PoolBridgesSmall = { .20f, .26f, .32f, .39f, .46f, .54f, .66f, .80f, .96f, 1.12f }, PoolTurns = { 22, 38, 54, 72, 92 }, PoolFiner = { .055f, .0275f, .01375f };
 
     /// <summary>As easy as it gets for them. from: not further from there than so far (metres; null: wherever). had: as it was, if that's still as good.</summary>
     internal static PoolStand PoolStandFor(PoolBody who, float size, Vector2 ball, Vector2 way, float? within, PoolStand? had) {
@@ -46,10 +47,9 @@ internal sealed partial class PoolTables {
         float want = who.Floor, hang = .54f * armG;
         float Shoulder(float o, float d, int side_) => who.Floor + LeanShoulder(who.Base, side_, LeanBowed(o, d)).At.Y * who.Scale;
         float slope = MathF.Max(.030f, MathF.Min(over, .20f)), hand = s.Tip + slope * .95f * k;
-        float lo = 0, hi = PoolBent, down = .025f;
-        if(Shoulder(hi, down, who.Hand) > hand + hang) { lo = hi; for(var i = 0; i < 8 && Shoulder(hi, down, who.Hand) > hand + hang && down < .30f; i++) down += .03f; }
-        else for(var i = 0; i < 12; i++) { var mid = (lo + hi) / 2; if(Shoulder(mid, down, who.Hand) > hand + hang) lo = mid; else hi = mid; }
-        (s.Over, s.Down) = ((lo + hi) / 2, down); s.Bend = LeanBowed(s.Over, down);
+        var down = .025f; var bent = LeanBowFor(who.Base, who.Hand, (hand + hang - who.Floor) / who.Scale, down, PoolBent);
+        if(bent >= PoolBent) for(var i = 0; i < 8 && Shoulder(PoolBent, down, who.Hand) > hand + hang && down < .30f; i++) down += .03f;
+        (s.Over, s.Down) = (bent, down); s.Bend = LeanBowed(s.Over, down);
         Vector3 F = LeanShoulder(who.Base, front, s.Bend).At - who.Base.Pivot, G = LeanShoulder(who.Base, who.Hand, s.Bend).At - who.Base.Pivot;
         F *= who.Scale; G *= who.Scale;
         float baseZ = who.Floor + who.Base.Pivot.Y * who.Scale, zF = baseZ + F.Y, zG = baseZ + G.Y;
@@ -100,7 +100,8 @@ internal sealed partial class PoolTables {
         foreach(var turned in PoolTurns) for(var a = 0; a < 13; a++) for(var e = -6; e <= 6; e++) Around(turned, (.40f + a * .11f) * k, e * .10f * k);
         if(s.Hips == default) Try(ball - way * .9f * k, 38);
         // (and a little better yet, from there)
-        for(var step = .055f * k; step > .012f * k; step *= .5f) for(var i = 0; i < 4; i++) {
+        foreach(var by in PoolFiner) for(var i = 0; i < 4; i++) {
+            var step = by * k;
             var from = s.Hips; var turned = MathF.Abs(s.Look);
             for(var x = -1; x <= 1; x++) for(var y = -1; y <= 1; y++) if(x != 0 || y != 0) Try(from + new Vector2(x, y) * step, turned);
             Try(from, MathF.Max(8, turned - step * 90)); Try(from, MathF.Min(100, turned + step * 90));

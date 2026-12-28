@@ -112,11 +112,6 @@ internal sealed class CarrySide {
     }
 }
 
-/// <summary>Whose something somebody has turned off - "*": everyone's but those allowed.</summary>
-internal sealed record RefusedBy(HashSet<string> Denies, HashSet<string> Allows) {
-    internal bool Refuses(string ident) => Denies.Contains(ident) || (Denies.Contains("*") && !Allows.Contains(ident));
-}
-
 /// <summary>Synced state container for one paired player, holding their actor link and per-feature sync sides.</summary>
 internal sealed class RemotePlayer {
     public string Uid = string.Empty;                    // their sync code
@@ -131,7 +126,7 @@ internal sealed class RemotePlayer {
     public readonly HandSlots Hands = new();
 
     internal GrabsSide Grabs = new();
-    internal GamesSide Games = new();
+    internal GamesSide Games { get; } = new();
     internal HoldingSide Holding = new();
     internal ConsentSide Consent = new();
     internal WalkSide Walk = new();
@@ -620,7 +615,7 @@ internal sealed class RemoteHands(Settings config, Scene scene, Pairs pairs, Pai
                 }
                 if(hold is { Arm.Told: not null, Arm.NewArm: false } && config.SnapToSkin) RequestSurface(target);   // (shown the plain way after all)
                 if(!ToldGrasp.Same(hold.Arm.GraspTold, w.Grasp)) hold.Arm.GraspTold = w.Grasp;
-                if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hand) hold.Waits = consents.HandWaits(hold, remote, w.Waits);
+                if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hand) hold.AwaitsYes(consents.HandWaits(hold, remote, w.Waits));
                 hold.Arm.Meet = w.Meet;
                 hold.TailDrag = w.TailDrag;
                 hold.Arm.Wheel = w.Wheel;

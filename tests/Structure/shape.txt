@@ -279,11 +279,10 @@ files with several classes of their own, over 60 lines each, and how many:
   RpAtTheBar.cs 2
   RpDrag.cs 2
   RpGymHold.cs 2
-  RpLevel.cs 2
   RpMore.cs 2
   RpMotion.cs 2
   RpScene.cs 2
-  RpSharing.cs 4
+  RpSharing.cs 3
   RpSurface.cs 2
   RpSync.cs 2
   RpTumble.cs 2
@@ -350,7 +349,6 @@ files that are too long, over 500 lines, and how many they may have:
   RemoteToy.cs 700
   RpActions.cs 600
   RpGrip.cs 600
-  RpLevel.cs 600
   RpOutData.cs 1100
   RpScene.cs 600
   RpSharing.cs 700
@@ -438,7 +436,7 @@ classes in several files, and in how many:
   PropScene 22
   PropSharing 2
   PropWords 4
-  PropsWindow 3
+  PropsWindow 2
   Rig 23
   SceneAligns 2
   ServerLink 2
@@ -471,7 +469,7 @@ classes with many fields, over 30, and how many they may have:
   Consents 55
   FaceMotion 50
   Fight 55
-  Following 65
+  Following 60
   GposeSession 50
   GrabTits 35
   Grabbing 55
@@ -544,6 +542,6 @@ classes with many methods, over 40, and how many they may have:
   SkinLibrary 90
   Stances 70
   StandingBody 70
-  Tumbling 60
+  Tumbling 50
 
 classes that don't say what they're for, from before the rule:

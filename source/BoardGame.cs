@@ -8,10 +8,13 @@ namespace SlappyProps;
 // by the rules by itself, so nothing but what the rules allow is ever shown. Whoever put the board up keeps it (BoardKeeper); the two say what they'd like.
 internal sealed class BoardSeat { public string Who = string.Empty; public bool Ready, Away; public int Won; public double Left; public bool There => Who.Length > 0; public void Clear() { (Who, Ready, Away, Won, Left) = (string.Empty, false, false, 0, 0); } }
 
+/// <summary>A game of chess or checkers as everybody at the board knows it: who sits there, the moves so far, the clocks, how it ended.</summary>
 internal sealed class BoardGame {
     internal const int MovesMost = 700;
-    public int No, Round, Rules, Minutes, Plus, First, Winner = -1, DrawAt = -1, BackAt = -1, Drawn, Offers; public bool On; public long Stake; public BoardKind Kind; public BoardEnd End; public readonly BoardSeat[] Seats = { new(), new() }; public readonly List<int> Moves = new(); public readonly string[] Played = { string.Empty, string.Empty };   // (Played: who had that game, once it's over - one of them may have left)
-    public BoardRules Play = BoardRules.Make(BoardKind.Chess, 0);
+    public int No { get; private set; } public int Round { get; private set; } public int Rules { get; private set; } public int Minutes { get; private set; }
+    public int Plus { get; private set; } public int First { get; private set; } public int Winner { get; private set; } = -1; public int DrawAt { get; private set; } = -1;
+    public int BackAt { get; private set; } = -1; public int Drawn { get; private set; } public int Offers { get; private set; } public bool On { get; private set; } public long Stake { get; private set; } public BoardKind Kind { get; private set; } public BoardEnd End { get; private set; } public BoardSeat[] Seats { get; } = { new(), new() }; public List<int> Moves { get; } = new(); public string[] Played { get; } = { string.Empty, string.Empty };   // (Played: who had that game, once it's over - one of them may have left)
+    public BoardRules Play { get; private set; } = BoardRules.Make(BoardKind.Chess, 0);
     /// <summary>Which seat has the ones that start: turned round after every game. Offers: 1 2 a draw, 4 8 taking it back, 16 32 another one (seat 0, seat 1).</summary>
     public int Turn => !On ? -1 : Play.Turn > 0 ? First : 1 - First;
     public int SeatOf(string who) => who.Length == 0 ? -1 : Seats[0].Who == who ? 0 : Seats[1].Who == who ? 1 : -1;
@@ -22,6 +25,25 @@ internal sealed class BoardGame {
     public void Do(int number) { Moves.Add(number); Play.Do(number); }
     /// <summary>As it was so many moves ago.</summary>
     public void Back(int by) { var keep = Moves.GetRange(0, Math.Max(0, Moves.Count - by)); Moves.Clear(); Play = BoardRules.Make(Kind, Rules); foreach(var m in keep) Do(m); }
+
+    // ---- what whoever keeps it does with it (BoardKeeper)
+    internal void Sets(BoardKind kind, int rules, int minutes, int plus, long stake) => (Kind, Rules, Minutes, Plus, Stake) = (kind, rules, minutes, plus, stake);
+    /// <summary>Something's another way: told anew.</summary>
+    internal void Changed() => No = (No + 1) & 0x3FFFFFFF;
+    /// <summary>The next one, nothing moved yet.</summary>
+    internal void Next() { Round++; Fresh(); }
+    internal void Starts(int seat) => First = seat;
+    internal void Begins() => On = true;
+    internal void Stops() => On = false;
+    internal void Offer(int bit) => Offers |= bit;
+    internal void AsksDraw(int seat) { Offer(1 << seat); DrawAt = Moves.Count; }
+    internal void AsksBack(int seat) { Offer(4 << seat); BackAt = Moves.Count; }
+    /// <summary>To what that seat asked: no.</summary>
+    internal void SaysNo(int asker) => Offers &= ~(5 << asker);
+    /// <summary>Answered, or moved on: nothing's asked any more.</summary>
+    internal void Settled() { Offers &= ~15; (DrawAt, BackAt) = (-1, -1); }
+    internal void NoneDrawn() => Drawn = 0;
+    internal void Ends(BoardEnd how, int winner) { (On, End, Winner) = (false, how, winner); (Played[0], Played[1]) = (Seats[0].Who, Seats[1].Who); Offers = 0; if(winner is 0 or 1) Seats[winner].Won++; else Drawn++; }
 
     private static readonly double[] none = { 0, 0 };
     public string Say() {
@@ -52,46 +74,47 @@ internal sealed class BoardWish {
     }
 }
 
+/// <summary>Whoever put the board up runs its game: takes what the two at it would like, and allows what the rules do.</summary>
 internal sealed class BoardKeeper {
-    public readonly BoardGame Game = new(); private readonly Dictionary<string, (BoardWish Said, double At)> heard = new(); private double startAt = -1, wasAt = -1, againAt = -1; private readonly Random random = new();
+    public BoardGame Game { get; } = new(); private readonly Dictionary<string, (BoardWish Said, double At)> heard = new(); private double startAt = -1, wasAt = -1, againAt = -1; private readonly Random random = new();
     internal const double Gone = 25, Leaves = 180, Claims = 60;   // (seconds not heard of: gone, if nothing's on; their seat's kept in the middle of a game; the other one may call it won)
     /// <summary>Settings, while nothing's on.</summary>
-    public bool Set(BoardKind kind, int rules, int minutes, int plus, long stake) { var g = Game; if(g.On) return false; if((g.Kind, g.Rules, g.Minutes, g.Plus, g.Stake) == (kind, rules, minutes, plus, stake)) return true; (g.Kind, g.Rules, g.Minutes, g.Plus, g.Stake) = (kind, rules, minutes, plus, stake); g.Round++; g.Fresh(); New(); return true; }
-    private void New() => Game.No = (Game.No + 1) & 0x3FFFFFFF;
+    public bool Set(BoardKind kind, int rules, int minutes, int plus, long stake) { var g = Game; if(g.On) return false; if((g.Kind, g.Rules, g.Minutes, g.Plus, g.Stake) == (kind, rules, minutes, plus, stake)) return true; g.Sets(kind, rules, minutes, plus, stake); g.Next(); New(); return true; }
+    private void New() => Game.Changed();
     public BoardWish? Said(string who) => heard.TryGetValue(who, out var h) ? h.Said : null;
 
     public void Take(string who, BoardWish w, double now) {
         if(who.Length != 4) return; if(w.Seat != 0 || !heard.ContainsKey(who)) heard[who] = (w, now); if(heard.Count > 40) foreach(var k in new List<string>(heard.Keys)) if(now - heard[k].At > Leaves) heard.Remove(k); var g = Game; var i = g.SeatOf(who);
         // (up in the middle of a game: their seat's kept, they may come back to it)
         if(w.Seat == 0) { if(i >= 0 && !(g.On && g.Moves.Count >= 2)) Up(i); return; }
-        if(i < 0) { i = w.Seat >= 2 ? w.Seat - 2 : g.Seats[0].There ? 1 : 0; if(g.Seats[i].There && w.Seat == 1) i = 1 - i; if(g.Seats[i].There || g.On) return; g.Seats[i].Clear(); g.Seats[i].Who = who; if(g.End != BoardEnd.None) { g.Round++; g.Fresh(); } startAt = -1; New(); }
+        if(i < 0) { i = w.Seat >= 2 ? w.Seat - 2 : g.Seats[0].There ? 1 : 0; if(g.Seats[i].There && w.Seat == 1) i = 1 - i; if(g.Seats[i].There || g.On) return; g.Seats[i].Clear(); g.Seats[i].Who = who; if(g.End != BoardEnd.None) g.Next(); startAt = -1; New(); }
         var s = g.Seats[i]; var o = g.Seats[1 - i]; if(s.Away) { s.Away = false; New(); }
         if(w.Round != g.Round) return; if(w.Ready != s.Ready && !g.On) { s.Ready = w.Ready; New(); }
-        if(!g.On) { if(g.End != BoardEnd.None && w.Again) { var bit = 16 << i; if((g.Offers & bit) == 0) { g.Offers |= bit; New(); } } return; }
+        if(!g.On) { if(g.End != BoardEnd.None && w.Again) { var bit = 16 << i; if((g.Offers & bit) == 0) { g.Offer(bit); New(); } } return; }
         if(w.Gives) { Ends(BoardEnd.GaveUp, 1 - i); return; } var n = g.Moves.Count;
         if(o.Away && w.YesAt == n && now - (heard.TryGetValue(o.Who, out var last) ? last.At : -999) > Claims) { Ends(BoardEnd.Left, i); return; }
         if(w.Ply == n && g.Turn == i && w.Move >= 0 && w.Move < g.Play.Moves.Count) { Moves(w.Move, now); return; }
         // a draw? taking it back? Asked once, till it's answered or the next move's made
-        if(w.DrawAt == n && (g.Offers & 1 << i) == 0 && g.DrawAt != n) { g.Offers |= 1 << i; g.DrawAt = n; New(); }
-        if(w.BackAt == n && n > 0 && (g.Offers & 4 << i) == 0 && g.BackAt != n && (n > 1 || g.Turn != i)) { g.BackAt = n; g.Offers |= 4 << i; New(); return; }
+        if(w.DrawAt == n && (g.Offers & 1 << i) == 0 && g.DrawAt != n) { g.AsksDraw(i); New(); }
+        if(w.BackAt == n && n > 0 && (g.Offers & 4 << i) == 0 && g.BackAt != n && (n > 1 || g.Turn != i)) { g.AsksBack(i); New(); return; }
         if((g.Offers & 1 << 1 - i) != 0 && (w.YesAt == n || w.DrawAt == n)) { Ends(BoardEnd.Agreed, 2); return; } if((g.Offers & 4 << 1 - i) != 0 && w.YesAt == n) { Backs(1 - i); return; }
-        if((g.Offers & 5 << 1 - i) != 0 && w.NoAt == n) { g.Offers &= ~(5 << 1 - i); New(); }
+        if((g.Offers & 5 << 1 - i) != 0 && w.NoAt == n) { g.SaysNo(1 - i); New(); }
     }
-    private void Backs(int asker) { var g = Game; g.Back(g.Turn == asker ? 2 : 1); g.Offers &= ~15; (g.BackAt, g.DrawAt) = (-1, -1); New(); }
-    private void Up(int i) { var g = Game; var o = g.Seats[1 - i]; if(g.On) { if(g.Moves.Count >= 2 && o.There) Ends(BoardEnd.Left, 1 - i); else { g.On = false; g.Round++; g.Fresh(); } } g.Seats[i].Clear(); if(!g.Seats[0].There && !g.Seats[1].There) (g.Seats[0].Won, g.Seats[1].Won, g.Drawn) = (0, 0, 0); else (o.Won, g.Drawn) = (0, 0); startAt = -1; New(); }
-    private void Begins(double now) { var g = Game; g.On = true; wasAt = now; startAt = againAt = -1; New(); }
+    private void Backs(int asker) { var g = Game; g.Back(g.Turn == asker ? 2 : 1); g.Settled(); New(); }
+    private void Up(int i) { var g = Game; var o = g.Seats[1 - i]; if(g.On) { if(g.Moves.Count >= 2 && o.There) Ends(BoardEnd.Left, 1 - i); else { g.Stops(); g.Next(); } } g.Seats[i].Clear(); if(!g.Seats[0].There && !g.Seats[1].There) g.Seats[0].Won = g.Seats[1].Won = 0; else o.Won = 0; g.NoneDrawn(); startAt = -1; New(); }
+    private void Begins(double now) { Game.Begins(); wasAt = now; startAt = againAt = -1; New(); }
     private void Moves(int number, double now) {
-        var g = Game; var i = g.Turn; if(g.Timed && g.Moves.Count >= 2) g.Seats[i].Left += g.Plus; g.Do(number); g.Offers &= ~15; (g.DrawAt, g.BackAt) = (-1, -1); wasAt = now; New();
+        var g = Game; var i = g.Turn; if(g.Timed && g.Moves.Count >= 2) g.Seats[i].Left += g.Plus; g.Do(number); g.Settled(); wasAt = now; New();
         if(g.Play.End is not BoardEnd.None and var end) Ends(end, end is BoardEnd.Mate or BoardEnd.Out ? i : 2); else if(g.Moves.Count >= BoardGame.MovesMost) Ends(BoardEnd.Dull, 2);
     }
-    private void Ends(BoardEnd how, int winner) { var g = Game; (g.On, g.End, g.Winner) = (false, how, winner); (g.Played[0], g.Played[1]) = (g.Seats[0].Who, g.Seats[1].Who); g.Offers = 0; if(winner is 0 or 1) g.Seats[winner].Won++; else g.Drawn++; againAt = -1; New(); }
+    private void Ends(BoardEnd how, int winner) { Game.Ends(how, winner); againAt = -1; New(); }
     /// <summary>there: whether they're still here, and say so.</summary>
     public void Step(double now, Func<string, bool> there) {
         var g = Game; for(var i = 0; i < 2; i++) { var s = g.Seats[i]; if(s.Who.Length == 0) continue; var ago = there(s.Who) ? 0 : now - (heard.TryGetValue(s.Who, out var h) ? h.At : now); if(ago > Leaves || ago > Gone && !g.On) { Up(i); continue; } var away = ago > 6; if(away != s.Away) { s.Away = away; New(); } }
         if(!g.On) {
             // (both there: off it goes; for gil, or against the clock, once both have said so)
-            if(g.End == BoardEnd.None && g.Full) { if(startAt < 0) startAt = now + 1.6; if(g.Seats[0].Ready && g.Seats[1].Ready || g.Stake == 0 && !g.Timed && now > startAt) { if(g.Seats[0].Won + g.Seats[1].Won + g.Drawn == 0) g.First = random.Next(2); g.Fresh(); Begins(now); } } else startAt = -1;
-            if(g.End != BoardEnd.None && g.Full && (g.Offers & 48) == 48) { if(againAt < 0) againAt = now + .4; if(now > againAt) { g.First = 1 - g.First; g.Round++; g.Fresh(); Begins(now); } }
+            if(g.End == BoardEnd.None && g.Full) { if(startAt < 0) startAt = now + 1.6; if(g.Seats[0].Ready && g.Seats[1].Ready || g.Stake == 0 && !g.Timed && now > startAt) { if(g.Seats[0].Won + g.Seats[1].Won + g.Drawn == 0) g.Starts(random.Next(2)); g.Fresh(); Begins(now); } } else startAt = -1;
+            if(g.End != BoardEnd.None && g.Full && (g.Offers & 48) == 48) { if(againAt < 0) againAt = now + .4; if(now > againAt) { g.Starts(1 - g.First); g.Next(); Begins(now); } }
             return;
         }
         var turn = g.Turn; var ran = Math.Clamp(now - wasAt, 0, 5); wasAt = now;

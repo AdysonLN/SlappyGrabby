@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using static SlappyProps.PropTurns;
+using static SlappyProps.SceneMath;
 
 namespace SlappyProps;
 

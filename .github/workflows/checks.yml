@@ -1,6 +1,6 @@
 name: checks
 
-# Holds what tests/ holds, for every pull request and on main. What each check is about and what to do when one fails: docs/refactor/testing.md, section 5.
+# Holds what tests/ holds, for every pull request and on main. What each check is about and what to do when one fails: docs/ARCHITECTURE.md.
 # Nothing is published here and nothing written: publish.yml does that.
 on:
   pull_request:

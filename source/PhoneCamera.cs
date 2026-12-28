@@ -45,8 +45,9 @@ internal sealed class PhoneCamera(Settings config, Func<Vector3, Vector3?> held,
     private const int LookAtLiftOffset = 0x234, LookAtLiftEasedOffset = 0x240;   // (the camera's field and its eased copy)
 
     internal delegate bool Points(nint camera, ref Vector3 position);
-    /// <summary>A game you're at that has the camera for now (Games.cs). False: none.</summary>
-    internal Points Games { get; set; } = static (nint _, ref Vector3 _) => false;
+    /// <summary>A game you're at that has the camera for now (TableGame.cs). False: none.</summary>
+    private Points games = static (nint _, ref Vector3 _) => false;
+    internal void Also(Points asked) => games = asked;
 
     /// <summary>The game's camera is held as the phone's.</summary>
     internal bool Held => hold.Held;
@@ -233,7 +234,7 @@ internal sealed class PhoneCamera(Settings config, Func<Vector3, Vector3?> held,
             // (the game's own not known: what the camera looked at last - not whatever was in there)
             if(original == null && position != null && CameraOrbit(out _, out var looked)) *position = looked;
             // (in a kart, at a pool table, at a card table: those have it)
-            if(position != null && Games(camera, ref *position)) return;
+            if(position != null && games(camera, ref *position)) return;
             if(mode < 0 || !pivotKnown || position == null) return;
             if(camera == 0 || camera != (nint)Active()) return;
             // (worked out now from where you are this very frame - kept as an offset from you: walking, it doesn't trail behind)

@@ -12,8 +12,9 @@ namespace GrabbySlappy;
 /// <param name="settings">Your own.</param>
 /// <param name="self">You, as drawn: in GPose your copy there. 0: nobody.</param>
 internal sealed unsafe class PovHead(Settings settings, Func<nint> self) {
-    /// <summary>At a table you see through your own eyes (RpCardsEye.cs).</summary>
-    internal Func<bool> InHead { get; set; } = static () => false;
+    /// <summary>At a table you see through your own eyes (CardTablesEye.cs).</summary>
+    private Func<bool> sat = static () => false;
+    internal void Also(Func<bool> asked) => sat = asked;
 
     private bool shrunk;   // (shrinking now - for the log: said when it starts and stops)
     private nint on;       // (whose: in GPose "you" is another one, your copy there)
@@ -28,9 +29,9 @@ internal sealed unsafe class PovHead(Settings settings, Func<nint> self) {
         var inHead = false;
         Skeleton* skeleton = null;
         hkaPose* body = null;
-        if((settings.PovHead || InHead()) && settings.Enabled && me != 0 && (body = Pose(me, out skeleton)) != null) {
+        if((settings.PovHead || sat()) && settings.Enabled && me != 0 && (body = Pose(me, out skeleton)) != null) {
             var head = BoneIndex(BodyFor(me), body, "j_kao");
-            if(head >= 0 && head < body->ModelPose.Length) inHead = GameCamera.FirstPerson() || InHead();   // (the game's own only - a camera zoomed in close isn't it)
+            if(head >= 0 && head < body->ModelPose.Length) inHead = GameCamera.FirstPerson() || sat();   // (the game's own only - a camera zoomed in close isn't it)
         }
         Said(inHead);
         if(!inHead || skeleton == null) { Back(); return; }

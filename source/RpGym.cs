@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static SlappyProps.SceneMath;
 
 namespace SlappyProps;
 
@@ -37,7 +38,7 @@ internal static class SceneArm
 public sealed partial class PropScene
 {
     internal static bool Gym(Prop p)=>p.Rig.Kind is "dumbbell" or "fan" or "towel" or "book" or "bubbles" or "ball" or "dart" or "sparkler";
-    internal static int GymPoses(string kind)=>kind switch{"sparkler"=>SparkPoses,"dumbbell"=>3,"fan"=>3,"towel"=>2,"book" or "bubbles"=>ShelfPoses(kind),"ball" or "dart"=>PlayPoses(kind),_=>1};
+    internal static int GymPoses(string kind)=>kind switch{"sparkler"=>Sparks.Poses,"dumbbell"=>3,"fan"=>3,"towel"=>2,"book" or "bubbles"=>ShelfPoses(kind),"ball" or "dart"=>PlayPoses(kind),_=>1};
 
     // ---- how each is held
     static readonly ArmSample[] Dumbbell={
@@ -96,7 +97,7 @@ public sealed partial class PropScene
         "dumbbell"=>Dumbbell[Math.Clamp(pose,0,2)],
         "book" or "bubbles"=>ShelfPose(p,pose),
         "fan"=>pose switch{1=>ByFace(p,FanMouth),2=>FanShut,_=>FanOpen},
-        "sparkler"=>SparkAt(pose),
+        "sparkler"=>Sparks.At(pose),
         "purse"=>BagAt(p,pose),
         "towel"=>pose==1?TowelArm:TowelHand,
         _=>PlayPose(p,pose)};

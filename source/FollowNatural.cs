@@ -11,49 +11,7 @@ namespace GrabbySlappy;
 // a pair has to have.
 /// <summary>Steers your character to follow a leading pair by hand, leash, or carry, with optional random delay and settle.</summary>
 internal sealed partial class Following {
-    private readonly List<(double Due, LeadInfo Lead)> followLate = new();
-    private readonly Random followRandom = new();
-    private float followLag = 0.2f, followLagTo = 0.2f;
-    private double followLagUntil, followLateDue, followLateAt;
-    private LeadInfo? followLateLead;
-    private DateTime followLateSeen;
-    private nint followLateOwner;
-
-    /// <summary>(Following, every frame.) What they sent a moment ago, in place of what they send now.</summary>
-    private LeadInfo LateLead(nint owner, LeadInfo lead) {
-        var now = Environment.TickCount64 / 1000.0;
-        // (another one to follow, somewhere else altogether, or not followed just now - hands let go of and taken again:
-        // from scratch - from what they send now, nothing left over from last time)
-        var again = now - followLateAt > 0.3;
-        followLateAt = now;
-        if(again || owner != followLateOwner || followLateLead == null || Vector3.Distance(followLateLead.Spot, lead.Spot) > 15f) {
-            followLate.Clear();
-            followLateOwner = owner;
-            followLateLead = lead;
-            followLateSeen = lead.At;
-            followLateDue = 0;
-        }
-        if(lead.At != followLateSeen) {
-            followLateSeen = lead.At;
-            // how late: about what's set (from three quarters of it to one and a half times), another amount every few seconds
-            // (carried: about half a second, whatever's set - each place round the carrier a little later than the last)
-            var set = carrying.CarriedBy != 0 ? 0.5f + 0.15f * Math.Clamp(carrying.CarriedSlot, 0, 3) : Math.Clamp(config.DelayedFollowSeconds, 0.05f, 1f);
-            if(now > followLagUntil) {
-                followLagTo = set * (0.75f + (float)followRandom.NextDouble() * 0.75f);
-                followLagUntil = now + 2 + followRandom.NextDouble() * 3;
-            }
-            followLagTo = Math.Clamp(followLagTo, set * 0.75f, set * 1.5f);   // (the slider moved: at once)
-            followLag += (followLagTo - followLag) * 0.2f;
-            // (in the order they came, whatever the lateness does)
-            followLateDue = Math.Max(followLateDue, now + followLag);
-            followLate.Add((followLateDue, lead));
-        }
-        while(followLate.Count > 0 && followLate[0].Due <= now) {
-            followLateLead = followLate[0].Lead;
-            followLate.RemoveAt(0);
-        }
-        return followLateLead;
-    }
+    private readonly LateLead lateLead = new(config, carrying);
 
     /// <summary>A pair's hands as just sent: how long they wait before they're shown, if it's the hand holding yours
     /// changing over (they turned round) while you follow late - you get there first, as they did. 0: at once.</summary>
@@ -68,7 +26,7 @@ internal sealed partial class Following {
         }
         var (hadCount, hadSide, hadZone) = Mine(remote.Grabs.Wanted, mine);
         var (count, side, zone) = Mine(now, mine);
-        return hadCount == 1 && count == 1 && (hadSide != side || hadZone != zone) ? followLag : 0;
+        return hadCount == 1 && count == 1 && (hadSide != side || hadZone != zone) ? lateLead.Lag : 0;
     }
 
     /// <summary>(Every frame.) Hands kept back whose moment has come: shown.</summary>

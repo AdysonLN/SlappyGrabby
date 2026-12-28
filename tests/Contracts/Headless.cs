@@ -68,6 +68,30 @@ internal sealed class Headless {
 
     public static string Meta(string key) => typeof(Headless).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == key).Value!;
 
+    /// <summary>What's known of each prop, out of the props' pack beside the plugin - or their zip, from before there was one - into that folder.</summary>
+    public static void PropCatalog(string folder) {
+        const string name = "catalog.json";
+        var beside = Path.Combine(Path.GetDirectoryName(Dll.Location)!, "GrabbySlappy.RpProps");
+        if(!File.Exists(beside + ".pack")) {
+            using var zip = System.IO.Compression.ZipFile.OpenRead(beside + ".zip");
+            using var said = zip.GetEntry(name)!.Open();
+            using var to = File.Create(Path.Combine(folder, name));
+            said.CopyTo(to);
+            return;
+        }
+        // (the plugin's own way of reading it, all of it: there's no other. Kept for the next suite, as long as it's that pack)
+        var pack = new FileInfo(beside + ".pack");
+        var all = Path.Combine(Path.GetTempPath(), $"slappy-props-{pack.Length:x}-{pack.LastWriteTimeUtc.Ticks:x}");
+        if(!File.Exists(Path.Combine(all, name))) {
+            var part = all + "-" + Environment.ProcessId;
+            using(var from = File.OpenRead(beside + ".pack")) Dll.GetType("SlappyProps.PackedProps", true)!.GetMethod("Unpack", Any)!.Invoke(null, [from, part]);
+            Directory.CreateDirectory(all);
+            File.Copy(Path.Combine(part, name), Path.Combine(all, name), true);
+            Directory.Delete(part, true);
+        }
+        File.Copy(Path.Combine(all, name), Path.Combine(folder, name), true);
+    }
+
     /// <summary>Settings as Dalamud writes them.</summary>
     public static string TextOf(object settings) => Newtonsoft.Json.JsonConvert.SerializeObject(settings, Newtonsoft.Json.Formatting.Indented, new Newtonsoft.Json.JsonSerializerSettings {
         TypeNameAssemblyFormatHandling = Newtonsoft.Json.TypeNameAssemblyFormatHandling.Simple, TypeNameHandling = Newtonsoft.Json.TypeNameHandling.Objects });
@@ -403,7 +427,9 @@ internal sealed class Headless {
         type.GetFields(Any).Where(f => !f.IsStatic && f.FieldType.DeclaringType == type && f.FieldType.IsValueType);
 
     private static FieldInfo? PairPart(Type type, string name) =>
-        type.Name == "RemotePlayer" && Field(type, name) == null ? PairParts(type).FirstOrDefault(p => Field(p.FieldType, name) != null) : null;
+        type.Name == "RemotePlayer" && Field(type, name) == null ? PairParts(type).FirstOrDefault(p => Field(p.FieldType, name) != null)
+        // (whose a prop is has a class of its own: WhoseProp.cs)
+        : type.Name == "RpItem" && Field(type, name) == null && Field(type, "Whose") is { } whose && Field(whose.FieldType, name) != null ? whose : null;
 
     public static object? PairValue(object pair, string name) {
         var on = PairPart(pair.GetType(), name)?.GetValue(pair) ?? pair;

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Ape.Posing;
 using static SlappyProps.PropTurns;
+using static SlappyProps.SceneMath;
 
 namespace SlappyProps;
 
@@ -16,7 +17,6 @@ public sealed partial class PropScene
     public const int SmokePoses=5;
     readonly Dictionary<(long,Hand),Assist> assists=new();
     public Assist? AssistOf(long actor,Hand hand)=>assists.TryGetValue((actor,hand),out var a)?a:null;
-    static Hand Other(Hand h)=>h==Hand.Left?Hand.Right:Hand.Left;
     public Prop InMouth(long actor){foreach(var p in items.Values)if(p.Owner==actor&&p.Mouth&&p.Side==null)return p;return null;}
 
     public bool SetPose(long actor,long id,int pose)
@@ -124,12 +124,6 @@ public sealed partial class PropScene
     static readonly Vector3 PackUp=Vector3.Normalize(new Vector3(-.61f,.71f,-.35f)), PackHand=new(0,.45f,.89f);
     public Vector3 PackSpot {get;set;}=new(-.068f,-.136f,.304f);
     static readonly Vector3 PocketUp=Vector3.Normalize(new Vector3(-.46f,.56f,.68f)), PocketHand=new(.09f,-.74f,.67f);   // (the fingers down in it, the palm to the leg)
-    static float Smooth(float x){x=Math.Clamp(x,0,1);return x*x*x*(10-15*x+6*x*x);}
-    static Quaternion Framed(Vector3 up,Vector3 side)
-    {
-        up=Unit(up,Y);side=Unit(side-up*Vector3.Dot(side,up),X);var third=Vector3.Cross(up,side);
-        return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new Matrix4x4(side.X,side.Y,side.Z,0,third.X,third.Y,third.Z,0,up.X,up.Y,up.Z,0,0,0,0,1)));
-    }
     string RunTakeOne(Job j,ActorPose a,float age)
     {
         var p=j.P;var t=j.T;

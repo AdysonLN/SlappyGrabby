@@ -4,6 +4,9 @@ using System.Numerics;
 
 namespace SlappyProps;
 
+/// <summary>A bet at roulette: on which of the wheel's spots, how much.</summary>
+internal readonly record struct WheelBet(int On, long Much);
+
 // A roulette table's own: the numbers round its wheel, everything there's to bet on and where on the cloth that is, how the ball runs. One nought.
 // The table's axes: x along it, the wheel at +x; whoever deals stands at -y, those who bet sit at +y and round the end, and read it from there.
 internal static class Wheel {
@@ -15,7 +18,7 @@ internal static class Wheel {
     internal static string Colour(int n) => n == 0 ? "green" : Red(n) ? "red" : "black";
 
     /// <summary>Something to bet on: which numbers it's for, what it pays to one, where the chips go.</summary>
-    internal sealed record Spot(string Name, int[] On, int Pays, Vector2 At, Vector2 Half) { internal readonly ulong Bits = Of(On); private static ulong Of(int[] on) { var b = 0UL; foreach(var n in on) b |= 1UL << n; return b; } public bool Has(int n) => (Bits >> n & 1) != 0; }
+    internal sealed record Spot(string Name, int[] On, int Pays, Vector2 At, Vector2 Half) { private readonly ulong Bits = Of(On); private static ulong Of(int[] on) { var b = 0UL; foreach(var n in on) b |= 1UL << n; return b; } public bool Has(int n) => (Bits >> n & 1) != 0; }
     internal static readonly Spot[] Spots = Made(); internal static readonly int Inside = Array.FindIndex(Spots, s => s.Name == "1st 12");
     /// <summary>A number's middle: which column of three it's in goes along the table, away from the wheel.</summary>
     internal static Vector2 At(int n) => n == 0 ? new(FieldX + CellX * .42f, FieldY - 1.5f * CellY) : new(FieldX - CellX * ((n - 1) / 3 + .5f), FieldY - CellY * ((n - 1) % 3 + .5f));
@@ -51,7 +54,7 @@ internal static class Wheel {
     internal const float Thrown = 1.35f, Drops = 6.3f, Rests = 9.0f, Lasts = 9.6f;                 // (seconds from when it's begun: out of the hand; off the track; in its number; till it's called)
     private const float Track = .321f, TrackHigh = .0635f, Ring = .213f, RingHigh = .0325f, Pocket = .165f, PocketHigh = .0155f, Turns = -.85f;
     /// <summary>Which way round the hand is that throws it, radians (the table's axes, from the wheel's middle).</summary>
-    internal static float HandAt = -2.62f;
+    internal static float HandAt { get; } = -2.62f;
     /// <summary>How far round a number is on the wheel itself.</summary>
     internal static float Where(int number) => Array.IndexOf(Order, number) * MathF.Tau / Numbers;
     private static float Smooth(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }

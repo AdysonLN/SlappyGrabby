@@ -4,6 +4,7 @@ using System;
 using System.Numerics;
 using Ape.Posing;
 using static SlappyProps.PropTurns;
+using static SlappyProps.SceneMath;
 
 namespace SlappyProps;
 
@@ -22,12 +23,6 @@ public sealed partial class PropScene
     {
         var z=Unit(top,Y);var y=Unit(back-z*Vector3.Dot(back,z),X);var x=Vector3.Cross(y,z);
         return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new Matrix4x4(x.X,x.Y,x.Z,0,y.X,y.Y,y.Z,0,z.X,z.Y,z.Z,0,0,0,0,1)));
-    }
-    /// <summary>As near there as an arm goes, with no stop to it: slower and slower over its last bit.</summary>
-    static Vector3 Within(Vector3 from,Vector3 to,float reach)
-    {
-        var off=to-from;float far=off.Length();
-        return far<=.82f*reach?to:from+off*(PinSolver.SoftDistance(far,.94f*reach,.12f*reach)/far);
     }
     // Its lid in the other hand: down over the bow, up and off to that hand's side, back on. A ring's box is small enough to flick open
     void LidHeld(Prop p,ActorPose a,float age,float after)

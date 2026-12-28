@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static SlappyProps.SceneMath;
 
 namespace SlappyProps;
 
@@ -50,7 +51,6 @@ public sealed partial class PropScene
     }
 
     // Looked at from its head: x to its right, y away from who reads it. A leaf's a run of strips, from the fold out.
-    static Vector2 Turned2(Vector2 v,float a){var (s,c)=MathF.SinCos(a);return new(c*v.X-s*v.Y,s*v.X+c*v.Y);}
     /// <summary>A leaf that lies on that side (-1 left, 1 right): where each of its strips begins, over the pages under it by lift.</summary>
     static void LeafLies(PropRig r,Span<Vector2> to,int side,float share,float fold,float lift)
     {
@@ -216,7 +216,5 @@ public sealed partial class PropScene
         if(over<SoapHome+.45f)return null;
         p.Blows=0;p.WandOut=false;return "complete";
     }
-    /// <summary>Its up along that, its back (y) that way.</summary>
-    static Quaternion Facing_(Vector3 up,Vector3 back){var x=Vector3.Cross(back,up);return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new(x.X,x.Y,x.Z,0,back.X,back.Y,back.Z,0,up.X,up.Y,up.Z,0,0,0,0,1)));}
     void SampleSoap(Prop p){if(p.Rig.Wand.Length==4)p.Parts[2]=p.Busy&&p.WandOut?p.Wand:p.Busy&&p.Wand.Scale.X>.5f?p.Wand:Part.Identity;}
 }

@@ -54,7 +54,7 @@ internal sealed partial class PropMessages {
 
     internal void Gather(PropScene scene, Props props, nint mine, List<Told> into) {
         rpAimedAt.Clear();
-        foreach(var item in props.All) if(item.P.Owner == mine && !item.Going && !item.Test && item.Caught == 0 && item.PutBy < 0) {
+        foreach(var item in props.All) if(item.P.Owner == mine && !item.Going && !item.Test && item.Whose.Caught == 0 && item.PutBy < 0) {
             into.Add(ToldOf(item));
             if((scene.Doing(item.P.Id)?.Target ?? item.P.Pack?.Id ?? 0) is var on and not 0) rpAimedAt.Add(on);
         }

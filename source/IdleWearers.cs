@@ -8,8 +8,9 @@ namespace GrabbySlappy;
 internal sealed class IdleWearers(Settings config, Scene scene, ActorSettings actorSettings, Faces faces, HeldFaces heldFaces, FaceCapture capturedFaces, PhoneCrowd phoneCrowd,
     Signs signs, PairEmotes pairEmotes, Props props, PropFaces propFaces, Tipsiness tipsiness, LedAnimation ledAnimation,
     Pairs pairs, Phone phone) {
-    /// <summary>How they look at a game (GamesFrame.cs). Null: as they do else.</summary>
-    internal Func<nint, SignExpression?> AtTable { get; set; } = static _ => null;
+    /// <summary>How they look at a game (GameHub.cs). Null: as they do else.</summary>
+    private Func<nint, SignExpression?> atTable = static _ => null;
+    internal void AtTables(Func<nint, SignExpression?> asked) => atTable = asked;
     /// <summary>Their face is somebody else's to say: a face picked for a phone, one that's captured or shown as an example.</summary>
     internal bool FaceElsewhere(nint who) => !config.Enabled || who == faces.Demo.Actor ||
         (SelfActor()?.Address == who ? phone.IsOut && heldFaces.Mine != 0 || capturedFaces.Running : pairs.For(who) is { Phone.PhoneUp: true } remote && remote.Expression.Face != 0);
@@ -51,7 +52,7 @@ internal sealed class IdleWearers(Settings config, Scene scene, ActorSettings ac
         } else return null;
         var tongue = TongueOf(actor);
         if(signs.MatchingLook(actor) is var match && match > 0) return new(match, 1f, false, false, 1f, 1f, -1, default, tongue);
-        var sign = tipsiness.FaceOf(actor, propFaces.FaceFor(actor) ?? AtTable(actor) ?? signs.SignFaceFor(actor));
+        var sign = tipsiness.FaceOf(actor, propFaces.FaceFor(actor) ?? atTable(actor) ?? signs.SignFaceFor(actor));
         if(IdleLookFor(face.Style) == null && face.MouthStyle <= 0)
             return sign.Weight > 0 ? new(0, 1f, false, false, 1f, 1f, -1, sign, tongue) : null;
         return face with { Strength = ClampIdleStrength(face.Strength), Sign = sign, TongueSet = tongue, Chosen = true };

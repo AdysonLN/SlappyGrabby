@@ -19,7 +19,7 @@ $assets = [ordered]@{
     'source\Sounds' = @('Fluids')
     'source\LeashFiles' = @('PropModels')
     'source\HeartUi' = @()
-    'source\RpProps' = @('AdultOptions', 'Contracts', 'Garbage', 'PropArms', 'PropFaces', 'PropModels', 'PropTake', 'Props')
+    'source\RpProps' = @('AdultOptions', 'Contracts', 'Games', 'Garbage', 'PropArms', 'PropFaces', 'PropModels', 'PropTake', 'Props')
 }
 
 # APE returns after the first named suite. Some checks only run with no arguments.

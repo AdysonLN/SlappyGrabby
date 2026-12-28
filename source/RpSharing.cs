@@ -81,8 +81,7 @@ internal sealed partial class PropSharing(Settings config, IPropConsent consent,
     PropOwners owners, Scene activity, Faces faces, Companions companions, Pairs pairs, Leans leans, Func<string, string> RpSmokeOf) {
     internal const float RpNearThem = 3.4f;                 // (metres between two of you: further off nothing's offered)
 
-    internal string RpFirstName(nint who) => FirstName(pairs.NameOf(who));
-    internal static string FirstName(string name) => name.Split(' ')[0];
+    internal string RpFirstName(nint who) => Pairs.FirstName(pairs.NameOf(who));
 
     // ---- who there is
     /// <summary>Somebody with the plugin, there and awake: things can be given to them.</summary>
@@ -369,7 +368,7 @@ internal sealed partial class PropOwners {
                 foreach(var one in props.All) if(one.Key == said.Key && !one.Going) { item = one; break; }
                 if(item == null || item.From == remote.Uid || item.P.Type != said.Type || !item.Shown || !RpNewer((said.Touched, said.Host), (item.Touched, item.Host)) || !RpStill(said.Key, said.Touched, said.Host)) continue;
                 if(props.Held(remote.Owner, said.Side) != null || !RpPassOn(item, remote.Owner, said.Side, said)) continue;
-                item.BelongsTo(remote.Uid, said.Number);
+                item.Whose.Is(remote.Uid, said.Number);
                 (item.Touched, item.Host) = (said.Touched, said.Host);
                 propHands.RpEditFrom(item.P.Id, said.Edit);
                 rpTheirs[(remote.Uid, said.Number)] = item;
@@ -435,7 +434,7 @@ internal sealed partial class PropSharing {
                 rpTaking = null;
                 if(!owners.RpPassOn(item, me.Address, take.Side)) { scene.LetBe(take.Id); propDoings.Say("That didn't work."); return; }
                 item.StillSay = owners.RpWhoSays(item.Key);
-                item.BelongsTo(string.Empty, 0);
+                item.Whose.Is(string.Empty, 0);
                 owners.RpCountAbove(item, item.Touched);
                 owners.RpNote(item.Key, (item.Touched, item.Host));
                 // (as you hold one)

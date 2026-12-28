@@ -26,8 +26,9 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
     private readonly Retry walkRetry = new();   // (our part of it failed: left out for a while, your movement yours)
 
     internal delegate bool Has(ref float left, ref float forward, ref float turn, bool additive);
-    /// <summary>A game you're at that has your keys for now (Games.cs). False: they're for walking.</summary>
-    internal Has Takes { get; set; } = static (ref float _, ref float _, ref float _, bool _) => false;
+    /// <summary>A game you're at that has your keys for now (TableGame.cs). False: they're for walking.</summary>
+    private Has takes = static (ref float _, ref float _, ref float _, bool _) => false;
+    internal void Also(Has asked) => takes = asked;
 
     internal bool IsOn => walkHook.IsOn;
     internal void StopHook() => walkHook.Off();
@@ -76,7 +77,7 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
         // (passed out: nobody walks, whatever it is they press)
         if(PassedOut.Me) { *sumLeft = 0; *sumForward = 0; *sumTurnLeft = 0; return; }
         // (in a kart it's what you drive; sat at a table you stay there)
-        if(Takes(ref *sumLeft, ref *sumForward, ref *sumTurnLeft, bAdditiveUnk != 0)) return;
+        if(takes(ref *sumLeft, ref *sumForward, ref *sumTurnLeft, bAdditiveUnk != 0)) return;
         if(walkRetry.Rests(clock.Elapsed.TotalSeconds)) return;
         try {
             var since = walkFollowingSince;

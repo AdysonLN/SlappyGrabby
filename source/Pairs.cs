@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
@@ -53,6 +53,7 @@ internal sealed class Pairs(Func<nint, nint> pairOfCopy) {
         foreach(var obj in Objects) if(obj.Address == real) return obj.Name.TextValue;
         return "Someone";
     }
+    internal static string FirstName(string name) => name.Split(' ')[0];
 
     internal bool IsPlayer(nint actor) {
         var real = RealOf(actor);
