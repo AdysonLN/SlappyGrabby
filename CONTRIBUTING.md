@@ -12,7 +12,7 @@ Thank you for helping. The plugin is large, and it stays workable only as long a
 
 ## Before you change something
 
-Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the page it names for your area. The rules there are not advice: `tests/Structure` fails when most of them are broken, here and on GitHub.
+Read [AGENTS.md](AGENTS.md). The rules there are not advice: `tests/Structure` fails when most of them are broken, here and on GitHub.
 
 **If you work with a coding agent,** let it read [AGENTS.md](AGENTS.md) first. Most agents do that by themselves. You answer for what it writes, so read the diff. The usual mistakes are a second version of something that is there, a new field in `Plugin`, a body solver outside APE, and a limit raised to make a check pass.
 
@@ -20,7 +20,6 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the page it names for your
 
 - One subject. A move and a change are separate commits.
 - Say what a player notices, which suites ran, and what you looked at in the game.
-- Pages in `docs/architecture` change with the code they describe.
 - A change to APE is a pull request in APE's repository first. Then this one takes the new submodule commit.
 - A raised limit needs a line `Raises: <what>, because <why>` in a commit, and a reason that convinces.
 
@@ -28,4 +27,4 @@ What whoever reviews looks at first: does the new code have one clear owner, doe
 
 ## Bugs
 
-Describe what you did, what you saw and what you expected, with the support log from the settings. It leaves out names and codes. What is known already: [docs/refactor/fixes.md](docs/refactor/fixes.md#known-bugs-and-limits-still-open).
+Describe what you did, what you saw and what you expected, with the support log from the settings. It leaves out names and codes.

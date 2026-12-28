@@ -17,7 +17,7 @@ internal static class Pages {
 
     /// <summary>The pages that say how it is now. docs/refactor says how it came to be, and may name what's gone.</summary>
     public static IEnumerable<string> All(string root) => new[] { "AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md", "GEMINI.md", "docs/ARCHITECTURE.md" }.Where(p => File.Exists(Path.Combine(root, p)))
-        .Concat(Directory.EnumerateFiles(Path.Combine(root, "docs", "architecture"), "*.md").Select(p => Path.GetRelativePath(root, p).Replace('\\', '/')).Order(StringComparer.Ordinal));
+        .Concat((Directory.Exists(Path.Combine(root, "docs", "architecture")) ? Directory.EnumerateFiles(Path.Combine(root, "docs", "architecture"), "*.md") : []).Select(p => Path.GetRelativePath(root, p).Replace('\\', '/')).Order(StringComparer.Ordinal));
 
     /// <summary>Every name there is in the plugin, the suites and APE. Null: APE isn't there, so nobody knows which are its.</summary>
     public static HashSet<string>? Words(string root) {
