@@ -29,7 +29,7 @@ internal sealed partial class Races {
         var tag = at + new Vector2(-r * .74f, r * .74f); GamePanels.Keys(draw, key, tag - new Vector2(9 * k, 0), 12 * k, a * (there ? 1 : .7f));
     }
 
-    private static readonly GameView raceMapView = new("race");
+    private static readonly GameView raceMapView = new("race", stays: true);   // (where it is is where it stays)
     private void RaceDuring(ImDrawListPtr draw, ImGuiViewportPtr view, RaceLive live, RpItem item, float k, float dt) {
         var w = live.World; var g = w.Told; var now = RaceNow; var clock = w.Clock(now); var mine = w.Karts[w.Mine]; var order = w.Order(); var place = Array.IndexOf(order, w.Mine) + 1; var a = SmoothStep(raceIn); var over = g.Phase == RacePhase.Over; var (vp, vs) = GameHub.GameArea(view.Pos, view.Size); var mid = vp + vs / 2;
         RaceFinishes(w, now); if(RacePodiumShown(live)) { RaceOnPodium(draw, view, live, item, k, a); if(RaceLeaves(draw, vp, vs, k, a)) RaceLeave(); return; }
@@ -44,7 +44,7 @@ internal sealed partial class Races {
         RaceTopSigns(draw, w, Math.Max(1, place), order.Length, clock, now, vp, vs, k, a); if(mine.Done ? RaceLeaves(draw, vp, vs, k, a) : RacePill(draw, "Get out", new(vp.X + 68 * k, vp.Y + vs.Y - 36 * k), 11.5f * k, a, new(1, 1, 1, .85f))) { RaceLeave(); return; }
         // the first few, and you: on a dark back, whatever the road's like behind them
         var rows = order.Take(Math.Min(order.Length, 6)).ToList(); if(place > 6) rows[5] = w.Mine; if(rows.Count > 1) { var low = new Vector2(vp.X + 26 * k, vp.Y + vs.Y * .32f); draw.AddRectFilled(low, low + new Vector2(158 * k, (rows.Count * 23 + 11) * k), ImGui.GetColorU32(new Vector4(.05f, .045f, .10f, .56f * a)), 11 * k); for(var r = 0; r < rows.Count; r++) { var i = rows[r]; var at = low + new Vector2(8 * k, (17 + r * 23) * k); var nth = Array.IndexOf(order, i) + 1; if(i == w.Mine) draw.AddRectFilled(at + new Vector2(-3 * k, -11 * k), at + new Vector2(145 * k, 11 * k), ImGui.GetColorU32(new Vector4(1, 1, 1, .20f * a)), 8 * k); RaceText_(draw, nth.ToString(), at + new Vector2(16 * k, 0), 13.5f * k, i == w.Mine ? RaceWarm with { W = a } : new(1, 1, 1, .95f * a), 1); draw.AddCircleFilled(at + new Vector2(29 * k, 0), 6 * k, ImGui.GetColorU32(RaceInkOf(i, a)), 18); draw.AddCircle(at + new Vector2(29 * k, 0), 6 * k, ImGui.GetColorU32(new Vector4(1, 1, 1, .55f * a)), 18, 1.1f * k); RaceText_(draw, RaceNamed(live, i), at + new Vector2(41 * k, 0), 13 * k, new(1, 1, 1, .97f * a), -1); } }
-        { var whole = new Vector2(150, 106) * k; var views = config.RpGameViews ??= new(); var (on, by) = raceMapView.Place(views, view.Pos, view.Size, whole, vp + vs - new Vector2(172, 128) * k - view.Pos); RaceMap(draw, live, on, whole * by, k * MathF.Sqrt(by), a); if(raceMapView.Pulled(draw, views, view.Pos, view.Size, whole, on, by, true, k, a, out var onMap)) Save(); raceOver |= onMap; }
+        { var whole = new Vector2(150, 106) * k; var views = config.RpGameViews ??= new(); var (on, by) = raceMapView.Place(views, vp, vs, whole, vs - new Vector2(172, 128) * k); RaceMap(draw, live, on, whole * by, k * MathF.Sqrt(by), a); if(raceMapView.Pulled(draw, views, vp, vs, whole, on, by, false, k, a, out var onMap)) Save(); raceOver |= onMap; }
         var left_ = (float)(g.Start - clock); var lights = g.Phase == RacePhase.Lights;
         // what you've got, what's in the tank: beside your kart, a little under the middle
         if(!mine.Done && mine.Car is { } car) {

@@ -28,8 +28,8 @@ internal sealed partial class PoolTables {
     internal void DrawPool() {
         poolPlan = null; poolOver = false;
         if(!config.Enabled || props.Count == 0 || GameGui.GameUiHidden || phone.IsOut || SelfActor() is not { } me) return;
-        var view = ImGui.GetMainViewport(); var k = UiScale * BubbleUsual; var dt = Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f);
-        ImGui.SetNextWindowPos(view.Pos); ImGui.SetNextWindowSize(view.Size);
+        var view = GameRoom.Now; var k = UiScale * BubbleUsual; var dt = Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f);
+        ImGui.SetNextWindowPos(view.From); ImGui.SetNextWindowSize(view.Whole);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero); ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoInputs;
         try { if(ImGui.Begin("##slappypool", flags)) {
@@ -91,16 +91,16 @@ internal sealed partial class PoolTables {
         return "Someone";
     }
 
-    private void PoolBoard(ImDrawListPtr draw, ImGuiViewportPtr view, nint me, PoolLive live, RpItem on, float k) {
+    private void PoolBoard(ImDrawListPtr draw, GameRoom view, nint me, PoolLive live, RpItem on, float k) {
         var g = live.Game; var a = poolBoard; var turnMine = PoolTurnMine(live); var side = g.SeatOf(PoolMe) & 1;
         float wide = (g.Free ? 224 : 326) * k, high = 48 * k;
         // (where it was left; else up on the left, the table in the middle to be seen past it)
-        var at = config.RpPoolAt.X < 0 ? view.Pos + new Vector2(MathF.Max(view.Size.X * .24f, wide / 2 + 72 * k), 74 * k) : view.Pos + Vector2.Clamp(config.RpPoolAt, new(wide / 2, high), view.Size - new Vector2(wide / 2, high));
+        var at = config.RpPoolAt.X < 0 ? view.Pos + new Vector2(MathF.Max(view.Size.X * .24f, wide / 2 + 72 * k), 74 * k) : view.At(config.RpPoolAt, new(wide / 2, high));
         var min = at - new Vector2(wide, high) / 2; var mouse = ImGui.GetMousePos(); var over = mouse.X > min.X && mouse.X < min.X + wide && mouse.Y > min.Y && mouse.Y < min.Y + high && !poolHeld; poolOver |= over || poolBoardDrag;
         if(over && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) its.Handles.OpenFor(on.P.Id);
         if(over && !poolBoardDrag) BubblePill("Right-click: options", at - new Vector2(0, high / 2 + 14 * k), 0, a, k, false);
         if(over && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) (poolBoardDrag, poolBoardGrab) = (true, at - mouse);
-        if(poolBoardDrag) { if(ImGui.IsMouseDown(ImGuiMouseButton.Left)) config.RpPoolAt = mouse + poolBoardGrab - view.Pos; else { poolBoardDrag = false; Save(); } }
+        if(poolBoardDrag) { if(ImGui.IsMouseDown(ImGuiMouseButton.Left)) config.RpPoolAt = mouse + poolBoardGrab - view.From; else { poolBoardDrag = false; Save(); } }
         GamePanels.Panel(draw, min, new(wide, high), k, a);
         for(var s = 0; s < 2; s++) {
             // (yours on the left)
@@ -136,7 +136,7 @@ internal sealed partial class PoolTables {
 
     /// <summary>The table small and flat, to aim on; the white ball to set the spin on beside it, how hard round that.</summary>
     /// <summary>What the mouse does just now, and what it's all about: there for as long as you play, or put away with the question mark.</summary>
-    private void PoolHelp(ImDrawListPtr draw, ImGuiViewportPtr view, PoolGame g, int side, bool mine, float k, float a) {
+    private void PoolHelp(ImDrawListPtr draw, GameRoom view, PoolGame g, int side, bool mine, float k, float a) {
         if(!config.RpGameHelp || g.Winner >= 0) return; var rows = new List<(string, string)>(); var where = poolEye switch { PoolEye.Cue => string.Empty, PoolEye.Above => " on the table", _ => " on the plan" };
         if(!mine) { rows.Add(("LMB", "On the left button: another view")); rows.Add(("RMB", "On the scoreboard: options")); }
         else if(poolPlacing) rows.Add(("LMB", "Put the white ball down" + where));
@@ -147,7 +147,7 @@ internal sealed partial class PoolTables {
         GamePanels.Hints(draw, min, "How to play", rowsNow, tip, natural * k * by, k * by, a); if(poolHelpView.Pulled(draw, views, view.Pos, view.Size, whole, min, by, true, k, a, out var over)) Save(); poolOver |= over && !poolHeld;
     }
     private static readonly GameView poolHelpView = new("poolhelp"), poolPlanView = new("pool");
-    private void PoolPlan(ImDrawListPtr draw, ImGuiViewportPtr view, Vector2 top, Vector2 beside, PoolLive live, RpItem on, nint me, float k, float a, bool turnMine) {
+    private void PoolPlan(ImDrawListPtr draw, GameRoom view, Vector2 top, Vector2 beside, PoolLive live, RpItem on, nint me, float k, float a, bool turnMine) {
         if(poolEye != PoolEye.Plan && !turnMine) return;
         var act = poolActs.GetValueOrDefault(me); var spin = beside;   // (no plan: next to the board)
         if(poolEye == PoolEye.Plan) {

@@ -118,7 +118,7 @@ internal sealed partial class GameHub {
 
     internal sealed class OwedWindow : FitWindow {
         private readonly GameHub plugin; public OwedWindow(GameHub hub) : base("Settle up###GrabbySlappyOwed") { plugin = hub; }
-        protected override (Vector2 At, Vector2 Pivot) First { get { var view = ImGui.GetMainViewport(); return (view.Pos + new Vector2(view.Size.X - 30 * UiScale, view.Size.Y * .4f), new(1, .5f)); } }
+        protected override (Vector2 At, Vector2 Pivot) First { get { var view = GameRoom.Now; return (view.Pos + new Vector2(view.Size.X - 30 * UiScale, view.Size.Y * .4f), new(1, .5f)); } }
         protected override void Body(float width) {
             var p = plugin; var owed = p.config.RpCardOwed; if(owed == null || owed.Count == 0) { ImGui.TextDisabled("Nobody owes anybody."); return; } var n = 0;
             foreach(var o in owed.ToArray()) {

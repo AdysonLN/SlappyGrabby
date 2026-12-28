@@ -134,14 +134,14 @@ internal sealed partial class CardTables {
     // ---- on the screen
 
     /// <summary>Under the strip: who's waited for and how long yet - and then what to do about it. Or your way back to your seat.</summary>
-    private void DrawCardStay(ImDrawListPtr draw, ImGuiViewportPtr view, CardLive? playing, float k) {
+    private void DrawCardStay(ImDrawListPtr draw, GameRoom view, CardLive? playing, float k) {
         cardStayLow = 0; DrawCardWaits(draw, view, playing, k); var news = (float)(RpClock - cardNewsAt); if(cardNews.Length == 0 || news >= 6) return;
         // (under whatever's up already)
         var a = MathF.Min(1, (6 - news) * 2) * MathF.Min(1, news * 5); var wide = BubbleWide(cardNews, 14 * k) + 40 * k; if(news < .05f) cardNewsLow = cardStayLow; cardNewsLow += (cardStayLow - cardNewsLow) * (1 - MathF.Exp(-Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f) * 9));
         var mid = view.Pos + new Vector2(view.Size.X / 2, view.Size.Y * .165f + cardNewsLow * k); CardGlass(draw, mid - new Vector2(wide, 32 * k) / 2, new(wide, 32 * k), a, .58f); CardText(draw, cardNews, mid, 14 * k, new(1, 1, 1, a));
     }
     private float cardStayLow, cardNewsLow;
-    private void DrawCardWaits(ImDrawListPtr draw, ImGuiViewportPtr view, CardLive? playing, float k) {
+    private void DrawCardWaits(ImDrawListPtr draw, GameRoom view, CardLive? playing, float k) {
         var now = RpClock; if(playing == null) { cardStay = 0; if(cardBackAsk.Length > 0) CardBackPanel(draw, view, k); return; } var g = playing.Game!; var me = CardMe; var keeps = playing.Care; CardWait? asks = null, waits = null; var names = string.Empty; var many = 0; var gone = playing.Keep == null && playing.LostAt > 0 && now - playing.LostAt > CardSide.Blink;
         if(gone && playing.Nobody(me, who => CardThere(who, playing.Key))) { (names, many) = (CardNamed(keeps?.Keeper is { Length: > 0 } by ? by : g.Host), 1); waits = cardAlone; cardAlone.Till = playing.LostAt + CardHeldOn - 2; }
         else if(keeps != null) foreach(var w in keeps.Waits) { if(w.Who == me) continue; if(w.Asked) asks ??= w; else { many++; names += (names.Length > 0 ? " and " : string.Empty) + CardNamed(w.Who); if(waits == null || w.Till < waits.Till) waits = w; } }
@@ -174,7 +174,7 @@ internal sealed partial class CardTables {
         if(w.Bank) return "One of you can be the bank from here. What it came to so far gets written down, and you play on with what's in front of you."; if(seat < 0) return "Going on, the table deals by itself until they're back."; var s = g.Seats[seat]; var has = CardRules.Short(s.Money);
         return g.Kind == CardKind.Poker && s.Plays && s.Money == 0 && g.Stage < CardStage.Show ? "They're all in: this hand's played out with them in it, and what they win is theirs. The next ones are without them." : g.Kind == CardKind.Poker && s.Plays ? $"Going on folds this hand for them. Their seat and {has} stay theirs." : g.Kind == CardKind.Blackjack && s.In && g.Stage is CardStage.Play ? $"Going on, they stand with what they have. Their seat and {has} stay theirs." : $"Going on, the next ones are without them. Their seat and {has} stay theirs.";
     }
-    private void CardBackPanel(ImDrawListPtr draw, ImGuiViewportPtr view, float k) {
+    private void CardBackPanel(ImDrawListPtr draw, GameRoom view, float k) {
         if(!cardLives.TryGetValue(cardBackAsk, out var live) || live.Game is not { Closed: false } g || live.Seen != renderFrame) return; float W = 400 * k, H = 116 * k; cardStayLow = 118; var at = view.Pos + new Vector2((view.Size.X - W) / 2, view.Size.Y * .165f - 20 * k); var mouse = ImGui.GetMousePos(); cardOver |= mouse.X > at.X && mouse.Y > at.Y && mouse.X < at.X + W && mouse.Y < at.Y + H; CardGlass(draw, at, new(W, H), 1, .74f, 20 * k); var foot = at.Y + H - 26 * k; var seat = g.SeatOf(CardMe);
         if(cardBankAsk) {
             CardText(draw, $"{CardNamed(g.Host)} has your bank now", at + new Vector2(22 * k, 24 * k), 17 * k, CardWhite, -1); CardText(draw, "You can have it back after this round.", at + new Vector2(22 * k, 50 * k), 12.5f * k, CardDim with { W = .85f }, -1); var least = CardBankLeast(g); var gil = CardGil();
