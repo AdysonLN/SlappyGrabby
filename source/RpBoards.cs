@@ -89,7 +89,7 @@ internal sealed partial class BoardTables(GameParts parts) : Game(parts) {
         if(gone != null) foreach(var key in gone) { boardLives.Remove(key); if(boardMine == key) { BoardUp(); Games.Cards.CardWarns("The board's gone."); } }
         if(me != 0 && there) BoardSelf(me, at, dt, now);
     }
-    internal void BoardSet(BoardLive live) => live.Keep?.Set((BoardKind)Math.Clamp(config.RpBoardGame, 0, 1), config.RpBoardGame == 1 ? config.RpBoardRules & 7 : 0, config.RpBoardMinutes, config.RpBoardMinutes > 0 ? config.RpBoardPlus : 0, config.RpBoardStake);
+    internal void BoardSet(BoardLive live) => live.Keep?.Set((BoardKind)Math.Clamp(config.RpBoardGame, 0, 1), config.RpBoardGame == 1 ? config.RpBoardRules & 3 | (config.RpBoardMustTake ? 0 : Checkers.Free) : 0, config.RpBoardMinutes, config.RpBoardMinutes > 0 ? config.RpBoardPlus : 0, config.RpBoardStake);
     internal static void BoardTakes(BoardLive live, double now) { if(BoardGame.Hear(live.Line, live.Game) is not { } g) return; live.Game = g; live.HeardAt = now; }
     /// <summary>What's on it, on its way, and what's heard of it; a game that's over: who owes whom.</summary>
     private void BoardShown(BoardLive live, BoardGame g, RpItem item, float dt, double now) {
@@ -112,11 +112,11 @@ internal sealed partial class BoardTables(GameParts parts) : Game(parts) {
 
     private void BoardJoin(string key, int seat) {
         if(BoardItem(key) is not { } item || !boardLives.TryGetValue(key, out var live) || live.Game is not { } g || SelfActor() is not { } me) return; if(live.Off > BoardJoins * (BoardGarden(item.P) ? 2.2f : 1)) { Games.Cards.CardWarns("Come up to the board."); return; } if(Mounted(me.Address)) { Games.Cards.CardWarns("Get off your mount first."); return; } if(Games.Pool.poolMine.Length > 0) { Games.Cards.CardWarns("You're in a game of pool. Leave that first."); return; } if(Games.Cards.cardMine.Length > 0) { Games.Cards.CardWarns("You're at a card table. Get up from that first."); return; } if(Games.Races.raceMine.Length > 0) { Games.Cards.CardWarns("You're in a race. Get out of the kart first."); return; }
-        if(g.Seats[0].There && g.Seats[1].There) { Games.Cards.CardWarns("Two play already."); return; } if(boardMine.Length > 0 && boardMine != key) BoardUp();
+        if(g.Seats[0].There && g.Seats[1].There && g.SeatOf(Games.Cards.CardMe) < 0) { Games.Cards.CardWarns("Two play already."); return; } if(boardMine.Length > 0 && boardMine != key) BoardUp();
         boardMine = key; boardWish = new BoardWish { Seat = seat < 0 ? 1 : seat + 2, Round = g.Round }; (boardSat, boardWalked, boardAway, boardStill, boardPicked, boardAskedAt, boardSaidAt) = (false, false, 0, 0, -1, RpClock, 0);
     }
-    /// <summary>Up from it: whoever goes in the middle of a game has lost it.</summary>
-    private void BoardUp() { boardMine = string.Empty; boardWish = new(); (boardSat, boardPicked, boardRing, boardSaidAt, boardFlatHeld) = (false, -1, null, 0, -1); }
+    /// <summary>Up from it. In the middle of a game the seat's kept for three minutes: back to it, and on it goes.</summary>
+    private void BoardUp() { boardMine = string.Empty; boardWish = new(); (boardSat, boardPicked, boardRing, boardSaidAt, boardFlatHeld, boardWhy) = (false, -1, null, 0, -1, string.Empty); Games.Cards.CardLook(false); }
     private void BoardSelf(nint me, Vector3 at, float dt, double now) {
         boardRing = null; var by = Vector3.Distance(at, boardWas) / MathF.Max(dt, .001f); boardWas = at; boardMoves = by is > .35f and < 30 ? .25f : MathF.Max(0, boardMoves - dt); if(boardMine.Length == 0) return;
         if(!boardLives.TryGetValue(boardMine, out var live) || live.Game is not { } g || BoardItem(boardMine) is not { } item) { if(live == null || live.Keep != null || now - live.SeenAt > 4) BoardUp(); boardSat = false; return; }
@@ -131,8 +131,12 @@ internal sealed partial class BoardTables(GameParts parts) : Game(parts) {
             if(boardRing != null && walks && (walkHook || Games.Cards.cardTestWalks)) { boardStill = moves ? 0 : boardStill + dt; if(boardStill > CardGivesUp) { boardStill = 0; boardWalked = true; if(far > 1.3f) Games.Cards.CardWarns("Something's in the way. Go to your seat yourself."); } }
             boardAway = far > BoardStays ? boardAway + dt : 0;
         }
-        if(boardAway > 2 && g.On && n > 1 && now - live.WarnedAt > 20) { live.WarnedAt = now; Games.Cards.CardWarns("Come back to the board, or you give the game up."); } if(boardAway > (g.On ? 22 : 8)) { BoardUp(); Games.Cards.CardWarns("You walked off: you've left the board."); }
+        if(boardAway > 2 && g.On && n > 1 && now - live.WarnedAt > 20) { live.WarnedAt = now; Games.Cards.CardWarns("Come back to the board: your seat's kept, but not for long."); } if(boardAway > (g.On ? 22 : 8)) { var on = g.On && n > 1; BoardUp(); Games.Cards.CardWarns(on ? "You've left the board. Your seat's kept for three minutes: click the board to go on." : "You walked off: you've left the board."); }
     }
+    /// <summary>The board you're sat at. Null: you aren't.</summary>
+    internal RpItem? BoardSatAt() => boardMine.Length > 0 && boardSat && BoardItem(boardMine) is { } item && !BoardGarden(item.P) ? item : null;
+    /// <summary>Straight across it, from that seat.</summary>
+    internal Vector3 BoardAhead(RpItem item, int seat, float high) => BoardFrameOf(item.P).Way(BoardPlace(seat, high).Ahead);
     /// <summary>Where that seat is on the floor.</summary>
     internal static Vector3 BoardSeat(RpItem item, int seat, float floor) { var f = BoardFrameOf(item.P); if(BoardGarden(item.P)) return f.Floor(new Vector2(0, (seat == 0 ? -1 : 1) * ((BoardScene.Half + BoardScene.Frame) * GardenIs + .55f))) with { Y = floor }; return f.Floor(BoardPlace(seat, item.P.Pose == 0 ? BoardScene.TableHigh : item.P.Grip.At.Y - floor).Seat) with { Y = floor }; }
     /// <summary>...at the board: nearer to it on the floor than at a table.</summary>

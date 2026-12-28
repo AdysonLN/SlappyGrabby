@@ -7,16 +7,16 @@ namespace GrabbySlappy;
 
 // At a card table through your own eyes, looking round as you turn the camera; or your own camera, round where you're sat rather than where you'd stand.
 internal sealed partial class CardTables {
-    private bool cardEye; private volatile bool cardCamOn, cardCamThird; private nint cardCamera; private Vector3 cardCamAt; private float cardCamBack, cardCamLift, cardCamSent = float.NaN; private int cardCamTurns;
+    internal bool cardEye; private volatile bool cardCamOn, cardCamThird; private nint cardCamera; private Vector3 cardCamAt; private float cardCamBack, cardCamLift, cardCamSent = float.NaN; private int cardCamTurns;
     private float cardCamMin, cardCamMax, cardCamFar, cardCamYaw, cardCamPitch, cardCamPitchLow, cardCamPitchHigh;
 
     /// <summary>In first person at a card table: your own head isn't in the way of it (PovHead.cs).</summary>
     internal bool CardInHead => cardEye && cardCamOn;
-    private void CardLook(bool eyes) { cardEye = eyes && cardMine.Length > 0; cardCamTurns = 45; if(!cardEye) CardCameraBack(); }
+    internal void CardLook(bool eyes) { cardEye = eyes && (cardMine.Length > 0 || Games.Boards.BoardSatAt() != null); cardCamTurns = 45; if(!cardEye) CardCameraBack(); }
 
     /// <summary>(The UI, every frame) what the camera turns round, how far out it is.</summary>
     internal unsafe void CardCameraHeld() {
-        cardCamThird = false; if(cardMine.Length == 0 || !cardSat || phone.IsOut || Client.IsGPosing || SelfActor() is not { } me || !cardSits.TryGetValue(me.Address, out var s) || s.Eye == default || CardItem(cardMine) is not { } item) { CardCameraBack(); return; }
+        cardCamThird = false; var board = Games.Boards.BoardSatAt(); if(board == null && (cardMine.Length == 0 || !cardSat) || phone.IsOut || Client.IsGPosing || SelfActor() is not { } me || !cardSits.TryGetValue(me.Address, out var s) || s.Eye == default || (board ?? CardItem(cardMine)) is not { } item) { CardCameraBack(); return; }
         var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance(); var camera = manager != null ? manager->GetActiveCamera() : null; if(camera == null) return; its.Camera.On();
         if(!cardEye) { CardCameraBack(); (cardCamera, cardCamAt, cardCamThird) = ((nint)camera, s.Eye, true); return; }
         if(s.W < .75f) return; var size = MathF.Max(s.Body.Hips / .94f, .35f);
@@ -27,7 +27,7 @@ internal sealed partial class CardTables {
         if(!float.IsNaN(cardCamSent) && CameraOrbit(out _, out var looksAt) && looksAt.Y - cardCamSent is var added && float.IsFinite(added) && MathF.Abs(added) < 1.5f) cardCamLift += (added - cardCamLift) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 10));
         cardCamBack = Math.Clamp(.20f * size, .12f, .5f); cardCamAt = s.Eye; camera->DirVMin = -1.25f; camera->DirVMax = .55f;
         // (to begin with: over the table, a little down)
-        if(cardCamTurns > 0 && --cardCamTurns % 3 == 0 && GameCamera.LookYaw() is { } looks) { var way = CardFrameOf(item.P).Way(CardTableAt(s).Ahead); var by = WrapPi(MathF.Atan2(way.X, way.Z) - looks); if(MathF.Abs(by) < .004f) cardCamTurns = 0; else camera->DirH = WrapPi(camera->DirH + cameraTurnSign * by); camera->DirV = !cardLives.TryGetValue(s.Key, out var at) || at.Game?.Kind != SlappyProps.CardKind.Blackjack ? -.42f : -.54f; }
+        if(cardCamTurns > 0 && --cardCamTurns % 3 == 0 && GameCamera.LookYaw() is { } looks) { var way = board != null ? Games.Boards.BoardAhead(item, s.Seat, s.High) : CardFrameOf(item.P).Way(CardTableAt(s).Ahead); var by = WrapPi(MathF.Atan2(way.X, way.Z) - looks); if(MathF.Abs(by) < .004f) cardCamTurns = 0; else camera->DirH = WrapPi(camera->DirH + cameraTurnSign * by); camera->DirV = board != null ? -.66f : !cardLives.TryGetValue(s.Key, out var at) || at.Game?.Kind != SlappyProps.CardKind.Blackjack ? -.42f : -.54f; }
         camera->MinDistance = camera->MaxDistance = camera->Distance = camera->InterpDistance = cardCamBack; camera->DirV = Math.Clamp(camera->DirV, camera->DirVMin, camera->DirVMax);
     }
     private SlappyProps.CardTable.Place CardTableAt(CardSitter s) { var g = cardLives.TryGetValue(s.Key, out var live) ? live.Game : null; return SlappyProps.CardTable.At(g?.Kind ?? SlappyProps.CardKind.Poker, g?.Hosted ?? false, s.Seat); }

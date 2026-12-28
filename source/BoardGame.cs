@@ -54,20 +54,22 @@ internal sealed class BoardWish {
 
 internal sealed class BoardKeeper {
     public readonly BoardGame Game = new(); private readonly Dictionary<string, (BoardWish Said, double At)> heard = new(); private double startAt = -1, wasAt = -1, againAt = -1; private readonly Random random = new();
-    internal const double Gone = 25, Leaves = 60;                // (seconds not heard of: marked as away; taken for gone)
+    internal const double Gone = 25, Leaves = 180, Claims = 60;   // (seconds not heard of: gone, if nothing's on; their seat's kept in the middle of a game; the other one may call it won)
     /// <summary>Settings, while nothing's on.</summary>
     public bool Set(BoardKind kind, int rules, int minutes, int plus, long stake) { var g = Game; if(g.On) return false; if((g.Kind, g.Rules, g.Minutes, g.Plus, g.Stake) == (kind, rules, minutes, plus, stake)) return true; (g.Kind, g.Rules, g.Minutes, g.Plus, g.Stake) = (kind, rules, minutes, plus, stake); g.Round++; g.Fresh(); New(); return true; }
     private void New() => Game.No = (Game.No + 1) & 0x3FFFFFFF;
     public BoardWish? Said(string who) => heard.TryGetValue(who, out var h) ? h.Said : null;
 
     public void Take(string who, BoardWish w, double now) {
-        if(who.Length != 4) return; heard[who] = (w, now); if(heard.Count > 40) foreach(var k in new List<string>(heard.Keys)) if(now - heard[k].At > Leaves) heard.Remove(k); var g = Game; var i = g.SeatOf(who);
-        if(w.Seat == 0) { if(i >= 0) Up(i); return; }
+        if(who.Length != 4) return; if(w.Seat != 0 || !heard.ContainsKey(who)) heard[who] = (w, now); if(heard.Count > 40) foreach(var k in new List<string>(heard.Keys)) if(now - heard[k].At > Leaves) heard.Remove(k); var g = Game; var i = g.SeatOf(who);
+        // (up in the middle of a game: their seat's kept, they may come back to it)
+        if(w.Seat == 0) { if(i >= 0 && !(g.On && g.Moves.Count >= 2)) Up(i); return; }
         if(i < 0) { i = w.Seat >= 2 ? w.Seat - 2 : g.Seats[0].There ? 1 : 0; if(g.Seats[i].There && w.Seat == 1) i = 1 - i; if(g.Seats[i].There || g.On) return; g.Seats[i].Clear(); g.Seats[i].Who = who; if(g.End != BoardEnd.None) { g.Round++; g.Fresh(); } startAt = -1; New(); }
         var s = g.Seats[i]; var o = g.Seats[1 - i]; if(s.Away) { s.Away = false; New(); }
         if(w.Round != g.Round) return; if(w.Ready != s.Ready && !g.On) { s.Ready = w.Ready; New(); }
         if(!g.On) { if(g.End != BoardEnd.None && w.Again) { var bit = 16 << i; if((g.Offers & bit) == 0) { g.Offers |= bit; New(); } } return; }
         if(w.Gives) { Ends(BoardEnd.GaveUp, 1 - i); return; } var n = g.Moves.Count;
+        if(o.Away && w.YesAt == n && now - (heard.TryGetValue(o.Who, out var last) ? last.At : -999) > Claims) { Ends(BoardEnd.Left, i); return; }
         if(w.Ply == n && g.Turn == i && w.Move >= 0 && w.Move < g.Play.Moves.Count) { Moves(w.Move, now); return; }
         // a draw? taking it back? Asked once, till it's answered or the next move's made
         if(w.DrawAt == n && (g.Offers & 1 << i) == 0 && g.DrawAt != n) { g.Offers |= 1 << i; g.DrawAt = n; New(); }

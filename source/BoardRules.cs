@@ -25,6 +25,10 @@ internal abstract class BoardRules {
     private protected void Known() { moves.Clear(); List(); var print = Print(); seen[print] = seen.GetValueOrDefault(print) + 1; End = Over(); if(End == BoardEnd.None && seen[print] >= 3) End = BoardEnd.Thrice; }
     /// <summary>As it's written down.</summary>
     internal abstract string Says(int number);
+    /// <summary>Why the one there can't move, and where it would go but for that. (It can: nothing to say, but still where it can't.)</summary>
+    internal virtual (string Why, int[] Not) Stuck(int from) => (string.Empty, []);
+    /// <summary>Whoever attacks the king whose turn it is.</summary>
+    internal virtual int[] Attackers() => [];
     internal static string Square(int at) => $"{(char)('a' + (at & 7))}{(at >> 3) + 1}";
     internal static BoardRules Make(BoardKind kind, int rules) => kind == BoardKind.Chess ? new Chess() : new Checkers(rules);
     private protected static ulong Mix(ulong h) { h ^= h >> 33; h *= 0xff51afd7ed558ccdUL; h ^= h >> 33; h *= 0xc4ceb9fe1a85ec53UL; return h ^ h >> 33; }
@@ -47,6 +51,23 @@ internal sealed class Chess : BoardRules {
         }
     }
     private protected override ulong Print() => Spot.Key;
+    internal override int[] Attackers() {
+        if(!Checked) return []; var by = new List<int>(); var king = Spot.KingAt(Spot.Turn); Spot.Pass(out var back); var n = Spot.All(raw, true);
+        for(var i = 0; i < n; i++) if(ChessSpot.ToOf(raw[i]) == king && ChessSpot.Out(ChessSpot.FromOf(raw[i])) is var at && !by.Contains(at)) by.Add(at); Spot.Unpass(back); return by.ToArray();
+    }
+    internal override (string Why, int[] Not) Stuck(int from) {
+        var p = At[from] * Turn; if(p <= 0) return (string.Empty, []); var not = new List<int>(); var may = 0; var n = Spot.All(raw, false);
+        for(var i = 0; i < n; i++) { var m = raw[i]; if(ChessSpot.Out(ChessSpot.FromOf(m)) != from) continue; var to = ChessSpot.Out(ChessSpot.ToOf(m)); if(Spot.Fine(m)) may++; else if(!not.Contains(to)) not.Add(to); }
+        if(may > 0) return (string.Empty, not.ToArray());
+        return (p == King ? not.Count > 0 ? "Your king has nowhere to go: every free square next to it is attacked." : "Your king has nowhere to go: your own pieces are all round it."
+            : not.Count == 0 ? "There's nowhere for it to go." : Checked ? "Your king's in check, and this one can't help." : "It has to stay: your king would be open to attack.", not.ToArray());
+    }
+    /// <summary>What's to be said of castling, for whoever's turn it is, while the king's looked at. Empty: it's moved long ago.</summary>
+    internal string Castles() {
+        var rights = Turn > 0 ? Spot.Rights & 3 : Spot.Rights >> 2; if(rights == 0) return string.Empty; foreach(var m in moves) if(m.RookFrom >= 0) return "Two squares to the side: castling. The rook comes along.";
+        if(Checked) return "No castling out of check."; var row = Turn > 0 ? 0 : 56; bool Free(int a, int b) { for(var i = a; i <= b; i++) if(At[row + i] != 0) return false; return true; }
+        return (rights & 1) != 0 && Free(5, 6) || (rights & 2) != 0 && Free(1, 3) ? "No castling now: the king would pass a square that's attacked." : "Castling: once nothing stands between your king and a rook.";
+    }
     private protected override BoardEnd Over() {
         if(moves.Count == 0) return Checked ? BoardEnd.Mate : BoardEnd.Stale; if(dull >= 100) return BoardEnd.Dull;
         // (kings alone; one knight or bishop more; bishops only, all on the same colour)
@@ -134,6 +155,7 @@ internal sealed class Checkers : BoardRules {
     private protected override BoardEnd Over() => moves.Count == 0 ? BoardEnd.Out : dull >= 80 ? BoardEnd.Dull : BoardEnd.None;
     // (their squares have numbers: 1 to 32, from the top as whoever starts sees it at the bottom... so as it's written everywhere)
     private static int Number(int at) => (at >> 3) * 4 + (at & 7) / 2 + 1;
+    internal override (string Why, int[] Not) Stuck(int from) { if(At[from] * Turn <= 0) return (string.Empty, []); foreach(var m in moves) if(m.From == from) return (string.Empty, []); return (moves.Count > 0 && moves[0].Takes.Length > 0 && (rules & Free) == 0 ? "Another one of yours has to take first." : "There's nowhere for it to go.", []); }
     internal override string Says(int number) { var m = moves[number]; return Number(m.From) + (m.Takes.Length > 0 ? "x" : "-") + Number(m.To); }
 }
 internal struct CheckMove { public int From, To, Count, TakeCount; public UInt128 Path, TakeAt; public ulong Takes; public bool Crowns; }
