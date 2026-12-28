@@ -91,13 +91,13 @@ internal sealed partial class PoolTables {
             // (hit, or somebody else's: up again once the cue's come to rest)
             if(act.StruckFor < 0) (act.Down, act.Pull) = (false, 0);
             (poolHeld, poolPlacing, poolTurnFor, poolSet) = (false, false, -1, 0); 
-            // (along the cue: till the balls lie still, then your own again)
-            if(poolEye == PoolEye.Cue && !(g.Who[g.Turn] == PoolMe && (g.Shot != null || live.Run != null || live.Work != null))) PoolLook(PoolEye.Plan); return;
+            // (along the cue: till the balls lie still, then from above)
+            if(poolEye == PoolEye.Cue && !(g.Who[g.Turn] == PoolMe && (g.Shot != null || live.Run != null || live.Work != null))) PoolLook(PoolEye.Above); return;
         }
         if(poolTurnFor != g.Shots * 4096 + g.Turn) {
             poolTurnFor = g.Shots * 4096 + g.Turn; (poolHeld, poolPlacing, poolSpin, poolFine, poolSet, act.Pull) = (false, g.Hand, default, 0, 0, 0);
-            poolWhite = new((float)g.Balls[0].X, (float)g.Balls[0].Y); act.Way = poolWay = PoolFirstWay(g); PoolLook((PoolEye)Math.Clamp(config.RpPoolEye, 0, 2));
-            PoolTriesAnew(); if(CameraPosition(out var sees)) poolFlip = table.Own(sees).Y > .2f ? -1 : 1;
+            poolWhite = new((float)g.Balls[0].X, (float)g.Balls[0].Y); act.Way = poolWay = PoolFirstWay(g); PoolLook(PoolEyePicked);
+            PoolTriesAnew(); PoolSide(table);
         }
         var m = poolMouse ?? PoolMouseNow(table, size, act);
         if(poolPlacing) {
@@ -251,7 +251,13 @@ internal sealed partial class PoolTables {
 
     private float poolCamMin, poolCamMax, poolCamFar, poolCamYaw, poolCamPitch, poolCamPitchLow, poolCamPitchHigh; private nint poolCamera; internal volatile bool poolCamOn; private Vector3 poolCamAt; private int poolCamTurns;   // (how many frames yet it may take to be turned the way it's to look)
 
-    /// <summary>Your own camera, along the cue, or from above. (0: your own, whatever's set.)</summary>
+    /// <summary>How you like to see it: from above, unless you've picked another one.</summary>
+    private PoolEye PoolEyePicked => config.RpPoolEye switch { 1 => PoolEye.Cue, 3 => PoolEye.Plan, _ => PoolEye.Above };
+    /// <summary>Which side of it you're on: that's low on the screen. (Not asked again while the camera's held: it'd turn round between two shots.)</summary>
+    private void PoolSide(in PoolFrame table) { if(!poolCamOn && CameraPosition(out var sees)) poolFlip = table.Own(sees).Y > .2f ? -1 : 1; }
+    /// <summary>Just come to it: the way you like it. Along the cue only once it's your shot.</summary>
+    private void PoolFirstLook(in PoolFrame table) { PoolSide(table); PoolLook(PoolEyePicked == PoolEye.Plan ? PoolEye.Plan : PoolEye.Above); }
+    /// <summary>Along the cue, from above, or your own camera and the plan.</summary>
     private void PoolLook(PoolEye eye) { poolEye = eye; poolEyeOn = poolMine.Length > 0; poolCamTurns = 45; if(eye == PoolEye.Plan || !poolEyeOn) PoolCameraBack(); }
 
     /// <summary>(Every frame) what it turns round, how far out it is. As the phone's camera's held: PhoneCamera.cs.</summary>

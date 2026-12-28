@@ -106,7 +106,7 @@ internal sealed partial class PoolTables(GameParts parts) : Game(parts) {
         if(poolMine.Length > 0 && poolMine != key) PoolLeave();
         var live = PoolLiveOf(key);
         if((live.Next ?? live.Game).Join(PoolMe) is not { } joined) { rpSaid = "They're full."; return; }
-        (poolMine, poolAway, rpSaid) = (key, 0, string.Empty); PoolPut(live, joined);
+        (poolMine, poolAway, rpSaid) = (key, 0, string.Empty); PoolPut(live, joined); PoolFirstLook(PoolFrameOf(item.P));
     }
     private void PoolLeave() {
         if(poolMine.Length == 0) return;

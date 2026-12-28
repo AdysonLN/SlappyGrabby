@@ -124,7 +124,7 @@ internal sealed partial class PoolTables {
         var left = at - new Vector2(wide / 2 + 17 * k, 0); var right = at + new Vector2(wide / 2 + 17 * k, 0);
         if(PoolSmall(draw, right, FontAwesomeIcon.Times, "settings_base", "Leave", k, a)) { PoolLeave(); return; }
         if(g.Winner >= 0) { if(PoolSmall(draw, left, FontAwesomeIcon.Redo, "heart_base", "Play again", k, a)) PoolPut(live, g.Again()); }
-        else if(PoolSmall(draw, left, poolEye switch { PoolEye.Cue => FontAwesomeIcon.Eye, PoolEye.Above => FontAwesomeIcon.ArrowDown, _ => FontAwesomeIcon.Map }, "cum_base", poolEye switch { PoolEye.Cue => "Along the cue", PoolEye.Above => "From above", _ => "On the plan" }, k, a)) { var next = (PoolEye)(((int)poolEye + 1) % 3); config.RpPoolEye = (int)next; Save(); PoolLook(next); }
+        else if(PoolSmall(draw, left, poolEye switch { PoolEye.Cue => FontAwesomeIcon.Eye, PoolEye.Above => FontAwesomeIcon.ArrowDown, _ => FontAwesomeIcon.Map }, "cum_base", poolEye switch { PoolEye.Cue => "Along the cue", PoolEye.Above => "From above", _ => "On the plan" }, k, a)) { var next = (PoolEye)(((int)poolEye + 1) % 3); config.RpPoolEye = next == PoolEye.Plan ? 3 : (int)next; Save(); PoolLook(next); }
         // (somebody's asleep over it)
         if(!turnMine && g.Winner < 0 && live.Run == null && g.Shot == null && RpClock - live.TurnAt > PoolSlow && PoolSmall(draw, right + new Vector2(28 * k, 0), FontAwesomeIcon.Forward, "settings_base", "Pass them over", k, a) && g.Skip() is { } skipped) PoolPut(live, skipped);
         PoolPlan(draw, at + new Vector2(0, high / 2 + 24 * k), at + new Vector2(wide / 2 + 58 * k, 0), live, on, me, k, a, turnMine);

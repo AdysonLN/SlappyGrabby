@@ -216,7 +216,7 @@ internal static unsafe class Program {
 
     private static void Pool() {
         var item = Up("rp_pooltable", Stood + new Vector3(0, 0, 3)); Frames(5); string key = item.Key; var pool = games.Pool;
-        stands = Stood + new Vector3(0, 0, .9f); Frames(3); pool.PoolJoin(key); Frames(10); Check((string)pool.poolMine == key, "pool: in the game", h.Get("propDoings.rpSaid")); if(((string)pool.poolMine).Length == 0) return;
+        stands = Stood + new Vector3(0, 0, .9f); Frames(3); pool.PoolJoin(key); Frames(10); Check((string)pool.poolMine == key, "pool: in the game", h.Get("propDoings.rpSaid")); if(((string)pool.poolMine).Length == 0) return; Check(pool.poolEye.ToString() == "Above", "pool: not seen from above, with nothing else picked", pool.poolEye);
         Check((bool)Till(3, () => (int)pool.poolActs.Count > 0), "pool: with a cue");
         pool.PoolPutDown(pool.poolLives[key], new Vector2(-.7f, 0)); pool.poolPlacing = false;
         // (there's no walking without the game: put where it has you go)
