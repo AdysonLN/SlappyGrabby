@@ -713,7 +713,6 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
             save |= UiToggle("Pairs can take what I put down", ref mainConfig.RpShare);
             save |= UiToggle("Pairs can light and pour for me", ref mainConfig.RpLetIn);
             if(ImGui.IsItemHovered()) PluginTip.Text("A light for what you smoke, more in the glass you hold. They can also take what's in your hand without you holding it out.");
-            save |= UiToggle("Catch balls thrown to me", ref mainConfig.RpCatch);
             save |= propOffers.RpFedChoice();
             if(save) Save();
             PluginTip.EndPopup();

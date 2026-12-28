@@ -73,7 +73,7 @@ internal sealed partial class BoardTables(GameParts parts) : Game(parts) {
         if(props.Count == 0 && boardLives.Count == 0) return; var now = RpClock; var frame = renderFrame; var me = SelfActor()?.Address ?? 0; Vector3 at = default; var there = me != 0 && Root(me, out at, out _, out _);
         foreach(var item in props.All) if(item.P.Rig.Kind == "board" && !item.Going && item.P.Placed) {
             var key = PoolKey(item); if(!boardLives.TryGetValue(key, out var live)) boardLives[key] = live = new BoardLive { Key = key }; (live.Item, live.Seen, live.SeenAt) = (item.P.Id, frame, now); live.Off = there ? Vector3.Distance(at, item.P.Grip.At) : 99; if(live.Pose != item.P.Pose) (live.Pose, live.Scene.Stirs) = (item.P.Pose, true);
-            if(item.From.Length == 0 && live.Keep == null) { live.Keep = new BoardKeeper(); live.Game = null; BoardSet(live); } else if(item.From.Length > 0 && live.Keep != null) { live.Keep.Stops(); (live.Keep, live.Game, live.Line) = (null, null, string.Empty); }
+            if(item.From.Length == 0 && live.Keep == null) { live.Keep = new BoardKeeper(); live.Game = null; BoardSet(live); } else if(item.From.Length > 0 && live.Keep != null) { (live.Keep, live.Game, live.Line) = (null, null, string.Empty); }
         }
         BoardHears(now); List<string>? gone = null;
         foreach(var (key, live) in boardLives) {
@@ -86,7 +86,7 @@ internal sealed partial class BoardTables(GameParts parts) : Game(parts) {
             }
             if(live.Game is { } g && live.Off < 30) BoardShown(live, g, props.At(live.Item), dt, now);
         }
-        if(gone != null) foreach(var key in gone) { boardLives[key].Keep?.Stops(); boardLives.Remove(key); if(boardMine == key) { BoardUp(); Games.Cards.CardWarns("The board's gone."); } }
+        if(gone != null) foreach(var key in gone) { boardLives.Remove(key); if(boardMine == key) { BoardUp(); Games.Cards.CardWarns("The board's gone."); } }
         if(me != 0 && there) BoardSelf(me, at, dt, now);
     }
     internal void BoardSet(BoardLive live) => live.Keep?.Set((BoardKind)Math.Clamp(config.RpBoardGame, 0, 1), config.RpBoardGame == 1 ? config.RpBoardRules & 7 : 0, config.RpBoardMinutes, config.RpBoardMinutes > 0 ? config.RpBoardPlus : 0, config.RpBoardStake);
@@ -110,10 +110,10 @@ internal sealed partial class BoardTables(GameParts parts) : Game(parts) {
 
     // ---- you, at one
 
-    private void BoardJoin(string key, int seat, int bot = 0) {
+    private void BoardJoin(string key, int seat) {
         if(BoardItem(key) is not { } item || !boardLives.TryGetValue(key, out var live) || live.Game is not { } g || SelfActor() is not { } me) return; if(live.Off > BoardJoins * (BoardGarden(item.P) ? 2.2f : 1)) { Games.Cards.CardWarns("Come up to the board."); return; } if(Mounted(me.Address)) { Games.Cards.CardWarns("Get off your mount first."); return; } if(Games.Pool.poolMine.Length > 0) { Games.Cards.CardWarns("You're in a game of pool. Leave that first."); return; } if(Games.Cards.cardMine.Length > 0) { Games.Cards.CardWarns("You're at a card table. Get up from that first."); return; } if(Games.Races.raceMine.Length > 0) { Games.Cards.CardWarns("You're in a race. Get out of the kart first."); return; }
-        if(g.Seats[0].There && g.Seats[1].There && !g.Alone) { Games.Cards.CardWarns("Two play already."); return; } if(boardMine.Length > 0 && boardMine != key) BoardUp();
-        boardMine = key; boardWish = new BoardWish { Seat = seat < 0 ? 1 : seat + 2, Bot = bot, Round = g.Round }; (boardSat, boardWalked, boardAway, boardStill, boardPicked, boardAskedAt, boardSaidAt) = (false, false, 0, 0, -1, RpClock, 0);
+        if(g.Seats[0].There && g.Seats[1].There) { Games.Cards.CardWarns("Two play already."); return; } if(boardMine.Length > 0 && boardMine != key) BoardUp();
+        boardMine = key; boardWish = new BoardWish { Seat = seat < 0 ? 1 : seat + 2, Round = g.Round }; (boardSat, boardWalked, boardAway, boardStill, boardPicked, boardAskedAt, boardSaidAt) = (false, false, 0, 0, -1, RpClock, 0);
     }
     /// <summary>Up from it: whoever goes in the middle of a game has lost it.</summary>
     private void BoardUp() { boardMine = string.Empty; boardWish = new(); (boardSat, boardPicked, boardRing, boardSaidAt, boardFlatHeld) = (false, -1, null, 0, -1); }
@@ -122,7 +122,7 @@ internal sealed partial class BoardTables(GameParts parts) : Game(parts) {
         if(!boardLives.TryGetValue(boardMine, out var live) || live.Game is not { } g || BoardItem(boardMine) is not { } item) { if(live == null || live.Keep != null || now - live.SeenAt > 4) BoardUp(); boardSat = false; return; }
         var seat = g.SeatOf(Games.Cards.CardMe); if(seat < 0) { if(now - boardAskedAt > 14) { BoardUp(); Games.Cards.CardWarns("The board doesn't answer. Is whoever put it up still here?"); } return; } live.Me = Games.Cards.CardMe;
         // what you say: always for the game that's on
-        if(boardWish.Round != g.Round) { var bot = boardWish.Bot; boardWish = new BoardWish { Seat = seat + 2, Round = g.Round, Bot = bot }; boardPicked = -1; } boardWish.Seat = seat + 2; if(boardWish.Bot > 0 && g.Seats[1 - seat].Who.Length > 0) boardWish.Bot = 0; if(g.On) boardWish.Ready = false; var n = g.Moves.Count;
+        if(boardWish.Round != g.Round) { boardWish = new BoardWish { Seat = seat + 2, Round = g.Round }; boardPicked = -1; } boardWish.Seat = seat + 2; if(g.On) boardWish.Ready = false; var n = g.Moves.Count;
         if(boardWish.Ply >= 0 && boardWish.Ply < n) (boardWish.Ply, boardWish.Move) = (-1, -1); if(!g.On || g.Turn != seat) boardPicked = -1; boardWish.Up = g.On && g.Turn == seat ? boardPicked : -1;
         // on their way to the seat; sat; walked off
         var garden = BoardGarden(item.P); var own = Seated0(me); var spot = BoardSeat(item, seat, at.Y); var far = Vector2.Distance(new(spot.X, spot.Z), new(at.X, at.Z)); if(garden) { boardSat = false; if(!boardWalked && config.RpCardWalks) { if(far < .5f || boardStill > 6 || boardMoves <= 0 && boardStill > 2) boardWalked = true; else boardRing = spot; boardStill += dt; } boardAway = live.Off > 14 ? boardAway + dt : 0; }

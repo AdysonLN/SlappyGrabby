@@ -42,23 +42,20 @@ internal sealed partial class Throwing {
     }
 
     /// <summary>Whoever's under the mouse, nearer than what's behind them; where on them.</summary>
-    private (nint Hit, nint PassTo, Vector3 At, Tumble.Leg[]? Parts) RpPersonUnder(nint me, Vector3 eye, Vector3 way, float far, bool ball, bool shift) {
-        (nint Who, bool MayHit, Vector3 At, Tumble.Leg[]? Parts) best = default;
+    private (nint Hit, Vector3 At, Tumble.Leg[]? Parts) RpPersonUnder(nint me, Vector3 eye, Vector3 way, float far) {
+        (nint, Vector3, Tumble.Leg[]?) best = default;
         foreach(var obj in Objects) {
             if(obj is not ICharacter || obj.Address == me || Client.IsGPosing && obj.ObjectIndex < 200) continue;
             // (nowhere near that line: not looked at any closer)
             var off = obj.Position + Vector3.UnitY * .9f - eye; var along = Vector3.Dot(off, way);
             if(along < .2f || along > far + 1.5f || (off - way * along).LengthSquared() > 2.2f * 2.2f) continue;
-            var mayHit = RpMayHit(obj);
-            if(!mayHit && (!ball || participants.Pairs.For(obj.Address) == null)) continue;
+            if(!RpMayHit(obj)) continue;
             if(RpBodyParts(obj.Address, default) is not { } parts) continue;
             var from = MathF.Max(0, along - 2.4f);
             if(RpOnParts(parts, eye + way * from, way, MathF.Min(far - from, 4.8f)) is not { } hit) continue;
-            (best, far) = ((obj.Address, mayHit, hit.Inside, parts), Vector3.Distance(eye, hit.At));
+            (best, far) = ((obj.Address, hit.Inside, parts), Vector3.Distance(eye, hit.At));
         }
-        // (a pair may still catch the ball when they can't be hit, even with Shift held)
-        var passTo = ball && (!shift || !best.MayHit) && RpCanCatch(best.Who) ? best.Who : 0;
-        return (best.MayHit ? best.Who : 0, passTo, best.At, best.Parts);
+        return best;
     }
 
     /// <summary>(On its way out of the hand) they may be walking: after them.</summary>

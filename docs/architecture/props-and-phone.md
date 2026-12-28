@@ -105,8 +105,8 @@ Three orders matter:
 |---|---|
 | Drink, smoke and look | `f` (fill), `c` (count), `x` (cut), `a` (ash), `e` (ashtray ends), `k` (dyes), `Y` (caffeine), `p` (toppings), `S` (placed size), `d` (burn duration), `R` (drag). |
 | Bartending and tools | `b` (making stage), `h` (pour ingredient), `l` (pour slowly), `m` (pour amount), `o` (attached on a key), `g` (as gripped), `s` (returns to the pack). |
-| Sharing and feeding | `t` (target prop key), `n` (lets in), `u` (partner), `F` (feed), `r` (pass to). |
-| Throwing and shatter | `j` (toss), `w` (wind), `q` (tumble turn), `v` (flight), `i` (hoop or catch point), `y` (hit), `z` (smash). |
+| Sharing and feeding | `t` (target prop key), `n` (lets in), `u` (partner), `F` (feed). |
+| Throwing and shatter | `j` (toss), `w` (wind), `q` (tumble turn), `v` (flight), `i` (through a hoop), `y` (hit), `z` (smash). |
 
 ---
 
@@ -282,7 +282,7 @@ Any rigid prop that is not fixed (`RpTumbles`) can be aimed and thrown, dropped 
 | `TumbleRun` | `source/TumbleRun.cs` | Runs them over the world's triangles (`RagWorld`), ahead of time and in slices. |
 | `TumbleShapes` | `source/TumbleShapes.cs` | Mass, inertia and shape of each prop. |
 | `TumbleWords` | `source/TumbleWords.cs` | The short encoding of turns, flights, smashes and hits for pairs. |
-| `BallGame` | `source/RpBallGame.cs`, `source/RpBallHold.cs` | Hoops and dartboards, dribbling, shots, passes, catches, dart scoring, score shouts. |
+| `BallGame` | `source/RpBallGame.cs`, `source/RpBallHold.cs` | Hoops and dartboards, dribbling, shots, dart scoring, score shouts. |
 | `BallShapes` | `source/BallShapes.cs` | The shapes of balls and their targets. |
 | `Wrecks` | `source/RpBreaking.cs` | The shards of broken things. |
 | `Shatter` | `source/Shatter.cs` | How they fly apart. |
@@ -295,7 +295,7 @@ Any rigid prop that is not fixed (`RpTumbles`) can be aimed and thrown, dropped 
 1. Throw, a right click on a bubble, or a Shift-click while placing draws the arm back (`PropScene.Wind`).
 2. The preview steps the same curve the throw will take, against the world, placed props, hoops and people (`RpPersonUnder`).
 3. A click swings, releases into `TumbleRun.Throw` and computes the whole path ahead in slices.
-4. When all is at rest, `Tumbling.RpFellTo` encodes start, landing, smash, hit and catch once into the prop's sync payload.
+4. When all is at rest, `Tumbling.RpFellTo` encodes start, landing, smash and hit once into the prop's sync payload.
 5. Every other screen replays that flight and bends its end to match (`TumbleRun.Bend`).
 
 Hitting a consenting person (`IPropConsent.MayHit`) knocks them back (`LeashYanks.KnockBack`). A tossed smoke uses a lighter stick physics (`PropScene.Fling`) and fades after `config.RpTossStays` seconds.

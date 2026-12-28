@@ -261,7 +261,7 @@ internal sealed class PropGround {
 }
 
 /// <summary>Decoded extended prop sync fields covering fills, counts, dyes, feeding, tossing, and breaking.</summary>
-internal readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", float Size = 0, bool Lets = false, int Fed = 0, int FedSo = -1, string With = "", float Lasts = 0, float Wakes = 0, DragSaid Drag = default, float[]? Toss = null, string Lies = "", string Flies = "", bool Winds = false, bool Swings = false, Vector2 Aims = default, string Broke = "", string Hits = "", string Pass = "", string Via = "", string Game = "");
+internal readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", float Size = 0, bool Lets = false, int Fed = 0, int FedSo = -1, string With = "", float Lasts = 0, float Wakes = 0, DragSaid Drag = default, float[]? Toss = null, string Lies = "", string Flies = "", bool Winds = false, bool Swings = false, Vector2 Aims = default, string Broke = "", string Hits = "", string Via = "", string Game = "", string By = "");
 
 /// <summary>Encodes and decodes extended RP prop state fields and applies received updates from paired players.</summary>
 internal sealed partial class PropWords {
@@ -291,6 +291,7 @@ internal sealed partial class PropWords {
         if(target != 0 && props.Find(target, out var at) && at.Key.Length > 0) Add('t', at.Key);
         // (light it, pour into it: they may; who it's done with - an ident)
         if(sharing.LetIn) Add('n', "1");
+        if(PropMakers.Says(item) is { Length: > 0 } by) Add('O', by);   // (somebody else put it there first)
         if(props.Scene?.WithWhom(p.Id) is > 0 and var other && pairs.IdentOf((nint)other) is { Length: > 0 } whom) Add('u', whom);
         // (held to their lips: how many sips or puffs so far, how it's held)
         if(props.Scene?.FeedSaid(p.Id) is { } fed) Add('F', string.Create(CultureInfo.InvariantCulture, $"{fed.Goes}:{fed.Pick}"));
@@ -335,6 +336,7 @@ internal sealed partial class PropWords {
                 case 'h' when RpRecipes.Things.ContainsKey(v): said = said with { Of = v }; break;
                 case 'l': said = said with { Slowly = true }; break;
                 case 'n': said = said with { Lets = true }; break;
+                case 'O' when PropMakers.Fits(v): said = said with { By = v }; break;
                 case 'F' when v.Split(':') is [{ } goes, { } so] && int.TryParse(goes, NumberStyles.None, CultureInfo.InvariantCulture, out var had) && int.TryParse(so, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var how): said = said with { Fed = Math.Clamp(had, 0, 9999), FedSo = Math.Clamp(how, -1, PropScene.FeedPicks - 1) }; break;
                 case 'u' when v.Length <= 40: said = said with { With = v }; break;
                 case 'm' when is_: said = said with { Ml = Math.Clamp(n, 0, 2000) }; break;
@@ -347,7 +349,6 @@ internal sealed partial class PropWords {
                 case 'w': { var w = v.Split(':'); float A(int i) => w.Length > i && float.TryParse(w[i], NumberStyles.Float, CultureInfo.InvariantCulture, out var a) && float.IsFinite(a) ? Math.Clamp(a, -2, 2) : 0; said = said with { Winds = true, Swings = w[0] == "2", Aims = new(A(1), A(2)) }; break; }
                 case 'y' when v.Length is > TumbleWords.Hit and <= TumbleWords.Hit + 32: said = said with { Hits = v }; break;
                 case 'i' when v.Length == TumbleWords.Thrown: said = said with { Via = v }; break;
-                case 'r' when v.Length == 8: said = said with { Pass = v }; break;
                 case 'z' when v.Length == TumbleWords.Broken: said = said with { Broke = v }; break;
             }
         }

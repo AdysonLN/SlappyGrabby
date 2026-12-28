@@ -210,6 +210,7 @@ internal sealed class RpItem {
     internal string From { get; private set; } = string.Empty;
     internal int Theirs { get; private set; }          // (their number also gives the hand its own movement)
     internal void BelongsTo(string uid, int number) => (From, Theirs) = (uid, number);
+    public string By = string.Empty;                   // (who put it there in the first place, whoever has it now: PropMakers.cs)
     public Rig? Rig;                                   // (the stand-in's skeleton: its bones, where they are at rest)
     public int[] Bones = Array.Empty<int>();
     public Part[] Rest = Array.Empty<Part>();

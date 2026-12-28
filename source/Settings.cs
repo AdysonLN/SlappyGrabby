@@ -69,7 +69,7 @@ public sealed class Settings : IPluginConfiguration {
     public Dictionary<string, int>? RpPoses;      // (RP props: how a cigarette, a joint are held)
     public float RpHead = 1, RpWears = 1;         // (a drink: how fast it goes to your head, how fast it wears off - 0: never)
     public bool RpBreaks = true; public float RpShards = 25;   // (RpBreaks: read by nothing any more, thrown glass always breaks; how long its pieces lie there, seconds. RpBreaking.cs)
-    public bool RpTumble = true, RpKick = true, RpCatch = true;  // (props have weight: dropped, thrown, lifted; walked into, they go flying. RpTumble.cs)
+    public bool RpTumble = true, RpKick = true;  // (props have weight: dropped, thrown, lifted; walked into, they go flying. RpTumble.cs)
     public bool RpPassOut = true;                // (too much, and you pass out: RpPassOut.cs)
     public float RpSleepFor = 45, RpScreenOut = 1;   // (the first: not asked any more, it's a minute. How dark it gets)
     public bool RpTipsyBody = true, RpTipsyWalk = true;   // (drunk, high: the body shows it, the walk too)
@@ -96,7 +96,7 @@ public sealed class Settings : IPluginConfiguration {
     public System.Numerics.Vector2 RpCardAt = new(-1, -1);
     public List<Plugin.CardOwe>? RpCardOwed;      // (what's still to be paid: only here)
     public int RpBoardGame, RpBoardRules, RpBoardMinutes, RpBoardPlus; public long RpBoardStake; public bool RpBoardFlat = true; public System.Numerics.Vector2 RpBoardAt = new(-1, -1);   // (chess, checkers: which, by what rules, the clock, what for; the board on the screen, where)
-    public int RpRaceLaps = 3, RpRacePace = 0, RpRaceDolls = 7, RpRaceLevel = 1, RpRaceKart = -1, RpRaceSeen; public bool RpRaceThings = true; public float RpRaceHead = 3.2f, RpRaceSize = .5f, RpRaceLift = .45f; public Dictionary<string, float>? RpRaceBests; public bool RpGameHidesHud = true;   // (the little race tracks)
+    public int RpRaceLaps = 3, RpRacePace = 0, RpRaceKart = -1, RpRaceSeen; public bool RpRaceThings = true; public float RpRaceHead = 3.2f, RpRaceSize = .5f, RpRaceLift = .45f; public Dictionary<string, float>? RpRaceBests; public bool RpGameHidesHud = true;   // (the little race tracks)
     public bool RpFire = true, RpFireLight = true, RpFireSoft;   // (fireworks: drawn; lighting up what's round them; softer flashes)
     public Dictionary<string, int[]>? RpFireSets;   // (...how each kind was last set: which, its two colours, how high)
     public bool RpBubble = true;                  // (the little bubble for what you hold: PropBubble.cs)

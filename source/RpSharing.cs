@@ -26,13 +26,11 @@ internal sealed partial class Consents : IPropConsent {
 }
 
 // The scene times each offer. What we remember goes with the prop, even when it changes hands.
-/// <summary>Tracks per-prop exchange state, offer button fades, feed answers, and ball-pass catch timers.</summary>
+/// <summary>Tracks per-prop exchange state, offer button fades, and feed answers.</summary>
 internal sealed partial class PropExchanges {
     private sealed class Exchange {
         public bool LetsIn, Answered, Lips;
         public float Visible;
-        public string PassTo = string.Empty;
-        public double Caught;
         public bool Passed;
         public SlappyProps.Pose? Slid;
         public float Slides, SwellFrom;
@@ -74,20 +72,6 @@ internal sealed partial class PropExchanges {
         foreach(var one in exchanges.Values) one.Visible = 0;
     }
 
-    // (a ball waits a moment for word from whoever caught it)
-    internal void Thrown(long id, string to) {
-        var one = For(id);
-        (one.PassTo, one.Caught) = (to, 0);
-    }
-
-    internal string PassTo(long id) => exchanges.TryGetValue(id, out var one) ? one.PassTo : string.Empty;
-    internal void Caught(long id, double now) => For(id).Caught = now;
-    internal bool Waiting(long id) => exchanges.TryGetValue(id, out var one) && one.Caught > 0;
-    internal bool WaitOver(long id, double now) {
-        if(!exchanges.TryGetValue(id, out var one) || one.Caught <= 0 || now - one.Caught <= 1.1) return false;
-        (one.Caught, one.PassTo) = (0, string.Empty);
-        return true;
-    }
 }
 
 // Props between two of you: held out and taken out of the hand, a light given, a glass filled that a pair holds - and a flame that lights

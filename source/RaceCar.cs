@@ -17,7 +17,7 @@ public sealed class RaceCar {
     public const float Dt = 1 / 60f, Round = .078f, Wide = .064f, Drop = 6.5f;   // (Round: how near two of them get, each; Wide: from its middle to its side; Drop: how fast things fall)
     public static readonly float[] Tops = { 2.70f, 3.38f, 4.06f }; public const float TrickNear = .22f, JumpHigh = .48f;   // (TrickNear: how near the top of a jump a trick's a perfect one, seconds)
     public readonly RaceTrack Track; public Vector3 At; public Vector2 Speed; public float Yaw, Up;   // (Yaw: 0 along x, turning left)
-    public float Top = Tops[1], Handy = 1, Steer, Charge, Boost, Spin, Safe, Big, Size = 1, Slip, Ground; public int Slide, Hint = -1; public float Flip, Draft; private float revs, last3; private bool slideWas, hopped, tricked; public bool Pulled = true; public int Ramp = -1; public float AirFor; private float fall = Drop; private bool perfect;   // (Ramp: the one it's been thrown by; AirFor: how long it's been up)
+    public float Top = Tops[1], Steer, Charge, Boost, Spin, Safe, Big, Size = 1, Slip, Ground; public int Slide, Hint = -1; public float Flip, Draft; private float revs, last3; private bool slideWas, hopped, tricked; public int Ramp = -1; public float AirFor; private float fall = Drop; private bool perfect;   // (Ramp: the one it's been thrown by; AirFor: how long it's been up)
     /// <summary>How long yet to the top of the jump it's on (below 0: past it). Null: not on one, or the trick's been done.</summary>
     public float? ToTop => Ramp >= 0 && InAir && !tricked ? apex - AirFor : null; private float apex;
     private void Push(float long_) => Boost = MathF.Min(3.4f, Boost + long_);
@@ -58,11 +58,11 @@ public sealed class RaceCar {
         var pressed = on.Slide && !slideWas; slideWas = on.Slide; if(goes) Time += Dt; if(!goes || Done && Spin <= 0 && Along < .02f && Done) on = goes ? new RaceInput { Steer = 0 } : new RaceInput { Steer = on.Steer };
         Safe = MathF.Max(0, Safe - Dt); Big = MathF.Max(0, Big - Dt); Size += ((Big > 0 ? 1.55f : 1) - Size) * (1 - MathF.Exp(-Dt * 9)); // (into it by and by, a tap's only a little; out of it at once)
         var wants = Math.Clamp(on.Steer, -1, 1); var eases = Dt * (Slide != 0 ? 7f : MathF.Abs(wants) < MathF.Abs(Steer) || wants * Steer < 0 ? 11f : 4.6f); Steer += Math.Clamp(wants - Steer, -eases, eases);
-        var f = Front; var v = Vector2.Dot(Speed, f); var side = Speed - f * v; var top = Top * Handy * (Slide != 0 ? .98f : 1) * (Big > 0 ? 1.08f : 1); if(OffRoad && Boost <= 0 && Big <= 0) top *= .60f; if(Boost > 0) top = Top * (Burns ? 1.52f : 1.40f) * Handy;
+        var f = Front; var v = Vector2.Dot(Speed, f); var side = Speed - f * v; var top = Top * (Slide != 0 ? .98f : 1) * (Big > 0 ? 1.08f : 1); if(OffRoad && Boost <= 0 && Big <= 0) top *= .60f; if(Boost > 0) top = Top * (Burns ? 1.52f : 1.40f);
         if(Spin > 0) { Spin -= Dt; v *= MathF.Exp(-Dt * 3.2f); side *= MathF.Exp(-Dt * 4); if(Spin <= 0) Safe = 1.6f; }
         else {
             if(Boost > 0) { Boost -= Dt; v += (top - v) * (1 - MathF.Exp(-Dt * 9)); }
-            else if(on.Gas > .05f) v += v < top ? on.Gas * Dt * 6.3f * Handy * MathF.Max(.10f, 1.05f - MathF.Max(0, v) / top) * (v < 0 ? 2.5f : 1) : -Dt * MathF.Min(4.0f, (v - top) * 2.6f + .2f);
+            else if(on.Gas > .05f) v += v < top ? on.Gas * Dt * 6.3f * MathF.Max(.10f, 1.05f - MathF.Max(0, v) / top) * (v < 0 ? 2.5f : 1) : -Dt * MathF.Min(4.0f, (v - top) * 2.6f + .2f);
             else if(on.Gas < -.05f) v += v > .02f ? on.Gas * Dt * 5.0f : v > -Top * .32f ? on.Gas * Dt * 2.0f : 0;
             else v -= MathF.Sign(v) * MathF.Min(MathF.Abs(v), Dt * (.45f + .40f * MathF.Abs(v)));
             // (the slide: begun while it's turned or the road does, over once it's let go, or too slow)
@@ -84,7 +84,7 @@ public sealed class RaceCar {
         if((!InAir || Ramp >= 0) && Spin <= 0 && pace > .01f) { var grip = 1 - MathF.Exp(-Dt * (InAir ? 7 : 15));   // (thrown by a ramp it's steered as well: over to where it's to land)
             var dir = Vector2.Lerp(Speed / pace, v < 0 ? -f : f, grip); Speed = Vector2.Normalize(dir) * pace; }
         // right behind somebody for a while: pulled along, and past them
-        var behind = false; if(others != null && Pulled && goes && v > Top * .7f && Spin <= 0 && Boost <= 0) foreach(var o in others) { var d = new Vector2(o.At.X - At.X, o.At.Y - At.Y); if(Vector2.Dot(d, f) is > .16f and < 2.2f && MathF.Abs(f.X * d.Y - f.Y * d.X) < .15f && Vector2.Dot(o.Speed, f) > Top * .55f) { behind = true; break; } }
+        var behind = false; if(others != null && goes && v > Top * .7f && Spin <= 0 && Boost <= 0) foreach(var o in others) { var d = new Vector2(o.At.X - At.X, o.At.Y - At.Y); if(Vector2.Dot(d, f) is > .16f and < 2.2f && MathF.Abs(f.X * d.Y - f.Y * d.X) < .15f && Vector2.Dot(o.Speed, f) > Top * .55f) { behind = true; break; } }
         Draft = behind ? Draft + Dt : MathF.Max(0, Draft - Dt * 2); if(Draft > 1.1f) { Draft = 0; Push(.75f); Fills(.08f); did |= RaceDid.Draft | RaceDid.Boost; }
         // others: apart again, and what they had in them shared
         if(others != null) foreach(var o in others) {
@@ -120,35 +120,4 @@ public sealed class RaceCar {
         return did;
     }
     private float last; private const float Helps = .58f;         // (from how far out on the road it's helped)
-}
-
-// Whoever nobody's driving: a wooden doll. Looks along the road, a bit to the inside of the bends, brakes where it has to, slides where that's quicker.
-public sealed class RaceDoll {
-    public readonly RaceCar Car; public readonly int Level; private readonly Random any; private float line, wants, thinks, stuck, push = 1; private int way = -1; private bool ramps, tries; private readonly int seed; public float Holds;   // (Holds: how long yet it keeps what it's got)
-    public RaceDoll(RaceCar car, int level, int seed, float top) { (this.top, this.seed) = (top, seed); (Car, Level, any) = (car, level, new Random(seed)); line = (float)(any.NextDouble() * 2 - 1); Car.Handy = new[] { .81f, .89f, .97f }[level] * (1 + (float)(any.NextDouble() - .5) * .05f); Car.Pulled = false; }   // (Pulled: not dolls, a row of them was never to be caught)
-    /// <summary>ahead: how far in front of the nearest player it is (metres of road): waits a bit for them, hurries a bit after them. soap: what lies on the road.</summary>
-    public RaceInput Drive(float ahead, List<(float S, float Off)> soap, List<RaceOther> others, bool wantsBox, Func<int, bool> box) {
-        var c = Car; var t = c.Track; var v = MathF.Max(0, c.Along); thinks -= RaceCar.Dt; if(thinks <= 0) { thinks = .7f + (float)any.NextDouble() * 1.6f; line = (float)(any.NextDouble() * 2 - 1) * (Level == 0 ? .8f : .5f); }
-        push += (Math.Clamp(1 - ahead * (Level == 2 ? .008f : .016f), Level == 2 ? .88f : .78f, Level == 2 ? 1.05f : 1.08f) - push) * RaceCar.Dt * 1.6f; c.Top = top * push;
-        // where to: a bit on, to the inside of what's coming
-        var look = .36f + .36f * v; float bend = 0, sharp = 0; for(var i = 0; i < 8; i++) { var k = t.BendAt(c.S + (.2f + i * .28f) * RaceTrack.Grown) * RaceTrack.Grown; bend += k / 8; if(MathF.Abs(k) > MathF.Abs(sharp)) sharp = k; }
-        var half = t.HalfAt(c.S + look) - .075f; var to = Math.Clamp(bend * 2.4f, -1, 1) * half * .75f + line * half * .60f * (1 - Math.Min(1, MathF.Abs(bend) * 2.6f));
-        // the ramp, or the pad beside it: one of them's taken; thrown up, over to where it's to land
-        if(c.Ramp >= 0) to = t.Jumps[c.Ramp].Land; else for(var i = 0; i < t.Jumps.Length; i++) { var j = t.Jumps[i]; var d = t.From(c.S, j.S); if(d is < 0 or > 3.4f * RaceTrack.Grown) continue; if(way != i) { way = i; ramps = (seed * 7 + i * 5 + c.Lap * 3) % 8 < 3 + Level * 2; tries = any.NextDouble() < .25 + Level * .3; } if(ramps) to = j.Off; else foreach(var pad in t.Pads) if(MathF.Abs(t.From(j.S, pad.S)) < 1.2f * RaceTrack.Grown) to = pad.Off; break; }
-        if(wantsBox) for(var i = 0; i < t.Boxes.Length; i++) { var d = t.Wrap(t.Boxes[i].S - c.S); if(d < 2.4f * RaceTrack.Grown && box(i)) { var o = t.Boxes[i].Off; if(MathF.Abs(o - c.Off) < .30f) { to = o; break; } } }
-        foreach(var (s, off) in soap) { var d = t.Wrap(s - c.S); if(d < .9f && MathF.Abs(off - to) < .12f && (Level > 0 || (int)(s * 10) % 3 == 0)) to = off > 0 ? off - .15f : off + .15f; }
-        foreach(var o in others) { var d = new Vector2(o.At.X - c.At.X, o.At.Y - c.At.Y); var f = c.Front; var on = Vector2.Dot(d, f); var by = f.X * d.Y - f.Y * d.X; if(on is > .05f and < .42f && MathF.Abs(by) < .13f && Vector2.Dot(o.Speed, f) < v + .05f) to += by > 0 ? -.13f : .13f; }
-        wants += (Math.Clamp(to, -half, half) - wants) * (1 - MathF.Exp(-RaceCar.Dt * 7)); var p = t.Point(c.S + look, wants); var turn = Wrapped(MathF.Atan2(p.Y - c.At.Y, p.X - c.At.X) - c.Yaw);
-        var input = new RaceInput { Gas = 1, Steer = Math.Clamp(turn * (c.Slide != 0 ? 2.6f : 3.4f), -1, 1) };
-        // how fast the next stretch lets it
-        var slow = false; for(var d = .08f; d < 1.4f; d += .12f) { var k = MathF.Abs(t.BendAt(c.S + d * RaceTrack.Grown)) * RaceTrack.Grown; if(k < .5f) continue; var r = 1 / k + .25f; var can = c.Top * Math.Clamp((r - .26f) / 1.2f, .5f, 2) + d * (Level == 0 ? .6f : 1.1f); if(c.Slide != 0 || Level > 0 && k > .55f) can *= 1.35f; if(v > can) slow = true; }
-        input.Nitro = MathF.Abs(sharp) < .30f && !slow && c.Nitro > (c.Burns ? 0 : .45f + .15f * (seed % 3)); if(slow) input.Gas = v > c.Top * .5f ? -.6f : .1f;
-        if(Level > 0 && MathF.Abs(sharp) > (Level == 2 ? .27f : .33f) && c.Slide == 0 && MathF.Sign(sharp) == MathF.Sign(input.Steer) && MathF.Abs(input.Steer) > .32f && v > c.Top * .55f) input.Slide = true;
-        if(c.Slide != 0) { input.Slide = MathF.Abs(bend) > .16f && MathF.Sign(bend) == c.Slide || c.Charge is > .28f and < .55f && MathF.Abs(turn) < .5f; if(turn * c.Slide < -.25f) input.Slide = false; }
-        if(c.Ramp >= 0) input.Slide = tries && c.ToTop is < .10f; else if(c.Slide == 0) foreach(var j in t.Jumps) if(t.From(c.S, j.S) is > 0 and < 2.2f) input.Slide = false;
-        // (nose in something: back a bit)
-        stuck = MathF.Abs(v) < .10f && c.Spin <= 0 && c.Time > 1 ? stuck + RaceCar.Dt : MathF.Max(0, stuck - RaceCar.Dt * 2); if(stuck > 1.2f) backs = .7f; if(backs > 0) { backs -= RaceCar.Dt; stuck = 0; input = new RaceInput { Gas = -1, Steer = -input.Steer }; } return input;
-    }
-    private float backs; private readonly float top;
-    private static float Wrapped(float a) { while(a > MathF.PI) a -= MathF.Tau; while(a < -MathF.PI) a += MathF.Tau; return a; }
 }

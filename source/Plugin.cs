@@ -153,6 +153,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PropWaits propWaits = new();
     private readonly PropDoings propDoings;
     private readonly PropOwners propOwners;
+    private readonly PropMakers propMakers;
     private readonly PropSharing propSharing;
     private readonly FlameDrag flameDrag = new();
     private readonly PropOffers propOffers;
@@ -806,7 +807,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         throwing = new Throwing(mainConfig, props, propHands, propDoings, propWaits, propSharing, propMessages, propFaces, placedProps, propGhost,
             mouseOwner, soundPlayer, tumbling, ballGame, wrecks, propPack, propEffects, companions, consents, participants, map);
         propWords = new PropWords(mainConfig, props, propPack, propHands, drinkColour, propOwners, propSharing, propMessages, pairs, pairRoster,
-            placedProps, tumbling, throwing);
+            placedProps, tumbling, throwing, propMakers = new PropMakers(props, pairs));
         plainModels = new PlainModels(mainConfig, props, propPack, propModels, looseModels, ownObjects, standInLooks, propMessages, placedProps);
         // (a kiss, a mouth that's busy, someone being carried: the head's theirs. And whom a phone has turned to its lens)
         propsFrame = new PropsFrame(props, mainConfig, propModels, looseModels, propFaces, propEffects, drinkColour,
@@ -876,7 +877,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var propMenus = new PropMenus(props, propDoings, propOwners);
         propHandles = new PropHandles(config, props, placedProps, propGhost, propModels, propDoings, propOwners, propFaces, mouseOwner, surfaceLook, tipsyScreen,
             propHands, handleGhost, handleScreen, grabbing, propOffers, overlay, Save, leanView,
-            propMenus, ballGame, tumbling, throwing);
+            propMenus, ballGame, tumbling, throwing, propMakers);
         passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
 
         // ---- what was kept from last time
@@ -1092,7 +1093,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         honorificTitle = new HonorificTitle(mainConfig, pluginLinks.HonorificRuns, () => SelfLalafell);
         windows.AddWindow(rpWindow = new PropsWindow(mainConfig, propPack, props, propDoings, heldThings, placedProps, propOffers, propMenus, toybox, tipsiness,
             devKey, Save, phone, quickBar, ballGame, throwing, tumbling) { SparkHues = games.Fire.RpSparkHues });
-        propBubbles = new PropBubbles(mainConfig, props, propDoings, placedProps, propOffers, propSharing, rpWindow, propMenus, Save, throwing, phone);
+        propBubbles = new PropBubbles(mainConfig, props, propDoings, placedProps, propOffers, propSharing, rpWindow, propMenus, Save, throwing, phone, propMakers);
         quickTiles = MakeTiles();
         // (what can go on the Quick Bar, in the picker's order)
         quickCatalog.Add(new QuickTiles(mainConfig, quickTiles).Sources);
@@ -1230,6 +1231,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         propOwners.Passed += propMessages.Passed;
         propOwners.TakenElsewhere += propSharing.TakenElsewhere;
         props.Taken += item => drinkColour.Look(item);
+        props.Taken += propMakers.Made;
         props.Leaves += item => placedProps.StopPlacing(item.P.Id);
         props.Gone += item => {
             looseModels.LooseDrop((nint)item.P.Owner, item.Slot);

@@ -14,7 +14,7 @@ using static GrabbySlappy.PoolTables;
 
 namespace GrabbySlappy;
 
-// A little race track, sixteen karts, and you in one of them, as small as it takes. Everybody drives their own (RaceWorld, RaceCar) and tells whoever put the track up where they are, ten times or so a second;
+// A little race track, eight karts, and you in one of them, as small as it takes. Everybody drives their own (RaceWorld, RaceCar) and tells whoever put the track up where they are, ten times or so a second;
 // that one tells everybody where all of them are (RaceKeeper). Nobody's moved in the game: only where and how big they're drawn is changed, on the screens of those paired with whoever put it up (RpRacesShrink.cs).
 internal sealed partial class Races(GameParts parts) : Game(parts) {
     // ---- what the props ask (Games.cs)
@@ -82,14 +82,14 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
         foreach(var (key, live) in raceLives) { if(now - live.SeenAt > 20) { (gone ??= new()).Add(key); continue; } if(live.Seen == frame && props.Find(live.Item, out var item)) RaceGoes(live, item, now, dt); }
         if(gone != null) foreach(var key in gone) raceLives.Remove(key); RaceMineStep(now, dt); RaceActsStep(dt);
     }
-    internal void RaceSet(RaceLive live) => live.Keep?.Set(config.RpRaceLaps, config.RpRacePace, config.RpRaceThings, config.RpRaceDolls, config.RpRaceLevel);
+    internal void RaceSet(RaceLive live) => live.Keep?.Set(config.RpRaceLaps, config.RpRacePace, config.RpRaceThings);
 
     private void RaceGoes(RaceLive live, RpItem item, double now, float dt) {
         var world = live.World; var here = raceMine == live.Key; var me = here ? raceMe : string.Empty;
         if(live.Keep is { } keep) {
             foreach(var r in pairs.All) if(r.Owner != 0 && r.Games.RaceWish is { } said && said.Key == live.Key && now - r.Games.RaceAt < RaceKeeper.Gone) { if(r.Games.RaceRead != said.Line) (r.Games.RaceRead, r.Games.RaceSaid) = (said.Line, RaceWish.Hear(said.Line)); if(r.Games.RaceSaid is { } w) keep.Take(RaceIdent(r.Ident), w, now); }
             if(here) keep.Take(me, raceWish, now); else if(raceMe.Length > 0 && keep.Told.Of(raceMe) >= 0) keep.Take(raceMe, new RaceWish(), now);
-            keep.Step(now, dt, me, who => who == me || RaceWho(who) != 0); if(keep.Changed) { world.Is(keep.Told, me); raceSaidAt = 0; live.StirsTill = now + 1.2; }
+            keep.Step(now, me, who => who == me || RaceWho(who) != 0); if(keep.Changed) { world.Is(keep.Told, me); raceSaidAt = 0; live.StirsTill = now + 1.2; }
         } else if(here != world.Mine >= 0 && live.Known) world.Is(world.Told, me);
         if(live.Off > RaceFar && !here && live.Keep == null) return;
         world.Step(now, dt, here ? RaceDrives() : default); if(world.Told.Phase == RacePhase.Waits && now > live.StirsTill) return;
@@ -114,9 +114,9 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
     }
 
     // ---- the model: where everything on it is as it's made (race.py)
-    internal static readonly string[] RpRacePoses = { "On the floor" }, RpRaceDyes = { "Ground", "Road", "Kerbs", "Rails" }; internal static readonly string[] RpRaceTips = { "Sixteen karts. Get in, and you're as small as it takes." };
+    internal static readonly string[] RpRacePoses = { "On the floor" }, RpRaceDyes = { "Ground", "Road", "Kerbs", "Rails" }; internal static readonly string[] RpRaceTips = { "Eight karts. Get in, and you're as small as it takes." };
     internal static readonly (string Name, string Dyes)[] RpRaceSets = { ("Ice cream", "ffc2d67a4a35ee3f7858cdb4"), ("Seaside", "2fb8d8c98a50e8412f2868d8"), ("Arcade", "2a1f733b478fff2f9e2fe3ff"), ("Garden", "86c85a5c5f68e8402ff2b632"), ("Snow", "eef3f86d7f953f9fd8e8412f"), ("Desert", "e6c98d9a6a4a2f7fc0e2571e"), ("Night", "1b1f4a2c314af2b63258cdb4"), ("Pumpkin", "3a2a524a3b3bff7a1a7ed957") };
-    internal const int RaceBones = 221, RaceMore = 155, RaceTurn0 = 189, RaceMovers = 16, RaceStar0 = 205, RaceStars = 15, RaceStand = 220, RaceKart = 2, RaceCaps = 98, RaceSoap = 114, RaceCork = 122, RaceUmbrella = 128, RacePuff = 134, RaceLamp = 150, RaceCup = 154;
+    internal const int RaceBones = 221, RaceMore = 155, RaceTurn0 = 189, RaceMovers = 16, RaceStar0 = 205, RaceStars = 15, RaceStand = 220, RaceKart = 2 /* (sixteen of them on the model: the last eight are never shown) */, RaceCaps = 98, RaceSoap = 114, RaceCork = 122, RaceUmbrella = 128, RacePuff = 134, RaceLamp = 150, RaceCup = 154;
     /// <summary>Something on the road, as those who drive have it: on the model it's a third as big.</summary>
     internal static Part RacePart(Vector3 rest, Vector3 at, Quaternion turn, Vector3 size) => Part.Map(rest, at / RaceTrack.Big, turn, size / RaceTrack.Big);
     /// <summary>How far down the floor is under a track: what stands under it reaches there.</summary>
@@ -125,17 +125,17 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
     internal static readonly Vector3 RaceFront = new(.062f, .053f, .0215f), RaceBack = new(-.058f, 0, .0270f), RaceWheel = new(.0225f, 0, .0485f), RaceColumn = Vector3.Normalize(new(-.72f, 0, .69f));
     private Part[] RaceParts(RpItem item) {
         var parts = item.DrinkParts; var made = parts?.Length == RaceBones; if(!made) { item.DrinkParts = parts = new Part[RaceBones]; Array.Fill(parts, RaceHidden); parts[0] = parts[1] = Part.Identity; } if(!raceLives.TryGetValue(PoolKey(item), out var live)) return parts!; var now = RaceNow; if(made && live.Parts == parts && !RaceStirs(item)) return parts!; live.Parts = parts;
-        var w = live.World; var t = w.Track; var g = w.Told; var clock = w.Clock(now); int puff = 0; Span<bool> spots = stackalloc bool[RaceTold.Karts]; for(var i = 0; i < RaceTold.Karts; i++) if(g.Who[i].Length > 0) spots[g.Spot[i]] = true;
+        var w = live.World; var t = w.Track; var g = w.Told; var clock = w.Clock(now); int puff = 0; Span<bool> spots = stackalloc bool[RaceTold.Karts]; for(var i = 0; i < RaceTold.Karts; i++) if(g.Sits(i)) spots[g.Spot[i]] = true;
         var stood = RacePodiumOn(live); var winners = stood ? RaceWinners(w) : Array.Empty<int>(); var star = 0;
         for(var i = 0; i < RaceTold.Karts; i++) {
-            var k = w.Karts[i]; var b = RaceKart + i * 6; var rest = RaceKartRest(i); Vector3 at; Quaternion q; float size = 1, steer = 0, wheel = 0; var doll = false;
-            if(stood) { for(var j = 0; j < 6; j++) parts![b + j] = RaceHidden; if(Array.IndexOf(winners, i) is >= 0 and var step && live.Who[i] == 0) { var (on, faces) = RaceStands(t, step, now); parts![b + 5] = RacePart(rest + new Vector3(-.016f, 0, .0195f), on + new Vector3(0, 0, .002f), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, faces) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, .12f * MathF.Sin((float)(now % 100) * 5 + i)), new(1.9f)); } continue; }
-            if(k.In) { (at, q, size, steer, wheel) = (live.At[i], live.Turn[i], k.Size, k.Steer, k.Wheel); doll = live.Who[i] == 0; }
+            var k = w.Karts[i]; var b = RaceKart + i * 6; var rest = RaceKartRest(i); Vector3 at; Quaternion q; float size = 1, steer = 0, wheel = 0;
+            if(stood) { for(var j = 0; j < 6; j++) parts![b + j] = RaceHidden; continue; }
+            if(k.In) { (at, q, size, steer, wheel) = (live.At[i], live.Turn[i], k.Size, k.Steer, k.Wheel); }
             else if(g.Phase == RacePhase.Waits) { var s = 0; while(s < RaceTold.Karts - 1 && spots[s]) s++; spots[s] = true; var (on, off) = t.Grid(s); at = t.Point(on, off) + new Vector3(0, 0, RaceLift); var way = t.Along(on); q = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(way.Y, way.X)); }   // (nobody's: they stand there as well)
             else { for(var j = 0; j < 6; j++) parts![b + j] = RaceHidden; continue; }
             // (squashed as it lands, stretched as it's pushed)
             var sq = live.Squash[i]; var shape = new Vector3(1 - .45f * sq + .10f * live.Kick[i], 1 - .45f * sq, 1 + sq) * size; Part On(Vector3 own, Quaternion turn, bool whole = false) => RacePart(rest + own, at + Vector3.Transform(own * shape, q), q * turn, whole ? shape : new(size)); var spin = Quaternion.CreateFromAxisAngle(Vector3.UnitY, wheel); var front = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, steer * .45f - k.Slip * .8f) * spin;
-            parts![b] = On(Vector3.Zero, Quaternion.Identity, true); parts[b + 1] = On(RaceFront, front); parts[b + 2] = On(RaceFront with { Y = -RaceFront.Y }, front); parts[b + 3] = On(RaceBack, spin); parts[b + 4] = On(RaceWheel, Quaternion.CreateFromAxisAngle(RaceColumn, steer * 1.15f * .62f)); parts[b + 5] = doll ? On(new(-.016f, 0, .0195f), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, steer * .35f) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, steer * .10f)) : RaceHidden;
+            parts![b] = On(Vector3.Zero, Quaternion.Identity, true); parts[b + 1] = On(RaceFront, front); parts[b + 2] = On(RaceFront with { Y = -RaceFront.Y }, front); parts[b + 3] = On(RaceBack, spin); parts[b + 4] = On(RaceWheel, Quaternion.CreateFromAxisAngle(RaceColumn, steer * 1.15f * .62f)); parts[b + 5] = RaceHidden;   // (the wooden driver on the model: never shown)
             if(!k.In) continue; if(k.Dizzy > 0 && star + 5 <= RaceStars) for(var j = 0; j < 5; j++) { var round = (float)(now % 100) * 4.2f + j * MathF.Tau / 5; var there = Math.Clamp(k.Dizzy * 3, 0, 1); parts[RaceStar0 + star] = RacePart(new((star++ - 7) * .05f, 1.45f, 1.6f), at + new Vector3(MathF.Cos(round) * .075f, MathF.Sin(round) * .075f, (.165f + .012f * MathF.Sin(round * 2 + j)) * size) - new Vector3(.016f, 0, 0), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, round * 1.7f), new(1.15f * there)); }
             // (puffs from behind: pushed along, sliding, off the road)
             var many = k.Boost ? 0 : k.Slide != 0 && !k.InAir ? 2 : MathF.Abs(k.Pace) > .5f && MathF.Abs(k.Off) > t.HalfAt(k.S) - .01f ? 1 : 0; for(var j = 0; j < many && puff < 16; j++) { var life = (float)((now * (k.Boost ? 5 : 3.4) + j / (double)many + i * .37) % 1); var side = k.Boost ? .024f : (j & 1) == 0 ? .055f : -.055f; parts[RacePuff + puff] = RacePart(new((puff - 7.5f) * .05f, 1.12f, 1.6f), at + Vector3.Transform(new Vector3(-.092f - life * (k.Boost ? .17f : .10f), side, (k.Boost ? .031f : .010f) + life * .030f) * size, q), Quaternion.Identity, new(size * (k.Boost ? .95f : .75f) * MathF.Sin(MathF.PI * MathF.Min(1, life * .85f + .15f)))); puff++; }
@@ -149,7 +149,7 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
         var left = g.Phase == RacePhase.Lights ? g.Start - clock : g.Phase == RacePhase.Races ? g.Start - clock : 99; var line = t.Along(0); var face = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.Atan2(line.Y, line.X)); var mid = t.At[0] + new Vector3(0, 0, .346f * RaceTrack.Big); var lit = left is > 0 and < 3.2 ? left > 2.1 ? 1 : left > 1.05 ? 2 : 3 : 0; for(var i = 0; i < 3; i++) parts![RaceLamp + i] = i < lit ? RacePart(new((i - 1) * .10f, 1.25f, 1.6f), mid + Vector3.Transform(new Vector3(-.0130f, (1 - i) * .052f, 0) * RaceTrack.Big, face), face, new(RaceTrack.Big)) : RaceHidden;
         parts![RaceLamp + 3] = left is <= 0 and > -2.5 ? RacePart(new(0, 1.35f, 1.6f), mid + Vector3.Transform(new Vector3(-.0130f, 0, 0) * RaceTrack.Big, face), face, new(RaceTrack.Big)) : RaceHidden;
         // the cup, over whoever's won
-        parts[RaceCup] = RaceHidden; if(g.Phase is RacePhase.Races or RacePhase.Over && w.First() is >= 0 and var won && w.Karts[won] is { } first) { var up = live.Who[won] == 0 ? .125f : .185f; parts[RaceCup] = RacePart(new(.4f, 1.3f, 1.6f), (stood && winners.Length > 0 ? RaceStands(t, 0, 0).At + new Vector3(0, 0, live.Who[won] == 0 ? .16f : .30f) : live.At[won] + new Vector3(0, 0, up * first.Size)) + new Vector3(0, 0, .006f * MathF.Sin((float)(now % 1000) * 3)), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)(now % 1000) * 2), new(stood ? 1.6f : 1.1f)); }
+        parts[RaceCup] = RaceHidden; if(g.Phase is RacePhase.Races or RacePhase.Over && w.First() is >= 0 and var won && w.Karts[won] is { } first && (stood || first.In)) { parts[RaceCup] = RacePart(new(.4f, 1.3f, 1.6f), (stood && winners.Length > 0 ? RaceStands(t, 0, 0).At + new Vector3(0, 0, .30f) : live.At[won] + new Vector3(0, 0, .185f * first.Size)) + new Vector3(0, 0, .006f * MathF.Sin((float)(now % 1000) * 3)), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)(now % 1000) * 2), new(stood ? 1.6f : 1.1f)); }
         for(var i = 0; i < RaceMovers; i++) { if(i >= t.Turns.Length) { parts[RaceTurn0 + i] = RaceHidden; continue; } var m = t.Turns[i]; var (at, turn, size) = m.Then(now); parts[RaceTurn0 + i] = Part.Map(m.At, at, turn, size); }
         parts[0] = parts[1] = Part.Identity; return parts;
     }
@@ -190,11 +190,11 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
     /// <summary>In one of its karts: the first that's free.</summary>
     private void RaceJoin(string key) {
         if(RaceItem(key) is not { } item || SelfActor() is not { } me || !Root(me.Address, out var at, out _, out _) || !raceLives.TryGetValue(key, out var live)) return; if(RaceNot() is { } why) { rpSaid = why; return; } if(Vector3.Distance(at, item.P.Grip.At) > RaceNear * MathF.Max(1, item.P.Size)) { rpSaid = "Come up to the track."; return; }
-        if(raceMine.Length > 0 && raceMine != key) RaceLeave(); var g = live.World.Told; var free = g.Of(raceMe); if(free < 0) free = RaceAnyKart(g); if(free < 0) { rpSaid = "All sixteen karts are taken."; return; }
+        if(raceMine.Length > 0 && raceMine != key) RaceLeave(); var g = live.World.Told; var free = g.Of(raceMe); if(free < 0) free = RaceAnyKart(g); if(free < 0) { rpSaid = "All eight karts are taken."; return; }
         (raceMine, raceAway, raceWish.Kart, raceWish.Ready, raceWish.Race) = (key, 0, free, false, g.Race); raceSaidAt = 0;
     }
     private int RaceAnyKart(RaceTold g) { if(config.RpRaceKart is >= 0 and < RaceTold.Karts && RaceFree(g, config.RpRaceKart)) return config.RpRaceKart; var from = Random.Shared.Next(RaceTold.Karts); for(var i = 0; i < RaceTold.Karts; i++) { var k = (from + i * 5) % RaceTold.Karts; if(RaceFree(g, k)) return k; } return -1; }
-    internal static bool RaceFree(RaceTold g, int kart) => g.Who[kart].Length == 0 || g.Who[kart] == RaceTold.Doll && g.Phase is RacePhase.Waits or RacePhase.Over;
+    internal static bool RaceFree(RaceTold g, int kart) => !g.Sits(kart);
     /// <summary>Why you can't now. Null: you can.</summary>
     private string? RaceNot() => OutNow ? "Not while you're out." : SelfRiding() ? "Get off your mount first." : InDuty ? "Not in a duty." : Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] ? "Not in the middle of a fight." : Client.IsGPosing || its.Walker.CarryLocked ? "Not now." : Games.Pool.poolMine.Length > 0 ? "You're in a game of pool. Leave that first." : Games.Cards.cardMine.Length > 0 ? "You're at a card table. Get up from that first." : Games.Boards.boardMine.Length > 0 ? "You're at a board. Get up from that first." : null;
     internal void RaceLeave() { if(raceMine.Length == 0) return; if(raceLives.TryGetValue(raceMine, out var live) && live.World.Mine >= 0 && live.Keep == null) live.World.Is(live.World.Told, string.Empty); raceMine = string.Empty; (raceWish.Kart, raceWish.Ready) = (-1, false); (raceGas, raceSteer, raceSlides) = (0, 0, false); raceSaidAt = 0; RaceCameraBack(); }
@@ -202,7 +202,7 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
     private void RaceMineStep(double now, float dt) {
         if(raceMine.Length == 0) return; if(RaceItem(raceMine) is not { } item || !raceLives.TryGetValue(raceMine, out var live) || !config.Enabled) { RaceLeave(); return; } if(RaceNot() is { } why) { rpSaid = why; RaceLeave(); return; }
         // (somebody was quicker into that one: another)
-        var g = live.World.Told; if(raceWish.Kart >= 0 && live.World.Mine != raceWish.Kart && !RaceFree(g, raceWish.Kart) && g.Phase is RacePhase.Waits or RacePhase.Over) { if(live.World.Mine >= 0) raceWish.Kart = live.World.Mine; else { raceWish.Kart = RaceAnyKart(g); if(raceWish.Kart < 0) { rpSaid = "All sixteen karts are taken."; RaceLeave(); return; } } raceSaidAt = 0; }
+        var g = live.World.Told; if(raceWish.Kart >= 0 && live.World.Mine != raceWish.Kart && !RaceFree(g, raceWish.Kart) && g.Phase is RacePhase.Waits or RacePhase.Over) { if(live.World.Mine >= 0) raceWish.Kart = live.World.Mine; else { raceWish.Kart = RaceAnyKart(g); if(raceWish.Kart < 0) { rpSaid = "All eight karts are taken."; RaceLeave(); return; } } raceSaidAt = 0; }
         if(live.World.Told.Phase == RacePhase.Lights) raceWish.Ready = false; raceAway = SelfActor() is { } me && Root(me.Address, out var at, out _, out _) && Vector3.Distance(at, item.P.Grip.At) > (RaceNear + 6) * MathF.Max(1, item.P.Size) ? raceAway + dt : 0; if(raceAway > 3) RaceLeave();
     }
 
