@@ -71,8 +71,35 @@ internal static class GamePanels {
     }
 }
 
-/// <summary>A picture of the table on the screen: pulled about by itself, made bigger or smaller by its lower right corner, and it stays like that.</summary>
-internal sealed class GameView(string id) {
+/// <summary>Where a game's things may be on the screen: 16 to 9, in the middle of it, however wide it is. From, Whole: all of the screen.</summary>
+internal readonly record struct GameRoom(Vector2 Pos, Vector2 Size, Vector2 From, Vector2 Whole) {
+    internal static GameRoom Now { get { var view = ImGui.GetMainViewport(); return Of(view.Pos, view.Size); } }
+    internal static GameRoom Of(Vector2 from, Vector2 whole) { var wide = MathF.Min(whole.X, MathF.Round(whole.Y * 16 / 9f)); return new(new(from.X + MathF.Round((whole.X - wide) / 2), from.Y), new(wide, whole.Y), from, whole); }
+    /// <summary>Something's middle, kept as it was from the screen's corner: in here, all of it.</summary>
+    internal Vector2 At(Vector2 saved, Vector2 half) { var low = Pos - From + half; return From + Vector2.Clamp(saved, low, Vector2.Max(low, Pos - From + Size - half)); }
+}
+
+/// <summary>Something of a game's that's pulled about, whatever its size just now: kept by its middle.</summary>
+internal sealed class GameSpot(string id) {
+    private bool holds; private Vector2 grab, from;
+    /// <summary>Pulled somewhere else, not only clicked.</summary>
+    internal bool Moved { get; private set; }
+    internal bool Held => holds;
+    /// <summary>rest: where it is till it's been moved. low, high: how far it goes from there, to either side.</summary>
+    internal Vector2 Place(Dictionary<string, Vector3>? saved, GameRoom view, Vector2 rest, Vector2 low, Vector2 high) {
+        var at = saved != null && saved.TryGetValue(id, out var had) && float.IsFinite(had.X + had.Y) ? view.Pos + new Vector2(had.X, had.Y) * view.Size : rest; var least = view.Pos - low; var most = view.Pos + view.Size - high; at = new(most.X < least.X ? rest.X : Math.Clamp(at.X, least.X, most.X), most.Y < least.Y ? rest.Y : Math.Clamp(at.Y, least.Y, most.Y)); return new(MathF.Round(at.X), MathF.Round(at.Y));
+    }
+    /// <summary>The mouse on it (min to max). free: not at one of its buttons. True: let go of. A double click: back where it was to begin with.</summary>
+    internal bool Pulled(Dictionary<string, Vector3> saved, GameRoom view, Vector2 at, Vector2 min, Vector2 max, bool free, out bool over) {
+        var mouse = ImGui.GetMousePos(); over = holds || mouse.X > min.X && mouse.Y > min.Y && mouse.X < max.X && mouse.Y < max.Y;
+        if(!holds) { if(!over || !free || !ImGui.IsMouseClicked(ImGuiMouseButton.Left)) return false; (holds, Moved, grab, from) = (true, false, at - mouse, mouse); if(ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && saved.Remove(id)) { Moved = true; holds = false; return true; } return false; }
+        if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) { holds = false; return true; }
+        Moved |= Vector2.DistanceSquared(mouse, from) > 25; if(Moved) saved[id] = new(Vector2.Clamp((mouse + grab - view.Pos) / view.Size, Vector2.Zero, Vector2.One), 1); return false;
+    }
+}
+
+/// <summary>A picture of the table on the screen: pulled about by itself, made bigger or smaller by its lower right corner, and it stays like that. stays: it isn't pulled about, only made bigger, by its upper left corner.</summary>
+internal sealed class GameView(string id, bool stays = false) {
     private const float Least = .6f, Most = 3f;
     private bool moves, sizes; private Vector2 grab; private float was;
     internal bool Held => moves || sizes;
@@ -80,16 +107,16 @@ internal sealed class GameView(string id) {
     /// <summary>Its upper left corner, and how much bigger it's been made. size: as it comes; rest: where it is till it's been moved (its corner, from the screen's).</summary>
     internal (Vector2 Min, float Scale) Place(Dictionary<string, Vector3>? saved, Vector2 pos, Vector2 view, Vector2 size, Vector2 rest) {
         var at = saved != null && saved.TryGetValue(id, out var had) && float.IsFinite(had.X + had.Y + had.Z) ? had : new Vector3(-1, -1, 1); var room = MathF.Min(view.X / MathF.Max(1, size.X), view.Y / MathF.Max(1, size.Y));
-        var scale = Math.Clamp(at.Z, Least, MathF.Max(Least, MathF.Min(Most, room))); var left = Vector2.Max(view - size * scale, Vector2.Zero); var min = at.X < 0 ? Vector2.Clamp(rest, Vector2.Zero, left) : new Vector2(at.X, at.Y) * left;
+        var scale = Math.Clamp(at.Z, Least, MathF.Max(Least, MathF.Min(Most, room))); var left = Vector2.Max(view - size * scale, Vector2.Zero); if(stays) (at, rest) = (at with { X = -1 }, rest + size * (1 - scale)); var min = at.X < 0 ? Vector2.Clamp(rest, Vector2.Zero, left) : new Vector2(at.X, at.Y) * left;
         return (new(MathF.Round(pos.X + Math.Clamp(min.X, 0, left.X)), MathF.Round(pos.Y + Math.Clamp(min.Y, 0, left.Y))), scale);
     }
-    /// <summary>The mouse on it. free: nothing else is meant by a click there, so it's pulled about. over: it's on it. True: let go of, to be saved.</summary>
-    internal bool Pulled(ImDrawListPtr draw, Dictionary<string, Vector3> saved, Vector2 pos, Vector2 view, Vector2 size, Vector2 min, float scale, bool free, float k, float a, out bool over) {
-        var mouse = ImGui.GetMousePos(); var max = min + size * scale; var corner = 17 * k; over = Held || mouse.X > min.X && mouse.Y > min.Y && mouse.X < max.X + 4 * k && mouse.Y < max.Y + 4 * k; var onCorner = over && !moves && mouse.X > max.X - corner && mouse.Y > max.Y - corner;
-        if(over) for(var i = 0; i < 3; i++) { var by = (4 + i * 4.5f) * k; draw.AddLine(new(max.X - by, max.Y - 3 * k), new(max.X - 3 * k, max.Y - by), ImGui.GetColorU32(new Vector4(1, 1, 1, (onCorner || sizes ? .95f : .5f) * a)), 1.6f * k); }
-        if(!Held && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) { if(onCorner) (sizes, grab, was) = (true, mouse, scale); else if(over && free) (moves, grab) = (true, mouse - min); }
+    /// <summary>The mouse on it. free: nothing else is meant by a click there, so it's pulled about. drawn: as much of it as there is just now. over: it's on it. True: let go of, to be saved.</summary>
+    internal bool Pulled(ImDrawListPtr draw, Dictionary<string, Vector3> saved, Vector2 pos, Vector2 view, Vector2 size, Vector2 min, float scale, bool free, float k, float a, out bool over, Vector2? drawn = null) {
+        var mouse = ImGui.GetMousePos(); var is_ = drawn ?? size; var max = min + is_ * scale; var corner = 17 * k; over = Held || mouse.X > min.X && mouse.Y > min.Y && mouse.X < max.X + 4 * k && mouse.Y < max.Y + 4 * k; var end = stays ? min : max; var side = stays ? 1 : -1; var onCorner = over && !moves && (mouse.X - end.X) * side < corner && (mouse.Y - end.Y) * side < corner;
+        if(over) for(var i = 0; i < 3; i++) { var by = (4 + i * 4.5f) * k * side; draw.AddLine(new(end.X + by, end.Y + 3 * k * side), new(end.X + 3 * k * side, end.Y + by), ImGui.GetColorU32(new Vector4(1, 1, 1, (onCorner || sizes ? .95f : .5f) * a)), 1.6f * k); }
+        if(!Held && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) { if(onCorner) (sizes, grab, was) = (true, mouse, scale); else if(over && free && !stays) (moves, grab) = (true, mouse - min); }
         if(!Held) return false; if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) { moves = sizes = false; return true; }
-        if(sizes) { var from = MathF.Max(8, Vector2.Dot(grab - min, Vector2.Normalize(size))); scale = Math.Clamp(was * Vector2.Dot(mouse - min, Vector2.Normalize(size)) / from, Least, Most); if(ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) scale = 1; } else min = mouse - grab;
+        if(sizes) { var way = Vector2.Normalize(is_); var from = stays ? max : min; scale = Math.Clamp(was * MathF.Abs(Vector2.Dot(mouse - from, way)) / MathF.Max(8, MathF.Abs(Vector2.Dot(grab - from, way))), Least, Most); if(ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) scale = 1; } else min = mouse - grab;
         var left = Vector2.Max(view - size * scale, Vector2.One); var share = Vector2.Clamp((min - pos) / left, Vector2.Zero, Vector2.One); saved[id] = new(share, scale); return false;
     }
 }

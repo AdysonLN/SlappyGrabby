@@ -136,6 +136,8 @@ internal sealed partial class BoardTables(GameParts parts) : Game(parts) {
     /// <summary>The board you're sat at. Null: you aren't.</summary>
     internal RpItem? BoardSatAt() => boardMine.Length > 0 && boardSat && BoardItem(boardMine) is { } item && !BoardGarden(item.P) ? item : null;
     /// <summary>Straight across it, from that seat.</summary>
+    internal (Vector3 To, Vector3 Up, float Far)? BoardFromAbove() { if(BoardItem(boardMine) is not { } item || !(boardSat || BoardGarden(item.P)) || !boardLives.TryGetValue(boardMine, out var live) || live.Game?.SeatOf(Games.Cards.CardMe) is not (>= 0 and var seat)) return null; var f = BoardFrameOf(item.P); return (f.World(Vector2.Zero), f.Way(new Vector2(0, seat == 0 ? 1 : -1)), BoardAboveFar * BoardSize(item.P)); }
+    internal const float BoardAboveFar = .80f;   // (all of it, and some of what stands round it)
     internal Vector3 BoardAhead(RpItem item, int seat, float high) => BoardFrameOf(item.P).Way(BoardPlace(seat, high).Ahead);
     /// <summary>Where that seat is on the floor.</summary>
     internal static Vector3 BoardSeat(RpItem item, int seat, float floor) { var f = BoardFrameOf(item.P); if(BoardGarden(item.P)) return f.Floor(new Vector2(0, (seat == 0 ? -1 : 1) * ((BoardScene.Half + BoardScene.Frame) * GardenIs + .55f))) with { Y = floor }; return f.Floor(BoardPlace(seat, item.P.Pose == 0 ? BoardScene.TableHigh : item.P.Grip.At.Y - floor).Seat) with { Y = floor }; }

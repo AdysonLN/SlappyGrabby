@@ -365,6 +365,6 @@ internal sealed partial class CardTables(GameParts parts) : Game(parts) {
     private void CardMenu(RpItem item, nint me) {
         var live = CardLiveOf(CardKey(item)); var mine = item.From.Length == 0;
         if(mine && live.Keep is { Game.Closed: false } keep && ImGui.MenuItem("Close it, settle up")) { if(cardMine == live.Key && cardIsDealer) CardGetUp(); else { CardCloses(live, keep); if(cardMine == live.Key) CardGetUp(); } }
-        if(ImGui.MenuItem("Walk to my seat", string.Empty, config.RpCardWalks)) { config.RpCardWalks ^= true; Save(); } if(ImGui.MenuItem("Through my own eyes", string.Empty, config.RpCardEye)) { config.RpCardEye ^= true; Save(); if(cardMine.Length > 0) CardLook(config.RpCardEye); }
+        if(ImGui.MenuItem("Walk to my seat", string.Empty, config.RpCardWalks)) { config.RpCardWalks ^= true; Save(); } if(ImGui.MenuItem("Through my own eyes", string.Empty, config.RpCardEye)) { config.RpCardEye ^= true; Save(); config.RpCardAbove = false; if(cardMine.Length > 0) CardLook(config.RpCardEye); } if(ImGui.MenuItem("Top down", string.Empty, config.RpCardAbove)) { config.RpCardAbove ^= true; if(config.RpCardAbove) config.RpCardEye = false; Save(); if(cardMine.Length > 0) CardLook(config.RpCardEye, config.RpCardAbove); }
     }
 }
