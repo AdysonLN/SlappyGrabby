@@ -1,0 +1,27 @@
+# Names the suites look for that aren't meant to be in the plugin. Any other has to be in source (Named.cs): correct it in the suite.
+
+# only an older build has it: the suite also runs on one, or asks for the new name first
+alignNudge
+alignNudgeTurn
+animPacing
+ApplyCrowd
+crowdOpen
+crowdShown
+dpsWereOn
+FindCrowd
+looseAgain
+rpReaches
+SendHands
+ShareCrowd
+
+# the game's, Dalamud's, APE's or .NET's
+Addresses
+Enqueue
+Estimate
+LoadForType
+SerializeConfig
+
+# made up by the suite
+buzzing
+characterStatus.notThere
+Test.Any

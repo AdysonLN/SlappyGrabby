@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using System.Threading;
-using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Common.Component.BGCollision;
 using SlappyProps;
@@ -13,21 +11,19 @@ namespace GrabbySlappy;
 
 // A prop being put down: a ghost of it - the hand previews' own - where the mouse is, as it'll stand or lie there. On anything
 // flat: a wall or a table's edge goes to what's under it. The wheel turns it, a click puts it down, a right-click doesn't.
-public sealed partial class Plugin {
-    private readonly Dictionary<string, Task<GhostSkinMesh?>> rpGhosts = new();
-    private NativeGhostFrame? rpGhostFrame;
-    private float rpPlaceYaw;
+internal sealed class PropGhost(Settings config, PropPack propPack, GhostPicture ghosts, Overlay overlay, SurfaceLook surfaceLook, LeanView leanView) {
+    private readonly Dictionary<(string Type, bool Open), GhostKept.Shape> rpGhosts = new();
     private long rpGhostSince;
 
-    private void DropRpGhost() {
+    internal void Drop() {
         rpGhostSince = 0;
-        if(rpGhostFrame != null) Volatile.Write(ref rpGhostFrame, null);
+        overlay.Hide(OverlayLayer.Prop);
         // (not while a hand's looking for something to take hold of: this comes by every frame with the window shut)
-        if(Environment.TickCount64 - leanLooks > 200) DropSurface();
+        if(Environment.TickCount64 - leanView.LastLook > 200) surfaceLook.Drop();
     }
 
     /// <summary>A prop's own shape as a ghost's - as it is shut and full, one bone to it.</summary>
-    private static unsafe GhostSkinMesh? RpGhostFrom(byte[] data, PropRig rig, float grow = .0008f, bool open = false) {
+    internal static unsafe GhostSkinMesh? RpGhostFrom(byte[] data, PropRig rig, float grow = .0008f, bool open = false) {
         int declarations = BitConverter.ToUInt16(data, 12), strings = 68 + 136 * declarations;
         var head = strings + 8 + BitConverter.ToInt32(data, strings + 4);
         var mesh = head + 56 + BitConverter.ToUInt16(data, head + 24) * 32 + 180;
@@ -64,44 +60,50 @@ public sealed partial class Plugin {
                 most = Vector3.Max(most, sum);
             }
             // (a drink's skin goes up to the rim as it's made: left out, the glass is there)
-            for(var i = 0; i < corners; i++) triangles.Add(from + BitConverter.ToUInt16(data, indices + 2 * (start + i)));
+            // (a pool table: its top alone - what's put about by the plugin lies in rows over it as it's made. A card table: the one it is of the two)
+            var shows = rig.Kind == "cards" ? open ? CardTables.CardJackBone : CardTables.CardPokerBone : rig.Kind == "board" && open ? 2 : 1;
+            bool Aside(int corner) => rig.Kind is "pool" or "cards" or "board" && U(table + 2 * data[one + 28 * BitConverter.ToUInt16(data, indices + 2 * (start + corner)) + 20]) != shows;
+            for(var i = 0; i + 2 < corners; i += 3) if(!Aside(i)) for(var k = 0; k < 3; k++) triangles.Add(from + BitConverter.ToUInt16(data, indices + 2 * (start + i + k)));
         }
         if(triangles.Count == 0 || !float.IsFinite(least.LengthSquared() + most.LengthSquared())) return null;
-        return new GhostSkinMesh { Bones = new[] { (0, "prop", Matrix4x4.Identity) }, BonesKnown = new[] { 1 }, Middle = new[] { (least + most) / 2 }, Reach = new[] { (most - least) / 2 },
+        return new GhostSkinMesh { Bones = new[] { (0, "prop", Matrix4x4.Identity) }, BonesKnown = new[] { 1 },
             Vertices = points.ToArray(), Indices = triangles.ToArray() };
     }
 
-    private GhostSkinMesh? RpGhostOf(string type, bool open = false) {
-        var key = open ? type + ".open" : type;
-        if(!rpGhosts.TryGetValue(key, out var work)) {
-            if(rpRigs is not { } rigs || !rigs.TryGetValue(type, out var rig)) return null;
-            var file = Path.Combine(rpFolder, "assets", type, $"m8146b0001_{type}.mdl");
-            rpGhosts[key] = work = Task.Run(() => RpGhostFrom(File.ReadAllBytes(file), rig, open: open));
+    private GhostKept.Shape? RpGhostOf(string type, bool open = false) {
+        var key = (type, open);
+        if(!rpGhosts.TryGetValue(key, out var shape)) {
+            if(propPack.Rigs is not { } rigs || !rigs.TryGetValue(type, out var rig)) return null;
+            var file = Path.Combine(propPack.Folder, "assets", type, $"m8146b0001_{type}.mdl");
+            var bookOpen = open;   // (capture only locals from here, so a kept shape needs no closure)
+            rpGhosts[key] = shape = new GhostKept.Shape("prop's ghost", _ => RpGhostFrom(File.ReadAllBytes(file), rig, open: bookOpen));
         }
-        return work.IsCompletedSuccessfully ? work.Result : null;
+        return shape;
     }
 
     /// <summary>The ghost where the prop would be. False: it can't be drawn (yet) - a ring, then.</summary>
-    private bool ShowRpGhost(Prop p, Pose at, bool can) {
+    internal bool Show(Prop p, Pose at, bool can) {
         var now = Environment.TickCount64;
-        if(!(config.ShowPosePreview || config.ShowHandPreview) || !GhostHostReady(now) || RpGhostOf(p.Type, p.Rig.Kind == "book" && p.Pose == 2) is not { } mesh) return false;
+        if(!(config.ShowPosePreview || config.ShowHandPreview) || !ghosts.GhostHostReady(now, PictureFor.Preview) || RpGhostOf(p.Type, p.Rig.Kind == "book" && p.Pose == 2 || p.Rig.Kind == "cards" && p.Pose == 1 && p.Type == "rp_cardtable" || p.Rig.Kind == "board" && p.Pose > 0) is not { } shape) return false;
+        var bone = Matrix4x4.CreateTranslation(-p.Rig.Anchor + (p.Rig.Kind == "pool" && p.Pose == 1 ? new Vector3(0, 0, (float)(PoolTable.Thick - PoolTable.Bed)) : default)) * Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateFromQuaternion(at.Turn);
+        if(shape.OnBone(bone) is not { } skin) return false;
         if(rpGhostSince == 0) rpGhostSince = now;
-        var bones = new[] { Matrix4x4.CreateTranslation(-p.Rig.Anchor) * Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateFromQuaternion(at.Turn) };
         var colour = can ? config.HandPreviewColor : new Vector3(1, .32f, .28f);
-        Volatile.Write(ref rpGhostFrame, new NativeGhostFrame(new NativeGhostGeometry(HandlePose, -1, new GhostSkinPose(mesh, bones)),
-            at.At, new Vector4(colour, .62f), now, AtOnce: true));
-        return nativeGhostHost is { } host && (now - host.LastDraw < 300 || now - rpGhostSince < 300);
+        ghosts.ShowGhost(OverlayLayer.Prop, new NativeGhostGeometry(-1, skin), at.At, new Vector4(colour, .62f), now, atOnce: true);
+        return now - overlay.LastDraw < 300 || now - rpGhostSince < 300;
     }
 
     /// <summary>Under the mouse: a flat spot - the one there, or what's straight under it.</summary>
-    private static unsafe bool RpSpotUnder(Vector2 mouse, out Vector3 spot) {
+    internal static unsafe bool RpSpotUnder(Vector2 mouse, out Vector3 spot) {
         spot = default;
         if(!GameGui.ScreenToWorld(mouse, out var seen, 30f) || !CameraPosition(out var camera)) return false;
         spot = seen;
         var way = seen - camera;
         if(way.LengthSquared() < 1e-4f) return false;
         way = Vector3.Normalize(way);
+        var overTable = CardTables.CardFlat(camera, way, 40f, out var onTable);
         if(BGCollisionModule.RaycastMaterialFilter(camera, way, out var hit, 40f)) {
+            if(overTable && Vector3.Distance(camera, onTable) < Vector3.Distance(camera, hit.Point)) { spot = onTable; return true; }
             var normal = RpNormal(hit, way);
             spot = hit.Point;
             if(normal.Y > .93f) return true;
@@ -113,14 +115,17 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static Vector3 RpNormal(in RaycastHit hit, Vector3 way) {
+    internal static Vector3 RpNormal(in RaycastHit hit, Vector3 way) {
         Vector3 a = hit.V1, b = hit.V2, c = hit.V3;
         var n = SafeNormal(Vector3.Cross(b - a, c - a), Vector3.UnitY);
         return Vector3.Dot(n, way) > 0 ? -n : n;
     }
+}
 
+/// <summary>Handles world-space mouse picking, placement previews, sliding, and context interactions for placed RP props.</summary>
+internal sealed partial class PropHandles {
     /// <summary>The mouse while something's being put down: on the world and not on a window, its clicks kept from the game.</summary>
-    private static (bool Over, bool Click, bool Cancel, float Wheel) RpPlaceMouse() {
+    internal static (bool Over, bool Click, bool Cancel, float Wheel) RpPlaceMouse() {
         // (asked of the windows, not WantCaptureMouse: that's what's set here)
         if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)) return default;
         ImGui.SetNextFrameWantCaptureMouse(true);
@@ -128,23 +133,23 @@ public sealed partial class Plugin {
     }
 
     private void RpPlaceClick(nint me) {
-        if(rpScene is not { } scene || !scene.Props.TryGetValue(rpPlacing, out var p) || p.Placed || p.Owner != me) { rpPlacing = 0; DropRpGhost(); return; }
+        if(props.Scene is not { } scene || placedProps.PuttingDown(scene) is not { } p || p.Placed || p.Owner != me) { placedProps.StopPlacing(); propGhost.Drop(); return; }
         var io = ImGui.GetIO();
         var mouse = RpPlaceMouse();
-        if(mouse.Cancel || ImGui.IsKeyPressed(ImGuiKey.Escape)) { rpPlacing = 0; rpSaid = string.Empty; DropRpGhost(); return; }
-        if(!mouse.Over) { DropRpGhost(); return; }
-        if(io.KeyShift && RpThrowAim(me, p, mouse.Click)) return;   // (thrown there instead: RpTumble.cs)
-        rpPlaceYaw += mouse.Wheel * 15 * MathF.PI / 180;
-        signGizmoBusy = true;
+        if(mouse.Cancel || ImGui.IsKeyPressed(ImGuiKey.Escape)) { placedProps.StopPlacing(); propDoings.Say(string.Empty); propGhost.Drop(); return; }
+        if(!mouse.Over) { propGhost.Drop(); return; }
+        if(io.KeyShift && throwing.RpThrowAim(me, p, mouse.Click)) return;   // (thrown there instead: RpTumble.cs)
+        var rpPlaceYaw = placedProps.TurnBy(mouse.Wheel * 15 * MathF.PI / 180);
+        mouseOwner.BlockGrab();
         if(!Root(me, out var rootAt, out _, out _)) return;
-        var flat = RpSpotFor(MoodMouse(io.MousePos), rootAt, p, false, out var spot, out var why);
+        var flat = surfaceLook.SpotFor(tipsyScreen.Mouse(io.MousePos), rootAt, p, false, out var spot, out var why);
         var near = Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f;
         // (its front to you, to begin with)
         var toMe = rootAt - spot;
         var yaw = MathF.Atan2(toMe.X, toMe.Z) + PropScene.LaidBy(p) + rpPlaceYaw;
         var can = flat && near && !p.Busy;
-        if(near) RpLookTo(me, spot, .25f);
-        if(!ShowRpGhost(p, PropScene.Resting(p.Rig, p.Size, spot, PropScene.PutWay(p, yaw)), can)) {
+        if(near) propFaces.Heads.LookAt(me, spot, .25f);
+        if(!propGhost.Show(p, PropScene.Resting(p.Rig, p.Size, spot, PropScene.PutWay(p, yaw)), can)) {
             var draw = ImGui.GetForegroundDrawList();
             Vector2? was = null;
             for(var i = 0; i <= 24; i++) {
@@ -155,9 +160,9 @@ public sealed partial class Plugin {
             }
         }
         if(!mouse.Click) return;
-        if(!near) rpSaid = "Too far away. Step closer.";
-        else if(!flat) rpSaid = why;
-        else if(!scene.Place(me, p.Id, spot, yaw)) rpSaid = scene.Reason;
-        else { rpSaid = string.Empty; rpPlacing = 0; DropRpGhost(); }
+        if(!near) propDoings.Say("Too far away. Step closer.");
+        else if(!flat) propDoings.Say(why);
+        else if(!scene.Place(me, p.Id, spot, yaw)) propDoings.Say(scene.Reason);
+        else { propDoings.Say(string.Empty); placedProps.StopPlacing(); propGhost.Drop(); }
     }
 }

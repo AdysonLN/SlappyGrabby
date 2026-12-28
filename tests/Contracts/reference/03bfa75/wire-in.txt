@@ -1,0 +1,3525 @@
+anim/Anim.No[0].Item1 = "TESTATWO33"
+anim/Anim.No[0].Item2 = 78
+anim/Anim.Sent = 1
+anim/Anim.Told.Data = "{}"
+anim/Anim.Told.Title = "Invented dance"
+anim/Anim.Told.To = ["TESTAPAL22"]
+anim/Anim.Told.Token = 77
+asked.no/Carry.Denies = ["03D53AEB5AC8B05B694EA920"]
+asked.no/Dps.Denies = ["03D53AEB5AC8B05B694EA920"]
+asked.no/KissDenies = ["03D53AEB5AC8B05B694EA920"]
+asked.no/Plugin.remoteToySides.Denies = ["03D53AEB5AC8B05B694EA920"]
+asked.yes/Carry.Accepts = ["03D53AEB5AC8B05B694EA920"]
+asked.yes/Dps.Accepts = ["03D53AEB5AC8B05B694EA920"]
+asked.yes/Faces.Item4 = true
+asked.yes/Faces.Item5 = true
+asked.yes/Faces.Item7 = true
+asked.yes/Fluids.MilkSet = true
+asked.yes/Fluids.SquirtSet = true
+asked.yes/GrabCrouch = true
+asked.yes/HairOff = true
+asked.yes/KissAccepts = ["03D53AEB5AC8B05B694EA920"]
+asked.yes/Knot.Item1 = true
+asked.yes/Knot.Item2 = 4
+asked.yes/Knot.Item3 = 2.5
+asked.yes/LeashAccepts = ["TESTAPAL22", "TESTATWO33"]
+asked.yes/Moan.Item1 = true
+asked.yes/Moan.Item2 = 11
+asked.yes/Moan.Item3 = 1
+asked.yes/Moan.Item4 = 0.5
+asked.yes/PenisMode = -1
+asked.yes/PenisPhysicsOn = true
+asked.yes/Plap.Item4 = true
+asked.yes/Plugin.remoteToySides.Accepts = ["03D53AEB5AC8B05B694EA920"]
+asked.yes/Tip.SetF = true
+asked.yes/Tits.Item4 = true
+asked.yes/ToyboxOk = ["03D53AEB5AC8B05B694EA920", "C5433202E70A81688221FC30"]
+broken.anim = read
+broken.anim: a text last = Anim.Told.To=["TESTAPAL22"], Anim.Told.Token=77, Anim.Told.Title="Invented", Anim.Told.Data="x"
+broken.animNo = read
+broken.animNo: as it is = Anim.No[0].Item1="TESTATWO33", Anim.No[0].Item2=78
+broken.animNo: one more = Anim.No[0].Item1="TESTATWO33", Anim.No[0].Item2=78
+broken.animOn = read
+broken.animSent = read
+broken.animSent: -7 = Anim.Sent=-7
+broken.animSent: as it is = Anim.Sent=1
+broken.bf = read
+broken.cc = read
+broken.cc: -7 = CleanCount=-7, KeptIn.CleanSeen=-7
+broken.cc: as it is = CleanCount=2, KeptIn.CleanSeen=2
+broken.cg = read
+broken.cg: ["x","y"] = CumGroup=["x", "y"]
+broken.cg: [null,{},"x",[],true] = CumGroup=["x"]
+broken.cg: a text last = CumGroup=["x"]
+broken.cg: as it is = CumGroup=["0123456789ABCDEF01234567"]
+broken.cg: far too little = CumGroup=["0123456789ABCDEF01234567"]
+broken.cg: far too much = CumGroup=["0123456789ABCDEF01234567"]
+broken.cg: one more = CumGroup=["0123456789ABCDEF01234567"]
+broken.cgr = read
+broken.cgr: ["x","y"] = CumGroup=["x", "y"]
+broken.cgr: [null,{},"x",[],true] = CumGroup=["x"]
+broken.cgr: a text last = CumGroup=["x"]
+broken.cgr: as it is = CumGroup=["03D53AEB5AC8B05B694EA920"]
+broken.cgr: far too little = CumGroup=["03D53AEB5AC8B05B694EA920"]
+broken.cgr: far too much = CumGroup=["03D53AEB5AC8B05B694EA920"]
+broken.cgr: one more = CumGroup=["03D53AEB5AC8B05B694EA920"]
+broken.cl = read
+broken.cl: as it is = ClimaxStarts=4
+broken.cla = read
+broken.cla: as it is = ClimaxAim.Item1=4, ClimaxAim.Item2=(X=101.5, Y=6.25, Z=79), ClimaxAim.Item3=4098, ClimaxAim.Item4=(X=0.1, Y=0.2222, Z=0.3)
+broken.cr = read
+broken.cr: 1e30 = Crouch=2.26
+broken.cr: as it is = Crouch=0.6
+broken.cs = read
+broken.cs: as it is = CumStyle.Thickness=1.35, CumStyle.Amount=2.6, CumStyle.DistanceMin=0.48, CumStyle.DistanceMax=1.35, CumStyle.RopeMin=1, CumStyle.RopeMax=1, CumStyle.Droplets=true, CumStyle.Spread=1, CumStyle.Color=(X=0.83, Y=0.84, Z=0.85), CumStyle.Solid=0.6, CumStyle.Splats=false
+broken.cs: far too little = CumStyle.Thickness=0.4, CumStyle.Amount=0.25, CumStyle.DistanceMin=0.1, CumStyle.DistanceMax=0.1, CumStyle.RopeMin=0.3, CumStyle.RopeMax=0.3, CumStyle.Droplets=true, CumStyle.Spread=0, CumStyle.Color=(X=0, Y=0, Z=0), CumStyle.Solid=0.05, CumStyle.Splats=false
+broken.cs: far too much = CumStyle.Thickness=2.5, CumStyle.Amount=3, CumStyle.DistanceMin=1.5, CumStyle.DistanceMax=1.5, CumStyle.RopeMin=2, CumStyle.RopeMax=2, CumStyle.Droplets=true, CumStyle.Spread=1, CumStyle.Color=(X=1, Y=1, Z=1), CumStyle.Solid=1, CumStyle.Splats=false
+broken.csp = read
+broken.cx = read
+broken.cx: -7 = ClimaxCount=-7
+broken.cx: as it is = ClimaxCount=3
+broken.cyk = read
+broken.cyk: ["x","y"] = Carry.Accepts=["x", "y"]
+broken.cyk: [null,{},"x",[],true] = Carry.Accepts=["x"]
+broken.cyk: a text last = Carry.Accepts=["x"]
+broken.cyk: as it is = Carry.Accepts=["03D53AEB5AC8B05B694EA920"]
+broken.cyk: far too little = Carry.Accepts=["03D53AEB5AC8B05B694EA920"]
+broken.cyk: far too much = Carry.Accepts=["03D53AEB5AC8B05B694EA920"]
+broken.cyk: one more = Carry.Accepts=["03D53AEB5AC8B05B694EA920"]
+broken.cyn = read
+broken.cyn: ["x","y"] = Carry.Denies=["x", "y"]
+broken.cyn: [null,{},"x",[],true] = Carry.Denies=["x"]
+broken.cyn: a text last = Carry.Denies=["x"]
+broken.cyn: as it is = Carry.Denies=["03D53AEB5AC8B05B694EA920"]
+broken.cyn: far too little = Carry.Denies=["03D53AEB5AC8B05B694EA920"]
+broken.cyn: far too much = Carry.Denies=["03D53AEB5AC8B05B694EA920"]
+broken.cyn: one more = Carry.Denies=["03D53AEB5AC8B05B694EA920"]
+broken.cyr = read
+broken.cys = read
+broken.cys: a text last = Carry.Carries[0].Item1="03D53AEB5AC8B05B694EA920", Carry.Carries[0].Item2=2, Carry.Carries[0].Item3=1, Carry.Carries[0].Item4.Kind=2, Carry.Carries[0].Item4.Near=true, Carry.Carries[0].Item4.Snapped=t... 50152752EA5460F4
+broken.cys: as it is = Carry.Carries[0].Item1="03D53AEB5AC8B05B694EA920", Carry.Carries[0].Item2=2, Carry.Carries[0].Item3=1, Carry.Carries[0].Item4.Kind=2, Carry.Carries[0].Item4.Near=true, Carry.Carries[0].Item4.Snapped=t... 7F6E754DB083D0A2
+broken.cys: one less = Carry.Carries[0].Item1="03D53AEB5AC8B05B694EA920", Carry.Carries[0].Item2=2, Carry.Carries[0].Item3=1, Carry.Carries[0].Item4.Kind=2, Carry.Carries[0].Item4.Near=true, Carry.Carries[0].Item4.Snapped=t... 50152752EA5460F4
+broken.cys: one more = Carry.Carries[0].Item1="03D53AEB5AC8B05B694EA920", Carry.Carries[0].Item2=2, Carry.Carries[0].Item3=1, Carry.Carries[0].Item4.Kind=2, Carry.Carries[0].Item4.Near=true, Carry.Carries[0].Item4.Snapped=t... 7F6E754DB083D0A2
+broken.dg = read
+broken.dg: -7 = Dangle=2041
+broken.dg: as it is = Dangle=2043
+broken.dgl = read
+broken.dgl: -7 = DangleSides=58785792
+broken.dgl: as it is = DangleSides=58916864
+broken.dgr = read
+broken.dgr: -7 = DangleSides=1881145344
+broken.dgr: as it is = DangleSides=1885339648
+broken.dgs = read
+broken.dgs: [-1e30,1e30,-1e30] = DangleStrength=[0, 2, 0, 1, 1, 1, 1, 1, 1, 1, 1]
+broken.dgs: a text last = DangleStrength=[0.73, 0.85, 1.35, 1.35, 1.35, 0.98, 0.98, 0.85, 0.85, 0.73, 1]
+broken.dgs: as it is = DangleStrength=[0.73, 0.85, 1.35, 1.35, 1.35, 0.98, 0.98, 0.85, 0.85, 0.73, 1.1]
+broken.dgs: far too little = DangleStrength=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+broken.dgs: far too much = DangleStrength=[2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+broken.dgs: one less = DangleStrength=[0.73, 0.85, 1.35, 1.35, 1.35, 0.98, 0.98, 0.85, 0.85, 0.73, 1]
+broken.dgs: one more = DangleStrength=[0.73, 0.85, 1.35, 1.35, 1.35, 0.98, 0.98, 0.85, 0.85, 0.73, 1.1]
+broken.dgy = read
+broken.dgy: as it is = DangleStyle=1
+broken.dp = read
+broken.dp: a text last = Dps.Links[0].Item1="03D53AEB5AC8B05B694EA920", Dps.Links[0].Item2=1, Dps.Links[0].Item3=false
+broken.dp: as it is = Dps.Links[0].Item1="03D53AEB5AC8B05B694EA920", Dps.Links[0].Item2=1, Dps.Links[0].Item3=true
+broken.dp: one less = Dps.Links[0].Item1="03D53AEB5AC8B05B694EA920", Dps.Links[0].Item2=1, Dps.Links[0].Item3=false
+broken.dpa = read
+broken.dph = read
+broken.dph: a text last = Dps.Holes[0].Set=true, Dps.Holes[0].At=(X=0.186, Y=-0.011, Z=0), Dps.Holes[0].Way=(X=-0.99695116, Y=0.03999804, Z=-0.066996716), Dps.Holes[0].InOut=0, Dps.Holes[0].Tilt=0, Dps.Holes[0].Turn=0, Dps.Hol... 28D9A40E109E519B
+broken.dph: as it is = Dps.Holes[0].Set=true, Dps.Holes[0].At=(X=0.186, Y=-0.011, Z=0), Dps.Holes[0].Way=(X=-0.99695116, Y=0.03999804, Z=-0.066996716), Dps.Holes[0].InOut=0, Dps.Holes[0].Tilt=0, Dps.Holes[0].Turn=0, Dps.Hol... 27DA980EE7ABBEA9
+broken.dpk = read
+broken.dpk: ["x","y"] = Dps.Accepts=["x", "y"]
+broken.dpk: [null,{},"x",[],true] = Dps.Accepts=["x"]
+broken.dpk: a text last = Dps.Accepts=["x"]
+broken.dpk: as it is = Dps.Accepts=["03D53AEB5AC8B05B694EA920"]
+broken.dpk: far too little = Dps.Accepts=["03D53AEB5AC8B05B694EA920"]
+broken.dpk: far too much = Dps.Accepts=["03D53AEB5AC8B05B694EA920"]
+broken.dpk: one more = Dps.Accepts=["03D53AEB5AC8B05B694EA920"]
+broken.dpm = read
+broken.dpm: a text last = Dps.Links[0].Item1="03D53AEB5AC8B05B694EA920", Dps.Links[0].Item2=1, Dps.Links[0].Item3=true
+broken.dpm: as it is = Dps.Links[0].Item1="03D53AEB5AC8B05B694EA920", Dps.Links[0].Item2=1, Dps.Links[0].Item3=true, Dps.Links[1].Item1="C5433202E70A81688221FC30", Dps.Links[1].Item2=2, Dps.Links[1].Item3=false
+broken.dpm: one less = Dps.Links[0].Item1="03D53AEB5AC8B05B694EA920", Dps.Links[0].Item2=1, Dps.Links[0].Item3=true
+broken.dpm: one more = Dps.Links[0].Item1="03D53AEB5AC8B05B694EA920", Dps.Links[0].Item2=1, Dps.Links[0].Item3=true, Dps.Links[1].Item1="C5433202E70A81688221FC30", Dps.Links[1].Item2=2, Dps.Links[1].Item3=false
+broken.dpn = read
+broken.dpn: ["x","y"] = Dps.Denies=["x", "y"]
+broken.dpn: [null,{},"x",[],true] = Dps.Denies=["x"]
+broken.dpn: a text last = Dps.Denies=["x"]
+broken.dpn: as it is = Dps.Denies=["03D53AEB5AC8B05B694EA920"]
+broken.dpn: far too little = Dps.Denies=["03D53AEB5AC8B05B694EA920"]
+broken.dpn: far too much = Dps.Denies=["03D53AEB5AC8B05B694EA920"]
+broken.dpn: one more = Dps.Denies=["03D53AEB5AC8B05B694EA920"]
+broken.dps2 = read
+broken.dpt = read
+broken.dpt: a text last = Dps.Taken=[(Item1="14D692A53637BBF8D795A01D", Item2=1, Item3=false)]
+broken.dpt: as it is = Dps.Taken=[(Item1="14D692A53637BBF8D795A01D", Item2=1, Item3=false), (Item1="89ABCDEF0123456789ABCDEF", Item2=2, Item3=true)]
+broken.dpt: one less = Dps.Taken=[(Item1="14D692A53637BBF8D795A01D", Item2=1, Item3=false)]
+broken.dpt: one more = Dps.Taken=[(Item1="14D692A53637BBF8D795A01D", Item2=1, Item3=false), (Item1="89ABCDEF0123456789ABCDEF", Item2=2, Item3=true)]
+broken.dsp = read
+broken.dsp: -7 = DpsSpeed=0
+broken.dsp: 1e30 = DpsSpeed=4
+broken.dsp: as it is = DpsSpeed=1.35
+broken.dsq = read
+broken.dsq: -7 = DpsSpeedSeq=-7
+broken.dsq: as it is = DpsSpeedSeq=0, DpsSpeedSeqSeen=0
+broken.duo = read
+broken.duoSent = read
+broken.fd = read
+broken.fd: as it is = FloodStarts=2
+broken.few = read
+broken.few: as it is = FreeSwing=[0.5, -0.25]
+broken.few: far too little = FreeSwing=[-7.5557864E+22, -7.5557864E+22]
+broken.few: far too much = FreeSwing=[7.5557864E+22, 7.5557864E+22]
+broken.fg = read
+broken.fg: as it is = Fight.In=true, Fight.Hp=61, Fight.Members=["C5433202E70A81688221FC30"], Fight.AttackCount=6, Fight.Block=true, Fight.Stagger=true, Fight.Down=true, Fight.DownPose=1, Fight.DownMirror=true, Fight.HitCount=3, Fight.InviteCount=8, Fight.StrikeCount=5
+broken.fg: {"to":5} = Fight.In=true, Fight.StrikeCount=0
+broken.fg: {} = Fight.In=true, Fight.StrikeCount=0
+broken.fm = read
+broken.fm: as it is = Faces.Item1=true, Faces.Item2=1.35, Faces.Item3=0, Faces.Item4=false, Faces.Item5=false, Faces.Item6=0, Faces.Item7=false
+broken.fmd = read
+broken.fmg = read
+broken.fmlp = read
+broken.fms = read
+broken.fmtg = read
+broken.fmtl = read
+broken.fmtl: -7 = FaceTongueLift=-7
+broken.fmtl: 1e30 = FaceTongueLift=30
+broken.fmtl: as it is = FaceTongueLift=6
+broken.fmtp = read
+broken.fmts = read
+broken.fmts: -7 = FaceTongueSide=-7
+broken.fmts: 1e30 = FaceTongueSide=30
+broken.fmts: as it is = FaceTongueSide=-5
+broken.fwt = read
+broken.fwt: "x" = Follows="x"
+broken.fwt: as it is = Follows="03D53AEB5AC8B05B694EA920"
+broken.fx = read
+broken.gc = read
+broken.gc: as it is = GrabCrouch=true
+broken.gt = read
+broken.gt: as it is = GrabTitsTo="03D53AEB5AC8B05B694EA920", GrabTitsClimaxSeen=2
+broken.gtw = read
+broken.gtw: as it is = GrabTwist=false
+broken.h = read
+broken.h.c = read
+broken.h.c: as it is = Wanted[0].Clicked=(X=1, Y=1, Z=1)
+broken.h.e = read
+broken.h.e: -7 = Wanted[0].Elbow=-7
+broken.h.e: 1e30 = Wanted[0].Elbow=180
+broken.h.e: as it is = Wanted[0].Elbow=-35
+broken.h.fa = read
+broken.h.fg = read
+broken.h.g = read
+broken.h.g: -7 = Wanted[0].Grip=0
+broken.h.g: 1e30 = Wanted[0].Grip=1.15
+broken.h.g: as it is = Wanted[0].Grip=0.34
+broken.h.gb = read
+broken.h.gb: as it is = Wanted[0].ThumbToBase=true
+broken.h.gf = read
+broken.h.gf: as it is = Wanted[0].GripFrom=2
+broken.h.gh = read
+broken.h.gh: -7 = Wanted[0].FingerHigh=-0.3
+broken.h.gh: 1e30 = Wanted[0].FingerHigh=0.3
+broken.h.gh: as it is = Wanted[0].FingerHigh=0.015
+broken.h.gk = read
+broken.h.gk: -7 = Wanted[0].Thick=-0.02
+broken.h.gk: 1e30 = Wanted[0].Thick=0.1
+broken.h.gk: as it is = Wanted[0].Thick=0.011
+broken.h.gl = read
+broken.h.gl: -7 = Wanted[0].Tilt=0
+broken.h.gl: 1e30 = Wanted[0].Tilt=60
+broken.h.gl: as it is = Wanted[0].Tilt=15
+broken.h.gn = read
+broken.h.gn: as it is = Wanted[0].Nudge=(X=0.01, Y=-0.02)
+broken.h.gn: far too little = Wanted[0].Nudge=(X=-0.3, Y=-0.3)
+broken.h.gn: far too much = Wanted[0].Nudge=(X=0.3, Y=0.3)
+broken.h.hb = read
+broken.h.hb: "x" = Wanted[0].HairLock="x"
+broken.h.hb: as it is = Wanted[0].HairLock="j_ex_h0101_ke_b"
+broken.h.hd = read
+broken.h.hd: as it is = Wanted[0].HeldSpot=(X=0.05, Y=0.1, Z=-0.02)
+broken.h.hk = read
+broken.h.hk: as it is = Wanted[0].HasIt=true
+broken.h.na = read
+broken.h.na: [] = Wanted[0].Arm.n=[], Wanted[0].Arm.Cloud=null, Wanted[0].Arm.Vertex=-1
+broken.h.na: as it is = Wanted[0].Arm.n=[], Wanted[0].Arm.Cloud=null, Wanted[0].Arm.Vertex=-1
+broken.h.ng = read
+broken.h.ng: as it is = Wanted[0].Grasp.n=[0, 0.005, 0.01, 0.015, 0.02, 1, 0.03, 0.035, 0.04, 0.045, 0.05, 0.055, 0.06, 0.065, 0.07, 0.075, 0, 0, 0, 1, 0.1, 0.105, 0.11], Wanted[0].Grasp.Value.Setting.Around=0, Wanted[0].Gra... 12572A4BA26C05D5
+broken.h.ng: one more = Wanted[0].Grasp.n=[0, 0.005, 0.01, 0.015, 0.02, 1, 0.03, 0.035, 0.04, 0.045, 0.05, 0.055, 0.06, 0.065, 0.07, 0.075, 0, 0, 0, 1, 0.1, 0.105, 0.11, 1], Wanted[0].Grasp.Value.Setting.Around=0, Wanted[0].... DECA9DB7D2E43449
+broken.h.nm = read
+broken.h.nm: [-1e30,1e30,-1e30] = Wanted[0].Meet=(X=0, Y=110, Z=0)
+broken.h.nm: as it is = Wanted[0].Meet=(X=0.1, Y=0.2, Z=0)
+broken.h.nm: far too much = Wanted[0].Meet=(X=75, Y=110, Z=75)
+broken.h.p = read
+broken.h.p: as it is = Wanted[0].PullOffset=(X=0.5, Y=0.5, Z=0.5), Wanted[0].PullTurn=(X=3.1415927, Y=3.1415927, Z=3.1415927), Wanted[0].PullBulge=1
+broken.h.p: far too little = Wanted[0].PullOffset=(X=-0.5, Y=-0.5, Z=-0.5), Wanted[0].PullTurn=(X=-3.1415927, Y=-3.1415927, Z=-3.1415927), Wanted[0].PullBulge=-1
+broken.h.p: far too much = Wanted[0].PullOffset=(X=0.5, Y=0.5, Z=0.5), Wanted[0].PullTurn=(X=3.1415927, Y=3.1415927, Z=3.1415927), Wanted[0].PullBulge=1
+broken.h.ph = read
+broken.h.pk = read
+broken.h.pk: 1e30 = Wanted[0].PatMode=2
+broken.h.pk: as it is = Wanted[0].PatMode=1
+broken.h.pt = read
+broken.h.pt: [-1e30,1e30,-1e30] = Wanted[0].PatTurn=(X=-180, Y=180, Z=-180)
+broken.h.pt: as it is = Wanted[0].PatTurn=(X=4, Y=-8, Z=12)
+broken.h.pt: far too little = Wanted[0].PatTurn=(X=-180, Y=-180, Z=-180)
+broken.h.pt: far too much = Wanted[0].PatTurn=(X=180, Y=180, Z=180)
+broken.h.s = read
+broken.h.s: "" = Wanted[0]=null
+broken.h.s: "x" = Wanted[0]=null
+broken.h.s: -7 = Wanted[0]=null
+broken.h.s: 100000 characters = Wanted[0]=null
+broken.h.s: 1e30 = Wanted[0]=null
+broken.h.s: ["x","y"] = Wanted[0]=null
+broken.h.s: [-1e30,1e30,-1e30] = Wanted[0]=null
+broken.h.s: [] = Wanted[0]=null
+broken.h.s: [null,{},"x",[],true] = Wanted[0]=null
+broken.h.s: null = Wanted[0]=null
+broken.h.s: true = Wanted[0]=null
+broken.h.s: {"to":5} = Wanted[0]=null
+broken.h.s: {} = Wanted[0]=null
+broken.h.sa = read
+broken.h.sg = read
+broken.h.sg: as it is = Wanted[0].SlapGroup=true
+broken.h.sl = read
+broken.h.sl: -7 = Wanted[0].SlapId=-7
+broken.h.sl: as it is = Wanted[0].SlapId=7
+broken.h.sp = read
+broken.h.st = read
+broken.h.st: as it is = Wanted[0].Stroking=true
+broken.h.td = read
+broken.h.to = read
+broken.h.to: "" = Wanted[0].To=""
+broken.h.to: "x" = Wanted[0].To="x"
+broken.h.to: -7 = Wanted[0].To=""
+broken.h.to: 100000 characters = Wanted[0].To=""
+broken.h.to: 1e30 = Wanted[0].To=""
+broken.h.to: ["x","y"] = Wanted[0].To=""
+broken.h.to: [-1e30,1e30,-1e30] = Wanted[0].To=""
+broken.h.to: [] = Wanted[0].To=""
+broken.h.to: [null,{},"x",[],true] = Wanted[0].To=""
+broken.h.to: as it is = Wanted[0].To="03D53AEB5AC8B05B694EA920"
+broken.h.to: null = Wanted[0].To=""
+broken.h.to: true = Wanted[0].To=""
+broken.h.to: {"to":5} = Wanted[0].To=""
+broken.h.to: {} = Wanted[0].To=""
+broken.h.w = read
+broken.h.w: -7 = Wanted[0].Wheel=-0.02
+broken.h.w: 1e30 = Wanted[0].Wheel=0.04
+broken.h.w: as it is = Wanted[0].Wheel=0.001
+broken.h.z = read
+broken.h.z: "" = Wanted[0]=null
+broken.h.z: "x" = Wanted[0]=null
+broken.h.z: -7 = Wanted[0]=null
+broken.h.z: 100000 characters = Wanted[0]=null
+broken.h.z: 1e30 = Wanted[0]=null
+broken.h.z: ["x","y"] = Wanted[0]=null
+broken.h.z: [-1e30,1e30,-1e30] = Wanted[0]=null
+broken.h.z: [] = Wanted[0]=null
+broken.h.z: [null,{},"x",[],true] = Wanted[0]=null
+broken.h.z: as it is = Wanted[0].Zone=7
+broken.h.z: null = Wanted[0]=null
+broken.h.z: true = Wanted[0]=null
+broken.h.z: {"to":5} = Wanted[0]=null
+broken.h.z: {} = Wanted[0]=null
+broken.h: "" = nothing taken=true
+broken.h: "x" = nothing taken=true
+broken.h: -7 = nothing taken=true
+broken.h: 100000 characters = nothing taken=true
+broken.h: 1e30 = nothing taken=true
+broken.h: null = nothing taken=true
+broken.h: true = nothing taken=true
+broken.h: {"to":5} = nothing taken=true
+broken.h: {} = nothing taken=true
+broken.ha = read
+broken.hd = read
+broken.hd: as it is = HoleDrips=3
+broken.hg = read
+broken.hg: as it is = HuggingMe=true
+broken.hgi = read
+broken.hk = read
+broken.hn = read
+broken.hn: a text last = HoldNudges=[0.01, 0.02, 0.03, 0.04, 0.05, 0.06]
+broken.hn: as it is = HoldNudges=[0.01, 0.02, 0.03, 0.04, 0.05, 0.06], HoldNudgeAt=1700000000, PickTimes["hnd"].Item1=1700000000, PickTimes["hnd"].Item2=1700000000
+broken.hn: far too little = HoldNudges=[-2, -2, -2, -2, -2, -2], HoldNudgeAt=-1E+30, PickTimes["hnd"].Item1=-1E+30, PickTimes["hnd"].Item2=-1E+30
+broken.hn: far too much = HoldNudges=[2, 2, 2, 2, 2, 2], HoldNudgeAt=now, PickTimes["hnd"].Item1=1E+30, PickTimes["hnd"].Item2=now
+broken.hnd = read
+broken.hnd: a text last = HoldNudges=[0.01, 0.02, 0.03, 0.04, 0.05, 0.06]
+broken.hnd: as it is = HoldNudges=[0.01, 0.02, 0.03, 0.04, 0.05, 0.06], HoldNudgeAt=1700000000, PickTimes["hnd"].Item1=1700000000, PickTimes["hnd"].Item2=1700000000
+broken.hnd: far too little = HoldNudges=[-2, -2, -2, -2, -2, -2], HoldNudgeAt=-1E+30, PickTimes["hnd"].Item1=-1E+30, PickTimes["hnd"].Item2=-1E+30
+broken.hnd: far too much = HoldNudges=[2, 2, 2, 2, 2, 2], HoldNudgeAt=now, PickTimes["hnd"].Item1=1E+30, PickTimes["hnd"].Item2=now
+broken.ho = read
+broken.hpa = read
+broken.hpa: -7 = HoldPoseAt=-7, PickTimes["hpa"].Item1=-7, PickTimes["hpa"].Item2=-7
+broken.hpa: 1e30 = HoldPoseAt=now, PickTimes["hpa"].Item1=1E+30, PickTimes["hpa"].Item2=now
+broken.hpa: as it is = HoldPoseAt=1700000000.125, PickTimes["hpa"].Item1=1700000000.125, PickTimes["hpa"].Item2=1700000000.125
+broken.hpp = read
+broken.hpp: as it is = HoldPoses["03D53AEB5AC8B05B694EA920"].Item1=2, HoldPoses["03D53AEB5AC8B05B694EA920"].Item2=1700000050.25, PickTimes["03D53AEB5AC8B05B694EA920"].Item1=1700000050.25, PickTimes["03D53AEB5AC8B05B694EA920"].Item2=1700000050.25
+broken.hpp: {"to":5} = HoldPoses={}
+broken.hpp: {} = HoldPoses={}
+broken.hps = read
+broken.hps: as it is = HoldPoseStep=3
+broken.hq = read
+broken.hsg = read
+broken.hsg: a text last = RaisedSign.Kind=Peace(2), RaisedSign.Sides=3, RaisedSign.Animate=false, RaisedSign.Height=1.5, RaisedSign.Width=-2, RaisedSign.Reach=3.3, RaisedSign.Tilt=0, RaisedSign.Face=false, RaisedSign.Tongue=false, RaisedSign.Duo=null, RaisedSign.MirrorTime=null
+broken.hsg: as it is = RaisedSign.Kind=Peace(2), RaisedSign.Sides=3, RaisedSign.Animate=false, RaisedSign.Height=1.5, RaisedSign.Width=-2, RaisedSign.Reach=3.3, RaisedSign.Tilt=10, RaisedSign.Face=false, RaisedSign.Tongue=false, RaisedSign.Duo=null, RaisedSign.MirrorTime=null
+broken.hsga = read
+broken.hsga: a text last = SignEdit[0].Item1=(X=0.0061, Y=0.0001, Z=0.0006), SignEdit[0].Item2=(X=0, Y=0, Z=0, W=1), SignEdit[0].Item3=(X=-0.0463, Y=-0.0106, Z=-0.0047)
+broken.hsga: as it is = SignEdit[0].Item1=(X=0.0061, Y=0.0001, Z=0.0006), SignEdit[0].Item2=(X=0, Y=0, Z=0, W=1), SignEdit[0].Item3=(X=-0.0463, Y=-0.0106, Z=-0.0047), SignEdit[1].Item1=(X=-0.0061, Y=0.0001, Z=0.0006), SignEdit[1].Item2=(X=0, Y=0, Z=0, W=1), SignEdit[1].Item3=(X=0.0463, Y=-0.0106, Z=-0.0047)
+broken.hsga: one less = SignEdit[0].Item1=(X=0.0061, Y=0.0001, Z=0.0006), SignEdit[0].Item2=(X=0, Y=0, Z=0, W=1), SignEdit[0].Item3=(X=-0.0463, Y=-0.0106, Z=-0.0047)
+broken.hsga: one more = SignEdit[0].Item1=(X=0.0061, Y=0.0001, Z=0.0006), SignEdit[0].Item2=(X=0, Y=0, Z=0, W=1), SignEdit[0].Item3=(X=-0.0463, Y=-0.0106, Z=-0.0047), SignEdit[1].Item1=(X=-0.0061, Y=0.0001, Z=0.0006), SignEdit[1].Item2=(X=0, Y=0, Z=0, W=1), SignEdit[1].Item3=(X=0.0463, Y=-0.0106, Z=-0.0047)
+broken.hsgf = read
+broken.hsl = read
+broken.hsl: as it is = Legs[0].Foot=(X=0.1, Y=0.05, Z=-0.2), Legs[0].Yaw=12, Legs[0].Pitch=-6, Legs[0].Knee=0.4, Legs[1].Foot=(X=0, Y=0, Z=0.3), Legs[1].Yaw=0, Legs[1].Pitch=0, Legs[1].Knee=0
+broken.hsl: far too little = Legs[0].Foot=(X=-0, Y=0, Z=-0), Legs[0].Yaw=-100, Legs[0].Pitch=-40, Legs[0].Knee=-7.5557864E+22, Legs[1].Foot=(X=-0, Y=0, Z=-0), Legs[1].Yaw=-100, Legs[1].Pitch=-40, Legs[1].Knee=-7.5557864E+22
+broken.hsl: far too much = Legs[0].Foot=(X=0, Y=0.85, Z=0), Legs[0].Yaw=100, Legs[0].Pitch=70, Legs[0].Knee=7.5557864E+22, Legs[1].Foot=(X=0, Y=0.85, Z=0), Legs[1].Yaw=100, Legs[1].Pitch=70, Legs[1].Knee=7.5557864E+22
+broken.hso = read
+broken.hsp = read
+broken.hsp: as it is = Stood.Item1=(X=100, Y=5, Z=80), Stood.Item2=1
+broken.hsp: one more = Stood.Item1=(X=100, Y=5, Z=80), Stood.Item2=1
+broken.hspa = read
+broken.hss = read
+broken.hss: as it is = Stance.Off=(X=0.1, Y=-0.05), Stance.Yaw=20, Stance.Level=0.4
+broken.hss: one more = Stance.Off=(X=0.1, Y=-0.05), Stance.Yaw=20, Stance.Level=0.4
+broken.hsw = read
+broken.hswn = read
+broken.hswn: -7 = HoldChainCount=-7
+broken.hx = read
+broken.idf = read
+broken.idf: a text last = IdleFace.Item1=1, IdleFace.Item2=1.1, IdleFace.Item3=false, IdleFace.Item4=true, IdleFace.Item5=1.1, IdleFace.Item6=1.1, IdleFace.Item7=-1, IdleTongueLift=0.1
+broken.idf: as it is = IdleFace.Item1=1, IdleFace.Item2=1.1, IdleFace.Item3=false, IdleFace.Item4=true, IdleFace.Item5=1.1, IdleFace.Item6=1.1, IdleFace.Item7=-1, IdleTongueLift=0.1
+broken.idf: one less = IdleFace.Item1=1, IdleFace.Item2=1.1, IdleFace.Item3=false, IdleFace.Item4=true, IdleFace.Item5=1.1, IdleFace.Item6=1.1, IdleFace.Item7=-1, IdleTongueLift=0.1
+broken.idf: one more = IdleFace.Item1=1, IdleFace.Item2=1.1, IdleFace.Item3=false, IdleFace.Item4=true, IdleFace.Item5=1.1, IdleFace.Item6=1.1, IdleFace.Item7=0, IdleTongueLift=0.1
+broken.idfe = read
+broken.idfe: as it is = IdleFaceInEmotes=false
+broken.idts = read
+broken.idts: -7 = IdleTongueSide=-7
+broken.idts: 1e30 = IdleTongueSide=30
+broken.idts: as it is = IdleTongueSide=7
+broken.jg = read
+broken.jg: [null,{},"x",[],true] = Jiggle=[1, 1, 1, 1]
+broken.jg: a text last = Jiggle=[1.35, 1.35, 1.35, 1]
+broken.jg: as it is = Jiggle=[1.35, 1.35, 1.35, 0]
+broken.jg: far too little = Jiggle=[0, 0, 0, 0]
+broken.jg: far too much = Jiggle=[3, 3, 3, 10]
+broken.jg: one more = Jiggle=[1.35, 1.35, 1.35, 0]
+broken.jgd = read
+broken.jgr = read
+broken.jgr: -7 = React=0
+broken.jgr: 1e30 = React=3
+broken.jgr: as it is = React=1.98
+broken.jgs = read
+broken.kc = read
+broken.kc: as it is = KissCrouch=false
+broken.kcp = read
+broken.kcp: a text last = KeptIn.Unreadable=12
+broken.kcp: as it is = KeptIn.Unreadable=12
+broken.kcp: one less = KeptIn.Unreadable=12
+broken.kcp: one more = KeptIn.Unreadable=12
+broken.kcr = read
+broken.kcr: -7 = KeptIn.AskSeen=-7
+broken.kcr: as it is = KeptIn.AskSeen=7
+broken.kcv = read
+broken.kcv: as it is = KeptIn.Theirs=12
+broken.kcv: one more = KeptIn.Theirs=12
+broken.kn = read
+broken.kn: as it is = Knot.Item1=true, Knot.Item2=5.1, Knot.Item3=3.2
+broken.kn: far too little = Knot.Item1=true, Knot.Item2=0, Knot.Item3=0.5
+broken.kn: far too much = Knot.Item1=true, Knot.Item2=40, Knot.Item3=10
+broken.ks = read
+broken.ks: a text last = KissTo="03D53AEB5AC8B05B694EA920", KissVertex=1234, KissTilt=(X=12, Y=-7)
+broken.ks: as it is = KissTo="03D53AEB5AC8B05B694EA920", KissVertex=1234, KissTilt=(X=12, Y=-7), KissSounds=18
+broken.ks: one less = KissTo="03D53AEB5AC8B05B694EA920", KissVertex=1234, KissTilt=(X=12, Y=-7)
+broken.kyk = read
+broken.kyk: ["x","y"] = KissAccepts=["x", "y"]
+broken.kyk: [null,{},"x",[],true] = KissAccepts=["x"]
+broken.kyk: a text last = KissAccepts=["x"]
+broken.kyk: as it is = KissAccepts=["03D53AEB5AC8B05B694EA920"]
+broken.kyk: far too little = KissAccepts=["03D53AEB5AC8B05B694EA920"]
+broken.kyk: far too much = KissAccepts=["03D53AEB5AC8B05B694EA920"]
+broken.kyk: one more = KissAccepts=["03D53AEB5AC8B05B694EA920"]
+broken.kyn = read
+broken.kyn: ["x","y"] = KissDenies=["x", "y"]
+broken.kyn: [null,{},"x",[],true] = KissDenies=["x"]
+broken.kyn: a text last = KissDenies=["x"]
+broken.kyn: as it is = KissDenies=["03D53AEB5AC8B05B694EA920"]
+broken.kyn: far too little = KissDenies=["03D53AEB5AC8B05B694EA920"]
+broken.kyn: far too much = KissDenies=["03D53AEB5AC8B05B694EA920"]
+broken.kyn: one more = KissDenies=["03D53AEB5AC8B05B694EA920"]
+broken.l = read
+broken.l: as it is = Lead.Spot=(X=101, Y=5, Z=80), Lead.Velocity=(X=0.5, Y=-0.25), Lead.Walking=true, Lead.Jumping=true, Lead.Facing=1.5, Lead.FaceToFace=true, Lead.Calling=true, Lead.To="14D692A53637BBF8D795A01D", Lead.T... 699FBF360FDF6B2D
+broken.l: far too little = Lead.Spot=(X=101, Y=5, Z=80), Lead.Velocity=(X=0.5, Y=-0.25), Lead.Walking=true, Lead.Jumping=true, Lead.Facing=1.5, Lead.FaceToFace=true, Lead.Calling=true, Lead.To="14D692A53637BBF8D795A01D", Lead.T... 699FBF360FDF6B2D
+broken.l: far too much = Lead.Spot=(X=101, Y=5, Z=80), Lead.Velocity=(X=0.5, Y=-0.25), Lead.Walking=true, Lead.Jumping=true, Lead.Facing=1.5, Lead.FaceToFace=true, Lead.Calling=true, Lead.To="14D692A53637BBF8D795A01D", Lead.T... 699FBF360FDF6B2D
+broken.l: one more = Lead.Spot=(X=101, Y=5, Z=80), Lead.Velocity=(X=0.5, Y=-0.25), Lead.Walking=true, Lead.Jumping=true, Lead.Facing=1.5, Lead.FaceToFace=true, Lead.Calling=true, Lead.To="14D692A53637BBF8D795A01D", Lead.T... 699FBF360FDF6B2D
+broken.lc = read
+broken.lc: as it is = ClaimCount=0
+broken.lg = read
+broken.lg: as it is = LetGoCount=0
+broken.lk = read
+broken.lk: ["x","y"] = LeashAccepts=["x", "y"]
+broken.lk: [null,{},"x",[],true] = LeashAccepts=["x"]
+broken.lk: a text last = LeashAccepts=["TESTAPAL22", "x"]
+broken.lk: as it is = LeashAccepts=["TESTAPAL22", "TESTATWO33"]
+broken.lk: far too little = LeashAccepts=["TESTAPAL22", "TESTATWO33"]
+broken.lk: far too much = LeashAccepts=["TESTAPAL22", "TESTATWO33"]
+broken.lk: one less = LeashAccepts=["TESTAPAL22"]
+broken.lk: one more = LeashAccepts=["TESTAPAL22", "TESTATWO33"]
+broken.lkb = read
+broken.lkb: -7 = LeashClearance=0
+broken.lkb: 1e30 = LeashClearance=0.5
+broken.lkb: as it is = LeashClearance=0.12
+broken.lks = read
+broken.ll = read
+broken.ll: a text last = WantedLeashes[0].To="03D53AEB5AC8B05B694EA920", WantedLeashes[0].Side=1, WantedLeashes[0].Slot=0, WantedLeashes[0].Skin="classic", WantedLeashes[0].CuffFront=true, WantedLeashes[0].Crotch=true, Wanted... 7C803DE2ADDC742E
+broken.ll: as it is = WantedLeashes[0].To="03D53AEB5AC8B05B694EA920", WantedLeashes[0].Side=1, WantedLeashes[0].Slot=0, WantedLeashes[0].Skin="classic", WantedLeashes[0].CuffFront=true, WantedLeashes[0].Crotch=true, Wanted... 6465FAF756CA5BC5
+broken.ll: far too little = WantedLeashes[0].To="03D53AEB5AC8B05B694EA920", WantedLeashes[0].Side=1, WantedLeashes[0].Slot=0, WantedLeashes[0].Skin="classic", WantedLeashes[0].CuffFront=true, WantedLeashes[0].Crotch=true, Wanted... 6465FAF756CA5BC5
+broken.ll: far too much = WantedLeashes[0].To="03D53AEB5AC8B05B694EA920", WantedLeashes[0].Side=1, WantedLeashes[0].Slot=0, WantedLeashes[0].Skin="classic", WantedLeashes[0].CuffFront=true, WantedLeashes[0].Crotch=true, Wanted... 6465FAF756CA5BC5
+broken.ll: one less = WantedLeashes[0].To="03D53AEB5AC8B05B694EA920", WantedLeashes[0].Side=1, WantedLeashes[0].Slot=0, WantedLeashes[0].Skin="classic", WantedLeashes[0].CuffFront=true, WantedLeashes[0].Crotch=true, Wanted... 7C803DE2ADDC742E
+broken.ll: one more = WantedLeashes[0].To="03D53AEB5AC8B05B694EA920", WantedLeashes[0].Side=1, WantedLeashes[0].Slot=0, WantedLeashes[0].Skin="classic", WantedLeashes[0].CuffFront=true, WantedLeashes[0].Crotch=true, Wanted... 6465FAF756CA5BC5
+broken.lm = read
+broken.lm: -7 = LeashMode=-7
+broken.lm: as it is = LeashMode=2
+broken.ln = read
+broken.lo = read
+broken.lo: as it is = LeashOut=true
+broken.lpo = read
+broken.lpo: [-1e30,1e30,-1e30] = LipsOffset=(X=-0, Y=0, Z=-0)
+broken.lpo: as it is = LipsOffset=(X=0.01, Y=0.02, Z=0.03)
+broken.lpo: far too little = LipsOffset=(X=-0, Y=-0, Z=-0)
+broken.lpo: far too much = LipsOffset=(X=0, Y=0, Z=0)
+broken.lq = read
+broken.lq: a text last = Fluids.SquirtSet=false, Fluids.MilkSet=false, Fluids.SquirtSpot=(X=0.01, Y=0.02, Z=0.03), Fluids.MilkSpot=(X=0.01, Y=0.02, Z=0.03), Fluids.SquirtThick=1.35, Fluids.MilkThick=1.35, Fluids.SquirtAim=0.1... 2F3D4B535F457DC7
+broken.lq: as it is = Fluids.SquirtSet=false, Fluids.MilkSet=false, Fluids.SquirtSpot=(X=0.01, Y=0.02, Z=0.03), Fluids.MilkSpot=(X=0.01, Y=0.02, Z=0.03), Fluids.SquirtThick=1.35, Fluids.MilkThick=1.35, Fluids.SquirtAim=0.1... 2F3D4B535F457DC7
+broken.lq: far too little = SquirtStarts=-2147483648, MilkStarts=-2147483648, MilkDripping=true, PussyDripping=true, Fluids.SquirtSet=true, Fluids.MilkSet=true, Fluids.SquirtSpot=(X=-3, Y=-3, Z=-3), Fluids.MilkSpot=(X=-3, Y=-3, ... DAB98068F0C35285
+broken.lq: far too much = SquirtStarts=2147483647, MilkStarts=2147483647, MilkByHand=3, MilkDripping=true, PussyDripping=true, Fluids.SquirtSet=true, Fluids.MilkSet=true, Fluids.SquirtSpot=(X=3, Y=3, Z=3), Fluids.MilkSpot=(X=3... 23CA7A7DA7C121A9
+broken.lq: one less = Fluids.SquirtSet=false, Fluids.MilkSet=false, Fluids.SquirtSpot=(X=0.01, Y=0.02, Z=0.03), Fluids.MilkSpot=(X=0.01, Y=0.02, Z=0.03), Fluids.SquirtThick=1.35, Fluids.MilkThick=1.35, Fluids.SquirtAim=0.1... 2F3D4B535F457DC7
+broken.lq: one more = Fluids.SquirtSet=false, Fluids.MilkSet=false, Fluids.SquirtSpot=(X=0.01, Y=0.02, Z=0.03), Fluids.MilkSpot=(X=0.01, Y=0.02, Z=0.03), Fluids.SquirtThick=1.35, Fluids.MilkThick=1.35, Fluids.SquirtAim=0.1... 2F3D4B535F457DC7
+broken.lsc = read
+broken.lsc: -7 = LeashChainScale=0.5
+broken.lsc: 1e30 = LeashChainScale=2
+broken.lsc: as it is = LeashChainScale=1.4
+broken.lt = read
+broken.lt: a text last = Tune.NippleOut=0.006, Tune.CrotchOut=0.03, Tune.CrotchDown=0, Tune.RingAlong=0.12, Tune.RingSize=1, Tune.MinionOut=0.003, Tune.Size=1.5
+broken.lt: as it is = Tune.NippleOut=0.006, Tune.CrotchOut=0.03, Tune.CrotchDown=0, Tune.RingAlong=0.12, Tune.RingSize=1, Tune.MinionOut=0.003, Tune.Size=1.3
+broken.lt: far too little = Tune.NippleOut=-0.03, Tune.CrotchOut=-0.2, Tune.CrotchDown=-0.2, Tune.RingAlong=0, Tune.RingSize=0.3, Tune.MinionOut=-0.05, Tune.Size=0.5
+broken.lt: far too much = Tune.NippleOut=0.08, Tune.CrotchOut=0.3, Tune.CrotchDown=0.3, Tune.RingAlong=1, Tune.RingSize=3, Tune.MinionOut=0.1, Tune.Size=3
+broken.lt: one more = Tune.NippleOut=0.006, Tune.CrotchOut=0.03, Tune.CrotchDown=0, Tune.RingAlong=0.12, Tune.RingSize=1, Tune.MinionOut=0.003, Tune.Size=1.3
+broken.me = read
+broken.me: as it is = SaysAt=(X=100, Y=5, Z=80), SaysAtTime=now
+broken.mk = read
+broken.mk: as it is = MilkHands[0].Item1="03D53AEB5AC8B05B694EA920", MilkHands[0].Item2=3
+broken.mk: one more = MilkHands[0].Item1="03D53AEB5AC8B05B694EA920", MilkHands[0].Item2=3
+broken.mn = read
+broken.mn: a text last = Moan.Item1=true, Moan.Item2=1, Moan.Item3=1.35, Moan.Item4=0.5
+broken.mn: as it is = Moan.Item1=true, Moan.Item2=1, Moan.Item3=1.35, Moan.Item4=0.73
+broken.mn: one less = Moan.Item1=true, Moan.Item2=1, Moan.Item3=1.35, Moan.Item4=0.5
+broken.mo = read
+broken.nh = read
+broken.nh: as it is = HairOff=true
+broken.nl = read
+broken.nl: [-1e30,1e30,-1e30] = Lean.Pitch=-20, Lean.Yaw=45, Lean.Roll=-15
+broken.nl: as it is = Lean.Pitch=6, Lean.Yaw=-12, Lean.Roll=3
+broken.nl: far too little = Lean.Pitch=-20, Lean.Yaw=-45, Lean.Roll=-15
+broken.nl: far too much = Lean.Pitch=30, Lean.Yaw=45, Lean.Roll=15
+broken.pb = read
+broken.pb: as it is = Balls.Item1=true, Balls.Item2=1, Balls.Item3=100, Balls.Item4=0.0085
+broken.pd = read
+broken.pd: as it is = PenisSwing.Item1=50, PenisSwing.Item2=150, PenisSwing.Item3=1, PenisSwing.Item4=44, PenisSwing.Item5=0.1, PenisSwing.Item6=0.1, PenisSoft.Item1=true, PenisSoft.Item2=true
+broken.pd: one less = PenisSwing.Item1=50, PenisSwing.Item2=150, PenisSwing.Item3=1, PenisSwing.Item4=44, PenisSwing.Item5=0, PenisSwing.Item6=0, PenisSoft.Item1=true, PenisSoft.Item2=true
+broken.pd: one more = PenisSwing.Item1=50, PenisSwing.Item2=150, PenisSwing.Item3=1, PenisSwing.Item4=44, PenisSwing.Item5=0.1, PenisSwing.Item6=0.1, PenisSoft.Item1=true, PenisSoft.Item2=true
+broken.pdl = read
+broken.ph = read
+broken.ph: [-1e30,1e30,-1e30] = PhoneUp=true, PhoneLook="phone/silver|ffbefc", PhoneHeld.MeX=0.18, PhoneHeld.MeY=-0.11, PhoneHeld.MeZ=0.37, PhoneHeld.Distance=1, PhoneHeld.HoldUp=0, PhoneHeld.HoldForward=0.078, PhoneHeld.Reach=0.29,... 10055525E7BB97EA
+broken.ph: as it is = PhoneUp=true, PhoneLook="phone/silver|ffbefc", PhoneHeld.MeX=0.18, PhoneHeld.MeY=-0.11, PhoneHeld.MeZ=0.37, PhoneHeld.Distance=1, PhoneHeld.HoldUp=0, PhoneHeld.HoldForward=0.078, PhoneHeld.Reach=0.29,... 10055525E7BB97EA
+broken.ph: far too little = PhoneUp=true, PhoneLook="phone/silver|ffbefc", PhoneHeld.MeX=0.18, PhoneHeld.MeY=-0.11, PhoneHeld.MeZ=0.37, PhoneHeld.Distance=1, PhoneHeld.HoldUp=0, PhoneHeld.HoldForward=0.078, PhoneHeld.Reach=0.29,... 10055525E7BB97EA
+broken.ph: far too much = PhoneUp=true, PhoneLook="phone/silver|ffbefc", PhoneHeld.MeX=0.18, PhoneHeld.MeY=-0.11, PhoneHeld.MeZ=0.37, PhoneHeld.Distance=1, PhoneHeld.HoldUp=0, PhoneHeld.HoldForward=0.078, PhoneHeld.Reach=0.29,... 10055525E7BB97EA
+broken.phb = read
+broken.phd = read
+broken.phf = read
+broken.phk = read
+broken.phm = read
+broken.phr = read
+broken.phs = read
+broken.pht = read
+broken.phw = read
+broken.phx = read
+broken.phy = read
+broken.phz = read
+broken.pl = read
+broken.pl: a text last = Plap.Item1=true, Plap.Item2=1, Plap.Item3=1.35, Plap.Item4=false
+broken.pl: as it is = Plap.Item1=true, Plap.Item2=1, Plap.Item3=1.35, Plap.Item4=false
+broken.pl: one less = Plap.Item1=true, Plap.Item2=1, Plap.Item3=1.35, Plap.Item4=false
+broken.pm = read
+broken.pm: as it is = PenisMode=-1
+broken.pp = read
+broken.pp: -7 = PenisPhysicsOn=true
+broken.pp: as it is = PenisPhysicsOn=false
+broken.ps = read
+broken.ps: -7 = PenisSoftNow=0
+broken.ps: 1e30 = PenisSoftNow=1
+broken.ps: as it is = PenisSoftNow=1
+broken.rc = read
+broken.rc: -7 = ReceiverStarts=-7
+broken.rc: as it is = ReceiverStarts=5
+broken.rk = read
+broken.rk: -7 = RatesTaken=true
+broken.rk: 1e30 = RatesTaken=true
+broken.rk: as it is = RatesTaken=true
+broken.rpd = read
+broken.rpk = read
+broken.rpk: -7 = RpKnown=null
+broken.rpk: 1e30 = RpKnown=null
+broken.rpk: as it is = RpKnown=null
+broken.rpp = read
+broken.rpp: a text last = RpProps[0].Number=1, RpProps[0].Type="rp_martini", RpProps[0].Side=-1, RpProps[0].Fill=0.75, RpProps[0].Lit=false, RpProps[0].Fizzy=false, RpProps[0].Doing=-1, RpProps[0].Said=0, RpProps[0].Target=0, ... 146E82AD4B0F8347
+broken.rpp: as it is = RpProps[0].Number=1, RpProps[0].Type="rp_martini", RpProps[0].Side=-1, RpProps[0].Fill=0.75, RpProps[0].Lit=false, RpProps[0].Fizzy=false, RpProps[0].Doing=-1, RpProps[0].Said=0, RpProps[0].Target=0, ... 6680B4793A23812B
+broken.rpp: one less = RpProps[0].Number=1, RpProps[0].Type="rp_martini", RpProps[0].Side=-1, RpProps[0].Fill=0.75, RpProps[0].Lit=false, RpProps[0].Fizzy=false, RpProps[0].Doing=-1, RpProps[0].Said=0, RpProps[0].Target=0, ... 146E82AD4B0F8347
+broken.rpp: one more = RpProps[0].Number=1, RpProps[0].Type="rp_martini", RpProps[0].Side=-1, RpProps[0].Fill=0.75, RpProps[0].Lit=false, RpProps[0].Fizzy=false, RpProps[0].Doing=-1, RpProps[0].Said=0, RpProps[0].Target=0, ... 6680B4793A23812B
+broken.rps = read
+broken.rpt = read
+broken.rpt: as it is = Drunk=1.25, High=0.5, TipsySeed=4242
+broken.rpt: one more = Drunk=1.25, High=0.5, TipsySeed=4242
+broken.rtg = read
+broken.rtg: ["x","y"] = Plugin.remoteToySides.GearSent=true
+broken.rtg: [-1e30,1e30,-1e30] = Plugin.remoteToySides.GearSent=true
+broken.rtg: [] = Plugin.remoteToySides.GearSent=true
+broken.rtg: [null,{},"x",[],true] = Plugin.remoteToySides.GearSent=true
+broken.rtg: a text last = Plugin.remoteToySides.Gear[0].On=true, Plugin.remoteToySides.Gear[0].Own=false, Plugin.remoteToySides.Gear[0].Slot=5, Plugin.remoteToySides.Gear[0].Spot=0, Plugin.remoteToySides.Gear[0].Size=1.1, Plug... 1186C22034270FF7
+broken.rtg: as it is = Plugin.remoteToySides.Gear[0].On=true, Plugin.remoteToySides.Gear[0].Own=false, Plugin.remoteToySides.Gear[0].Slot=5, Plugin.remoteToySides.Gear[0].Spot=0, Plugin.remoteToySides.Gear[0].Size=1.1, Plug... 8DD7A0784A9036AF
+broken.rtg: far too little = Plugin.remoteToySides.GearSent=true
+broken.rtg: far too much = Plugin.remoteToySides.GearSent=true
+broken.rtg: one less = Plugin.remoteToySides.Gear[0].On=true, Plugin.remoteToySides.Gear[0].Own=false, Plugin.remoteToySides.Gear[0].Slot=5, Plugin.remoteToySides.Gear[0].Spot=0, Plugin.remoteToySides.Gear[0].Size=1.1, Plug... 1186C22034270FF7
+broken.rtg: one more = Plugin.remoteToySides.Gear[0].On=true, Plugin.remoteToySides.Gear[0].Own=false, Plugin.remoteToySides.Gear[0].Slot=5, Plugin.remoteToySides.Gear[0].Spot=0, Plugin.remoteToySides.Gear[0].Size=1.1, Plug... 8DD7A0784A9036AF
+broken.rtk = read
+broken.rtk: ["x","y"] = Plugin.remoteToySides.Accepts=["x", "y"]
+broken.rtk: [null,{},"x",[],true] = Plugin.remoteToySides.Accepts=["x"]
+broken.rtk: a text last = Plugin.remoteToySides.Accepts=["x"]
+broken.rtk: as it is = Plugin.remoteToySides.Accepts=["03D53AEB5AC8B05B694EA920"]
+broken.rtk: far too little = Plugin.remoteToySides.Accepts=["03D53AEB5AC8B05B694EA920"]
+broken.rtk: far too much = Plugin.remoteToySides.Accepts=["03D53AEB5AC8B05B694EA920"]
+broken.rtk: one more = Plugin.remoteToySides.Accepts=["03D53AEB5AC8B05B694EA920"]
+broken.rtn = read
+broken.rtn: ["x","y"] = Plugin.remoteToySides.Denies=["x", "y"]
+broken.rtn: [null,{},"x",[],true] = Plugin.remoteToySides.Denies=["x"]
+broken.rtn: a text last = Plugin.remoteToySides.Denies=["x"]
+broken.rtn: as it is = Plugin.remoteToySides.Denies=["03D53AEB5AC8B05B694EA920"]
+broken.rtn: far too little = Plugin.remoteToySides.Denies=["03D53AEB5AC8B05B694EA920"]
+broken.rtn: far too much = Plugin.remoteToySides.Denies=["03D53AEB5AC8B05B694EA920"]
+broken.rtn: one more = Plugin.remoteToySides.Denies=["03D53AEB5AC8B05B694EA920"]
+broken.rtp = read
+broken.rtr = read
+broken.rtr: a text last = Plugin.remoteToySides.To="03D53AEB5AC8B05B694EA920", Plugin.remoteToySides.Source.Pattern=3, Plugin.remoteToySides.Source.Speed=1.5, Plugin.remoteToySides.Source.Levels=[0.7, 0.7, 0.7, 0.7]
+broken.rtr: as it is = Plugin.remoteToySides.To="03D53AEB5AC8B05B694EA920", Plugin.remoteToySides.Source.Pattern=3, Plugin.remoteToySides.Source.Speed=1.5, Plugin.remoteToySides.Source.Levels=[0.7, 0.7, 0.7, 0.7], Plugin.remoteToySides.Source.Burst=true
+broken.rtr: far too little = Plugin.remoteToySides.To="03D53AEB5AC8B05B694EA920", Plugin.remoteToySides.Source.Speed=0.25
+broken.rtr: far too much = Plugin.remoteToySides.To="03D53AEB5AC8B05B694EA920", Plugin.remoteToySides.Source.Pattern=5, Plugin.remoteToySides.Source.Speed=3, Plugin.remoteToySides.Source.Levels=[1, 1, 1, 1]
+broken.rts = read
+broken.rts: -7 = Plugin.remoteToySides.Shake=0
+broken.rts: 1e30 = Plugin.remoteToySides.Shake=3
+broken.rts: as it is = Plugin.remoteToySides.Shake=1.35
+broken.rw = read
+broken.rw: as it is = RateWishes[0].Item1="03D53AEB5AC8B05B694EA920", RateWishes[0].Item2=1, RateWishes[0].Item3=1.25, RateWishes[0].Item4=2
+broken.rw: one more = RateWishes[0].Item1="03D53AEB5AC8B05B694EA920", RateWishes[0].Item2=1, RateWishes[0].Item3=1.25, RateWishes[0].Item4=2
+broken.ses = read
+broken.ses: -7 = Plugin.pairSessions=-7
+broken.ses: as it is = Plugin.pairSessions=31337
+broken.sg = read
+broken.sg: a text last = Sign=5, SignHeld.Dist=0.062, SignHeld.Side=0.16, SignHeld.Up=-0.052, SignHeld.Turn=180, SignHeld.Tilt=-8, SignHeld.Bulge=0, SignHeld.UpperTwist=0, SignHeld.ForeTwist=0
+broken.sg: as it is = Sign=5, SignHeld.Dist=0.062, SignHeld.Side=0.16, SignHeld.Up=-0.052, SignHeld.Turn=180, SignHeld.Tilt=-8, SignHeld.Bulge=0, SignHeld.UpperTwist=0, SignHeld.ForeTwist=0
+broken.sg: far too much = Sign=8, SignHeld.Dist=1.5, SignHeld.Side=1.5, SignHeld.Up=1.5, SignHeld.Turn=360, SignHeld.Tilt=180, SignHeld.Bulge=1, SignHeld.UpperTwist=180, SignHeld.ForeTwist=180
+broken.sg: one less = Sign=5, SignHeld.Dist=0.062, SignHeld.Side=0.16, SignHeld.Up=-0.052, SignHeld.Turn=180, SignHeld.Tilt=-8, SignHeld.Bulge=0, SignHeld.UpperTwist=0, SignHeld.ForeTwist=0
+broken.sg: one more = Sign=5, SignHeld.Dist=0.062, SignHeld.Side=0.16, SignHeld.Up=-0.052, SignHeld.Turn=180, SignHeld.Tilt=-8, SignHeld.Bulge=0, SignHeld.UpperTwist=0, SignHeld.ForeTwist=0
+broken.ssq = read
+broken.tj = read
+broken.tp = read
+broken.tp: as it is = Tip.Set=true, Tip.Tip=(X=0.05852, Y=0.0105, Z=0.03014), Tip.SetF=false, Tip.TipF=(X=0.01, Y=0.02, Z=0.03), Tip.Along=0.1, Tip.Up=0.73, Tip.Side=0.1, Tip.Pitch=0.1, Tip.Yaw=0.1, Tip.AlongF=0.1, Tip.UpF... 730314B526EE93C4
+broken.tp: far too little = Tip.Set=false, Tip.Tip=(X=-0, Y=-0, Z=-0), Tip.SetF=false, Tip.TipF=(X=-0, Y=-0, Z=-0), Tip.Along=-30, Tip.Up=-30, Tip.Side=-30, Tip.Pitch=-90, Tip.Yaw=-90, Tip.AlongF=-30, Tip.UpF=-30, Tip.SideF=-30, Tip.PitchF=-90, Tip.YawF=-90, Tip.DripAlong=-30, Tip.DripUp=-30, Tip.DripSide=-30
+broken.tp: far too much = Tip.Set=true, Tip.Tip=(X=0, Y=0, Z=0), Tip.SetF=true, Tip.TipF=(X=0, Y=0, Z=0), Tip.Along=30, Tip.Up=30, Tip.Side=30, Tip.Pitch=90, Tip.Yaw=90, Tip.AlongF=30, Tip.UpF=30, Tip.SideF=30, Tip.PitchF=90, Tip.YawF=90, Tip.DripAlong=30, Tip.DripUp=30, Tip.DripSide=30
+broken.tx = read
+broken.tx: ["x","y"] = TouchDenies=["x", "y"]
+broken.tx: [null,{},"x",[],true] = TouchDenies=["x"]
+broken.tx: a text last = TouchDenies=["03D53AEB5AC8B05B694EA920", "x"]
+broken.tx: as it is = TouchDenies=["03D53AEB5AC8B05B694EA920", "C5433202E70A81688221FC30"]
+broken.tx: far too little = TouchDenies=["03D53AEB5AC8B05B694EA920", "C5433202E70A81688221FC30"]
+broken.tx: far too much = TouchDenies=["03D53AEB5AC8B05B694EA920", "C5433202E70A81688221FC30"]
+broken.tx: one less = TouchDenies=["03D53AEB5AC8B05B694EA920"]
+broken.tx: one more = TouchDenies=["03D53AEB5AC8B05B694EA920", "C5433202E70A81688221FC30"]
+broken.tya = read
+broken.tya: "x" = ToyAskTo="x"
+broken.tya: as it is = ToyAskTo="03D53AEB5AC8B05B694EA920"
+broken.tyb = read
+broken.tyb: as it is = Toybox[1].Kind=1, Toybox[1].Side=1, Toybox[1].Spot=1, Toybox[1].End=1, Toybox[1].Color=(X=0.8, Y=0.2, Z=0.4), Toybox[1].Accent=(X=0, Y=0, Z=0), Toybox[1].FixedAt=(X=0.1, Y=1, Z=0), Toybox[1].FixedWay=... 5FC2777EE266BE7A
+broken.tyb: one more = Toybox[1].Kind=1, Toybox[1].Side=1, Toybox[1].Spot=1, Toybox[1].End=1, Toybox[1].Color=(X=0.8, Y=0.2, Z=0.4), Toybox[1].Accent=(X=0, Y=0, Z=0), Toybox[1].FixedAt=(X=0.1, Y=1, Z=0), Toybox[1].FixedWay=... 5FC2777EE266BE7A
+broken.tyk = read
+broken.tyk: ["x","y"] = ToyboxOk=["x", "y"]
+broken.tyk: [null,{},"x",[],true] = ToyboxOk=["x"]
+broken.tyk: a text last = ToyboxOk=["03D53AEB5AC8B05B694EA920", "x"]
+broken.tyk: as it is = ToyboxOk=["03D53AEB5AC8B05B694EA920", "C5433202E70A81688221FC30"]
+broken.tyk: far too little = ToyboxOk=["03D53AEB5AC8B05B694EA920", "C5433202E70A81688221FC30"]
+broken.tyk: far too much = ToyboxOk=["03D53AEB5AC8B05B694EA920", "C5433202E70A81688221FC30"]
+broken.tyk: one less = ToyboxOk=["03D53AEB5AC8B05B694EA920"]
+broken.tyk: one more = ToyboxOk=["03D53AEB5AC8B05B694EA920", "C5433202E70A81688221FC30"]
+broken.tyw = read
+broken.tyw: as it is = ToySwing=[0, 0.3]
+broken.tyw: far too little = ToySwing=[-7.5557864E+22, -7.5557864E+22]
+broken.tyw: far too much = ToySwing=[7.5557864E+22, 7.5557864E+22]
+broken.ud = read
+broken.ud: as it is = UndressCount=2
+broken.yk = read
+broken.yk: -7 = YankCount=-7
+broken.yk: as it is = YankCount=3
+broken.ykt = read
+cage = nothing
+carry/Carry.Carries[0].Item1 = "03D53AEB5AC8B05B694EA920"
+carry/Carry.Carries[0].Item2 = 2
+carry/Carry.Carries[0].Item3 = 1
+carry/Carry.Carries[0].Item4.At = [(X=0, Y=0, Z=0), (X=0, Y=0, Z=0), (X=0, Y=0, Z=0), (X=0, Y=0, Z=0)]
+carry/Carry.Carries[0].Item4.Carried = 0
+carry/Carry.Carries[0].Item4.Carrier = 0
+carry/Carry.Carries[0].Item4.Joint = ["j_asi_a_r", "j_asi_a_l", "j_sebo_c", "j_sebo_c"]
+carry/Carry.Carries[0].Item4.Kind = 2
+carry/Carry.Carries[0].Item4.Near = true
+carry/Carry.Carries[0].Item4.Nudge = (X=0.1, Y=0, Z=-0.05)
+carry/Carry.Carries[0].Item4.Out = [(X=0, Y=0, Z=1), (X=0, Y=0, Z=1), (X=0, Y=0, Z=1), (X=0, Y=0, Z=1)]
+carry/Carry.Carries[0].Item4.Snapped = true
+carry/Carry.Carries[0].Item4.T = 0
+carry/Carry.Carries[0].Item4.TriedAt = 0
+carry/Carry.Carries[0].Item4.Turn = (X=5, Y=-10, Z=2.5)
+carry/Carry.Carries[1].Item1 = "C5433202E70A81688221FC30"
+carry/Carry.Carries[1].Item2 = 12
+carry/Carry.Carries[1].Item3 = 0
+carry/Carry.Carries[1].Item4 = null
+climax/CleanCount = 2
+climax/ClimaxAim.Item1 = 4
+climax/ClimaxAim.Item2 = (X=101.5, Y=6.25, Z=79)
+climax/ClimaxAim.Item3 = 4098
+climax/ClimaxAim.Item4 = (X=0.1, Y=0.2222, Z=0.3)
+climax/ClimaxCount = 3
+climax/ClimaxStarts = 4
+climax/CumGroup = ["03D53AEB5AC8B05B694EA920"]
+climax/FloodStarts = 2
+climax/GrabTitsClimaxSeen = 2
+climax/GrabTitsTo = "03D53AEB5AC8B05B694EA920"
+climax/HoleDrips = 3
+climax/KeptIn.CleanSeen = 2
+climax/MilkHands[0].Item1 = "03D53AEB5AC8B05B694EA920"
+climax/MilkHands[0].Item2 = 3
+climax/MilkStarts = 6
+climax/ReceiverStarts = 5
+climax/SquirtStarts = 4
+consent = nothing
+crouch/Crouch = 0.6
+crouch/GrabCrouch = true
+dps/Dps.Anal = [(Item1="C5433202E70A81688221FC30", Item2=2, Item3=false)]
+dps/Dps.Holes[0] = null
+dps/Dps.Holes[1] = null
+dps/Dps.Holes[2] = null
+dps/Dps.Links[0].Item1 = "03D53AEB5AC8B05B694EA920"
+dps/Dps.Links[0].Item2 = 1
+dps/Dps.Links[0].Item3 = true
+dps/Dps.Links[1].Item1 = "C5433202E70A81688221FC30"
+dps/Dps.Links[1].Item2 = 2
+dps/Dps.Links[1].Item3 = false
+dps/DpsSpeed = 1.6
+dps/DpsSpeedSeq = 3
+dps/DpsSpeedSeqSeen = 3
+dps/RateWishes[0].Item1 = "03D53AEB5AC8B05B694EA920"
+dps/RateWishes[0].Item2 = 1
+dps/RateWishes[0].Item3 = 1.25
+dps/RateWishes[0].Item4 = 2
+duo = nothing
+faces/FaceTongueLift = 6
+faces/FaceTongueSide = -5
+faces/Faces.Item3 = 1
+faces/Faces.Item5 = true
+faces/Faces.Item6 = 2
+faces/Faces.Item7 = true
+faces/IdleFace.Item1 = 1
+faces/IdleFace.Item2 = 0.8
+faces/IdleFace.Item3 = false
+faces/IdleFace.Item4 = true
+faces/IdleFace.Item5 = 0.8
+faces/IdleFace.Item6 = 0.8
+faces/IdleFace.Item7 = -1
+faces/IdleFaceInEmotes = false
+faces/IdleTongueSide = 7
+fight/Fight.AttackCount = 6
+fight/Fight.Block = true
+fight/Fight.Down = true
+fight/Fight.DownMirror = true
+fight/Fight.DownPose = 1
+fight/Fight.HitCount = 3
+fight/Fight.Hp = 61
+fight/Fight.In = true
+fight/Fight.InviteCount = 8
+fight/Fight.Members = ["C5433202E70A81688221FC30"]
+fight/Fight.Stagger = true
+fight/Fight.StrikeCount = 5
+follow/ClaimCount = 4
+follow/Follows = "03D53AEB5AC8B05B694EA920"
+follow/LetGoCount = 9
+follow/SaysAt = (X=100, Y=5, Z=80)
+follow/SaysAtTime = now
+hand.finger/Wanted[0].Amount = 0.5
+hand.finger/Wanted[0].Arm = null
+hand.finger/Wanted[0].Clicked = null
+hand.finger/Wanted[0].Elbow = 0
+hand.finger/Wanted[0].Finger = true
+hand.finger/Wanted[0].FingerAnal = true
+hand.finger/Wanted[0].FingerHigh = 0.015
+hand.finger/Wanted[0].Grasp = null
+hand.finger/Wanted[0].Grip = NaN
+hand.finger/Wanted[0].GripFrom = 0
+hand.finger/Wanted[0].HairLock = ""
+hand.finger/Wanted[0].HasIt = false
+hand.finger/Wanted[0].HeldSpot = null
+hand.finger/Wanted[0].Leash = false
+hand.finger/Wanted[0].Meet = (X=0, Y=0, Z=0)
+hand.finger/Wanted[0].Nudge = (X=0, Y=0)
+hand.finger/Wanted[0].PatMode = 0
+hand.finger/Wanted[0].PatTurn = (X=0, Y=0, Z=0)
+hand.finger/Wanted[0].Phase = 0
+hand.finger/Wanted[0].PullBulge = 0
+hand.finger/Wanted[0].PullOffset = (X=0, Y=0, Z=0)
+hand.finger/Wanted[0].PullTurn = (X=0, Y=0, Z=0)
+hand.finger/Wanted[0].Side = 0
+hand.finger/Wanted[0].SlapGroup = false
+hand.finger/Wanted[0].SlapId = 0
+hand.finger/Wanted[0].Speed = 60
+hand.finger/Wanted[0].Stroking = true
+hand.finger/Wanted[0].TailDrag = false
+hand.finger/Wanted[0].Thick = 0
+hand.finger/Wanted[0].ThumbToBase = false
+hand.finger/Wanted[0].Tilt = 15
+hand.finger/Wanted[0].To = "03D53AEB5AC8B05B694EA920"
+hand.finger/Wanted[0].Wheel = 0.001
+hand.finger/Wanted[0].Zone = 7
+hand.finger/Wanted[1].Amount = 0
+hand.finger/Wanted[1].Arm = null
+hand.finger/Wanted[1].Clicked = null
+hand.finger/Wanted[1].Elbow = 0
+hand.finger/Wanted[1].Finger = false
+hand.finger/Wanted[1].FingerAnal = false
+hand.finger/Wanted[1].FingerHigh = 0
+hand.finger/Wanted[1].Grasp = null
+hand.finger/Wanted[1].Grip = NaN
+hand.finger/Wanted[1].GripFrom = 0
+hand.finger/Wanted[1].HairLock = ""
+hand.finger/Wanted[1].HasIt = false
+hand.finger/Wanted[1].HeldSpot = null
+hand.finger/Wanted[1].Leash = false
+hand.finger/Wanted[1].Meet = (X=0, Y=0, Z=0)
+hand.finger/Wanted[1].Nudge = (X=0, Y=0)
+hand.finger/Wanted[1].PatMode = 0
+hand.finger/Wanted[1].PatTurn = (X=0, Y=0, Z=0)
+hand.finger/Wanted[1].Phase = 0
+hand.finger/Wanted[1].PullBulge = 0
+hand.finger/Wanted[1].PullOffset = (X=0, Y=0, Z=0)
+hand.finger/Wanted[1].PullTurn = (X=0, Y=0, Z=0)
+hand.finger/Wanted[1].Side = 1
+hand.finger/Wanted[1].SlapGroup = false
+hand.finger/Wanted[1].SlapId = 0
+hand.finger/Wanted[1].Speed = NaN
+hand.finger/Wanted[1].Stroking = false
+hand.finger/Wanted[1].TailDrag = false
+hand.finger/Wanted[1].Thick = 0
+hand.finger/Wanted[1].ThumbToBase = false
+hand.finger/Wanted[1].Tilt = NaN
+hand.finger/Wanted[1].To = "C5433202E70A81688221FC30"
+hand.finger/Wanted[1].Wheel = 0.001
+hand.finger/Wanted[1].Zone = 11
+hand.goal/Wanted[0].Amount = 0
+hand.goal/Wanted[0].Arm = null
+hand.goal/Wanted[0].Clicked = null
+hand.goal/Wanted[0].Elbow = -35
+hand.goal/Wanted[0].Finger = false
+hand.goal/Wanted[0].FingerAnal = false
+hand.goal/Wanted[0].FingerHigh = 0
+hand.goal/Wanted[0].Grasp = null
+hand.goal/Wanted[0].Grip = 0.34
+hand.goal/Wanted[0].GripFrom = 0
+hand.goal/Wanted[0].HairLock = "j_ex_h0101_ke_b"
+hand.goal/Wanted[0].HasIt = false
+hand.goal/Wanted[0].HeldSpot = null
+hand.goal/Wanted[0].Leash = false
+hand.goal/Wanted[0].Meet = (X=0, Y=0, Z=0)
+hand.goal/Wanted[0].Nudge = (X=0, Y=0)
+hand.goal/Wanted[0].PatMode = 0
+hand.goal/Wanted[0].PatTurn = (X=0, Y=0, Z=0)
+hand.goal/Wanted[0].Phase = 0
+hand.goal/Wanted[0].PullBulge = 0
+hand.goal/Wanted[0].PullOffset = (X=0, Y=0, Z=0)
+hand.goal/Wanted[0].PullTurn = (X=0, Y=0, Z=0)
+hand.goal/Wanted[0].Side = 0
+hand.goal/Wanted[0].SlapGroup = false
+hand.goal/Wanted[0].SlapId = 0
+hand.goal/Wanted[0].Speed = NaN
+hand.goal/Wanted[0].Stroking = false
+hand.goal/Wanted[0].TailDrag = false
+hand.goal/Wanted[0].Thick = 0
+hand.goal/Wanted[0].ThumbToBase = false
+hand.goal/Wanted[0].Tilt = NaN
+hand.goal/Wanted[0].To = "03D53AEB5AC8B05B694EA920"
+hand.goal/Wanted[0].Wheel = 0.001
+hand.goal/Wanted[0].Zone = 16
+hand.goal/Wanted[1].Amount = 0
+hand.goal/Wanted[1].Arm = null
+hand.goal/Wanted[1].Clicked = null
+hand.goal/Wanted[1].Elbow = 0
+hand.goal/Wanted[1].Finger = false
+hand.goal/Wanted[1].FingerAnal = false
+hand.goal/Wanted[1].FingerHigh = 0
+hand.goal/Wanted[1].Grasp = null
+hand.goal/Wanted[1].Grip = NaN
+hand.goal/Wanted[1].GripFrom = 0
+hand.goal/Wanted[1].HairLock = ""
+hand.goal/Wanted[1].HasIt = false
+hand.goal/Wanted[1].HeldSpot = null
+hand.goal/Wanted[1].Leash = false
+hand.goal/Wanted[1].Meet = (X=0, Y=0, Z=0)
+hand.goal/Wanted[1].Nudge = (X=0, Y=0)
+hand.goal/Wanted[1].PatMode = 0
+hand.goal/Wanted[1].PatTurn = (X=0, Y=0, Z=0)
+hand.goal/Wanted[1].Phase = 0
+hand.goal/Wanted[1].PullBulge = 0
+hand.goal/Wanted[1].PullOffset = (X=0, Y=0, Z=0)
+hand.goal/Wanted[1].PullTurn = (X=0, Y=0, Z=0)
+hand.goal/Wanted[1].Side = 1
+hand.goal/Wanted[1].SlapGroup = false
+hand.goal/Wanted[1].SlapId = 0
+hand.goal/Wanted[1].Speed = NaN
+hand.goal/Wanted[1].Stroking = false
+hand.goal/Wanted[1].TailDrag = false
+hand.goal/Wanted[1].Thick = 0
+hand.goal/Wanted[1].ThumbToBase = false
+hand.goal/Wanted[1].Tilt = NaN
+hand.goal/Wanted[1].To = "C5433202E70A81688221FC30"
+hand.goal/Wanted[1].Wheel = 0.001
+hand.goal/Wanted[1].Zone = 11
+hand.self/Wanted[0].Amount = 0
+hand.self/Wanted[0].Arm = null
+hand.self/Wanted[0].Clicked = null
+hand.self/Wanted[0].Elbow = 25
+hand.self/Wanted[0].Finger = false
+hand.self/Wanted[0].FingerAnal = false
+hand.self/Wanted[0].FingerHigh = 0
+hand.self/Wanted[0].Grasp = null
+hand.self/Wanted[0].Grip = NaN
+hand.self/Wanted[0].GripFrom = 0
+hand.self/Wanted[0].HairLock = ""
+hand.self/Wanted[0].HasIt = false
+hand.self/Wanted[0].HeldSpot = null
+hand.self/Wanted[0].Leash = false
+hand.self/Wanted[0].Meet = (X=0, Y=0, Z=0)
+hand.self/Wanted[0].Nudge = (X=0, Y=0)
+hand.self/Wanted[0].PatMode = 0
+hand.self/Wanted[0].PatTurn = (X=0, Y=0, Z=0)
+hand.self/Wanted[0].Phase = 0
+hand.self/Wanted[0].PullBulge = 0
+hand.self/Wanted[0].PullOffset = (X=0, Y=0, Z=0)
+hand.self/Wanted[0].PullTurn = (X=0, Y=0, Z=0)
+hand.self/Wanted[0].Side = 0
+hand.self/Wanted[0].SlapGroup = false
+hand.self/Wanted[0].SlapId = 0
+hand.self/Wanted[0].Speed = NaN
+hand.self/Wanted[0].Stroking = false
+hand.self/Wanted[0].TailDrag = false
+hand.self/Wanted[0].Thick = 0
+hand.self/Wanted[0].ThumbToBase = false
+hand.self/Wanted[0].Tilt = NaN
+hand.self/Wanted[0].To = "self"
+hand.self/Wanted[0].Wheel = 0.001
+hand.self/Wanted[0].Zone = 2
+hand.self/Wanted[1].Amount = 0
+hand.self/Wanted[1].Arm = null
+hand.self/Wanted[1].Clicked = null
+hand.self/Wanted[1].Elbow = 0
+hand.self/Wanted[1].Finger = false
+hand.self/Wanted[1].FingerAnal = false
+hand.self/Wanted[1].FingerHigh = 0
+hand.self/Wanted[1].Grasp = null
+hand.self/Wanted[1].Grip = NaN
+hand.self/Wanted[1].GripFrom = 0
+hand.self/Wanted[1].HairLock = ""
+hand.self/Wanted[1].HasIt = false
+hand.self/Wanted[1].HeldSpot = null
+hand.self/Wanted[1].Leash = false
+hand.self/Wanted[1].Meet = (X=0, Y=0, Z=0)
+hand.self/Wanted[1].Nudge = (X=0, Y=0)
+hand.self/Wanted[1].PatMode = 0
+hand.self/Wanted[1].PatTurn = (X=0, Y=0, Z=0)
+hand.self/Wanted[1].Phase = 0
+hand.self/Wanted[1].PullBulge = 0
+hand.self/Wanted[1].PullOffset = (X=0, Y=0, Z=0)
+hand.self/Wanted[1].PullTurn = (X=0, Y=0, Z=0)
+hand.self/Wanted[1].Side = 1
+hand.self/Wanted[1].SlapGroup = false
+hand.self/Wanted[1].SlapId = 0
+hand.self/Wanted[1].Speed = NaN
+hand.self/Wanted[1].Stroking = false
+hand.self/Wanted[1].TailDrag = false
+hand.self/Wanted[1].Thick = 0
+hand.self/Wanted[1].ThumbToBase = false
+hand.self/Wanted[1].Tilt = NaN
+hand.self/Wanted[1].To = "C5433202E70A81688221FC30"
+hand.self/Wanted[1].Wheel = 0.001
+hand.self/Wanted[1].Zone = 11
+hand.skin/Wanted[0].Amount = 0
+hand.skin/Wanted[0].Arm.Cloud = null
+hand.skin/Wanted[0].Arm.Vertex = -1
+hand.skin/Wanted[0].Arm.n = []
+hand.skin/Wanted[0].Clicked = null
+hand.skin/Wanted[0].Elbow = 0
+hand.skin/Wanted[0].Finger = false
+hand.skin/Wanted[0].FingerAnal = false
+hand.skin/Wanted[0].FingerHigh = 0
+hand.skin/Wanted[0].Grasp = null
+hand.skin/Wanted[0].Grip = NaN
+hand.skin/Wanted[0].GripFrom = 0
+hand.skin/Wanted[0].HairLock = ""
+hand.skin/Wanted[0].HasIt = false
+hand.skin/Wanted[0].HeldSpot = null
+hand.skin/Wanted[0].Leash = false
+hand.skin/Wanted[0].Meet = (X=0, Y=0, Z=0)
+hand.skin/Wanted[0].Nudge = (X=0, Y=0)
+hand.skin/Wanted[0].PatMode = 0
+hand.skin/Wanted[0].PatTurn = (X=0, Y=0, Z=0)
+hand.skin/Wanted[0].Phase = 0
+hand.skin/Wanted[0].PullBulge = 0
+hand.skin/Wanted[0].PullOffset = (X=0, Y=0, Z=0)
+hand.skin/Wanted[0].PullTurn = (X=0, Y=0, Z=0)
+hand.skin/Wanted[0].Side = 0
+hand.skin/Wanted[0].SlapGroup = false
+hand.skin/Wanted[0].SlapId = 0
+hand.skin/Wanted[0].Speed = NaN
+hand.skin/Wanted[0].Stroking = false
+hand.skin/Wanted[0].TailDrag = false
+hand.skin/Wanted[0].Thick = 0
+hand.skin/Wanted[0].ThumbToBase = false
+hand.skin/Wanted[0].Tilt = NaN
+hand.skin/Wanted[0].To = "03D53AEB5AC8B05B694EA920"
+hand.skin/Wanted[0].Wheel = 0.001
+hand.skin/Wanted[0].Zone = 10
+hand.skin/Wanted[1].Amount = 0
+hand.skin/Wanted[1].Arm = null
+hand.skin/Wanted[1].Clicked = null
+hand.skin/Wanted[1].Elbow = 0
+hand.skin/Wanted[1].Finger = false
+hand.skin/Wanted[1].FingerAnal = false
+hand.skin/Wanted[1].FingerHigh = 0
+hand.skin/Wanted[1].Grasp = null
+hand.skin/Wanted[1].Grip = NaN
+hand.skin/Wanted[1].GripFrom = 0
+hand.skin/Wanted[1].HairLock = ""
+hand.skin/Wanted[1].HasIt = false
+hand.skin/Wanted[1].HeldSpot = null
+hand.skin/Wanted[1].Leash = false
+hand.skin/Wanted[1].Meet = (X=0, Y=0, Z=0)
+hand.skin/Wanted[1].Nudge = (X=0, Y=0)
+hand.skin/Wanted[1].PatMode = 0
+hand.skin/Wanted[1].PatTurn = (X=0, Y=0, Z=0)
+hand.skin/Wanted[1].Phase = 0
+hand.skin/Wanted[1].PullBulge = 0
+hand.skin/Wanted[1].PullOffset = (X=0, Y=0, Z=0)
+hand.skin/Wanted[1].PullTurn = (X=0, Y=0, Z=0)
+hand.skin/Wanted[1].Side = 1
+hand.skin/Wanted[1].SlapGroup = false
+hand.skin/Wanted[1].SlapId = 0
+hand.skin/Wanted[1].Speed = NaN
+hand.skin/Wanted[1].Stroking = false
+hand.skin/Wanted[1].TailDrag = false
+hand.skin/Wanted[1].Thick = 0
+hand.skin/Wanted[1].ThumbToBase = false
+hand.skin/Wanted[1].Tilt = NaN
+hand.skin/Wanted[1].To = "C5433202E70A81688221FC30"
+hand.skin/Wanted[1].Wheel = 0.001
+hand.skin/Wanted[1].Zone = 11
+hand.slap/Wanted[0].Amount = 0
+hand.slap/Wanted[0].Arm = null
+hand.slap/Wanted[0].Clicked = null
+hand.slap/Wanted[0].Elbow = 0
+hand.slap/Wanted[0].Finger = false
+hand.slap/Wanted[0].FingerAnal = false
+hand.slap/Wanted[0].FingerHigh = 0
+hand.slap/Wanted[0].Grasp = null
+hand.slap/Wanted[0].Grip = NaN
+hand.slap/Wanted[0].GripFrom = 0
+hand.slap/Wanted[0].HairLock = ""
+hand.slap/Wanted[0].HasIt = false
+hand.slap/Wanted[0].HeldSpot = null
+hand.slap/Wanted[0].Leash = false
+hand.slap/Wanted[0].Meet = (X=0, Y=0, Z=0)
+hand.slap/Wanted[0].Nudge = (X=0, Y=0)
+hand.slap/Wanted[0].PatMode = 0
+hand.slap/Wanted[0].PatTurn = (X=0, Y=0, Z=0)
+hand.slap/Wanted[0].Phase = 0
+hand.slap/Wanted[0].PullBulge = 0
+hand.slap/Wanted[0].PullOffset = (X=0, Y=0, Z=0)
+hand.slap/Wanted[0].PullTurn = (X=0, Y=0, Z=0)
+hand.slap/Wanted[0].Side = 0
+hand.slap/Wanted[0].SlapGroup = true
+hand.slap/Wanted[0].SlapId = 7
+hand.slap/Wanted[0].Speed = NaN
+hand.slap/Wanted[0].Stroking = false
+hand.slap/Wanted[0].TailDrag = false
+hand.slap/Wanted[0].Thick = 0
+hand.slap/Wanted[0].ThumbToBase = false
+hand.slap/Wanted[0].Tilt = NaN
+hand.slap/Wanted[0].To = "03D53AEB5AC8B05B694EA920"
+hand.slap/Wanted[0].Wheel = 0.001
+hand.slap/Wanted[0].Zone = 0
+hand.slap/Wanted[1].Amount = 0
+hand.slap/Wanted[1].Arm = null
+hand.slap/Wanted[1].Clicked = null
+hand.slap/Wanted[1].Elbow = 0
+hand.slap/Wanted[1].Finger = false
+hand.slap/Wanted[1].FingerAnal = false
+hand.slap/Wanted[1].FingerHigh = 0
+hand.slap/Wanted[1].Grasp = null
+hand.slap/Wanted[1].Grip = NaN
+hand.slap/Wanted[1].GripFrom = 0
+hand.slap/Wanted[1].HairLock = ""
+hand.slap/Wanted[1].HasIt = false
+hand.slap/Wanted[1].HeldSpot = null
+hand.slap/Wanted[1].Leash = false
+hand.slap/Wanted[1].Meet = (X=0, Y=0, Z=0)
+hand.slap/Wanted[1].Nudge = (X=0, Y=0)
+hand.slap/Wanted[1].PatMode = 0
+hand.slap/Wanted[1].PatTurn = (X=0, Y=0, Z=0)
+hand.slap/Wanted[1].Phase = 0
+hand.slap/Wanted[1].PullBulge = 0
+hand.slap/Wanted[1].PullOffset = (X=0, Y=0, Z=0)
+hand.slap/Wanted[1].PullTurn = (X=0, Y=0, Z=0)
+hand.slap/Wanted[1].Side = 1
+hand.slap/Wanted[1].SlapGroup = false
+hand.slap/Wanted[1].SlapId = 0
+hand.slap/Wanted[1].Speed = NaN
+hand.slap/Wanted[1].Stroking = false
+hand.slap/Wanted[1].TailDrag = false
+hand.slap/Wanted[1].Thick = 0
+hand.slap/Wanted[1].ThumbToBase = false
+hand.slap/Wanted[1].Tilt = NaN
+hand.slap/Wanted[1].To = "C5433202E70A81688221FC30"
+hand.slap/Wanted[1].Wheel = 0.001
+hand.slap/Wanted[1].Zone = 11
+hand.stroke/Wanted[0].Amount = 0.8
+hand.stroke/Wanted[0].Arm = null
+hand.stroke/Wanted[0].Clicked = null
+hand.stroke/Wanted[0].Elbow = 0
+hand.stroke/Wanted[0].Finger = false
+hand.stroke/Wanted[0].FingerAnal = false
+hand.stroke/Wanted[0].FingerHigh = 0
+hand.stroke/Wanted[0].Grasp = null
+hand.stroke/Wanted[0].Grip = 0.4
+hand.stroke/Wanted[0].GripFrom = 2
+hand.stroke/Wanted[0].HairLock = ""
+hand.stroke/Wanted[0].HasIt = false
+hand.stroke/Wanted[0].HeldSpot = null
+hand.stroke/Wanted[0].Leash = false
+hand.stroke/Wanted[0].Meet = (X=0, Y=0, Z=0)
+hand.stroke/Wanted[0].Nudge = (X=0.01, Y=-0.02)
+hand.stroke/Wanted[0].PatMode = 1
+hand.stroke/Wanted[0].PatTurn = (X=4, Y=-8, Z=12)
+hand.stroke/Wanted[0].Phase = 2.7
+hand.stroke/Wanted[0].PullBulge = 0
+hand.stroke/Wanted[0].PullOffset = (X=0, Y=0, Z=0)
+hand.stroke/Wanted[0].PullTurn = (X=0, Y=0, Z=0)
+hand.stroke/Wanted[0].Side = 0
+hand.stroke/Wanted[0].SlapGroup = false
+hand.stroke/Wanted[0].SlapId = 0
+hand.stroke/Wanted[0].Speed = 72
+hand.stroke/Wanted[0].Stroking = true
+hand.stroke/Wanted[0].TailDrag = false
+hand.stroke/Wanted[0].Thick = 0.011
+hand.stroke/Wanted[0].ThumbToBase = true
+hand.stroke/Wanted[0].Tilt = 15
+hand.stroke/Wanted[0].To = "03D53AEB5AC8B05B694EA920"
+hand.stroke/Wanted[0].Wheel = 0.001
+hand.stroke/Wanted[0].Zone = 7
+hand.stroke/Wanted[1].Amount = 0
+hand.stroke/Wanted[1].Arm = null
+hand.stroke/Wanted[1].Clicked = null
+hand.stroke/Wanted[1].Elbow = 0
+hand.stroke/Wanted[1].Finger = false
+hand.stroke/Wanted[1].FingerAnal = false
+hand.stroke/Wanted[1].FingerHigh = 0
+hand.stroke/Wanted[1].Grasp = null
+hand.stroke/Wanted[1].Grip = NaN
+hand.stroke/Wanted[1].GripFrom = 0
+hand.stroke/Wanted[1].HairLock = ""
+hand.stroke/Wanted[1].HasIt = false
+hand.stroke/Wanted[1].HeldSpot = null
+hand.stroke/Wanted[1].Leash = false
+hand.stroke/Wanted[1].Meet = (X=0, Y=0, Z=0)
+hand.stroke/Wanted[1].Nudge = (X=0, Y=0)
+hand.stroke/Wanted[1].PatMode = 0
+hand.stroke/Wanted[1].PatTurn = (X=0, Y=0, Z=0)
+hand.stroke/Wanted[1].Phase = 0
+hand.stroke/Wanted[1].PullBulge = 0
+hand.stroke/Wanted[1].PullOffset = (X=0, Y=0, Z=0)
+hand.stroke/Wanted[1].PullTurn = (X=0, Y=0, Z=0)
+hand.stroke/Wanted[1].Side = 1
+hand.stroke/Wanted[1].SlapGroup = false
+hand.stroke/Wanted[1].SlapId = 0
+hand.stroke/Wanted[1].Speed = NaN
+hand.stroke/Wanted[1].Stroking = false
+hand.stroke/Wanted[1].TailDrag = false
+hand.stroke/Wanted[1].Thick = 0
+hand.stroke/Wanted[1].ThumbToBase = false
+hand.stroke/Wanted[1].Tilt = NaN
+hand.stroke/Wanted[1].To = "C5433202E70A81688221FC30"
+hand.stroke/Wanted[1].Wheel = 0.001
+hand.stroke/Wanted[1].Zone = 11
+hand.tail/Wanted[0].Amount = 0
+hand.tail/Wanted[0].Arm = null
+hand.tail/Wanted[0].Clicked = null
+hand.tail/Wanted[0].Elbow = 0
+hand.tail/Wanted[0].Finger = false
+hand.tail/Wanted[0].FingerAnal = false
+hand.tail/Wanted[0].FingerHigh = 0
+hand.tail/Wanted[0].Grasp = null
+hand.tail/Wanted[0].Grip = 0.5
+hand.tail/Wanted[0].GripFrom = 0
+hand.tail/Wanted[0].HairLock = ""
+hand.tail/Wanted[0].HasIt = false
+hand.tail/Wanted[0].HeldSpot = null
+hand.tail/Wanted[0].Leash = false
+hand.tail/Wanted[0].Meet = (X=0, Y=0, Z=0)
+hand.tail/Wanted[0].Nudge = (X=0, Y=0)
+hand.tail/Wanted[0].PatMode = 0
+hand.tail/Wanted[0].PatTurn = (X=0, Y=0, Z=0)
+hand.tail/Wanted[0].Phase = 0
+hand.tail/Wanted[0].PullBulge = 0
+hand.tail/Wanted[0].PullOffset = (X=0, Y=0, Z=0)
+hand.tail/Wanted[0].PullTurn = (X=0, Y=0, Z=0)
+hand.tail/Wanted[0].Side = 0
+hand.tail/Wanted[0].SlapGroup = false
+hand.tail/Wanted[0].SlapId = 0
+hand.tail/Wanted[0].Speed = NaN
+hand.tail/Wanted[0].Stroking = false
+hand.tail/Wanted[0].TailDrag = true
+hand.tail/Wanted[0].Thick = 0
+hand.tail/Wanted[0].ThumbToBase = false
+hand.tail/Wanted[0].Tilt = NaN
+hand.tail/Wanted[0].To = "03D53AEB5AC8B05B694EA920"
+hand.tail/Wanted[0].Wheel = 0.001
+hand.tail/Wanted[0].Zone = 15
+hand.tail/Wanted[1].Amount = 0
+hand.tail/Wanted[1].Arm = null
+hand.tail/Wanted[1].Clicked = null
+hand.tail/Wanted[1].Elbow = 0
+hand.tail/Wanted[1].Finger = false
+hand.tail/Wanted[1].FingerAnal = false
+hand.tail/Wanted[1].FingerHigh = 0
+hand.tail/Wanted[1].Grasp = null
+hand.tail/Wanted[1].Grip = NaN
+hand.tail/Wanted[1].GripFrom = 0
+hand.tail/Wanted[1].HairLock = ""
+hand.tail/Wanted[1].HasIt = false
+hand.tail/Wanted[1].HeldSpot = null
+hand.tail/Wanted[1].Leash = false
+hand.tail/Wanted[1].Meet = (X=0, Y=0, Z=0)
+hand.tail/Wanted[1].Nudge = (X=0, Y=0)
+hand.tail/Wanted[1].PatMode = 0
+hand.tail/Wanted[1].PatTurn = (X=0, Y=0, Z=0)
+hand.tail/Wanted[1].Phase = 0
+hand.tail/Wanted[1].PullBulge = 0
+hand.tail/Wanted[1].PullOffset = (X=0, Y=0, Z=0)
+hand.tail/Wanted[1].PullTurn = (X=0, Y=0, Z=0)
+hand.tail/Wanted[1].Side = 1
+hand.tail/Wanted[1].SlapGroup = false
+hand.tail/Wanted[1].SlapId = 0
+hand.tail/Wanted[1].Speed = NaN
+hand.tail/Wanted[1].Stroking = false
+hand.tail/Wanted[1].TailDrag = false
+hand.tail/Wanted[1].Thick = 0
+hand.tail/Wanted[1].ThumbToBase = false
+hand.tail/Wanted[1].Tilt = NaN
+hand.tail/Wanted[1].To = "C5433202E70A81688221FC30"
+hand.tail/Wanted[1].Wheel = 0.001
+hand.tail/Wanted[1].Zone = 11
+hand.told/Lean.Pitch = 6
+hand.told/Lean.Roll = 3
+hand.told/Lean.Yaw = -12
+hand.told/Wanted[0].Amount = 0
+hand.told/Wanted[0].Arm.Cloud = null
+hand.told/Wanted[0].Arm.Vertex = -1
+hand.told/Wanted[0].Arm.n = [0, 0.031, 0.063, 0.094, 0.125, 0.156, 0, 0, 0, 1, 0.313, 0.344, 0.375, 0.406, 0.438, 0.469, 0.5, 0.531, 0.563, 0.594, 0.625, 0.656, 0.688]
+hand.told/Wanted[0].Clicked = null
+hand.told/Wanted[0].Elbow = 0
+hand.told/Wanted[0].Finger = false
+hand.told/Wanted[0].FingerAnal = false
+hand.told/Wanted[0].FingerHigh = 0
+hand.told/Wanted[0].Grasp.Value.Along = NaN
+hand.told/Wanted[0].Grasp.Value.Hold = (X=0.1, Y=0.105, Z=0.11)
+hand.told/Wanted[0].Grasp.Value.Inserted = 1
+hand.told/Wanted[0].Grasp.Value.Setting.Around = 0
+hand.told/Wanted[0].Grasp.Value.Setting.Forward = 0.02
+hand.told/Wanted[0].Grasp.Value.Setting.Knuckle = 0.005
+hand.told/Wanted[0].Grasp.Value.Setting.Raise = 0.015
+hand.told/Wanted[0].Grasp.Value.Setting.Swing = 0.01
+hand.told/Wanted[0].Grasp.Value.Turn = (X=0, Y=0, Z=0, W=1)
+hand.told/Wanted[0].Grasp.n = [0, 0.005, 0.01, 0.015, 0.02, 1, 0.03, 0.035, 0.04, 0.045, 0.05, 0.055, 0.06, 0.065, 0.07, 0.075, 0, 0, 0, 1, 0.1, 0.105, 0.11]
+hand.told/Wanted[0].Grip = NaN
+hand.told/Wanted[0].GripFrom = 0
+hand.told/Wanted[0].HairLock = ""
+hand.told/Wanted[0].HasIt = false
+hand.told/Wanted[0].HeldSpot = null
+hand.told/Wanted[0].Leash = false
+hand.told/Wanted[0].Meet = (X=0.1, Y=0.2, Z=0)
+hand.told/Wanted[0].Nudge = (X=0, Y=0)
+hand.told/Wanted[0].PatMode = 0
+hand.told/Wanted[0].PatTurn = (X=0, Y=0, Z=0)
+hand.told/Wanted[0].Phase = 0
+hand.told/Wanted[0].PullBulge = 0
+hand.told/Wanted[0].PullOffset = (X=0, Y=0, Z=0)
+hand.told/Wanted[0].PullTurn = (X=0, Y=0, Z=0)
+hand.told/Wanted[0].Side = 0
+hand.told/Wanted[0].SlapGroup = false
+hand.told/Wanted[0].SlapId = 0
+hand.told/Wanted[0].Speed = NaN
+hand.told/Wanted[0].Stroking = false
+hand.told/Wanted[0].TailDrag = false
+hand.told/Wanted[0].Thick = 0
+hand.told/Wanted[0].ThumbToBase = false
+hand.told/Wanted[0].Tilt = NaN
+hand.told/Wanted[0].To = "03D53AEB5AC8B05B694EA920"
+hand.told/Wanted[0].Wheel = 0.001
+hand.told/Wanted[0].Zone = 2
+hand.told/Wanted[1].Amount = 0
+hand.told/Wanted[1].Arm = null
+hand.told/Wanted[1].Clicked = null
+hand.told/Wanted[1].Elbow = 0
+hand.told/Wanted[1].Finger = false
+hand.told/Wanted[1].FingerAnal = false
+hand.told/Wanted[1].FingerHigh = 0
+hand.told/Wanted[1].Grasp = null
+hand.told/Wanted[1].Grip = NaN
+hand.told/Wanted[1].GripFrom = 0
+hand.told/Wanted[1].HairLock = ""
+hand.told/Wanted[1].HasIt = false
+hand.told/Wanted[1].HeldSpot = null
+hand.told/Wanted[1].Leash = false
+hand.told/Wanted[1].Meet = (X=0, Y=0, Z=0)
+hand.told/Wanted[1].Nudge = (X=0, Y=0)
+hand.told/Wanted[1].PatMode = 0
+hand.told/Wanted[1].PatTurn = (X=0, Y=0, Z=0)
+hand.told/Wanted[1].Phase = 0
+hand.told/Wanted[1].PullBulge = 0
+hand.told/Wanted[1].PullOffset = (X=0, Y=0, Z=0)
+hand.told/Wanted[1].PullTurn = (X=0, Y=0, Z=0)
+hand.told/Wanted[1].Side = 1
+hand.told/Wanted[1].SlapGroup = false
+hand.told/Wanted[1].SlapId = 0
+hand.told/Wanted[1].Speed = NaN
+hand.told/Wanted[1].Stroking = false
+hand.told/Wanted[1].TailDrag = false
+hand.told/Wanted[1].Thick = 0
+hand.told/Wanted[1].ThumbToBase = false
+hand.told/Wanted[1].Tilt = NaN
+hand.told/Wanted[1].To = "C5433202E70A81688221FC30"
+hand.told/Wanted[1].Wheel = 0.001
+hand.told/Wanted[1].Zone = 11
+hand.wave/Wanted[0].Amount = 0
+hand.wave/Wanted[0].Arm = null
+hand.wave/Wanted[0].Clicked = null
+hand.wave/Wanted[0].Elbow = 0
+hand.wave/Wanted[0].Finger = false
+hand.wave/Wanted[0].FingerAnal = false
+hand.wave/Wanted[0].FingerHigh = 0
+hand.wave/Wanted[0].Grasp = null
+hand.wave/Wanted[0].Grip = NaN
+hand.wave/Wanted[0].GripFrom = 0
+hand.wave/Wanted[0].HairLock = ""
+hand.wave/Wanted[0].HasIt = false
+hand.wave/Wanted[0].HeldSpot = null
+hand.wave/Wanted[0].Leash = false
+hand.wave/Wanted[0].Meet = (X=0, Y=0, Z=0)
+hand.wave/Wanted[0].Nudge = (X=0, Y=0)
+hand.wave/Wanted[0].PatMode = 0
+hand.wave/Wanted[0].PatTurn = (X=0, Y=0, Z=0)
+hand.wave/Wanted[0].Phase = 0
+hand.wave/Wanted[0].PullBulge = 0
+hand.wave/Wanted[0].PullOffset = (X=0, Y=0, Z=0)
+hand.wave/Wanted[0].PullTurn = (X=0, Y=0, Z=0)
+hand.wave/Wanted[0].Side = 0
+hand.wave/Wanted[0].SlapGroup = false
+hand.wave/Wanted[0].SlapId = 0
+hand.wave/Wanted[0].Speed = NaN
+hand.wave/Wanted[0].Stroking = false
+hand.wave/Wanted[0].TailDrag = false
+hand.wave/Wanted[0].Thick = 0
+hand.wave/Wanted[0].ThumbToBase = false
+hand.wave/Wanted[0].Tilt = NaN
+hand.wave/Wanted[0].To = "03D53AEB5AC8B05B694EA920"
+hand.wave/Wanted[0].Wheel = 0.001
+hand.wave/Wanted[0].Zone = 11
+hand.wave/Wanted[1].Amount = 0
+hand.wave/Wanted[1].Arm = null
+hand.wave/Wanted[1].Clicked = null
+hand.wave/Wanted[1].Elbow = 0
+hand.wave/Wanted[1].Finger = false
+hand.wave/Wanted[1].FingerAnal = false
+hand.wave/Wanted[1].FingerHigh = 0
+hand.wave/Wanted[1].Grasp = null
+hand.wave/Wanted[1].Grip = NaN
+hand.wave/Wanted[1].GripFrom = 0
+hand.wave/Wanted[1].HairLock = ""
+hand.wave/Wanted[1].HasIt = false
+hand.wave/Wanted[1].HeldSpot = null
+hand.wave/Wanted[1].Leash = false
+hand.wave/Wanted[1].Meet = (X=0, Y=0, Z=0)
+hand.wave/Wanted[1].Nudge = (X=0, Y=0)
+hand.wave/Wanted[1].PatMode = 0
+hand.wave/Wanted[1].PatTurn = (X=0, Y=0, Z=0)
+hand.wave/Wanted[1].Phase = 0
+hand.wave/Wanted[1].PullBulge = 0
+hand.wave/Wanted[1].PullOffset = (X=0, Y=0, Z=0)
+hand.wave/Wanted[1].PullTurn = (X=0, Y=0, Z=0)
+hand.wave/Wanted[1].Side = 1
+hand.wave/Wanted[1].SlapGroup = false
+hand.wave/Wanted[1].SlapId = 0
+hand.wave/Wanted[1].Speed = NaN
+hand.wave/Wanted[1].Stroking = false
+hand.wave/Wanted[1].TailDrag = false
+hand.wave/Wanted[1].Thick = 0
+hand.wave/Wanted[1].ThumbToBase = false
+hand.wave/Wanted[1].Tilt = NaN
+hand.wave/Wanted[1].To = "C5433202E70A81688221FC30"
+hand.wave/Wanted[1].Wheel = 0.001
+hand.wave/Wanted[1].Zone = 11
+holdhands/HoldChainCount = 5
+holdhands/HoldNudgeAt = 1700000100.5
+holdhands/HoldNudges = [0, 0, 0, 0, 0, 0]
+holdhands/HoldPoseAt = 1700000000.125
+holdhands/HoldPoseStep = 3
+holdhands/HoldPoses["03D53AEB5AC8B05B694EA920"].Item1 = 2
+holdhands/HoldPoses["03D53AEB5AC8B05B694EA920"].Item2 = 1700000050.25
+holdhands/PickTimes["03D53AEB5AC8B05B694EA920"].Item1 = 1700000050.25
+holdhands/PickTimes["03D53AEB5AC8B05B694EA920"].Item2 = 1700000050.25
+holdhands/PickTimes["hnd"].Item1 = 1700000100.5
+holdhands/PickTimes["hnd"].Item2 = 1700000100.5
+holdhands/PickTimes["hpa"].Item1 = 1700000000.125
+holdhands/PickTimes["hpa"].Item2 = 1700000000.125
+hug = nothing
+kept/KeptIn.AskSeen = 7
+kept/KeptIn.Theirs = 12
+kept/KeptIn.Unreadable = 12
+kiss/KissCrouch = false
+kiss/KissSounds = 18
+kiss/KissTilt = (X=12, Y=-7)
+kiss/KissTo = "03D53AEB5AC8B05B694EA920"
+kiss/KissVertex = 1234
+lead/Watching[0].Anim = 0
+lead/Watching[0].At = now
+lead/Watching[0].Calling = false
+lead/Watching[0].DrawnFacing = 0
+lead/Watching[0].FaceToFace = false
+lead/Watching[0].Facing = 0
+lead/Watching[0].Jumping = false
+lead/Watching[0].Leader = (X=NaN, Y=NaN, Z=NaN)
+lead/Watching[0].Led = true
+lead/Watching[0].Moving = false
+lead/Watching[0].Spot = (X=0, Y=0, Z=0)
+lead/Watching[0].To = "03D53AEB5AC8B05B694EA920"
+lead/Watching[0].Turning = false
+lead/Watching[0].Velocity = (X=0, Y=0)
+lead/Watching[0].Walking = false
+leash/LeashChainScale = 1.4
+leash/LeashClearance = 0.12
+leash/LeashMode = 2
+leash/LeashOut = true
+leash/Tune.CrotchDown = 0
+leash/Tune.CrotchOut = 0.03
+leash/Tune.MinionOut = 0.003
+leash/Tune.NippleOut = 0.006
+leash/Tune.RingAlong = 0.12
+leash/Tune.RingSize = 1
+leash/Tune.Size = 1.3
+leash/WantedLeashes[0].Balloon = false
+leash/WantedLeashes[0].Crotch = true
+leash/WantedLeashes[0].CuffFront = true
+leash/WantedLeashes[0].Length = 0.6
+leash/WantedLeashes[0].Minion = null
+leash/WantedLeashes[0].Nipple = (X=0.08, Y=1.2, Z=0.11)
+leash/WantedLeashes[0].NippleOut = 0.01
+leash/WantedLeashes[0].Ok = false
+leash/WantedLeashes[0].Side = 1
+leash/WantedLeashes[0].Skin = "classic"
+leash/WantedLeashes[0].Slot = 0
+leash/WantedLeashes[0].Spot = null
+leash/WantedLeashes[0].SpotOut = 0
+leash/WantedLeashes[0].To = "03D53AEB5AC8B05B694EA920"
+leash/WantedLeashes[1].Balloon = true
+leash/WantedLeashes[1].Crotch = false
+leash/WantedLeashes[1].CuffFront = false
+leash/WantedLeashes[1].Length = 1
+leash/WantedLeashes[1].Minion = null
+leash/WantedLeashes[1].Nipple = null
+leash/WantedLeashes[1].NippleOut = 0
+leash/WantedLeashes[1].Ok = false
+leash/WantedLeashes[1].Side = 0
+leash/WantedLeashes[1].Skin = "classic"
+leash/WantedLeashes[1].Slot = 1
+leash/WantedLeashes[1].Spot = (X=0, Y=1.31, Z=0.07)
+leash/WantedLeashes[1].SpotOut = 0.02
+leash/WantedLeashes[1].To = "C5433202E70A81688221FC30"
+leash/YankCount = 3
+legs/Legs[0].Foot = (X=0.1, Y=0.05, Z=-0.2)
+legs/Legs[0].Knee = 0.4
+legs/Legs[0].Pitch = -6
+legs/Legs[0].Yaw = 12
+legs/Legs[1].Foot = (X=0, Y=0, Z=0.3)
+legs/Legs[1].Knee = 0
+legs/Legs[1].Pitch = 0
+legs/Legs[1].Yaw = 0
+nobody/PenisMode = null
+nothing/Balls.Item1 = true
+nothing/Balls.Item2 = 0.85
+nothing/Balls.Item3 = 80
+nothing/Balls.Item4 = 0.006
+nothing/BellyDepth.Item1 = 0.02
+nothing/BellyDepth.Item2 = 0.15
+nothing/Bj.Item1 = true
+nothing/Bj.Item2 = true
+nothing/Bj.Item3 = 1
+nothing/Bj.Item4 = 0
+nothing/Bj.Item5 = 0
+nothing/Bj.Item6 = 1
+nothing/ClaimCount = 0
+nothing/CumStyle.Amount = 2
+nothing/CumStyle.Color = (X=0.82, Y=0.82, Z=0.82)
+nothing/CumStyle.DistanceMax = 1
+nothing/CumStyle.DistanceMin = 0.3
+nothing/CumStyle.Droplets = true
+nothing/CumStyle.RopeMax = 1
+nothing/CumStyle.RopeMin = 0.8
+nothing/CumStyle.Solid = 0.6
+nothing/CumStyle.Splats = true
+nothing/CumStyle.Spread = 0.75
+nothing/CumStyle.Thickness = 1
+nothing/Dps.Holes[0].At = (X=0.186, Y=-0.011, Z=0)
+nothing/Dps.Holes[0].InOut = 0
+nothing/Dps.Holes[0].Inside = (X=0, Y=0, Z=0)
+nothing/Dps.Holes[0].Mid = (X=0, Y=0, Z=-0.006)
+nothing/Dps.Holes[0].MidAlong = 0.13
+nothing/Dps.Holes[0].Set = true
+nothing/Dps.Holes[0].StartBy = (X=0, Y=0, Z=-0.025)
+nothing/Dps.Holes[0].Tilt = 0
+nothing/Dps.Holes[0].Turn = 0
+nothing/Dps.Holes[0].Way = (X=-0.99695116, Y=0.03999804, Z=-0.066996716)
+nothing/Dps.Holes[1].At = (X=0.174, Y=0.042, Z=-0.008)
+nothing/Dps.Holes[1].InOut = 0
+nothing/Dps.Holes[1].Inside = (X=0, Y=0, Z=0)
+nothing/Dps.Holes[1].Mid = (X=0, Y=0, Z=0.012)
+nothing/Dps.Holes[1].MidAlong = 0.13
+nothing/Dps.Holes[1].Set = true
+nothing/Dps.Holes[1].StartBy = (X=0.007, Y=0, Z=-0.005)
+nothing/Dps.Holes[1].Tilt = 0
+nothing/Dps.Holes[1].Turn = 0
+nothing/Dps.Holes[1].Way = (X=-0.6378734, Y=-0.18796268, Z=-0.74685174)
+nothing/Dps.Holes[2].At = (X=0.062, Y=0.018, Z=0.003)
+nothing/Dps.Holes[2].InOut = 0
+nothing/Dps.Holes[2].Inside = (X=0.008, Y=0.164, Z=0.06)
+nothing/Dps.Holes[2].Mid = (X=0, Y=0.023, Z=-0.052)
+nothing/Dps.Holes[2].MidAlong = 0.05
+nothing/Dps.Holes[2].Set = true
+nothing/Dps.Holes[2].StartBy = (X=0, Y=-0.014, Z=0)
+nothing/Dps.Holes[2].Tilt = 0
+nothing/Dps.Holes[2].Turn = 0
+nothing/Dps.Holes[2].Way = (X=-0.13392998, Y=-0.9764894, Z=-0.16891168)
+nothing/DpsSpeedSeq = 0
+nothing/DpsSpeedSeqSeen = 0
+nothing/Faces.Item1 = true
+nothing/Faces.Item2 = 1
+nothing/Faces.Item3 = 0
+nothing/Faces.Item4 = false
+nothing/Faces.Item5 = false
+nothing/Faces.Item6 = 0
+nothing/Faces.Item7 = false
+nothing/Fluids.MilkAim = 0
+nothing/Fluids.MilkPower = 1
+nothing/Fluids.MilkSet = false
+nothing/Fluids.MilkSide = 0
+nothing/Fluids.MilkSpot = (X=0, Y=0, Z=0)
+nothing/Fluids.MilkThick = 1
+nothing/Fluids.SquirtAim = 0
+nothing/Fluids.SquirtPower = 1
+nothing/Fluids.SquirtSet = false
+nothing/Fluids.SquirtSide = 0
+nothing/Fluids.SquirtSpot = (X=0, Y=0, Z=0)
+nothing/Fluids.SquirtThick = 1
+nothing/Gapes.Item1 = true
+nothing/Gapes.Item2 = true
+nothing/Holes.Item1 = true
+nothing/Holes.Item2 = 1
+nothing/Holes.Item3 = true
+nothing/Holes.Item4 = 1
+nothing/Jiggle = [1, 1, 1, 0]
+nothing/JiggleStyle = [0, 0, 0, 0]
+nothing/LetGoCount = 0
+nothing/LickGap.Item1 = 0
+nothing/LickGap.Item2 = 0
+nothing/MouthJaw = 18
+nothing/MouthOpens = true
+nothing/Oral.Item1 = true
+nothing/Oral.Item2 = 40
+nothing/Oral.Item3 = 0.15
+nothing/Oral.Item4 = 0.6
+nothing/Oral.Item5 = true
+nothing/Oral.Item6 = 50
+nothing/Oral.Item7 = 0.04
+nothing/Oral.Rest.Item1 = true
+nothing/Oral.Rest.Item2 = 1
+nothing/PenisMode = 0
+nothing/PenisPhysicsOn = false
+nothing/PenisSoft.Item1 = true
+nothing/PenisSoft.Item2 = true
+nothing/PenisSwing.Item1 = 40
+nothing/PenisSwing.Item2 = 120
+nothing/PenisSwing.Item3 = 1
+nothing/PenisSwing.Item4 = 35
+nothing/PenisSwing.Item5 = 0
+nothing/PenisSwing.Item6 = 0
+nothing/Plap.Item1 = true
+nothing/Plap.Item2 = 0
+nothing/Plap.Item3 = 1
+nothing/Plap.Item4 = false
+nothing/Plugin.pairSessions = 31337
+nothing/Plugin.remoteToySides.GearSent = true
+nothing/Plugin.remoteToySides.Gear[0].Color = (X=1, Y=0.22, Z=0.62)
+nothing/Plugin.remoteToySides.Gear[0].Depth = 0.5
+nothing/Plugin.remoteToySides.Gear[0].Offset = (X=0, Y=0, Z=0)
+nothing/Plugin.remoteToySides.Gear[0].On = true
+nothing/Plugin.remoteToySides.Gear[0].Own = false
+nothing/Plugin.remoteToySides.Gear[0].Size = 1
+nothing/Plugin.remoteToySides.Gear[0].Slot = 5
+nothing/Plugin.remoteToySides.Gear[0].Spin = 0
+nothing/Plugin.remoteToySides.Gear[0].Spot = 0
+nothing/RatesTaken = true
+nothing/React = 1.5
+nothing/Throat = 1
+nothing/ThroatDepth.Item1 = 0.07
+nothing/ThroatDepth.Item2 = 0.13
+nothing/Tip.Along = 0
+nothing/Tip.AlongF = 0
+nothing/Tip.DripAlong = 1.5
+nothing/Tip.DripSide = -0.2
+nothing/Tip.DripUp = -0.8
+nothing/Tip.Pitch = 0
+nothing/Tip.PitchF = 0
+nothing/Tip.Set = true
+nothing/Tip.SetF = false
+nothing/Tip.Side = 0
+nothing/Tip.SideF = 0
+nothing/Tip.Tip = (X=0.04852, Y=-0.0095, Z=0.00014)
+nothing/Tip.TipF = (X=0, Y=0, Z=0)
+nothing/Tip.Up = 0.5
+nothing/Tip.UpF = 0
+nothing/Tip.Yaw = 0
+nothing/Tip.YawF = 0
+nothing/Tits.Item1 = 0.5
+nothing/Tits.Item2 = 0.25
+nothing/Tits.Item3 = 0
+nothing/Tits.Item4 = false
+other.cg-cage/Cage.Drip = (X=0, Y=0, Z=0)
+other.cg-cage/Cage.Hole = (X=0, Y=-9, Z=8)
+other.cg-cage/Cage.Item = 0
+other.cg-cage/Cage.Model = 0
+other.cg-cage/Cage.Name = ""
+other.cg-cage/Cage.On = true
+other.cg-cage/Cage.Pitch = 40
+other.cg-cage/Cage.Slot = 7
+other.cg-cage/Cage.Variant = 0
+other.cg-cage/Cage.Yaw = 0
+other.cg-cage/CageSquirt = 1
+other.cg-names/CumGroup = ["0123456789ABCDEF01234567"]
+other.dp-single/Dps.Links[0].Item1 = "0123456789ABCDEF01234567"
+other.dp-single/Dps.Links[0].Item2 = 1
+other.dp-single/Dps.Links[0].Item3 = true
+other.dpm/Dps.Links[0].Item1 = "0123456789ABCDEF01234567"
+other.dpm/Dps.Links[0].Item2 = 1
+other.dpm/Dps.Links[0].Item3 = true
+other.dpm/Dps.Links[1].Item1 = "89ABCDEF0123456789ABCDEF"
+other.dpm/Dps.Links[1].Item2 = 2
+other.dpm/Dps.Links[1].Item3 = false
+other.dpt/Dps.Taken = [(Item1="14D692A53637BBF8D795A01D", Item2=1, Item3=false), (Item1="89ABCDEF0123456789ABCDEF", Item2=2, Item3=true)]
+other.grasp-older/Wanted[0].Amount = 0
+other.grasp-older/Wanted[0].Arm = null
+other.grasp-older/Wanted[0].Clicked = null
+other.grasp-older/Wanted[0].Elbow = 0
+other.grasp-older/Wanted[0].Finger = false
+other.grasp-older/Wanted[0].FingerAnal = false
+other.grasp-older/Wanted[0].FingerHigh = 0
+other.grasp-older/Wanted[0].Grasp.Value.Along = NaN
+other.grasp-older/Wanted[0].Grasp.Value.Hold = (X=0.01, Y=0.02, Z=0.03)
+other.grasp-older/Wanted[0].Grasp.Value.Inserted = 0
+other.grasp-older/Wanted[0].Grasp.Value.Setting.Around = 0
+other.grasp-older/Wanted[0].Grasp.Value.Setting.Forward = 0
+other.grasp-older/Wanted[0].Grasp.Value.Setting.Knuckle = 45
+other.grasp-older/Wanted[0].Grasp.Value.Setting.Raise = 0
+other.grasp-older/Wanted[0].Grasp.Value.Setting.Swing = 0
+other.grasp-older/Wanted[0].Grasp.Value.Turn = (X=0, Y=0, Z=0, W=1)
+other.grasp-older/Wanted[0].Grasp.n = [0, 45, 0, 0, 0, 0, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 0, 0, 0, 1, 0.01, 0.02, 0.03]
+other.grasp-older/Wanted[0].Grip = NaN
+other.grasp-older/Wanted[0].GripFrom = 0
+other.grasp-older/Wanted[0].HairLock = ""
+other.grasp-older/Wanted[0].HasIt = false
+other.grasp-older/Wanted[0].HeldSpot = null
+other.grasp-older/Wanted[0].Leash = false
+other.grasp-older/Wanted[0].Meet = (X=0, Y=0, Z=0)
+other.grasp-older/Wanted[0].Nudge = (X=0, Y=0)
+other.grasp-older/Wanted[0].PatMode = 0
+other.grasp-older/Wanted[0].PatTurn = (X=0, Y=0, Z=0)
+other.grasp-older/Wanted[0].Phase = 0
+other.grasp-older/Wanted[0].PullBulge = 0
+other.grasp-older/Wanted[0].PullOffset = (X=0, Y=0, Z=0)
+other.grasp-older/Wanted[0].PullTurn = (X=0, Y=0, Z=0)
+other.grasp-older/Wanted[0].Side = 0
+other.grasp-older/Wanted[0].SlapGroup = false
+other.grasp-older/Wanted[0].SlapId = 0
+other.grasp-older/Wanted[0].Speed = NaN
+other.grasp-older/Wanted[0].Stroking = false
+other.grasp-older/Wanted[0].TailDrag = false
+other.grasp-older/Wanted[0].Thick = 0
+other.grasp-older/Wanted[0].ThumbToBase = false
+other.grasp-older/Wanted[0].Tilt = NaN
+other.grasp-older/Wanted[0].To = "self"
+other.grasp-older/Wanted[0].Wheel = 0
+other.grasp-older/Wanted[0].Zone = 0
+other.gt-number/GrabTwist = false
+other.gtw/GrabTwist = false
+other.hg-text/HuggingMe = true
+other.hn-numbers/HoldNudgeAt = 1700000000
+other.hn-numbers/HoldNudges = [0.01, 0.02, 0.03, 0.04, 0.05, 0.06]
+other.hn-numbers/PickTimes["hnd"].Item1 = 1700000000
+other.hn-numbers/PickTimes["hnd"].Item2 = 1700000000
+other.hnd/HoldNudgeAt = 1700000000
+other.hnd/HoldNudges = [0.01, 0.02, 0.03, 0.04, 0.05, 0.06]
+other.hnd/PickTimes["hnd"].Item1 = 1700000000
+other.hnd/PickTimes["hnd"].Item2 = 1700000000
+other.hold-loose/Wanted[0].Amount = 0
+other.hold-loose/Wanted[0].Arm = null
+other.hold-loose/Wanted[0].Clicked = null
+other.hold-loose/Wanted[0].Elbow = 0
+other.hold-loose/Wanted[0].Finger = false
+other.hold-loose/Wanted[0].FingerAnal = false
+other.hold-loose/Wanted[0].FingerHigh = 0
+other.hold-loose/Wanted[0].Grasp = null
+other.hold-loose/Wanted[0].Grip = 0.5
+other.hold-loose/Wanted[0].GripFrom = 0
+other.hold-loose/Wanted[0].HairLock = "j_ex_h0101_ke_b"
+other.hold-loose/Wanted[0].HasIt = true
+other.hold-loose/Wanted[0].HeldSpot = (X=0.05, Y=0.1, Z=-0.02)
+other.hold-loose/Wanted[0].Leash = false
+other.hold-loose/Wanted[0].Meet = (X=0, Y=0, Z=0)
+other.hold-loose/Wanted[0].Nudge = (X=0, Y=0)
+other.hold-loose/Wanted[0].PatMode = 0
+other.hold-loose/Wanted[0].PatTurn = (X=0, Y=0, Z=0)
+other.hold-loose/Wanted[0].Phase = 0
+other.hold-loose/Wanted[0].PullBulge = 0
+other.hold-loose/Wanted[0].PullOffset = (X=0, Y=0, Z=0)
+other.hold-loose/Wanted[0].PullTurn = (X=0, Y=0, Z=0)
+other.hold-loose/Wanted[0].Side = 0
+other.hold-loose/Wanted[0].SlapGroup = false
+other.hold-loose/Wanted[0].SlapId = 0
+other.hold-loose/Wanted[0].Speed = NaN
+other.hold-loose/Wanted[0].Stroking = false
+other.hold-loose/Wanted[0].TailDrag = false
+other.hold-loose/Wanted[0].Thick = 0
+other.hold-loose/Wanted[0].ThumbToBase = false
+other.hold-loose/Wanted[0].Tilt = NaN
+other.hold-loose/Wanted[0].To = "self"
+other.hold-loose/Wanted[0].Wheel = 0
+other.hold-loose/Wanted[0].Zone = 16
+other.hold-plain/Wanted[1].Amount = 0
+other.hold-plain/Wanted[1].Arm = null
+other.hold-plain/Wanted[1].Clicked = null
+other.hold-plain/Wanted[1].Elbow = 0
+other.hold-plain/Wanted[1].Finger = false
+other.hold-plain/Wanted[1].FingerAnal = false
+other.hold-plain/Wanted[1].FingerHigh = 0
+other.hold-plain/Wanted[1].Grasp = null
+other.hold-plain/Wanted[1].Grip = NaN
+other.hold-plain/Wanted[1].GripFrom = 0
+other.hold-plain/Wanted[1].HairLock = ""
+other.hold-plain/Wanted[1].HasIt = false
+other.hold-plain/Wanted[1].HeldSpot = null
+other.hold-plain/Wanted[1].Leash = false
+other.hold-plain/Wanted[1].Meet = (X=0, Y=0, Z=0)
+other.hold-plain/Wanted[1].Nudge = (X=0, Y=0)
+other.hold-plain/Wanted[1].PatMode = 0
+other.hold-plain/Wanted[1].PatTurn = (X=0, Y=0, Z=0)
+other.hold-plain/Wanted[1].Phase = 0
+other.hold-plain/Wanted[1].PullBulge = 0
+other.hold-plain/Wanted[1].PullOffset = (X=0, Y=0, Z=0)
+other.hold-plain/Wanted[1].PullTurn = (X=0, Y=0, Z=0)
+other.hold-plain/Wanted[1].Side = 1
+other.hold-plain/Wanted[1].SlapGroup = false
+other.hold-plain/Wanted[1].SlapId = 0
+other.hold-plain/Wanted[1].Speed = NaN
+other.hold-plain/Wanted[1].Stroking = false
+other.hold-plain/Wanted[1].TailDrag = false
+other.hold-plain/Wanted[1].Thick = 0
+other.hold-plain/Wanted[1].ThumbToBase = false
+other.hold-plain/Wanted[1].Tilt = NaN
+other.hold-plain/Wanted[1].To = "self"
+other.hold-plain/Wanted[1].Wheel = 0
+other.hold-plain/Wanted[1].Zone = 0
+other.hold-pull/Wanted[0].Amount = 0
+other.hold-pull/Wanted[0].Arm = null
+other.hold-pull/Wanted[0].Clicked = (X=0.1, Y=1, Z=-0.1)
+other.hold-pull/Wanted[0].Elbow = 0
+other.hold-pull/Wanted[0].Finger = false
+other.hold-pull/Wanted[0].FingerAnal = false
+other.hold-pull/Wanted[0].FingerHigh = 0
+other.hold-pull/Wanted[0].Grasp = null
+other.hold-pull/Wanted[0].Grip = NaN
+other.hold-pull/Wanted[0].GripFrom = 0
+other.hold-pull/Wanted[0].HairLock = ""
+other.hold-pull/Wanted[0].HasIt = false
+other.hold-pull/Wanted[0].HeldSpot = null
+other.hold-pull/Wanted[0].Leash = false
+other.hold-pull/Wanted[0].Meet = (X=0, Y=0, Z=0)
+other.hold-pull/Wanted[0].Nudge = (X=0, Y=0)
+other.hold-pull/Wanted[0].PatMode = 0
+other.hold-pull/Wanted[0].PatTurn = (X=0, Y=0, Z=0)
+other.hold-pull/Wanted[0].Phase = 0
+other.hold-pull/Wanted[0].PullBulge = 0.05
+other.hold-pull/Wanted[0].PullOffset = (X=0.01, Y=0.02, Z=0.03)
+other.hold-pull/Wanted[0].PullTurn = (X=0.1, Y=0.2, Z=0.3)
+other.hold-pull/Wanted[0].Side = 0
+other.hold-pull/Wanted[0].SlapGroup = false
+other.hold-pull/Wanted[0].SlapId = 0
+other.hold-pull/Wanted[0].Speed = NaN
+other.hold-pull/Wanted[0].Stroking = false
+other.hold-pull/Wanted[0].TailDrag = false
+other.hold-pull/Wanted[0].Thick = 0
+other.hold-pull/Wanted[0].ThumbToBase = false
+other.hold-pull/Wanted[0].Tilt = NaN
+other.hold-pull/Wanted[0].To = "self"
+other.hold-pull/Wanted[0].Wheel = 0
+other.hold-pull/Wanted[0].Zone = 0
+other.hold-wild/Wanted[0].Amount = 0
+other.hold-wild/Wanted[0].Arm = null
+other.hold-wild/Wanted[0].Clicked = (X=1, Y=1, Z=1)
+other.hold-wild/Wanted[0].Elbow = 180
+other.hold-wild/Wanted[0].Finger = false
+other.hold-wild/Wanted[0].FingerAnal = false
+other.hold-wild/Wanted[0].FingerHigh = 0
+other.hold-wild/Wanted[0].Grasp = null
+other.hold-wild/Wanted[0].Grip = 1.15
+other.hold-wild/Wanted[0].GripFrom = 0
+other.hold-wild/Wanted[0].HairLock = ""
+other.hold-wild/Wanted[0].HasIt = false
+other.hold-wild/Wanted[0].HeldSpot = null
+other.hold-wild/Wanted[0].Leash = false
+other.hold-wild/Wanted[0].Meet = (X=0, Y=0, Z=0)
+other.hold-wild/Wanted[0].Nudge = (X=0, Y=0)
+other.hold-wild/Wanted[0].PatMode = 0
+other.hold-wild/Wanted[0].PatTurn = (X=0, Y=0, Z=0)
+other.hold-wild/Wanted[0].Phase = 0
+other.hold-wild/Wanted[0].PullBulge = 1
+other.hold-wild/Wanted[0].PullOffset = (X=0.5, Y=0.5, Z=0.5)
+other.hold-wild/Wanted[0].PullTurn = (X=3.1415927, Y=3.1415927, Z=3.1415927)
+other.hold-wild/Wanted[0].Side = 0
+other.hold-wild/Wanted[0].SlapGroup = false
+other.hold-wild/Wanted[0].SlapId = 0
+other.hold-wild/Wanted[0].Speed = NaN
+other.hold-wild/Wanted[0].Stroking = false
+other.hold-wild/Wanted[0].TailDrag = false
+other.hold-wild/Wanted[0].Thick = 0
+other.hold-wild/Wanted[0].ThumbToBase = false
+other.hold-wild/Wanted[0].Tilt = NaN
+other.hold-wild/Wanted[0].To = "self"
+other.hold-wild/Wanted[0].Wheel = 0.04
+other.hold-wild/Wanted[0].Zone = 0
+other.idf-five/IdleFace.Item1 = 1
+other.idf-five/IdleFace.Item2 = 0.8
+other.idf-five/IdleFace.Item3 = true
+other.idf-five/IdleFace.Item4 = false
+other.idf-five/IdleFace.Item5 = 0.8
+other.idf-five/IdleFace.Item6 = 0.8
+other.idf-five/IdleFace.Item7 = -1
+other.idf-five/IdleTongueLift = 4
+other.jgs-each/Jiggle = [1, 1, 1, 1]
+other.jgs-each/JiggleStyle = [1, 2, 3, 4]
+other.jgs-one/Jiggle = [1, 1, 1, 1]
+other.jgs-one/JiggleStyle = [2, 2, 2, 2]
+other.ks-four/KissTilt = (X=24, Y=-15)
+other.ks-four/KissTo = "0123456789ABCDEF01234567"
+other.ks-four/KissVertex = 1234
+other.ks-two/KissTo = "0123456789ABCDEF01234567"
+other.ks-two/KissVertex = 1234
+other.leans/Stance.Level = 0.4
+other.leans/Stance.Off = (X=0.1, Y=-0.05)
+other.leans/Stance.Yaw = 20
+other.leans/Stood.Item1 = (X=100, Y=5, Z=80)
+other.leans/Stood.Item2 = 1
+other.leash-ok/WantedLeashes[0].Balloon = false
+other.leash-ok/WantedLeashes[0].Crotch = false
+other.leash-ok/WantedLeashes[0].CuffFront = false
+other.leash-ok/WantedLeashes[0].Length = 1
+other.leash-ok/WantedLeashes[0].Minion = null
+other.leash-ok/WantedLeashes[0].Nipple = null
+other.leash-ok/WantedLeashes[0].NippleOut = 0
+other.leash-ok/WantedLeashes[0].Ok = true
+other.leash-ok/WantedLeashes[0].Side = 0
+other.leash-ok/WantedLeashes[0].Skin = "classic"
+other.leash-ok/WantedLeashes[0].Slot = 1
+other.leash-ok/WantedLeashes[0].Spot = null
+other.leash-ok/WantedLeashes[0].SpotOut = 0
+other.leash-ok/WantedLeashes[0].To = "0123456789ABCDEF01234567"
+other.leash-ok/WantedLeashes[1].Balloon = false
+other.leash-ok/WantedLeashes[1].Crotch = false
+other.leash-ok/WantedLeashes[1].CuffFront = false
+other.leash-ok/WantedLeashes[1].Length = 1
+other.leash-ok/WantedLeashes[1].Minion = (X=0.1, Y=0.2, Z=0.3)
+other.leash-ok/WantedLeashes[1].Nipple = null
+other.leash-ok/WantedLeashes[1].NippleOut = 0
+other.leash-ok/WantedLeashes[1].Ok = false
+other.leash-ok/WantedLeashes[1].Side = 1
+other.leash-ok/WantedLeashes[1].Skin = "classic"
+other.leash-ok/WantedLeashes[1].Slot = 0
+other.leash-ok/WantedLeashes[1].Spot = null
+other.leash-ok/WantedLeashes[1].SpotOut = 0
+other.leash-ok/WantedLeashes[1].To = "mself"
+other.leash-old/Tune.CrotchDown = 0.3
+other.leash-old/Tune.CrotchOut = 0.3
+other.leash-old/Tune.MinionOut = 0.1
+other.leash-old/Tune.NippleOut = 0.08
+other.leash-old/Tune.RingAlong = 1
+other.leash-old/Tune.RingSize = 3
+other.leash-old/Tune.Size = 3
+other.leash-old/WantedLeashes[0].Balloon = false
+other.leash-old/WantedLeashes[0].Crotch = false
+other.leash-old/WantedLeashes[0].CuffFront = false
+other.leash-old/WantedLeashes[0].Length = 1
+other.leash-old/WantedLeashes[0].Minion = null
+other.leash-old/WantedLeashes[0].Nipple = null
+other.leash-old/WantedLeashes[0].NippleOut = 0
+other.leash-old/WantedLeashes[0].Ok = false
+other.leash-old/WantedLeashes[0].Side = 1
+other.leash-old/WantedLeashes[0].Skin = "classic"
+other.leash-old/WantedLeashes[0].Slot = 0
+other.leash-old/WantedLeashes[0].Spot = null
+other.leash-old/WantedLeashes[0].SpotOut = 0
+other.leash-old/WantedLeashes[0].To = "0123456789ABCDEF01234567"
+other.phd-whole/PhoneHeld.Across = 0.015
+other.phd-whole/PhoneHeld.Along = 0.026
+other.phd-whole/PhoneHeld.ArmStretch = 0.66
+other.phd-whole/PhoneHeld.BackOut = 0.03
+other.phd-whole/PhoneHeld.ChestShare = 0.2
+other.phd-whole/PhoneHeld.Distance = 0.82
+other.phd-whole/PhoneHeld.ElbowBack = 2
+other.phd-whole/PhoneHeld.ElbowDown = 2
+other.phd-whole/PhoneHeld.ElbowOut = 5
+other.phd-whole/PhoneHeld.Eyes = true
+other.phd-whole/PhoneHeld.EyesForward = -0.05
+other.phd-whole/PhoneHeld.EyesMost = 28
+other.phd-whole/PhoneHeld.EyesUp = -0.05
+other.phd-whole/PhoneHeld.FingerBend = 3
+other.phd-whole/PhoneHeld.ForeTwist = -51
+other.phd-whole/PhoneHeld.HandRoll = -35
+other.phd-whole/PhoneHeld.HandTilt = -10
+other.phd-whole/PhoneHeld.HoldForward = 1
+other.phd-whole/PhoneHeld.HoldUp = 0.053
+other.phd-whole/PhoneHeld.Look = true
+other.phd-whole/PhoneHeld.LookMost = 93
+other.phd-whole/PhoneHeld.MeX = 0.133
+other.phd-whole/PhoneHeld.MeY = 0.157
+other.phd-whole/PhoneHeld.MeZ = 0.301
+other.phd-whole/PhoneHeld.NeckShare = 0.5
+other.phd-whole/PhoneHeld.PalmOut = 0.032
+other.phd-whole/PhoneHeld.Pitch = 6
+other.phd-whole/PhoneHeld.Reach = 0.29
+other.phd-whole/PhoneHeld.Roll = 68
+other.phd-whole/PhoneHeld.ShiftX = 0
+other.phd-whole/PhoneHeld.ShiftY = 0
+other.phd-whole/PhoneHeld.ShiftZ = 0
+other.phd-whole/PhoneHeld.ShoulderMost = 30
+other.phd-whole/PhoneHeld.ShoulderShare = 0.3
+other.phd-whole/PhoneHeld.ThumbAcross = -1
+other.phd-whole/PhoneHeld.ThumbBend = 1.1
+other.phd-whole/PhoneHeld.UpperTwist = -34
+other.phd-whole/PhoneHeld.WristBack = 0.004
+other.phd-whole/PhoneHeld.WristBend = -16
+other.phd-whole/PhoneHeld.WristSide = -64
+other.phd-whole/PhoneHeld.WristTwist = 27
+other.phd-whole/PhoneHeld.Yaw = 18
+other.phd-whole/PhoneLevel = true
+other.phd-whole/PhoneLook = "phone/silver|ffbefc"
+other.phd-whole/PhoneSize = 1
+other.phd-whole/PhoneUp = true
+other.phm-older/PhoneHeld.Across = 0.5
+other.phm-older/PhoneHeld.Along = 0.5
+other.phm-older/PhoneHeld.ArmStretch = 0.4
+other.phm-older/PhoneHeld.BackOut = 0.03
+other.phm-older/PhoneHeld.ChestShare = 1
+other.phm-older/PhoneHeld.Distance = 0.63
+other.phm-older/PhoneHeld.ElbowBack = 1.6
+other.phm-older/PhoneHeld.ElbowDown = 1.5
+other.phm-older/PhoneHeld.ElbowOut = 1.4
+other.phm-older/PhoneHeld.Eyes = true
+other.phm-older/PhoneHeld.EyesForward = -0.05
+other.phm-older/PhoneHeld.EyesMost = 28
+other.phm-older/PhoneHeld.EyesUp = -0.05
+other.phm-older/PhoneHeld.FingerBend = 1.7
+other.phm-older/PhoneHeld.ForeTwist = 0
+other.phm-older/PhoneHeld.HandRoll = 1.2
+other.phm-older/PhoneHeld.HandTilt = 1.1
+other.phm-older/PhoneHeld.HoldForward = 0.2
+other.phm-older/PhoneHeld.HoldUp = 0.1
+other.phm-older/PhoneHeld.Look = true
+other.phm-older/PhoneHeld.LookMost = 93
+other.phm-older/PhoneHeld.MeX = 0.315
+other.phm-older/PhoneHeld.MeY = -0.138
+other.phm-older/PhoneHeld.MeZ = 0.558
+other.phm-older/PhoneHeld.NeckShare = 1
+other.phm-older/PhoneHeld.PalmOut = 0.5
+other.phm-older/PhoneHeld.Pitch = 0.8
+other.phm-older/PhoneHeld.Reach = 0.3
+other.phm-older/PhoneHeld.Roll = 1
+other.phm-older/PhoneHeld.ShiftX = 0
+other.phm-older/PhoneHeld.ShiftY = 0
+other.phm-older/PhoneHeld.ShiftZ = 0
+other.phm-older/PhoneHeld.ShoulderMost = 2.1
+other.phm-older/PhoneHeld.ShoulderShare = 1
+other.phm-older/PhoneHeld.ThumbAcross = 1.9
+other.phm-older/PhoneHeld.ThumbBend = 1.8
+other.phm-older/PhoneHeld.UpperTwist = 0
+other.phm-older/PhoneHeld.WristBack = 1.3
+other.phm-older/PhoneHeld.WristBend = 0
+other.phm-older/PhoneHeld.WristSide = 0
+other.phm-older/PhoneHeld.WristTwist = 0
+other.phm-older/PhoneHeld.Yaw = 0.9
+other.phm-older/PhoneLook = "phone/silver|ffbefc"
+other.phm-older/PhoneSize = 1
+other.phm-older/PhoneUp = true
+other.phm-whole/PhoneHeld.Across = 0.5
+other.phm-whole/PhoneHeld.Along = 0.5
+other.phm-whole/PhoneHeld.ArmStretch = 0.4
+other.phm-whole/PhoneHeld.BackOut = 0.03
+other.phm-whole/PhoneHeld.ChestShare = 1
+other.phm-whole/PhoneHeld.Distance = 0.63
+other.phm-whole/PhoneHeld.ElbowBack = 1.6
+other.phm-whole/PhoneHeld.ElbowDown = 1.5
+other.phm-whole/PhoneHeld.ElbowOut = 1.4
+other.phm-whole/PhoneHeld.Eyes = true
+other.phm-whole/PhoneHeld.EyesForward = 1
+other.phm-whole/PhoneHeld.EyesMost = 2.9
+other.phm-whole/PhoneHeld.EyesUp = 1
+other.phm-whole/PhoneHeld.FingerBend = 1.7
+other.phm-whole/PhoneHeld.ForeTwist = 0
+other.phm-whole/PhoneHeld.HandRoll = 1.2
+other.phm-whole/PhoneHeld.HandTilt = 1.1
+other.phm-whole/PhoneHeld.HoldForward = 0.2
+other.phm-whole/PhoneHeld.HoldUp = 0.1
+other.phm-whole/PhoneHeld.Look = true
+other.phm-whole/PhoneHeld.LookMost = 2.6
+other.phm-whole/PhoneHeld.MeX = 0.315
+other.phm-whole/PhoneHeld.MeY = -0.138
+other.phm-whole/PhoneHeld.MeZ = 0.558
+other.phm-whole/PhoneHeld.NeckShare = 1
+other.phm-whole/PhoneHeld.PalmOut = 0.5
+other.phm-whole/PhoneHeld.Pitch = 0.8
+other.phm-whole/PhoneHeld.Reach = 0.3
+other.phm-whole/PhoneHeld.Roll = 1
+other.phm-whole/PhoneHeld.ShiftX = 0
+other.phm-whole/PhoneHeld.ShiftY = 0
+other.phm-whole/PhoneHeld.ShiftZ = 0
+other.phm-whole/PhoneHeld.ShoulderMost = 2.1
+other.phm-whole/PhoneHeld.ShoulderShare = 1
+other.phm-whole/PhoneHeld.ThumbAcross = 1.9
+other.phm-whole/PhoneHeld.ThumbBend = 1.8
+other.phm-whole/PhoneHeld.UpperTwist = 3.3
+other.phm-whole/PhoneHeld.WristBack = 1.3
+other.phm-whole/PhoneHeld.WristBend = 3
+other.phm-whole/PhoneHeld.WristSide = 3.1
+other.phm-whole/PhoneHeld.WristTwist = 3.2
+other.phm-whole/PhoneHeld.Yaw = 0.9
+other.phm-whole/PhoneLook = "phone/silver|ffbefc"
+other.phm-whole/PhoneSize = 1
+other.phm-whole/PhoneUp = true
+other.point/PointAim = (X=101.5, Y=6, Z=79)
+other.point/RaisedSign.Animate = true
+other.point/RaisedSign.Duo = null
+other.point/RaisedSign.Face = false
+other.point/RaisedSign.Height = 0
+other.point/RaisedSign.Kind = Point(20)
+other.point/RaisedSign.MirrorTime = null
+other.point/RaisedSign.Reach = 0
+other.point/RaisedSign.Sides = 1
+other.point/RaisedSign.Tilt = 0
+other.point/RaisedSign.Tongue = false
+other.point/RaisedSign.Width = 0
+other.props-kept/RpKnown = null
+other.props-more/RpKnown[7].Item1 = 2769292
+other.props-more/RpKnown[7].Item2.At = (X=101, Y=5, Z=80)
+other.props-more/RpKnown[7].Item2.Doing = -1
+other.props-more/RpKnown[7].Item2.Drink = ""
+other.props-more/RpKnown[7].Item2.Edit.Elbow = (X=0, Y=0, Z=0)
+other.props-more/RpKnown[7].Item2.Edit.Move = (X=0, Y=0, Z=0)
+other.props-more/RpKnown[7].Item2.Edit.Swing = 0
+other.props-more/RpKnown[7].Item2.Edit.Turn = (X=0, Y=0, Z=0, W=1)
+other.props-more/RpKnown[7].Item2.Fill = 0.5
+other.props-more/RpKnown[7].Item2.Fizzy = false
+other.props-more/RpKnown[7].Item2.Held = true
+other.props-more/RpKnown[7].Item2.Host = 4711
+other.props-more/RpKnown[7].Item2.Ice = true
+other.props-more/RpKnown[7].Item2.Key = "invented7"
+other.props-more/RpKnown[7].Item2.Life = 1
+other.props-more/RpKnown[7].Item2.Lips = 0
+other.props-more/RpKnown[7].Item2.Liquid = (X=0.4, Y=0, Z=0.1)
+other.props-more/RpKnown[7].Item2.Lit = false
+other.props-more/RpKnown[7].Item2.Number = 7
+other.props-more/RpKnown[7].Item2.Pace = 0
+other.props-more/RpKnown[7].Item2.Pose = 0
+other.props-more/RpKnown[7].Item2.Said = 0
+other.props-more/RpKnown[7].Item2.Side = -1
+other.props-more/RpKnown[7].Item2.Strength = -1
+other.props-more/RpKnown[7].Item2.Target = 0
+other.props-more/RpKnown[7].Item2.Touched = 3
+other.props-more/RpKnown[7].Item2.Type = "rp_wine"
+other.props-more/RpKnown[7].Item2.Uncapped = false
+other.props-more/RpKnown[7].Item2.Yaw = 0
+other.props-more/RpProps[0].At = (X=101, Y=5, Z=80)
+other.props-more/RpProps[0].Doing = -1
+other.props-more/RpProps[0].Drink = ""
+other.props-more/RpProps[0].Edit.Elbow = (X=0, Y=0, Z=0)
+other.props-more/RpProps[0].Edit.Move = (X=0, Y=0, Z=0)
+other.props-more/RpProps[0].Edit.Swing = 0
+other.props-more/RpProps[0].Edit.Turn = (X=0, Y=0, Z=0, W=1)
+other.props-more/RpProps[0].Fill = 0.5
+other.props-more/RpProps[0].Fizzy = false
+other.props-more/RpProps[0].Held = true
+other.props-more/RpProps[0].Host = 4711
+other.props-more/RpProps[0].Ice = true
+other.props-more/RpProps[0].Key = "invented7"
+other.props-more/RpProps[0].Life = 1
+other.props-more/RpProps[0].Lips = 0
+other.props-more/RpProps[0].Liquid = (X=0.4, Y=0, Z=0.1)
+other.props-more/RpProps[0].Lit = false
+other.props-more/RpProps[0].Number = 7
+other.props-more/RpProps[0].Pace = 0
+other.props-more/RpProps[0].Pose = 0
+other.props-more/RpProps[0].Said = 0
+other.props-more/RpProps[0].Side = -1
+other.props-more/RpProps[0].Strength = -1
+other.props-more/RpProps[0].Target = 0
+other.props-more/RpProps[0].Touched = 3
+other.props-more/RpProps[0].Type = "rp_wine"
+other.props-more/RpProps[0].Uncapped = false
+other.props-more/RpProps[0].Yaw = 0
+other.you-duo = nothing
+other.you-hug/HuggingMe = true
+other.you-led/Lead.Anim = 13
+other.you-led/Lead.At = now
+other.you-led/Lead.Calling = true
+other.you-led/Lead.DrawnFacing = 1.25
+other.you-led/Lead.FaceToFace = true
+other.you-led/Lead.Facing = 1.5
+other.you-led/Lead.Jumping = true
+other.you-led/Lead.Leader = (X=100, Y=5, Z=79)
+other.you-led/Lead.Led = false
+other.you-led/Lead.Moving = true
+other.you-led/Lead.Spot = (X=101, Y=5, Z=80)
+other.you-led/Lead.To = "14D692A53637BBF8D795A01D"
+other.you-led/Lead.Turning = true
+other.you-led/Lead.Velocity = (X=0.5, Y=-0.25)
+other.you-led/Lead.Walking = true
+other.you-no/Carry.Denies = ["14D692A53637BBF8D795A01D"]
+other.you-no/DeniesMe = true
+other.you-no/Dps.Denies = ["14D692A53637BBF8D795A01D"]
+other.you-no/KissDenies = ["14D692A53637BBF8D795A01D"]
+other.you-no/LeashDeniesMe = true
+other.you-no/Plugin.remoteToySides.Denies = ["14D692A53637BBF8D795A01D"]
+other.you-swap/HoldChainCount = 3
+other.you-toys/Plugin.remoteToySides.Source.Burst = true
+other.you-toys/Plugin.remoteToySides.Source.Levels = [0.1, 0.2, 0.3, 0.4]
+other.you-toys/Plugin.remoteToySides.Source.Pattern = 2
+other.you-toys/Plugin.remoteToySides.Source.Speed = 1.5
+other.you-toys/Plugin.remoteToySides.To = "14D692A53637BBF8D795A01D"
+other.you-yes/AcceptsMe = true
+other.you-yes/AlwaysMe = true
+other.you-yes/AsksHands = true
+other.you-yes/Carry.Accepts = ["14D692A53637BBF8D795A01D"]
+other.you-yes/Dps.Accepts = ["14D692A53637BBF8D795A01D"]
+other.you-yes/KissAccepts = ["14D692A53637BBF8D795A01D"]
+other.you-yes/LeashAccepts = ["TESTASELF4"]
+other.you-yes/LeashAcceptsMe = true
+other.you-yes/Plugin.remoteToySides.Accepts = ["14D692A53637BBF8D795A01D"]
+phone.film/PhoneFilming = true
+phone.film/PhoneHeld.Across = 0.005
+phone.film/PhoneHeld.Along = 0.034
+phone.film/PhoneHeld.ArmStretch = 0.88
+phone.film/PhoneHeld.BackOut = 0.03
+phone.film/PhoneHeld.ChestShare = 0.07
+phone.film/PhoneHeld.Distance = 0.63
+phone.film/PhoneHeld.ElbowBack = 0.15
+phone.film/PhoneHeld.ElbowDown = 1
+phone.film/PhoneHeld.ElbowOut = 0.58
+phone.film/PhoneHeld.Eyes = false
+phone.film/PhoneHeld.EyesForward = 0.078
+phone.film/PhoneHeld.EyesMost = 26
+phone.film/PhoneHeld.EyesUp = 0.055
+phone.film/PhoneHeld.FingerBend = 1
+phone.film/PhoneHeld.ForeTwist = 0
+phone.film/PhoneHeld.HandRoll = -38
+phone.film/PhoneHeld.HandTilt = 0
+phone.film/PhoneHeld.HoldForward = 0.078
+phone.film/PhoneHeld.HoldUp = 0
+phone.film/PhoneHeld.Look = false
+phone.film/PhoneHeld.LookMost = 48
+phone.film/PhoneHeld.MeX = 0.315
+phone.film/PhoneHeld.MeY = -0.138
+phone.film/PhoneHeld.MeZ = 0.558
+phone.film/PhoneHeld.NeckShare = 0.32
+phone.film/PhoneHeld.PalmOut = 0.016
+phone.film/PhoneHeld.Pitch = 0
+phone.film/PhoneHeld.Reach = 0.29
+phone.film/PhoneHeld.Roll = 38
+phone.film/PhoneHeld.ShiftX = 0
+phone.film/PhoneHeld.ShiftY = 0
+phone.film/PhoneHeld.ShiftZ = 0
+phone.film/PhoneHeld.ShoulderMost = 34
+phone.film/PhoneHeld.ShoulderShare = 0.38
+phone.film/PhoneHeld.ThumbAcross = 0
+phone.film/PhoneHeld.ThumbBend = 1
+phone.film/PhoneHeld.UpperTwist = 0
+phone.film/PhoneHeld.WristBack = 0
+phone.film/PhoneHeld.WristBend = 0
+phone.film/PhoneHeld.WristSide = 0
+phone.film/PhoneHeld.WristTwist = 0
+phone.film/PhoneHeld.Yaw = 0
+phone.film/PhoneLevel = true
+phone.film/PhoneLook = "phone/silver|ffbefc"
+phone.film/PhoneSize = 1
+phone.film/PhoneUp = true
+phone.me/PhoneHeld.Across = 0.155
+phone.me/PhoneHeld.Along = 0.174
+phone.me/PhoneHeld.ArmStretch = 0.96
+phone.me/PhoneHeld.BackOut = 0.03
+phone.me/PhoneHeld.ChestShare = 0.42
+phone.me/PhoneHeld.Distance = 0.63
+phone.me/PhoneHeld.ElbowBack = 0.39
+phone.me/PhoneHeld.ElbowDown = 1.23
+phone.me/PhoneHeld.ElbowOut = 0.8
+phone.me/PhoneHeld.Eyes = false
+phone.me/PhoneHeld.EyesForward = 0.468
+phone.me/PhoneHeld.EyesMost = 26.4
+phone.me/PhoneHeld.EyesUp = 0.435
+phone.me/PhoneHeld.FingerBend = 1.25
+phone.me/PhoneHeld.ForeTwist = 0.34
+phone.me/PhoneHeld.HandRoll = -37.8
+phone.me/PhoneHeld.HandTilt = 0.19
+phone.me/PhoneHeld.HoldForward = 0.138
+phone.me/PhoneHeld.HoldUp = 0.05
+phone.me/PhoneHeld.Look = false
+phone.me/PhoneHeld.LookMost = 48.37
+phone.me/PhoneHeld.MeX = 0.315
+phone.me/PhoneHeld.MeY = -0.138
+phone.me/PhoneHeld.MeZ = 0.558
+phone.me/PhoneHeld.NeckShare = 0.68
+phone.me/PhoneHeld.PalmOut = 0.146
+phone.me/PhoneHeld.Pitch = 0.16
+phone.me/PhoneHeld.Reach = 0.36
+phone.me/PhoneHeld.Roll = 38.18
+phone.me/PhoneHeld.ShiftX = 0
+phone.me/PhoneHeld.ShiftY = 0
+phone.me/PhoneHeld.ShiftZ = 0
+phone.me/PhoneHeld.ShoulderMost = 34.29
+phone.me/PhoneHeld.ShoulderShare = 0.66
+phone.me/PhoneHeld.ThumbAcross = 0.27
+phone.me/PhoneHeld.ThumbBend = 1.26
+phone.me/PhoneHeld.UpperTwist = 0.33
+phone.me/PhoneHeld.WristBack = 0.21
+phone.me/PhoneHeld.WristBend = 0.3
+phone.me/PhoneHeld.WristSide = 0.31
+phone.me/PhoneHeld.WristTwist = 0.32
+phone.me/PhoneHeld.Yaw = 0.17
+phone.me/PhoneLook = "phone/silver|ffbefc"
+phone.me/PhoneSize = 1
+phone.me/PhoneUp = true
+phone.remote/PhoneHeld.Across = 0.017
+phone.remote/PhoneHeld.Along = 0.037
+phone.remote/PhoneHeld.ArmStretch = 0.89
+phone.remote/PhoneHeld.BackOut = 0.03
+phone.remote/PhoneHeld.ChestShare = 0.12
+phone.remote/PhoneHeld.Distance = 0.63
+phone.remote/PhoneHeld.ElbowBack = 1
+phone.remote/PhoneHeld.ElbowDown = 3
+phone.remote/PhoneHeld.ElbowOut = 1
+phone.remote/PhoneHeld.Eyes = true
+phone.remote/PhoneHeld.EyesForward = -0.05
+phone.remote/PhoneHeld.EyesMost = 28
+phone.remote/PhoneHeld.EyesUp = -0.05
+phone.remote/PhoneHeld.FingerBend = 3
+phone.remote/PhoneHeld.ForeTwist = 0
+phone.remote/PhoneHeld.HandRoll = -80
+phone.remote/PhoneHeld.HandTilt = 12
+phone.remote/PhoneHeld.HoldForward = 0.05
+phone.remote/PhoneHeld.HoldUp = 0
+phone.remote/PhoneHeld.Look = true
+phone.remote/PhoneHeld.LookMost = 93
+phone.remote/PhoneHeld.MeX = 0.315
+phone.remote/PhoneHeld.MeY = -0.138
+phone.remote/PhoneHeld.MeZ = 0.558
+phone.remote/PhoneHeld.NeckShare = 0.6
+phone.remote/PhoneHeld.PalmOut = 0.033
+phone.remote/PhoneHeld.Pitch = -20
+phone.remote/PhoneHeld.Reach = 0.29
+phone.remote/PhoneHeld.Roll = 72
+phone.remote/PhoneHeld.ShiftX = 0
+phone.remote/PhoneHeld.ShiftY = 0
+phone.remote/PhoneHeld.ShiftZ = 0
+phone.remote/PhoneHeld.ShoulderMost = 20
+phone.remote/PhoneHeld.ShoulderShare = 0.1
+phone.remote/PhoneHeld.ThumbAcross = -1
+phone.remote/PhoneHeld.ThumbBend = 1.1
+phone.remote/PhoneHeld.UpperTwist = 0
+phone.remote/PhoneHeld.WristBack = 0.05
+phone.remote/PhoneHeld.WristBend = 0
+phone.remote/PhoneHeld.WristSide = 0
+phone.remote/PhoneHeld.WristTwist = 0
+phone.remote/PhoneHeld.Yaw = 1
+phone.remote/PhoneLook = "phone/silver|ffbefc"
+phone.remote/PhoneSize = 1
+phone.remote/PhoneUp = true
+phone.selfie/PhoneHand = 1
+phone.selfie/PhoneHeld.Across = 0.155
+phone.selfie/PhoneHeld.Along = 0.174
+phone.selfie/PhoneHeld.ArmStretch = 0.96
+phone.selfie/PhoneHeld.BackOut = 0.03
+phone.selfie/PhoneHeld.ChestShare = 0.51
+phone.selfie/PhoneHeld.Distance = 0.82
+phone.selfie/PhoneHeld.ElbowBack = 0.39
+phone.selfie/PhoneHeld.ElbowDown = 1.23
+phone.selfie/PhoneHeld.ElbowOut = 0.8
+phone.selfie/PhoneHeld.Eyes = true
+phone.selfie/PhoneHeld.EyesForward = 0.468
+phone.selfie/PhoneHeld.EyesMost = 48.4
+phone.selfie/PhoneHeld.EyesUp = 0.435
+phone.selfie/PhoneHeld.FingerBend = 1.25
+phone.selfie/PhoneHeld.ForeTwist = 0.34
+phone.selfie/PhoneHeld.HandRoll = -37.8
+phone.selfie/PhoneHeld.HandTilt = 0.19
+phone.selfie/PhoneHeld.HoldForward = 0.138
+phone.selfie/PhoneHeld.HoldUp = 0.104
+phone.selfie/PhoneHeld.Look = true
+phone.selfie/PhoneHeld.LookMost = 58.37
+phone.selfie/PhoneHeld.MeX = 0.133
+phone.selfie/PhoneHeld.MeY = 0.157
+phone.selfie/PhoneHeld.MeZ = 0.301
+phone.selfie/PhoneHeld.NeckShare = 0.85
+phone.selfie/PhoneHeld.PalmOut = 0.146
+phone.selfie/PhoneHeld.Pitch = 0.16
+phone.selfie/PhoneHeld.Reach = 0.36
+phone.selfie/PhoneHeld.Roll = 38.18
+phone.selfie/PhoneHeld.ShiftX = 0
+phone.selfie/PhoneHeld.ShiftY = 0
+phone.selfie/PhoneHeld.ShiftZ = 0
+phone.selfie/PhoneHeld.ShoulderMost = 22.29
+phone.selfie/PhoneHeld.ShoulderShare = 0.62
+phone.selfie/PhoneHeld.ThumbAcross = 0.27
+phone.selfie/PhoneHeld.ThumbBend = 1.26
+phone.selfie/PhoneHeld.UpperTwist = 0.33
+phone.selfie/PhoneHeld.WristBack = 0.21
+phone.selfie/PhoneHeld.WristBend = 0.3
+phone.selfie/PhoneHeld.WristSide = 0.31
+phone.selfie/PhoneHeld.WristTwist = 0.32
+phone.selfie/PhoneHeld.Yaw = 0.17
+phone.selfie/PhoneLevel = true
+phone.selfie/PhoneLook = "phone/silver|ffbefc"
+phone.selfie/PhoneSize = 1.2
+phone.selfie/PhoneUp = true
+phone.sign1/PhoneHeld.Across = 0.005
+phone.sign1/PhoneHeld.Along = 0.034
+phone.sign1/PhoneHeld.ArmStretch = 0.88
+phone.sign1/PhoneHeld.BackOut = 0.03
+phone.sign1/PhoneHeld.ChestShare = 0.16
+phone.sign1/PhoneHeld.Distance = 0.82
+phone.sign1/PhoneHeld.ElbowBack = 0.15
+phone.sign1/PhoneHeld.ElbowDown = 1
+phone.sign1/PhoneHeld.ElbowOut = 0.58
+phone.sign1/PhoneHeld.Eyes = true
+phone.sign1/PhoneHeld.EyesForward = 0.078
+phone.sign1/PhoneHeld.EyesMost = 48
+phone.sign1/PhoneHeld.EyesUp = 0.055
+phone.sign1/PhoneHeld.FingerBend = 1
+phone.sign1/PhoneHeld.ForeTwist = 0
+phone.sign1/PhoneHeld.HandRoll = -38
+phone.sign1/PhoneHeld.HandTilt = 0
+phone.sign1/PhoneHeld.HoldForward = 0.078
+phone.sign1/PhoneHeld.HoldUp = 0.054
+phone.sign1/PhoneHeld.Look = true
+phone.sign1/PhoneHeld.LookMost = 58
+phone.sign1/PhoneHeld.MeX = 0.133
+phone.sign1/PhoneHeld.MeY = 0.157
+phone.sign1/PhoneHeld.MeZ = 0.301
+phone.sign1/PhoneHeld.NeckShare = 0.49
+phone.sign1/PhoneHeld.PalmOut = 0.016
+phone.sign1/PhoneHeld.Pitch = 0
+phone.sign1/PhoneHeld.Reach = 0.29
+phone.sign1/PhoneHeld.Roll = 38
+phone.sign1/PhoneHeld.ShiftX = 0
+phone.sign1/PhoneHeld.ShiftY = 0
+phone.sign1/PhoneHeld.ShiftZ = 0
+phone.sign1/PhoneHeld.ShoulderMost = 22
+phone.sign1/PhoneHeld.ShoulderShare = 0.34
+phone.sign1/PhoneHeld.ThumbAcross = 0
+phone.sign1/PhoneHeld.ThumbBend = 1
+phone.sign1/PhoneHeld.UpperTwist = 0
+phone.sign1/PhoneHeld.WristBack = 0
+phone.sign1/PhoneHeld.WristBend = 0
+phone.sign1/PhoneHeld.WristSide = 0
+phone.sign1/PhoneHeld.WristTwist = 0
+phone.sign1/PhoneHeld.Yaw = 0
+phone.sign1/PhoneLevel = true
+phone.sign1/PhoneLook = "phone/silver|ffbefc"
+phone.sign1/PhoneSize = 1
+phone.sign1/PhoneUp = true
+phone.sign1/Sign = 1
+phone.sign1/SignHeld.Bulge = 0
+phone.sign1/SignHeld.Dist = 0.04
+phone.sign1/SignHeld.ForeTwist = 0
+phone.sign1/SignHeld.Side = 0.219
+phone.sign1/SignHeld.Tilt = 0
+phone.sign1/SignHeld.Turn = -75
+phone.sign1/SignHeld.Up = -0.04
+phone.sign1/SignHeld.UpperTwist = 0
+phone.sign5/PhoneHeld.Across = 0.005
+phone.sign5/PhoneHeld.Along = 0.034
+phone.sign5/PhoneHeld.ArmStretch = 0.88
+phone.sign5/PhoneHeld.BackOut = 0.03
+phone.sign5/PhoneHeld.ChestShare = 0.16
+phone.sign5/PhoneHeld.Distance = 0.82
+phone.sign5/PhoneHeld.ElbowBack = 0.15
+phone.sign5/PhoneHeld.ElbowDown = 1
+phone.sign5/PhoneHeld.ElbowOut = 0.58
+phone.sign5/PhoneHeld.Eyes = true
+phone.sign5/PhoneHeld.EyesForward = 0.078
+phone.sign5/PhoneHeld.EyesMost = 48
+phone.sign5/PhoneHeld.EyesUp = 0.055
+phone.sign5/PhoneHeld.FingerBend = 1
+phone.sign5/PhoneHeld.ForeTwist = 0
+phone.sign5/PhoneHeld.HandRoll = -38
+phone.sign5/PhoneHeld.HandTilt = 0
+phone.sign5/PhoneHeld.HoldForward = 0.078
+phone.sign5/PhoneHeld.HoldUp = 0.054
+phone.sign5/PhoneHeld.Look = true
+phone.sign5/PhoneHeld.LookMost = 58
+phone.sign5/PhoneHeld.MeX = 0.133
+phone.sign5/PhoneHeld.MeY = 0.157
+phone.sign5/PhoneHeld.MeZ = 0.301
+phone.sign5/PhoneHeld.NeckShare = 0.49
+phone.sign5/PhoneHeld.PalmOut = 0.016
+phone.sign5/PhoneHeld.Pitch = 0
+phone.sign5/PhoneHeld.Reach = 0.29
+phone.sign5/PhoneHeld.Roll = 38
+phone.sign5/PhoneHeld.ShiftX = 0
+phone.sign5/PhoneHeld.ShiftY = 0
+phone.sign5/PhoneHeld.ShiftZ = 0
+phone.sign5/PhoneHeld.ShoulderMost = 22
+phone.sign5/PhoneHeld.ShoulderShare = 0.34
+phone.sign5/PhoneHeld.ThumbAcross = 0
+phone.sign5/PhoneHeld.ThumbBend = 1
+phone.sign5/PhoneHeld.UpperTwist = 0
+phone.sign5/PhoneHeld.WristBack = 0
+phone.sign5/PhoneHeld.WristBend = 0
+phone.sign5/PhoneHeld.WristSide = 0
+phone.sign5/PhoneHeld.WristTwist = 0
+phone.sign5/PhoneHeld.Yaw = 0
+phone.sign5/PhoneLevel = true
+phone.sign5/PhoneLook = "phone/silver|ffbefc"
+phone.sign5/PhoneSize = 1
+phone.sign5/PhoneUp = true
+phone.sign5/Sign = 5
+phone.sign5/SignHeld.Bulge = 0
+phone.sign5/SignHeld.Dist = 0.062
+phone.sign5/SignHeld.ForeTwist = 0
+phone.sign5/SignHeld.Side = 0.16
+phone.sign5/SignHeld.Tilt = -8
+phone.sign5/SignHeld.Turn = 180
+phone.sign5/SignHeld.Up = -0.052
+phone.sign5/SignHeld.UpperTwist = 0
+phone.stick/PhoneHeld.Across = 0.005
+phone.stick/PhoneHeld.Along = 0.034
+phone.stick/PhoneHeld.ArmStretch = 0.88
+phone.stick/PhoneHeld.BackOut = 0.03
+phone.stick/PhoneHeld.ChestShare = 0.16
+phone.stick/PhoneHeld.Distance = 0.82
+phone.stick/PhoneHeld.ElbowBack = 0.15
+phone.stick/PhoneHeld.ElbowDown = 1
+phone.stick/PhoneHeld.ElbowOut = 0.58
+phone.stick/PhoneHeld.Eyes = true
+phone.stick/PhoneHeld.EyesForward = 0.078
+phone.stick/PhoneHeld.EyesMost = 48
+phone.stick/PhoneHeld.EyesUp = 0.055
+phone.stick/PhoneHeld.FingerBend = 1
+phone.stick/PhoneHeld.ForeTwist = 0
+phone.stick/PhoneHeld.HandRoll = -38
+phone.stick/PhoneHeld.HandTilt = 0
+phone.stick/PhoneHeld.HoldForward = 0.078
+phone.stick/PhoneHeld.HoldUp = 0.054
+phone.stick/PhoneHeld.Look = true
+phone.stick/PhoneHeld.LookMost = 58
+phone.stick/PhoneHeld.MeX = 0.133
+phone.stick/PhoneHeld.MeY = 0.157
+phone.stick/PhoneHeld.MeZ = 0.301
+phone.stick/PhoneHeld.NeckShare = 0.49
+phone.stick/PhoneHeld.PalmOut = 0.016
+phone.stick/PhoneHeld.Pitch = 0
+phone.stick/PhoneHeld.Reach = 0.29
+phone.stick/PhoneHeld.Roll = 38
+phone.stick/PhoneHeld.ShiftX = 0
+phone.stick/PhoneHeld.ShiftY = 0
+phone.stick/PhoneHeld.ShiftZ = 0
+phone.stick/PhoneHeld.ShoulderMost = 22
+phone.stick/PhoneHeld.ShoulderShare = 0.34
+phone.stick/PhoneHeld.ThumbAcross = 0
+phone.stick/PhoneHeld.ThumbBend = 1
+phone.stick/PhoneHeld.UpperTwist = 0
+phone.stick/PhoneHeld.WristBack = 0
+phone.stick/PhoneHeld.WristBend = 0
+phone.stick/PhoneHeld.WristSide = 0
+phone.stick/PhoneHeld.WristTwist = 0
+phone.stick/PhoneHeld.Yaw = 0
+phone.stick/PhoneLook = "phone/silver|ffbefc"
+phone.stick/PhoneSize = 1
+phone.stick/PhoneUp = true
+props.many/RpKnown[10].Item1 = 10990965
+props.many/RpKnown[10].Item2.At = (X=0, Y=0, Z=0)
+props.many/RpKnown[10].Item2.Doing = -1
+props.many/RpKnown[10].Item2.Drink = "~f0"
+props.many/RpKnown[10].Item2.Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpKnown[10].Item2.Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpKnown[10].Item2.Edit.Swing = 0
+props.many/RpKnown[10].Item2.Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpKnown[10].Item2.Fill = 0
+props.many/RpKnown[10].Item2.Fizzy = false
+props.many/RpKnown[10].Item2.Held = false
+props.many/RpKnown[10].Item2.Host = 4711
+props.many/RpKnown[10].Item2.Ice = false
+props.many/RpKnown[10].Item2.Key = "invented10"
+props.many/RpKnown[10].Item2.Life = 1
+props.many/RpKnown[10].Item2.Lips = 0
+props.many/RpKnown[10].Item2.Liquid = (X=0, Y=0, Z=0)
+props.many/RpKnown[10].Item2.Lit = false
+props.many/RpKnown[10].Item2.Number = 10
+props.many/RpKnown[10].Item2.Pace = 0
+props.many/RpKnown[10].Item2.Pose = 0
+props.many/RpKnown[10].Item2.Said = 0
+props.many/RpKnown[10].Item2.Side = -1
+props.many/RpKnown[10].Item2.Strength = 0
+props.many/RpKnown[10].Item2.Target = 0
+props.many/RpKnown[10].Item2.Touched = 0
+props.many/RpKnown[10].Item2.Type = "rp_rose"
+props.many/RpKnown[10].Item2.Uncapped = false
+props.many/RpKnown[10].Item2.Yaw = 0
+props.many/RpKnown[1].Item1 = 16274246
+props.many/RpKnown[1].Item2.At = (X=0, Y=0, Z=0)
+props.many/RpKnown[1].Item2.Doing = -1
+props.many/RpKnown[1].Item2.Drink = "|64|0|0|eedec4|f3c335|faf4e6|c72c3e|0|0|0"
+props.many/RpKnown[1].Item2.Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpKnown[1].Item2.Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpKnown[1].Item2.Edit.Swing = 0
+props.many/RpKnown[1].Item2.Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpKnown[1].Item2.Fill = 0.75
+props.many/RpKnown[1].Item2.Fizzy = false
+props.many/RpKnown[1].Item2.Held = false
+props.many/RpKnown[1].Item2.Host = 4711
+props.many/RpKnown[1].Item2.Ice = false
+props.many/RpKnown[1].Item2.Key = "invented1"
+props.many/RpKnown[1].Item2.Life = 1
+props.many/RpKnown[1].Item2.Lips = 0
+props.many/RpKnown[1].Item2.Liquid = (X=0.405, Y=0.442, Z=0.145)
+props.many/RpKnown[1].Item2.Lit = false
+props.many/RpKnown[1].Item2.Number = 1
+props.many/RpKnown[1].Item2.Pace = 0
+props.many/RpKnown[1].Item2.Pose = 0
+props.many/RpKnown[1].Item2.Said = 0
+props.many/RpKnown[1].Item2.Side = -1
+props.many/RpKnown[1].Item2.Strength = 0.28
+props.many/RpKnown[1].Item2.Target = 0
+props.many/RpKnown[1].Item2.Touched = 0
+props.many/RpKnown[1].Item2.Type = "rp_martini"
+props.many/RpKnown[1].Item2.Uncapped = false
+props.many/RpKnown[1].Item2.Yaw = 0
+props.many/RpKnown[2].Item1 = 1252049
+props.many/RpKnown[2].Item2.At = (X=0, Y=0, Z=0)
+props.many/RpKnown[2].Item2.Doing = -1
+props.many/RpKnown[2].Item2.Drink = "~f0"
+props.many/RpKnown[2].Item2.Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpKnown[2].Item2.Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpKnown[2].Item2.Edit.Swing = 0
+props.many/RpKnown[2].Item2.Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpKnown[2].Item2.Fill = 0
+props.many/RpKnown[2].Item2.Fizzy = false
+props.many/RpKnown[2].Item2.Held = false
+props.many/RpKnown[2].Item2.Host = 4711
+props.many/RpKnown[2].Item2.Ice = false
+props.many/RpKnown[2].Item2.Key = "invented2"
+props.many/RpKnown[2].Item2.Life = 1
+props.many/RpKnown[2].Item2.Lips = 0
+props.many/RpKnown[2].Item2.Liquid = (X=0, Y=0, Z=0)
+props.many/RpKnown[2].Item2.Lit = false
+props.many/RpKnown[2].Item2.Number = 2
+props.many/RpKnown[2].Item2.Pace = 0
+props.many/RpKnown[2].Item2.Pose = 0
+props.many/RpKnown[2].Item2.Said = 0
+props.many/RpKnown[2].Item2.Side = -1
+props.many/RpKnown[2].Item2.Strength = 0
+props.many/RpKnown[2].Item2.Target = 0
+props.many/RpKnown[2].Item2.Touched = 0
+props.many/RpKnown[2].Item2.Type = "rp_rose"
+props.many/RpKnown[2].Item2.Uncapped = false
+props.many/RpKnown[2].Item2.Yaw = 0
+props.many/RpKnown[3].Item1 = 221254
+props.many/RpKnown[3].Item2.At = (X=0, Y=0, Z=0)
+props.many/RpKnown[3].Item2.Doing = -1
+props.many/RpKnown[3].Item2.Drink = "|64|0|0|eedec4|f3c335|faf4e6|c72c3e|0|0|0"
+props.many/RpKnown[3].Item2.Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpKnown[3].Item2.Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpKnown[3].Item2.Edit.Swing = 0
+props.many/RpKnown[3].Item2.Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpKnown[3].Item2.Fill = 0.75
+props.many/RpKnown[3].Item2.Fizzy = false
+props.many/RpKnown[3].Item2.Held = false
+props.many/RpKnown[3].Item2.Host = 4711
+props.many/RpKnown[3].Item2.Ice = false
+props.many/RpKnown[3].Item2.Key = "invented3"
+props.many/RpKnown[3].Item2.Life = 1
+props.many/RpKnown[3].Item2.Lips = 0
+props.many/RpKnown[3].Item2.Liquid = (X=0.405, Y=0.442, Z=0.145)
+props.many/RpKnown[3].Item2.Lit = false
+props.many/RpKnown[3].Item2.Number = 3
+props.many/RpKnown[3].Item2.Pace = 0
+props.many/RpKnown[3].Item2.Pose = 0
+props.many/RpKnown[3].Item2.Said = 0
+props.many/RpKnown[3].Item2.Side = -1
+props.many/RpKnown[3].Item2.Strength = 0.28
+props.many/RpKnown[3].Item2.Target = 0
+props.many/RpKnown[3].Item2.Touched = 0
+props.many/RpKnown[3].Item2.Type = "rp_martini"
+props.many/RpKnown[3].Item2.Uncapped = false
+props.many/RpKnown[3].Item2.Yaw = 0
+props.many/RpKnown[4].Item1 = 11387223
+props.many/RpKnown[4].Item2.At = (X=0, Y=0, Z=0)
+props.many/RpKnown[4].Item2.Doing = -1
+props.many/RpKnown[4].Item2.Drink = "~f0"
+props.many/RpKnown[4].Item2.Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpKnown[4].Item2.Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpKnown[4].Item2.Edit.Swing = 0
+props.many/RpKnown[4].Item2.Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpKnown[4].Item2.Fill = 0
+props.many/RpKnown[4].Item2.Fizzy = false
+props.many/RpKnown[4].Item2.Held = false
+props.many/RpKnown[4].Item2.Host = 4711
+props.many/RpKnown[4].Item2.Ice = false
+props.many/RpKnown[4].Item2.Key = "invented4"
+props.many/RpKnown[4].Item2.Life = 1
+props.many/RpKnown[4].Item2.Lips = 0
+props.many/RpKnown[4].Item2.Liquid = (X=0, Y=0, Z=0)
+props.many/RpKnown[4].Item2.Lit = false
+props.many/RpKnown[4].Item2.Number = 4
+props.many/RpKnown[4].Item2.Pace = 0
+props.many/RpKnown[4].Item2.Pose = 0
+props.many/RpKnown[4].Item2.Said = 0
+props.many/RpKnown[4].Item2.Side = -1
+props.many/RpKnown[4].Item2.Strength = 0
+props.many/RpKnown[4].Item2.Target = 0
+props.many/RpKnown[4].Item2.Touched = 0
+props.many/RpKnown[4].Item2.Type = "rp_rose"
+props.many/RpKnown[4].Item2.Uncapped = false
+props.many/RpKnown[4].Item2.Yaw = 0
+props.many/RpKnown[5].Item1 = 16085300
+props.many/RpKnown[5].Item2.At = (X=0, Y=0, Z=0)
+props.many/RpKnown[5].Item2.Doing = -1
+props.many/RpKnown[5].Item2.Drink = "|64|0|0|eedec4|f3c335|faf4e6|c72c3e|0|0|0"
+props.many/RpKnown[5].Item2.Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpKnown[5].Item2.Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpKnown[5].Item2.Edit.Swing = 0
+props.many/RpKnown[5].Item2.Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpKnown[5].Item2.Fill = 0.75
+props.many/RpKnown[5].Item2.Fizzy = false
+props.many/RpKnown[5].Item2.Held = false
+props.many/RpKnown[5].Item2.Host = 4711
+props.many/RpKnown[5].Item2.Ice = false
+props.many/RpKnown[5].Item2.Key = "invented5"
+props.many/RpKnown[5].Item2.Life = 1
+props.many/RpKnown[5].Item2.Lips = 0
+props.many/RpKnown[5].Item2.Liquid = (X=0.405, Y=0.442, Z=0.145)
+props.many/RpKnown[5].Item2.Lit = false
+props.many/RpKnown[5].Item2.Number = 5
+props.many/RpKnown[5].Item2.Pace = 0
+props.many/RpKnown[5].Item2.Pose = 0
+props.many/RpKnown[5].Item2.Said = 0
+props.many/RpKnown[5].Item2.Side = -1
+props.many/RpKnown[5].Item2.Strength = 0.28
+props.many/RpKnown[5].Item2.Target = 0
+props.many/RpKnown[5].Item2.Touched = 0
+props.many/RpKnown[5].Item2.Type = "rp_martini"
+props.many/RpKnown[5].Item2.Uncapped = false
+props.many/RpKnown[5].Item2.Yaw = 0
+props.many/RpKnown[6].Item1 = 10432093
+props.many/RpKnown[6].Item2.At = (X=0, Y=0, Z=0)
+props.many/RpKnown[6].Item2.Doing = -1
+props.many/RpKnown[6].Item2.Drink = "~f0"
+props.many/RpKnown[6].Item2.Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpKnown[6].Item2.Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpKnown[6].Item2.Edit.Swing = 0
+props.many/RpKnown[6].Item2.Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpKnown[6].Item2.Fill = 0
+props.many/RpKnown[6].Item2.Fizzy = false
+props.many/RpKnown[6].Item2.Held = false
+props.many/RpKnown[6].Item2.Host = 4711
+props.many/RpKnown[6].Item2.Ice = false
+props.many/RpKnown[6].Item2.Key = "invented6"
+props.many/RpKnown[6].Item2.Life = 1
+props.many/RpKnown[6].Item2.Lips = 0
+props.many/RpKnown[6].Item2.Liquid = (X=0, Y=0, Z=0)
+props.many/RpKnown[6].Item2.Lit = false
+props.many/RpKnown[6].Item2.Number = 6
+props.many/RpKnown[6].Item2.Pace = 0
+props.many/RpKnown[6].Item2.Pose = 0
+props.many/RpKnown[6].Item2.Said = 0
+props.many/RpKnown[6].Item2.Side = -1
+props.many/RpKnown[6].Item2.Strength = 0
+props.many/RpKnown[6].Item2.Target = 0
+props.many/RpKnown[6].Item2.Touched = 0
+props.many/RpKnown[6].Item2.Type = "rp_rose"
+props.many/RpKnown[6].Item2.Uncapped = false
+props.many/RpKnown[6].Item2.Yaw = 0
+props.many/RpKnown[7].Item1 = 13683211
+props.many/RpKnown[7].Item2.At = (X=0, Y=0, Z=0)
+props.many/RpKnown[7].Item2.Doing = -1
+props.many/RpKnown[7].Item2.Drink = "|64|0|0|eedec4|f3c335|faf4e6|c72c3e|0|0|0"
+props.many/RpKnown[7].Item2.Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpKnown[7].Item2.Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpKnown[7].Item2.Edit.Swing = 0
+props.many/RpKnown[7].Item2.Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpKnown[7].Item2.Fill = 0.75
+props.many/RpKnown[7].Item2.Fizzy = false
+props.many/RpKnown[7].Item2.Held = false
+props.many/RpKnown[7].Item2.Host = 4711
+props.many/RpKnown[7].Item2.Ice = false
+props.many/RpKnown[7].Item2.Key = "invented7"
+props.many/RpKnown[7].Item2.Life = 1
+props.many/RpKnown[7].Item2.Lips = 0
+props.many/RpKnown[7].Item2.Liquid = (X=0.405, Y=0.442, Z=0.145)
+props.many/RpKnown[7].Item2.Lit = false
+props.many/RpKnown[7].Item2.Number = 7
+props.many/RpKnown[7].Item2.Pace = 0
+props.many/RpKnown[7].Item2.Pose = 0
+props.many/RpKnown[7].Item2.Said = 0
+props.many/RpKnown[7].Item2.Side = -1
+props.many/RpKnown[7].Item2.Strength = 0.28
+props.many/RpKnown[7].Item2.Target = 0
+props.many/RpKnown[7].Item2.Touched = 0
+props.many/RpKnown[7].Item2.Type = "rp_martini"
+props.many/RpKnown[7].Item2.Uncapped = false
+props.many/RpKnown[7].Item2.Yaw = 0
+props.many/RpKnown[8].Item1 = 6966710
+props.many/RpKnown[8].Item2.At = (X=0, Y=0, Z=0)
+props.many/RpKnown[8].Item2.Doing = -1
+props.many/RpKnown[8].Item2.Drink = "~f0"
+props.many/RpKnown[8].Item2.Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpKnown[8].Item2.Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpKnown[8].Item2.Edit.Swing = 0
+props.many/RpKnown[8].Item2.Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpKnown[8].Item2.Fill = 0
+props.many/RpKnown[8].Item2.Fizzy = false
+props.many/RpKnown[8].Item2.Held = false
+props.many/RpKnown[8].Item2.Host = 4711
+props.many/RpKnown[8].Item2.Ice = false
+props.many/RpKnown[8].Item2.Key = "invented8"
+props.many/RpKnown[8].Item2.Life = 1
+props.many/RpKnown[8].Item2.Lips = 0
+props.many/RpKnown[8].Item2.Liquid = (X=0, Y=0, Z=0)
+props.many/RpKnown[8].Item2.Lit = false
+props.many/RpKnown[8].Item2.Number = 8
+props.many/RpKnown[8].Item2.Pace = 0
+props.many/RpKnown[8].Item2.Pose = 0
+props.many/RpKnown[8].Item2.Said = 0
+props.many/RpKnown[8].Item2.Side = -1
+props.many/RpKnown[8].Item2.Strength = 0
+props.many/RpKnown[8].Item2.Target = 0
+props.many/RpKnown[8].Item2.Touched = 0
+props.many/RpKnown[8].Item2.Type = "rp_rose"
+props.many/RpKnown[8].Item2.Uncapped = false
+props.many/RpKnown[8].Item2.Yaw = 0
+props.many/RpKnown[9].Item1 = 15131627
+props.many/RpKnown[9].Item2.At = (X=0, Y=0, Z=0)
+props.many/RpKnown[9].Item2.Doing = -1
+props.many/RpKnown[9].Item2.Drink = "|64|0|0|eedec4|f3c335|faf4e6|c72c3e|0|0|0"
+props.many/RpKnown[9].Item2.Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpKnown[9].Item2.Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpKnown[9].Item2.Edit.Swing = 0
+props.many/RpKnown[9].Item2.Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpKnown[9].Item2.Fill = 0.75
+props.many/RpKnown[9].Item2.Fizzy = false
+props.many/RpKnown[9].Item2.Held = false
+props.many/RpKnown[9].Item2.Host = 4711
+props.many/RpKnown[9].Item2.Ice = false
+props.many/RpKnown[9].Item2.Key = "invented9"
+props.many/RpKnown[9].Item2.Life = 1
+props.many/RpKnown[9].Item2.Lips = 0
+props.many/RpKnown[9].Item2.Liquid = (X=0.405, Y=0.442, Z=0.145)
+props.many/RpKnown[9].Item2.Lit = false
+props.many/RpKnown[9].Item2.Number = 9
+props.many/RpKnown[9].Item2.Pace = 0
+props.many/RpKnown[9].Item2.Pose = 0
+props.many/RpKnown[9].Item2.Said = 0
+props.many/RpKnown[9].Item2.Side = -1
+props.many/RpKnown[9].Item2.Strength = 0.28
+props.many/RpKnown[9].Item2.Target = 0
+props.many/RpKnown[9].Item2.Touched = 0
+props.many/RpKnown[9].Item2.Type = "rp_martini"
+props.many/RpKnown[9].Item2.Uncapped = false
+props.many/RpKnown[9].Item2.Yaw = 0
+props.many/RpProps[0].At = (X=0, Y=0, Z=0)
+props.many/RpProps[0].Doing = -1
+props.many/RpProps[0].Drink = "|64|0|0|eedec4|f3c335|faf4e6|c72c3e|0|0|0"
+props.many/RpProps[0].Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpProps[0].Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpProps[0].Edit.Swing = 0
+props.many/RpProps[0].Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpProps[0].Fill = 0.75
+props.many/RpProps[0].Fizzy = false
+props.many/RpProps[0].Held = false
+props.many/RpProps[0].Host = 4711
+props.many/RpProps[0].Ice = false
+props.many/RpProps[0].Key = "invented1"
+props.many/RpProps[0].Life = 1
+props.many/RpProps[0].Lips = 0
+props.many/RpProps[0].Liquid = (X=0.405, Y=0.442, Z=0.145)
+props.many/RpProps[0].Lit = false
+props.many/RpProps[0].Number = 1
+props.many/RpProps[0].Pace = 0
+props.many/RpProps[0].Pose = 0
+props.many/RpProps[0].Said = 0
+props.many/RpProps[0].Side = -1
+props.many/RpProps[0].Strength = 0.28
+props.many/RpProps[0].Target = 0
+props.many/RpProps[0].Touched = 0
+props.many/RpProps[0].Type = "rp_martini"
+props.many/RpProps[0].Uncapped = false
+props.many/RpProps[0].Yaw = 0
+props.many/RpProps[1].At = (X=0, Y=0, Z=0)
+props.many/RpProps[1].Doing = -1
+props.many/RpProps[1].Drink = "~f0"
+props.many/RpProps[1].Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpProps[1].Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpProps[1].Edit.Swing = 0
+props.many/RpProps[1].Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpProps[1].Fill = 0
+props.many/RpProps[1].Fizzy = false
+props.many/RpProps[1].Held = false
+props.many/RpProps[1].Host = 4711
+props.many/RpProps[1].Ice = false
+props.many/RpProps[1].Key = "invented2"
+props.many/RpProps[1].Life = 1
+props.many/RpProps[1].Lips = 0
+props.many/RpProps[1].Liquid = (X=0, Y=0, Z=0)
+props.many/RpProps[1].Lit = false
+props.many/RpProps[1].Number = 2
+props.many/RpProps[1].Pace = 0
+props.many/RpProps[1].Pose = 0
+props.many/RpProps[1].Said = 0
+props.many/RpProps[1].Side = -1
+props.many/RpProps[1].Strength = 0
+props.many/RpProps[1].Target = 0
+props.many/RpProps[1].Touched = 0
+props.many/RpProps[1].Type = "rp_rose"
+props.many/RpProps[1].Uncapped = false
+props.many/RpProps[1].Yaw = 0
+props.many/RpProps[2].At = (X=0, Y=0, Z=0)
+props.many/RpProps[2].Doing = -1
+props.many/RpProps[2].Drink = "|64|0|0|eedec4|f3c335|faf4e6|c72c3e|0|0|0"
+props.many/RpProps[2].Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpProps[2].Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpProps[2].Edit.Swing = 0
+props.many/RpProps[2].Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpProps[2].Fill = 0.75
+props.many/RpProps[2].Fizzy = false
+props.many/RpProps[2].Held = false
+props.many/RpProps[2].Host = 4711
+props.many/RpProps[2].Ice = false
+props.many/RpProps[2].Key = "invented3"
+props.many/RpProps[2].Life = 1
+props.many/RpProps[2].Lips = 0
+props.many/RpProps[2].Liquid = (X=0.405, Y=0.442, Z=0.145)
+props.many/RpProps[2].Lit = false
+props.many/RpProps[2].Number = 3
+props.many/RpProps[2].Pace = 0
+props.many/RpProps[2].Pose = 0
+props.many/RpProps[2].Said = 0
+props.many/RpProps[2].Side = -1
+props.many/RpProps[2].Strength = 0.28
+props.many/RpProps[2].Target = 0
+props.many/RpProps[2].Touched = 0
+props.many/RpProps[2].Type = "rp_martini"
+props.many/RpProps[2].Uncapped = false
+props.many/RpProps[2].Yaw = 0
+props.many/RpProps[3].At = (X=0, Y=0, Z=0)
+props.many/RpProps[3].Doing = -1
+props.many/RpProps[3].Drink = "~f0"
+props.many/RpProps[3].Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpProps[3].Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpProps[3].Edit.Swing = 0
+props.many/RpProps[3].Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpProps[3].Fill = 0
+props.many/RpProps[3].Fizzy = false
+props.many/RpProps[3].Held = false
+props.many/RpProps[3].Host = 4711
+props.many/RpProps[3].Ice = false
+props.many/RpProps[3].Key = "invented4"
+props.many/RpProps[3].Life = 1
+props.many/RpProps[3].Lips = 0
+props.many/RpProps[3].Liquid = (X=0, Y=0, Z=0)
+props.many/RpProps[3].Lit = false
+props.many/RpProps[3].Number = 4
+props.many/RpProps[3].Pace = 0
+props.many/RpProps[3].Pose = 0
+props.many/RpProps[3].Said = 0
+props.many/RpProps[3].Side = -1
+props.many/RpProps[3].Strength = 0
+props.many/RpProps[3].Target = 0
+props.many/RpProps[3].Touched = 0
+props.many/RpProps[3].Type = "rp_rose"
+props.many/RpProps[3].Uncapped = false
+props.many/RpProps[3].Yaw = 0
+props.many/RpProps[4].At = (X=0, Y=0, Z=0)
+props.many/RpProps[4].Doing = -1
+props.many/RpProps[4].Drink = "|64|0|0|eedec4|f3c335|faf4e6|c72c3e|0|0|0"
+props.many/RpProps[4].Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpProps[4].Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpProps[4].Edit.Swing = 0
+props.many/RpProps[4].Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpProps[4].Fill = 0.75
+props.many/RpProps[4].Fizzy = false
+props.many/RpProps[4].Held = false
+props.many/RpProps[4].Host = 4711
+props.many/RpProps[4].Ice = false
+props.many/RpProps[4].Key = "invented5"
+props.many/RpProps[4].Life = 1
+props.many/RpProps[4].Lips = 0
+props.many/RpProps[4].Liquid = (X=0.405, Y=0.442, Z=0.145)
+props.many/RpProps[4].Lit = false
+props.many/RpProps[4].Number = 5
+props.many/RpProps[4].Pace = 0
+props.many/RpProps[4].Pose = 0
+props.many/RpProps[4].Said = 0
+props.many/RpProps[4].Side = -1
+props.many/RpProps[4].Strength = 0.28
+props.many/RpProps[4].Target = 0
+props.many/RpProps[4].Touched = 0
+props.many/RpProps[4].Type = "rp_martini"
+props.many/RpProps[4].Uncapped = false
+props.many/RpProps[4].Yaw = 0
+props.many/RpProps[5].At = (X=0, Y=0, Z=0)
+props.many/RpProps[5].Doing = -1
+props.many/RpProps[5].Drink = "~f0"
+props.many/RpProps[5].Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpProps[5].Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpProps[5].Edit.Swing = 0
+props.many/RpProps[5].Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpProps[5].Fill = 0
+props.many/RpProps[5].Fizzy = false
+props.many/RpProps[5].Held = false
+props.many/RpProps[5].Host = 4711
+props.many/RpProps[5].Ice = false
+props.many/RpProps[5].Key = "invented6"
+props.many/RpProps[5].Life = 1
+props.many/RpProps[5].Lips = 0
+props.many/RpProps[5].Liquid = (X=0, Y=0, Z=0)
+props.many/RpProps[5].Lit = false
+props.many/RpProps[5].Number = 6
+props.many/RpProps[5].Pace = 0
+props.many/RpProps[5].Pose = 0
+props.many/RpProps[5].Said = 0
+props.many/RpProps[5].Side = -1
+props.many/RpProps[5].Strength = 0
+props.many/RpProps[5].Target = 0
+props.many/RpProps[5].Touched = 0
+props.many/RpProps[5].Type = "rp_rose"
+props.many/RpProps[5].Uncapped = false
+props.many/RpProps[5].Yaw = 0
+props.many/RpProps[6].At = (X=0, Y=0, Z=0)
+props.many/RpProps[6].Doing = -1
+props.many/RpProps[6].Drink = "|64|0|0|eedec4|f3c335|faf4e6|c72c3e|0|0|0"
+props.many/RpProps[6].Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpProps[6].Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpProps[6].Edit.Swing = 0
+props.many/RpProps[6].Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpProps[6].Fill = 0.75
+props.many/RpProps[6].Fizzy = false
+props.many/RpProps[6].Held = false
+props.many/RpProps[6].Host = 4711
+props.many/RpProps[6].Ice = false
+props.many/RpProps[6].Key = "invented7"
+props.many/RpProps[6].Life = 1
+props.many/RpProps[6].Lips = 0
+props.many/RpProps[6].Liquid = (X=0.405, Y=0.442, Z=0.145)
+props.many/RpProps[6].Lit = false
+props.many/RpProps[6].Number = 7
+props.many/RpProps[6].Pace = 0
+props.many/RpProps[6].Pose = 0
+props.many/RpProps[6].Said = 0
+props.many/RpProps[6].Side = -1
+props.many/RpProps[6].Strength = 0.28
+props.many/RpProps[6].Target = 0
+props.many/RpProps[6].Touched = 0
+props.many/RpProps[6].Type = "rp_martini"
+props.many/RpProps[6].Uncapped = false
+props.many/RpProps[6].Yaw = 0
+props.many/RpProps[7].At = (X=0, Y=0, Z=0)
+props.many/RpProps[7].Doing = -1
+props.many/RpProps[7].Drink = "~f0"
+props.many/RpProps[7].Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpProps[7].Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpProps[7].Edit.Swing = 0
+props.many/RpProps[7].Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpProps[7].Fill = 0
+props.many/RpProps[7].Fizzy = false
+props.many/RpProps[7].Held = false
+props.many/RpProps[7].Host = 4711
+props.many/RpProps[7].Ice = false
+props.many/RpProps[7].Key = "invented8"
+props.many/RpProps[7].Life = 1
+props.many/RpProps[7].Lips = 0
+props.many/RpProps[7].Liquid = (X=0, Y=0, Z=0)
+props.many/RpProps[7].Lit = false
+props.many/RpProps[7].Number = 8
+props.many/RpProps[7].Pace = 0
+props.many/RpProps[7].Pose = 0
+props.many/RpProps[7].Said = 0
+props.many/RpProps[7].Side = -1
+props.many/RpProps[7].Strength = 0
+props.many/RpProps[7].Target = 0
+props.many/RpProps[7].Touched = 0
+props.many/RpProps[7].Type = "rp_rose"
+props.many/RpProps[7].Uncapped = false
+props.many/RpProps[7].Yaw = 0
+props.many/RpProps[8].At = (X=0, Y=0, Z=0)
+props.many/RpProps[8].Doing = -1
+props.many/RpProps[8].Drink = "|64|0|0|eedec4|f3c335|faf4e6|c72c3e|0|0|0"
+props.many/RpProps[8].Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpProps[8].Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpProps[8].Edit.Swing = 0
+props.many/RpProps[8].Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpProps[8].Fill = 0.75
+props.many/RpProps[8].Fizzy = false
+props.many/RpProps[8].Held = false
+props.many/RpProps[8].Host = 4711
+props.many/RpProps[8].Ice = false
+props.many/RpProps[8].Key = "invented9"
+props.many/RpProps[8].Life = 1
+props.many/RpProps[8].Lips = 0
+props.many/RpProps[8].Liquid = (X=0.405, Y=0.442, Z=0.145)
+props.many/RpProps[8].Lit = false
+props.many/RpProps[8].Number = 9
+props.many/RpProps[8].Pace = 0
+props.many/RpProps[8].Pose = 0
+props.many/RpProps[8].Said = 0
+props.many/RpProps[8].Side = -1
+props.many/RpProps[8].Strength = 0.28
+props.many/RpProps[8].Target = 0
+props.many/RpProps[8].Touched = 0
+props.many/RpProps[8].Type = "rp_martini"
+props.many/RpProps[8].Uncapped = false
+props.many/RpProps[8].Yaw = 0
+props.many/RpProps[9].At = (X=0, Y=0, Z=0)
+props.many/RpProps[9].Doing = -1
+props.many/RpProps[9].Drink = "~f0"
+props.many/RpProps[9].Edit.Elbow = (X=0, Y=0, Z=0)
+props.many/RpProps[9].Edit.Move = (X=0, Y=0, Z=0)
+props.many/RpProps[9].Edit.Swing = 0
+props.many/RpProps[9].Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.many/RpProps[9].Fill = 0
+props.many/RpProps[9].Fizzy = false
+props.many/RpProps[9].Held = false
+props.many/RpProps[9].Host = 4711
+props.many/RpProps[9].Ice = false
+props.many/RpProps[9].Key = "invented10"
+props.many/RpProps[9].Life = 1
+props.many/RpProps[9].Lips = 0
+props.many/RpProps[9].Liquid = (X=0, Y=0, Z=0)
+props.many/RpProps[9].Lit = false
+props.many/RpProps[9].Number = 10
+props.many/RpProps[9].Pace = 0
+props.many/RpProps[9].Pose = 0
+props.many/RpProps[9].Said = 0
+props.many/RpProps[9].Side = -1
+props.many/RpProps[9].Strength = 0
+props.many/RpProps[9].Target = 0
+props.many/RpProps[9].Touched = 0
+props.many/RpProps[9].Type = "rp_rose"
+props.many/RpProps[9].Uncapped = false
+props.many/RpProps[9].Yaw = 0
+props.toomuch/Anim.Sent = 1
+props.toomuch/RpKnown[1].Item1 = 16143638
+props.toomuch/RpKnown[1].Item2.At = (X=0, Y=0, Z=0)
+props.toomuch/RpKnown[1].Item2.Doing = -1
+props.toomuch/RpKnown[1].Item2.Drink = "|0|0|0|eedec4|f3c335|faf4e6|c72c3e|0|0|0"
+props.toomuch/RpKnown[1].Item2.Edit.Elbow = (X=0, Y=0, Z=0)
+props.toomuch/RpKnown[1].Item2.Edit.Move = (X=0, Y=0, Z=0)
+props.toomuch/RpKnown[1].Item2.Edit.Swing = 0
+props.toomuch/RpKnown[1].Item2.Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.toomuch/RpKnown[1].Item2.Fill = 0.75
+props.toomuch/RpKnown[1].Item2.Fizzy = false
+props.toomuch/RpKnown[1].Item2.Held = false
+props.toomuch/RpKnown[1].Item2.Host = 4711
+props.toomuch/RpKnown[1].Item2.Ice = true
+props.toomuch/RpKnown[1].Item2.Key = "invented1"
+props.toomuch/RpKnown[1].Item2.Life = 1
+props.toomuch/RpKnown[1].Item2.Lips = 0
+props.toomuch/RpKnown[1].Item2.Liquid = (X=0.066, Y=0.001, Z=0.006)
+props.toomuch/RpKnown[1].Item2.Lit = false
+props.toomuch/RpKnown[1].Item2.Number = 1
+props.toomuch/RpKnown[1].Item2.Pace = 0
+props.toomuch/RpKnown[1].Item2.Pose = 0
+props.toomuch/RpKnown[1].Item2.Said = 0
+props.toomuch/RpKnown[1].Item2.Side = 0
+props.toomuch/RpKnown[1].Item2.Strength = 0.13
+props.toomuch/RpKnown[1].Item2.Target = 0
+props.toomuch/RpKnown[1].Item2.Touched = 0
+props.toomuch/RpKnown[1].Item2.Type = "rp_wine"
+props.toomuch/RpKnown[1].Item2.Uncapped = false
+props.toomuch/RpKnown[1].Item2.Yaw = 0
+props.toomuch/RpProps[0].At = (X=0, Y=0, Z=0)
+props.toomuch/RpProps[0].Doing = -1
+props.toomuch/RpProps[0].Drink = "|0|0|0|eedec4|f3c335|faf4e6|c72c3e|0|0|0"
+props.toomuch/RpProps[0].Edit.Elbow = (X=0, Y=0, Z=0)
+props.toomuch/RpProps[0].Edit.Move = (X=0, Y=0, Z=0)
+props.toomuch/RpProps[0].Edit.Swing = 0
+props.toomuch/RpProps[0].Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props.toomuch/RpProps[0].Fill = 0.75
+props.toomuch/RpProps[0].Fizzy = false
+props.toomuch/RpProps[0].Held = false
+props.toomuch/RpProps[0].Host = 4711
+props.toomuch/RpProps[0].Ice = true
+props.toomuch/RpProps[0].Key = "invented1"
+props.toomuch/RpProps[0].Life = 1
+props.toomuch/RpProps[0].Lips = 0
+props.toomuch/RpProps[0].Liquid = (X=0.066, Y=0.001, Z=0.006)
+props.toomuch/RpProps[0].Lit = false
+props.toomuch/RpProps[0].Number = 1
+props.toomuch/RpProps[0].Pace = 0
+props.toomuch/RpProps[0].Pose = 0
+props.toomuch/RpProps[0].Said = 0
+props.toomuch/RpProps[0].Side = 0
+props.toomuch/RpProps[0].Strength = 0.13
+props.toomuch/RpProps[0].Target = 0
+props.toomuch/RpProps[0].Touched = 0
+props.toomuch/RpProps[0].Type = "rp_wine"
+props.toomuch/RpProps[0].Uncapped = false
+props.toomuch/RpProps[0].Yaw = 0
+props/RpKnown[1].Item1 = 16143638
+props/RpKnown[1].Item2.At = (X=0, Y=0, Z=0)
+props/RpKnown[1].Item2.Doing = -1
+props/RpKnown[1].Item2.Drink = "|0|0|0|eedec4|f3c335|faf4e6|c72c3e|0|0|0"
+props/RpKnown[1].Item2.Edit.Elbow = (X=0, Y=0, Z=0)
+props/RpKnown[1].Item2.Edit.Move = (X=0, Y=0, Z=0)
+props/RpKnown[1].Item2.Edit.Swing = 0
+props/RpKnown[1].Item2.Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props/RpKnown[1].Item2.Fill = 0.75
+props/RpKnown[1].Item2.Fizzy = false
+props/RpKnown[1].Item2.Held = false
+props/RpKnown[1].Item2.Host = 4711
+props/RpKnown[1].Item2.Ice = true
+props/RpKnown[1].Item2.Key = "invented1"
+props/RpKnown[1].Item2.Life = 1
+props/RpKnown[1].Item2.Lips = 0
+props/RpKnown[1].Item2.Liquid = (X=0.066, Y=0.001, Z=0.006)
+props/RpKnown[1].Item2.Lit = false
+props/RpKnown[1].Item2.Number = 1
+props/RpKnown[1].Item2.Pace = 0
+props/RpKnown[1].Item2.Pose = 0
+props/RpKnown[1].Item2.Said = 0
+props/RpKnown[1].Item2.Side = 0
+props/RpKnown[1].Item2.Strength = 0.13
+props/RpKnown[1].Item2.Target = 0
+props/RpKnown[1].Item2.Touched = 0
+props/RpKnown[1].Item2.Type = "rp_wine"
+props/RpKnown[1].Item2.Uncapped = false
+props/RpKnown[1].Item2.Yaw = 0
+props/RpKnown[2].Item1 = 16268150
+props/RpKnown[2].Item2.At = (X=0, Y=0, Z=0)
+props/RpKnown[2].Item2.Doing = -1
+props/RpKnown[2].Item2.Drink = "~f0"
+props/RpKnown[2].Item2.Edit.Elbow = (X=0, Y=0, Z=0)
+props/RpKnown[2].Item2.Edit.Move = (X=0, Y=0, Z=0)
+props/RpKnown[2].Item2.Edit.Swing = 0
+props/RpKnown[2].Item2.Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props/RpKnown[2].Item2.Fill = 0
+props/RpKnown[2].Item2.Fizzy = false
+props/RpKnown[2].Item2.Held = false
+props/RpKnown[2].Item2.Host = 4711
+props/RpKnown[2].Item2.Ice = false
+props/RpKnown[2].Item2.Key = "invented2"
+props/RpKnown[2].Item2.Life = 1
+props/RpKnown[2].Item2.Lips = 0
+props/RpKnown[2].Item2.Liquid = (X=0, Y=0, Z=0)
+props/RpKnown[2].Item2.Lit = false
+props/RpKnown[2].Item2.Number = 2
+props/RpKnown[2].Item2.Pace = 0
+props/RpKnown[2].Item2.Pose = 0
+props/RpKnown[2].Item2.Said = 0
+props/RpKnown[2].Item2.Side = 1
+props/RpKnown[2].Item2.Strength = 0
+props/RpKnown[2].Item2.Target = 0
+props/RpKnown[2].Item2.Touched = 0
+props/RpKnown[2].Item2.Type = "rp_cigarette"
+props/RpKnown[2].Item2.Uncapped = false
+props/RpKnown[2].Item2.Yaw = 0
+props/RpKnown[3].Item1 = 14839511
+props/RpKnown[3].Item2.At = (X=0, Y=0, Z=0)
+props/RpKnown[3].Item2.Doing = -1
+props/RpKnown[3].Item2.Drink = ""
+props/RpKnown[3].Item2.Edit.Elbow = (X=0, Y=0, Z=0)
+props/RpKnown[3].Item2.Edit.Move = (X=0, Y=0, Z=0)
+props/RpKnown[3].Item2.Edit.Swing = 0
+props/RpKnown[3].Item2.Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props/RpKnown[3].Item2.Fill = 0.75
+props/RpKnown[3].Item2.Fizzy = false
+props/RpKnown[3].Item2.Held = false
+props/RpKnown[3].Item2.Host = 4711
+props/RpKnown[3].Item2.Ice = false
+props/RpKnown[3].Item2.Key = "invented3"
+props/RpKnown[3].Item2.Life = 1
+props/RpKnown[3].Item2.Lips = 0
+props/RpKnown[3].Item2.Liquid = (X=0.28, Y=0.051, Z=0.002)
+props/RpKnown[3].Item2.Lit = false
+props/RpKnown[3].Item2.Number = 3
+props/RpKnown[3].Item2.Pace = 0
+props/RpKnown[3].Item2.Pose = 0
+props/RpKnown[3].Item2.Said = 0
+props/RpKnown[3].Item2.Side = -1
+props/RpKnown[3].Item2.Strength = 0.45
+props/RpKnown[3].Item2.Target = 0
+props/RpKnown[3].Item2.Touched = 0
+props/RpKnown[3].Item2.Type = "rp_bottle"
+props/RpKnown[3].Item2.Uncapped = false
+props/RpKnown[3].Item2.Yaw = 0
+props/RpProps[0].At = (X=0, Y=0, Z=0)
+props/RpProps[0].Doing = -1
+props/RpProps[0].Drink = "|0|0|0|eedec4|f3c335|faf4e6|c72c3e|0|0|0"
+props/RpProps[0].Edit.Elbow = (X=0, Y=0, Z=0)
+props/RpProps[0].Edit.Move = (X=0, Y=0, Z=0)
+props/RpProps[0].Edit.Swing = 0
+props/RpProps[0].Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props/RpProps[0].Fill = 0.75
+props/RpProps[0].Fizzy = false
+props/RpProps[0].Held = false
+props/RpProps[0].Host = 4711
+props/RpProps[0].Ice = true
+props/RpProps[0].Key = "invented1"
+props/RpProps[0].Life = 1
+props/RpProps[0].Lips = 0
+props/RpProps[0].Liquid = (X=0.066, Y=0.001, Z=0.006)
+props/RpProps[0].Lit = false
+props/RpProps[0].Number = 1
+props/RpProps[0].Pace = 0
+props/RpProps[0].Pose = 0
+props/RpProps[0].Said = 0
+props/RpProps[0].Side = 0
+props/RpProps[0].Strength = 0.13
+props/RpProps[0].Target = 0
+props/RpProps[0].Touched = 0
+props/RpProps[0].Type = "rp_wine"
+props/RpProps[0].Uncapped = false
+props/RpProps[0].Yaw = 0
+props/RpProps[1].At = (X=0, Y=0, Z=0)
+props/RpProps[1].Doing = -1
+props/RpProps[1].Drink = "~f0"
+props/RpProps[1].Edit.Elbow = (X=0, Y=0, Z=0)
+props/RpProps[1].Edit.Move = (X=0, Y=0, Z=0)
+props/RpProps[1].Edit.Swing = 0
+props/RpProps[1].Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props/RpProps[1].Fill = 0
+props/RpProps[1].Fizzy = false
+props/RpProps[1].Held = false
+props/RpProps[1].Host = 4711
+props/RpProps[1].Ice = false
+props/RpProps[1].Key = "invented2"
+props/RpProps[1].Life = 1
+props/RpProps[1].Lips = 0
+props/RpProps[1].Liquid = (X=0, Y=0, Z=0)
+props/RpProps[1].Lit = false
+props/RpProps[1].Number = 2
+props/RpProps[1].Pace = 0
+props/RpProps[1].Pose = 0
+props/RpProps[1].Said = 0
+props/RpProps[1].Side = 1
+props/RpProps[1].Strength = 0
+props/RpProps[1].Target = 0
+props/RpProps[1].Touched = 0
+props/RpProps[1].Type = "rp_cigarette"
+props/RpProps[1].Uncapped = false
+props/RpProps[1].Yaw = 0
+props/RpProps[2].At = (X=0, Y=0, Z=0)
+props/RpProps[2].Doing = -1
+props/RpProps[2].Drink = ""
+props/RpProps[2].Edit.Elbow = (X=0, Y=0, Z=0)
+props/RpProps[2].Edit.Move = (X=0, Y=0, Z=0)
+props/RpProps[2].Edit.Swing = 0
+props/RpProps[2].Edit.Turn = (X=0, Y=0, Z=0, W=1)
+props/RpProps[2].Fill = 0.75
+props/RpProps[2].Fizzy = false
+props/RpProps[2].Held = false
+props/RpProps[2].Host = 4711
+props/RpProps[2].Ice = false
+props/RpProps[2].Key = "invented3"
+props/RpProps[2].Life = 1
+props/RpProps[2].Lips = 0
+props/RpProps[2].Liquid = (X=0.28, Y=0.051, Z=0.002)
+props/RpProps[2].Lit = false
+props/RpProps[2].Number = 3
+props/RpProps[2].Pace = 0
+props/RpProps[2].Pose = 0
+props/RpProps[2].Said = 0
+props/RpProps[2].Side = -1
+props/RpProps[2].Strength = 0.45
+props/RpProps[2].Target = 0
+props/RpProps[2].Touched = 0
+props/RpProps[2].Type = "rp_bottle"
+props/RpProps[2].Uncapped = false
+props/RpProps[2].Yaw = 0
+server.1.welcome = you TESTASELF4, problem "", peers {}, heard of 
+server.2.pairs = you TESTASELF4, problem "", peers {"TESTAPAL22": (Online=true, Ident="", Zone="", AnimReady=false)}, heard of 
+server.3.here = you TESTASELF4, problem "", peers {"TESTAPAL22": (Online=true, Ident="03D53AEB5AC8B05B694EA920", Zone="0:0", AnimReady=false)}, heard of 
+server.4.stranger = you TESTASELF4, problem "", peers {"TESTAPAL22": (Online=true, Ident="03D53AEB5AC8B05B694EA920", Zone="0:0", AnimReady=false)}, heard of 
+server.5.state = you TESTASELF4, problem "", peers {"TESTAPAL22": (Online=true, Ident="03D53AEB5AC8B05B694EA920", Zone="0:0", AnimReady=false)}, heard of TESTAPAL22
+server.6.unread = you TESTASELF4, problem "", peers {"TESTAPAL22": (Online=true, Ident="03D53AEB5AC8B05B694EA920", Zone="0:0", AnimReady=false)}, heard of TESTAPAL22
+server.7.nonsense = you TESTASELF4, problem "", peers {"TESTAPAL22": (Online=true, Ident="03D53AEB5AC8B05B694EA920", Zone="0:0", AnimReady=false)}, heard of TESTAPAL22
+server.8.halfway = you TESTASELF4, problem "", peers {"TESTAPAL22": (Online=true, Ident="03D53AEB5AC8B05B694EA920", Zone="0:0", AnimReady=false)}, heard of TESTAPAL22
+server.9.error = you TESTASELF4, problem "invented", peers {"TESTAPAL22": (Online=true, Ident="03D53AEB5AC8B05B694EA920", Zone="0:0", AnimReady=false)}, heard of TESTAPAL22
+server.A.gone = you TESTASELF4, problem "invented", peers {}, heard of 
+settings.more/Balls.Item2 = 1
+settings.more/Balls.Item3 = 100
+settings.more/Balls.Item4 = 0.0085
+settings.more/BellyDepth.Item1 = 0.125
+settings.more/BellyDepth.Item2 = 0.288
+settings.more/Bj.Item3 = 1.35
+settings.more/Bj.Item4 = 1
+settings.more/Bj.Item5 = 1
+settings.more/Bj.Item6 = 1.35
+settings.more/CumStyle.Amount = 2.6
+settings.more/CumStyle.Color = (X=0.83, Y=0.84, Z=0.85)
+settings.more/CumStyle.DistanceMax = 1.35
+settings.more/CumStyle.DistanceMin = 0.48
+settings.more/CumStyle.RopeMin = 1
+settings.more/CumStyle.Spread = 1
+settings.more/CumStyle.Thickness = 1.35
+settings.more/Dangle = 2043
+settings.more/DangleSides = 1944256512
+settings.more/DangleStrength = [0.73, 0.85, 1.35, 1.35, 1.35, 0.98, 0.98, 0.85, 0.85, 0.73, 1.1]
+settings.more/DangleStyle = 1
+settings.more/DpsSpeed = 1.35
+settings.more/FaceLipRest = (X=0.01, Y=0.02, Z=0.03)
+settings.more/FaceTongueRest = (X=0.01, Y=0.02, Z=0.03)
+settings.more/Faces.Item2 = 1.35
+settings.more/Faces.Item3 = 1
+settings.more/Faces.Item5 = true
+settings.more/Faces.Item6 = 1
+settings.more/Fluids.MilkAim = 0.1
+settings.more/Fluids.MilkPower = 1.35
+settings.more/Fluids.MilkSide = 0.1
+settings.more/Fluids.MilkSpot = (X=0.01, Y=0.02, Z=0.03)
+settings.more/Fluids.MilkThick = 1.35
+settings.more/Fluids.SquirtAim = 0.1
+settings.more/Fluids.SquirtPower = 1.35
+settings.more/Fluids.SquirtSide = 0.1
+settings.more/Fluids.SquirtSpot = (X=0.01, Y=0.02, Z=0.03)
+settings.more/Fluids.SquirtThick = 1.35
+settings.more/Holes.Item2 = 1.35
+settings.more/Holes.Item4 = 1.35
+settings.more/IdleFace.Item1 = 1
+settings.more/IdleFace.Item2 = 1.1
+settings.more/IdleFace.Item3 = false
+settings.more/IdleFace.Item4 = true
+settings.more/IdleFace.Item5 = 1.1
+settings.more/IdleFace.Item6 = 1.1
+settings.more/IdleFace.Item7 = -1
+settings.more/IdleFaceInEmotes = false
+settings.more/IdleTongueLift = 0.1
+settings.more/Jiggle = [1.35, 1.35, 1.35, 0]
+settings.more/JiggleStyle = [1, 1, 1, 1]
+settings.more/Knot.Item1 = true
+settings.more/Knot.Item2 = 5.1
+settings.more/Knot.Item3 = 3.2
+settings.more/LickGap.Item1 = 0.1
+settings.more/LickGap.Item2 = 0.1
+settings.more/LipsOffset = (X=0.01, Y=0.02, Z=0.03)
+settings.more/Moan.Item1 = true
+settings.more/Moan.Item2 = 1
+settings.more/Moan.Item3 = 1.35
+settings.more/Moan.Item4 = 0.73
+settings.more/MouthJaw = 22.6
+settings.more/Oral.Item2 = 50.1
+settings.more/Oral.Item3 = 0.288
+settings.more/Oral.Item4 = 0.85
+settings.more/Oral.Item6 = 62.6
+settings.more/Oral.Item7 = 0.1
+settings.more/Oral.Rest.Item2 = 1.35
+settings.more/PenisSwing.Item1 = 50
+settings.more/PenisSwing.Item2 = 150
+settings.more/PenisSwing.Item4 = 44
+settings.more/PenisSwing.Item5 = 0.1
+settings.more/PenisSwing.Item6 = 0.1
+settings.more/Plap.Item2 = 1
+settings.more/Plap.Item3 = 1.35
+settings.more/Plugin.remoteToySides.Shake = 1.35
+settings.more/React = 1.98
+settings.more/Throat = 1.35
+settings.more/ThroatDepth.Item1 = 0.188
+settings.more/ThroatDepth.Item2 = 0.263
+settings.more/Tip.Along = 0.1
+settings.more/Tip.AlongF = 0.1
+settings.more/Tip.DripAlong = 1.98
+settings.more/Tip.DripSide = -0.15
+settings.more/Tip.DripUp = -0.9
+settings.more/Tip.Pitch = 0.1
+settings.more/Tip.PitchF = 0.1
+settings.more/Tip.Side = 0.1
+settings.more/Tip.SideF = 0.1
+settings.more/Tip.Tip = (X=0.05852, Y=0.0105, Z=0.03014)
+settings.more/Tip.TipF = (X=0.01, Y=0.02, Z=0.03)
+settings.more/Tip.Up = 0.73
+settings.more/Tip.UpF = 0.1
+settings.more/Tip.Yaw = 0.1
+settings.more/Tip.YawF = 0.1
+settings.more/Tits.Item1 = 0.73
+settings.more/Tits.Item2 = 0.41
+settings.more/Tits.Item3 = 0.04
+settings.off/Balls.Item1 = false
+settings.off/Bj.Item1 = false
+settings.off/Bj.Item2 = false
+settings.off/CumStyle.Droplets = false
+settings.off/CumStyle.Splats = false
+settings.off/Dps.Holes[0] = null
+settings.off/Dps.Holes[1] = null
+settings.off/Dps.Holes[2] = null
+settings.off/DpsSpeedSeq = -1
+settings.off/DpsSpeedSeqSeen = -1
+settings.off/Faces = null
+settings.off/Gapes.Item1 = false
+settings.off/Gapes.Item2 = false
+settings.off/GrabTwist = false
+settings.off/Holes.Item1 = false
+settings.off/Holes.Item3 = false
+settings.off/KissCrouch = false
+settings.off/MouthOpens = false
+settings.off/Oral.Item1 = false
+settings.off/Oral.Item5 = false
+settings.off/Oral.Rest.Item1 = false
+settings.off/PenisMode = null
+settings.off/PenisSoft.Item1 = false
+settings.off/PenisSoft.Item2 = false
+settings.off/Plap = null
+settings.off/Plugin.remoteToySides.GearSent = false
+settings.off/Plugin.remoteToySides.Gear[0] = null
+settings.off/RatesTaken = false
+settings.off/React = 0
+settings.off/Throat = 0
+settings.off/Tip.Set = false
+settings.off/TouchDenies = ["03D53AEB5AC8B05B694EA920", "C5433202E70A81688221FC30"]
+settings.on/Faces.Item4 = true
+settings.on/Faces.Item5 = true
+settings.on/Faces.Item7 = true
+settings.on/Fluids.MilkSet = true
+settings.on/Fluids.SquirtSet = true
+settings.on/GrabCrouch = true
+settings.on/HairOff = true
+settings.on/Knot.Item1 = true
+settings.on/Knot.Item2 = 4
+settings.on/Knot.Item3 = 2.5
+settings.on/LeashAccepts = ["TESTAPAL22", "TESTATWO33"]
+settings.on/Moan.Item1 = true
+settings.on/Moan.Item2 = 11
+settings.on/Moan.Item3 = 1
+settings.on/Moan.Item4 = 0.5
+settings.on/PenisMode = -1
+settings.on/PenisPhysicsOn = true
+settings.on/Plap.Item4 = true
+settings.on/Tip.SetF = true
+settings.on/Tits.Item4 = true
+settings.on/ToyboxOk = ["03D53AEB5AC8B05B694EA920", "C5433202E70A81688221FC30"]
+sign.point/RaisedSign.Animate = true
+sign.point/RaisedSign.Duo = null
+sign.point/RaisedSign.Face = true
+sign.point/RaisedSign.Height = 0
+sign.point/RaisedSign.Kind = Point(20)
+sign.point/RaisedSign.MirrorTime = null
+sign.point/RaisedSign.Reach = 0
+sign.point/RaisedSign.Sides = 1
+sign.point/RaisedSign.Tilt = 0
+sign.point/RaisedSign.Tongue = false
+sign.point/RaisedSign.Width = 0
+sign/FreeSwing = [0.5, -0.25]
+sign/RaisedSign.Animate = false
+sign/RaisedSign.Duo = null
+sign/RaisedSign.Face = true
+sign/RaisedSign.Height = 1.5
+sign/RaisedSign.Kind = Peace(2)
+sign/RaisedSign.MirrorTime = null
+sign/RaisedSign.Reach = 3.3
+sign/RaisedSign.Sides = 3
+sign/RaisedSign.Tilt = 10
+sign/RaisedSign.Tongue = false
+sign/RaisedSign.Width = -2
+sign/SignEdit[0].Item1 = (X=0.0061, Y=0.0001, Z=0.0006)
+sign/SignEdit[0].Item2 = (X=0, Y=0, Z=0, W=1)
+sign/SignEdit[0].Item3 = (X=-0.0463, Y=-0.0106, Z=-0.0047)
+sign/SignEdit[1].Item1 = (X=-0.0061, Y=0.0001, Z=0.0006)
+sign/SignEdit[1].Item2 = (X=0, Y=0, Z=0, W=1)
+sign/SignEdit[1].Item3 = (X=0.0463, Y=-0.0106, Z=-0.0047)
+soft/PenisHardCount = 3
+soft/PenisHeldSoft = true
+soft/PenisSoftNow = 1
+tipsy/Drunk = 1.25
+tipsy/High = 0.5
+tipsy/TipsySeed = 4242
+toybox/ToyAskTo = "03D53AEB5AC8B05B694EA920"
+toybox/ToySwing = [0, 0.3]
+toybox/Toybox[1].Accent = (X=0, Y=0, Z=0)
+toybox/Toybox[1].Arch = 0.7
+toybox/Toybox[1].Clear = 0
+toybox/Toybox[1].Color = (X=0.8, Y=0.2, Z=0.4)
+toybox/Toybox[1].DepthMax = 0.75
+toybox/Toybox[1].DepthMin = 0.15
+toybox/Toybox[1].Edit.Elbow = (X=0, Y=0, Z=0)
+toybox/Toybox[1].Edit.Move = (X=0.01, Y=0, Z=-0.02)
+toybox/Toybox[1].Edit.Swing = 0.3
+toybox/Toybox[1].Edit.Turn = (X=0, Y=0, Z=0, W=1)
+toybox/Toybox[1].End = 1
+toybox/Toybox[1].Fixed = false
+toybox/Toybox[1].FixedAt = (X=0.1, Y=1, Z=0)
+toybox/Toybox[1].FixedWay = (X=0, Y=0, Z=1)
+toybox/Toybox[1].Flop = 1
+toybox/Toybox[1].Kind = 1
+toybox/Toybox[1].Length = 1
+toybox/Toybox[1].Motion = true
+toybox/Toybox[1].Pattern = 2
+toybox/Toybox[1].Side = 1
+toybox/Toybox[1].Speed = 45
+toybox/Toybox[1].Spot = 1
+toybox/Toybox[1].TargetIdent = "03D53AEB5AC8B05B694EA920"
+toybox/Toybox[1].Vibe = 0.5
+toybox/Toybox[1].Width = 1
+toys/Plugin.remoteToySides.Denies = ["03D53AEB5AC8B05B694EA920"]
+toys/Plugin.remoteToySides.Gear[0].Size = 1.1
+toys/Plugin.remoteToySides.Gear[1].Color = (X=1, Y=0.22, Z=0.62)
+toys/Plugin.remoteToySides.Gear[1].Depth = 0.5
+toys/Plugin.remoteToySides.Gear[1].Offset = (X=0, Y=0.01, Z=0)
+toys/Plugin.remoteToySides.Gear[1].On = true
+toys/Plugin.remoteToySides.Gear[1].Own = false
+toys/Plugin.remoteToySides.Gear[1].Size = 1.1
+toys/Plugin.remoteToySides.Gear[1].Slot = 5
+toys/Plugin.remoteToySides.Gear[1].Spin = 15
+toys/Plugin.remoteToySides.Gear[1].Spot = 0
+toys/Plugin.remoteToySides.Source.Burst = true
+toys/Plugin.remoteToySides.Source.Levels = [0.7, 0.7, 0.7, 0.7]
+toys/Plugin.remoteToySides.Source.Pattern = 3
+toys/Plugin.remoteToySides.Source.Speed = 1.5
+toys/Plugin.remoteToySides.To = "03D53AEB5AC8B05B694EA920"
+undress/UndressCount = 2

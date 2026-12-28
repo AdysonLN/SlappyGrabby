@@ -1,0 +1,190 @@
+# What ends, in order: why | part.
+# Written by "dotnet run --project tests/StopAll -- write", only when it's meant to change.
+Unloaded | warm up
+Unloaded | drawing in the picture
+Unloaded | hooks made
+Unloaded | background work stopped
+Unloaded | ears given back
+Unloaded | measuring
+Unloaded | unsaved options
+Unloaded | holes seen through
+Unloaded | slaps waiting
+Unloaded | line up
+Unloaded | face record
+Unloaded | face capture
+Unloaded | objects at once
+Unloaded | loose models
+Unloaded | bone update
+Unloaded | picture hooks
+Unloaded | picture's frames
+Unloaded | picture resized
+Unloaded | first person head
+Unloaded | drool pick
+Unloaded | character effects
+Unloaded | DPS speed
+Unloaded | consent notifications
+Unloaded | note notifications
+Unloaded | note bars
+Unloaded | consents
+Unloaded | games
+Unloaded | props
+Unloaded | passed out
+Unloaded | ipc
+Unloaded | animation listener
+Unloaded | penumbra listener
+Unloaded | undressed parts
+Unloaded | walk hook
+Unloaded | draw count
+Unloaded | phone collision
+Unloaded | phone camera hook
+Unloaded | flip camera hook
+Unloaded | phone snap
+Unloaded | phone mouse
+Unloaded | drawing
+Unloaded | fonts
+Unloaded | tick
+Unloaded | measured bodies
+Unloaded | pair menu
+Unloaded | logout listener
+Unloaded | server info bar
+Unloaded | phone
+Unloaded | camera zoom
+Unloaded | faces
+Unloaded | commands
+Unloaded | main button
+Unloaded | settings button
+Unloaded | counts
+Unloaded | legacy movement
+Unloaded | walking
+Unloaded | settings store
+Unloaded | hold hooks
+Unloaded | statuses
+Unloaded | honorific title
+Unloaded | name plates hidden
+Unloaded | name plate parts hidden
+Unloaded | target arrow listener
+Unloaded | target circle
+Unloaded | target arrow
+Unloaded | sync
+Unloaded | toy links
+Unloaded | leader
+Unloaded | led and copies
+Unloaded | floated off
+Unloaded | carried weapons
+Unloaded | sounds
+Unloaded | sequence
+Unloaded | actors
+Unloaded | leash objects
+Unloaded | loose bodies
+Unloaded | objects still waiting
+Unloaded | capture
+Unloaded | timeline
+Unloaded | windows
+Unloaded | dev windows
+Unloaded | who was there
+Unloaded | background work
+Unloaded | ears
+Unloaded | hooks left
+Unloaded | support log
+Unloaded | crash note
+TurnedOff | ears given back
+TurnedOff | drool pick
+TurnedOff | let go
+TurnedOff | consents
+TurnedOff | toys
+TurnedOff | toys in hand
+TurnedOff | games
+TurnedOff | props
+TurnedOff | passed out
+TurnedOff | hug
+TurnedOff | toy remote
+TurnedOff | fight
+TurnedOff | undressing
+TurnedOff | draw count rested
+TurnedOff | phone
+TurnedOff | camera zoom
+TurnedOff | faces
+TurnedOff | legacy movement
+TurnedOff | walking
+TurnedOff | held people
+TurnedOff | honorific title
+TurnedOff | target circle
+TurnedOff | target arrow
+TurnedOff | leader
+TurnedOff | led
+TurnedOff | floated off
+TurnedOff | leader's copy
+TurnedOff | being led
+TurnedOff | crouch wheel
+TurnedOff | carried weapons
+TurnedOff | sequence
+TurnedOff | heart
+TurnedOff | scene
+TurnedOff | kneels
+TurnedOff | DPS watch
+TurnedOff | actors
+TurnedOff | guest actors
+TurnedOff | leash objects
+TurnedOff | test copy
+TurnedOff | action watch
+TurnedOff | who was there
+LoggedOut | ears given back
+LoggedOut | permissions window
+LoggedOut | pair voices
+LoggedOut | drool pick
+LoggedOut | character effects
+LoggedOut | DPS speed
+LoggedOut | consent notifications
+LoggedOut | let go
+LoggedOut | consents
+LoggedOut | toys
+LoggedOut | games
+LoggedOut | passed out
+LoggedOut | hug
+LoggedOut | DPS
+LoggedOut | toy remote
+LoggedOut | toy remotes felt
+LoggedOut | phone
+LoggedOut | held people
+LoggedOut | honorific title
+LoggedOut | hands
+LoggedOut | tipsy
+LoggedOut | belly
+LoggedOut | partners
+LoggedOut | gpose hands
+LoggedOut | animation files
+LoggedOut | scene
+LoggedOut | kneels
+LoggedOut | DPS watch
+LoggedOut | actors
+LoggedOut | guest actors
+LoggedOut | leash objects
+LoggedOut | test copy
+LoggedOut | posed DPS
+LoggedOut | posed DPS over ipc
+LoggedOut | timing over ipc
+LoggedOut | pairs' hands
+LoggedOut | others' climaxes
+LoggedOut | gpose settings
+LoggedOut | gpose legs
+LoggedOut | action watch
+LoggedOut | who was there
+LoggedOut | support log's session
+LoggedOut | settings written
+let go | slaps waiting
+let go | hands leaning on something
+let go | the hand lock
+let go | a partner animation
+let go | a kiss
+let go | a DPS
+let go | a line up
+let go | carrying
+let go | dragging by the tail
+let go | a grab
+let go | hands on something
+let go | what springs
+let go | elbows swung by hand
+let go | leading somebody
+let go | holding hands
+let go | leashes
+let go | pairs' leashes on you

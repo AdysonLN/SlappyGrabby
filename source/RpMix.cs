@@ -52,6 +52,7 @@ internal sealed class RpMix {
 
     // ---- the glass: up to four drinks in it, the lowest first, and how far they've run together
     // (Strong, Vivid, Bright: how much of a colour what went in there had - the first the weight of the other two)
+    /// <summary>Optical absorption spectrum, volume, cloudiness, fizz, and alcohol weight for one liquid layer in a glass.</summary>
     private struct Part { public float Ml, Cloud, Fizz, Drinks, Heavy, Strong, Vivid, Bright; public float[] Takes; }
     private readonly List<Part> parts = new();
     internal float Ml { get; private set; }

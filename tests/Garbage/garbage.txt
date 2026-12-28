@@ -1,0 +1,85 @@
+# What each part of a frame may leave for the garbage collector, bytes a frame: scene | list | step | bytes. Not in here: nothing.
+# Written by "dotnet run --project tests/Garbage -- write", once one leaves less. "parts": how many ran.
+alone | parts | 217
+a pair | parts | 217
+your state | parts | 61
+40 props | parts | 2
+8 props | parts | 6
+alone | Bones | soft | 56
+alone | Bones | leash | 200
+alone | Bones | hands after phones | 64
+alone | Bones | signs | 104
+alone | Bones | climax pose | 96
+alone | Bones | faces | 32
+alone | UiFirst | frame start | 1440
+alone | UiFirst | toys | 1280
+alone | UiOn | code trust | 32
+alone | UiOn | pair emotes | 24
+alone | UiOn | leash consent | 64
+alone | UiOn | fight | 24
+alone | UiOn | lineup | 40
+alone | UiOn | dps | 104
+alone | UiOn | remote toys | 280
+alone | UiOn | tits hands | 208
+alone | UiOn | dps rates | 32
+alone | UiOn | climax | 752
+alone | UiOn | solo climax | 64
+alone | UiOn | dps speed | 512
+alone | UiOn | kiss | 32
+alone | UiOn | arm body | 240
+alone | UiOn | sounds | 648
+alone | UiOn | leans and tipsy | 32
+alone | UiOn | sign handles | 24
+alone | UiOn | face pose export | 32
+alone | UiOn | interaction | 128
+a pair | Bones | soft | 96
+a pair | Bones | leash | 200
+a pair | Bones | hands after phones | 64
+a pair | Bones | signs | 104
+a pair | Bones | climax pose | 96
+a pair | Bones | faces | 32
+a pair | UiFirst | frame start | 1440
+a pair | UiFirst | toys | 1280
+a pair | UiOn | code trust | 32
+a pair | UiOn | pair emotes | 24
+a pair | UiOn | leash consent | 64
+a pair | UiOn | fight | 24
+a pair | UiOn | lineup | 40
+a pair | UiOn | dps | 104
+a pair | UiOn | remote toys | 280
+a pair | UiOn | tits hands | 208
+a pair | UiOn | dps rates | 32
+a pair | UiOn | climax | 752
+a pair | UiOn | solo climax | 64
+a pair | UiOn | dps speed | 512
+a pair | UiOn | kiss | 32
+a pair | UiOn | arm body | 240
+a pair | UiOn | sounds | 648
+a pair | UiOn | leans and tipsy | 72
+a pair | UiOn | sign handles | 24
+a pair | UiOn | face pose export | 32
+a pair | UiOn | interaction | 128
+your state | carrying | 200
+your state | chain swap | 40
+your state | lead | 104
+your state | leashes' consent | 24
+your state | DPS | 1368
+your state | remote toy | 144
+your state | toybox | 208
+your state | props | 24
+your state | jiggle | 1072
+your state | react | 24
+your state | plaps | 96
+your state | tip | 600
+your state | faces | 168
+your state | DPS speed | 176
+your state | climax | 336
+your state | cum style | 352
+your state | penis mode | 40
+your state | soft | 360
+40 props | one flies | what stands there | 3520
+8 props | UiOn | rp props | 1512
+8 props | UiOn | leans and tipsy | 304
+8 props | UiOn | sign handles | 8
+8 props | UiOn | prop bubbles | 2256
+8 props | UiOn | prop offers | 88

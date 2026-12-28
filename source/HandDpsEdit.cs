@@ -1,25 +1,30 @@
 using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using static GrabbySlappy.StrokeSettings;
 
 namespace GrabbySlappy;
+
+internal static partial class StrokeSettings {
+    // (how far a hand DPS's hand can be moved and turned - by its handle, its sliders, or a pair's sent: a lot further than
+    // it was (10 cm, 5 for fingering, a quarter turn) - an older version still holds a pair's to its own. The elbow: as far
+    // as the wheel turns a hold's, and a pair takes it)
+    internal const float HandEditReach = 0.3f, HandEditTurn = 180f, HandEditThick = 0.1f, HandEditElbow = 150f;
+}
 
 // Hand DPS edit mode (the DPS window's Hands: Edit): a handle on each of your hands that's stroking, tapping or fingering.
 // Drag it with the left button: the hand moved - the same offsets the sliders set (they're still there, for the last bit),
 // so pairs see it as before. Stroking: across and along the shaft's sides, the wheel its thickness. Fingering: her left,
 // up her, her front. Tapping: their left, up, in front - the right button held and dragged turns it (Shift: rolls).
 // Ctrl held: the other hand's set the same, mirrored.
-public sealed partial class Plugin {
-    internal bool handDpsEditOn;
-    // (how far a hand DPS's hand can be moved and turned - by its handle, its sliders, or a pair's sent: a lot further than
-    // it was (10 cm, 5 for fingering, a quarter turn) - an older version still holds a pair's to its own)
-    internal const float HandEditReach = 0.3f, HandEditTurn = 180f, HandEditThick = 0.1f;
-    private int handGizmoDrag = -1;
-    private bool handGizmoTurning;
+internal sealed partial class HandDpsEdit(Settings mine, Holds holds, HandPoser handPoser, MouseOwner mouseOwner, HandleScreen handleScreen,
+    Action Save, HandDpsEdit.Section DpsSection) {
+    internal delegate bool Section(Settings config, int index, string label, bool lit, Vector4? litColour, bool isNew = false);
+    private bool handDpsEditOn = false;
     private bool handEditDirty;
 
     /// <summary>(Each frame, after the sign handles) the handles on your hands in a hand DPS - and the drags on them.</summary>
-    private unsafe void DrawDpsHandGizmos() {
+    internal void DrawDpsHandGizmos() {
         // (on wherever the box was ticked - the DPS window or the options: not tied to either being open)
         if(!handDpsEditOn || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) {
             EndHandDrag();
@@ -30,21 +35,22 @@ public sealed partial class Plugin {
         var radius = 22f * scale;
         var anyHeld = false;
         var body = HandBody(me.Address);
-        foreach(var (key, going) in handDps) {
+        foreach(var (key, going) in holds.Dps) {
             // (your own hands: the key's whose hands - the shaft or pussy is the other's, From)
             if(key.On != me.Address || key.Side is not (0 or 1) || going.Hold.Releasing) continue;
             var side = key.Side;
+            var handle = new MouseOwner.Handle(MouseOwner.Kind.HandDps, key.On, side);
             var hold = going.Hold;
             if(!ModelPoint(me.Address, body, $"j_te_{SideName[side]}", out var wristModel)) continue;
             var world = rootAt + Vector3.Transform(wristModel * rootScale, rootTurn);
             var modeNow = hold.Pat ? 2 : hold.Finger ? 1 : 0;
             // (the elbow's handle: dragged round the arm's line - shoulder to wrist - the elbow swung round it)
             if(ModelPoint(me.Address, body, $"j_ude_a_{SideName[side]}", out var shoulderModel) && ModelPoint(me.Address, body, $"j_ude_b_{SideName[side]}", out var elbowModel))
-                anyHeld |= ElbowHandle(side, modeNow, rootAt + Vector3.Transform(shoulderModel * rootScale, rootTurn),
+                anyHeld |= ElbowHandle(handle with { Of = "elbow" }, modeNow, rootAt + Vector3.Transform(shoulderModel * rootScale, rootTurn),
                     rootAt + Vector3.Transform(elbowModel * rootScale, rootTurn), world, io, scale);
             if(!GameGui.WorldToScreen(world, out var screen)) continue;
             var mode = modeNow;
-            if(!HandEditAxes(hold, going.From, mode, rootTurn, out var a, out var b, out var c)) continue;
+            if(!handPoser.HandEditAxes(hold, going.From, mode, rootTurn, out var a, out var b, out var c)) continue;
 
             ImGui.SetNextWindowPos(screen - new Vector2(radius), ImGuiCond.Always);
             ImGui.SetNextWindowSize(new Vector2(radius * 2), ImGuiCond.Always);
@@ -53,34 +59,31 @@ public sealed partial class Plugin {
                         ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse;
             var held = false;
             var hovered = false;
-            if(ImGui.Begin($"##dpshandgizmo{side}", flags)) {
+            if(ImGui.Begin($"##dpshandgizmo{side}", flags) && mouseOwner.Allows(handle)) {
                 ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
                 hovered = ImGui.IsItemHovered();
-                if(ImGui.IsItemActivated()) {
-                    handGizmoDrag = side;
-                    handGizmoTurning = ImGui.IsMouseDown(ImGuiMouseButton.Right);
-                }
-                held = ImGui.IsItemActive() && handGizmoDrag == side;
+                if(ImGui.IsItemActivated()) mouseOwner.TryTake(handle, right: !ImGui.IsMouseClicked(ImGuiMouseButton.Left));
+                held = ImGui.IsItemActive() && mouseOwner.Owns(handle);
                 if(hovered || held) {
-                    signGizmoBusy = true;
+                    mouseOwner.BlockGrab();
                     PluginTip.Text(mode switch {
-                        0 => "Drag: move round the shaft  -  wheel: thicker / thinner  -  Ctrl: the other hand mirrored",
-                        1 => "Drag: move the fingers  -  wheel: nearer / further  -  Ctrl: the other hand mirrored",
-                        _ => "Left drag: move  -  right drag: turn (Shift: roll)  -  wheel: nearer / further  -  Ctrl: the other hand mirrored"
+                        0 => "Drag: move around shaft  |  Scroll: thickness  |  Ctrl: mirror other hand",
+                        1 => "Drag: move fingers  |  Scroll: depth  |  Ctrl: mirror other hand",
+                        _ => "LMB drag: move  |  RMB drag: rotate (Shift: roll)  |  Scroll: depth  |  Ctrl: mirror other hand"
                     });
                 }
-                var set = HandStrokeOf(side);
+                var set = HandStrokeOf(side, mine);
                 if(held && io.MouseDelta != Vector2.Zero) {
-                    if(handGizmoTurning) {
+                    if(mouseOwner.Right) {
                         if(mode == 2) TurnPat(set, io.MouseDelta, io.KeyShift);
-                    } else if(ScreenMove(world, io.MouseDelta, out var move)) MoveHandEdit(set, mode, move, a, b, c);
-                    if(io.KeyCtrl) MirrorHandEdit(set, HandStrokeOf(1 - side), mode);
+                    } else if(handleScreen.ScreenMove(world, io.MouseDelta, out var move)) MoveHandEdit(set, mode, move, a, b, c);
+                    if(io.KeyCtrl) MirrorHandEdit(set, HandStrokeOf(1 - side, mine), mode);
                     handEditDirty = true;
                 } else if(hovered && io.MouseWheel != 0) {
                     if(mode == 0) set.Thick = Math.Clamp(set.Thick + io.MouseWheel * 0.002f, -0.02f, HandEditThick);
                     else if(CameraPosition(out var camera) && (world - camera).LengthSquared() > 1e-6f)
                         MoveHandEdit(set, mode, Vector3.Normalize(world - camera) * (io.MouseWheel * 0.005f), a, b, c);
-                    if(io.KeyCtrl) MirrorHandEdit(set, HandStrokeOf(1 - side), mode);
+                    if(io.KeyCtrl) MirrorHandEdit(set, HandStrokeOf(1 - side, mine), mode);
                     handEditDirty = true;
                     EndHandDrag();
                 }
@@ -96,10 +99,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>An elbow's handle: dragged, the elbow swung round the line from the shoulder to the wrist - the hand stays.</summary>
-    private bool ElbowHandle(int side, int mode, Vector3 shoulder, Vector3 elbow, Vector3 wrist, ImGuiIOPtr io, float scale) {
+    private bool ElbowHandle(MouseOwner.Handle handle, int mode, Vector3 shoulder, Vector3 elbow, Vector3 wrist, ImGuiIOPtr io, float scale) {
         if(!GameGui.WorldToScreen(elbow, out var screen)) return false;
         var radius = 17f * scale;
-        var id = side + 2;   // (the drags' own number: the hands are 0 and 1)
+        var side = handle.Side;
         ImGui.SetNextWindowPos(screen - new Vector2(radius), ImGuiCond.Always);
         ImGui.SetNextWindowSize(new Vector2(radius * 2), ImGuiCond.Always);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
@@ -107,16 +110,16 @@ public sealed partial class Plugin {
                     ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse;
         var held = false;
         var hovered = false;
-        if(ImGui.Begin($"##dpselbowgizmo{side}", flags)) {
+        if(ImGui.Begin($"##dpselbowgizmo{side}", flags) && mouseOwner.Allows(handle)) {
             ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             hovered = ImGui.IsItemHovered();
-            if(ImGui.IsItemActivated()) handGizmoDrag = id;
-            held = ImGui.IsItemActive() && handGizmoDrag == id;
+            if(ImGui.IsItemActivated()) mouseOwner.TryTake(handle, right: !ImGui.IsMouseClicked(ImGuiMouseButton.Left));
+            held = ImGui.IsItemActive() && mouseOwner.Owns(handle);
             if(hovered || held) {
-                signGizmoBusy = true;
-                PluginTip.Text("Drag: swing the elbow round  -  Ctrl: the other arm mirrored");
+                mouseOwner.BlockGrab();
+                PluginTip.Text("Drag: swing elbow  |  Ctrl: mirror other arm");
             }
-            if(held && io.MouseDelta != Vector2.Zero && ScreenMove(elbow, io.MouseDelta, out var move)) {
+            if(held && io.MouseDelta != Vector2.Zero && handleScreen.ScreenMove(elbow, io.MouseDelta, out var move)) {
                 var axis = wrist - shoulder;
                 var center = shoulder + axis * (axis.LengthSquared() > 1e-8f ? Vector3.Dot(elbow - shoulder, axis) / axis.LengthSquared() : 0f);
                 var arm = elbow - center;
@@ -124,15 +127,15 @@ public sealed partial class Plugin {
                     // (round the arm's line: how far the drag goes along the elbow's way round it, as an angle)
                     var way = Vector3.Normalize(Vector3.Cross(Vector3.Normalize(axis), arm));
                     var degrees = Vector3.Dot(move, way) / arm.Length() * 180f / MathF.PI;
-                    var set = HandStrokeOf(side);
+                    var set = HandStrokeOf(side, mine);
                     var turned = degrees * (side == 0 ? -1f : 1f);   // (as Hands.cs turns it: the left hand the other way)
                     switch(mode) {
-                        case 0: set.ElbowStroke = Math.Clamp(set.ElbowStroke + turned, -HandEditTurn, HandEditTurn); break;
-                        case 1: set.ElbowFinger = Math.Clamp(set.ElbowFinger + turned, -HandEditTurn, HandEditTurn); break;
-                        default: set.ElbowPat = Math.Clamp(set.ElbowPat + turned, -HandEditTurn, HandEditTurn); break;
+                        case 0: set.ElbowStroke = Math.Clamp(set.ElbowStroke + turned, -HandEditElbow, HandEditElbow); break;
+                        case 1: set.ElbowFinger = Math.Clamp(set.ElbowFinger + turned, -HandEditElbow, HandEditElbow); break;
+                        default: set.ElbowPat = Math.Clamp(set.ElbowPat + turned, -HandEditElbow, HandEditElbow); break;
                     }
                     if(io.KeyCtrl) {
-                        var other = HandStrokeOf(1 - side);
+                        var other = HandStrokeOf(1 - side, mine);
                         other.ElbowStroke = set.ElbowStroke; other.ElbowFinger = set.ElbowFinger; other.ElbowPat = set.ElbowPat;
                     }
                     handEditDirty = true;
@@ -148,23 +151,25 @@ public sealed partial class Plugin {
     }
 
     private void EndHandDrag() {
-        handGizmoDrag = -1;
+        mouseOwner.End(MouseOwner.Kind.HandDps);
         if(!handEditDirty) return;
         handEditDirty = false;
         Save();
     }
+}
 
+internal sealed unsafe partial class HandPoser {
     /// <summary>The world's way for each of the offsets the hand's doing now: a metre of each (a, b, c) - stroking: the
     /// shaft's left, up (c: none); fingering: her left, up her, her front; tapping: their left, up, in front.</summary>
-    private unsafe bool HandEditAxes(HandHold hold, nint on, int mode, Quaternion rootTurn, out Vector3 a, out Vector3 b, out Vector3 c) {
+    internal bool HandEditAxes(HandHold hold, nint on, int mode, Quaternion rootTurn, out Vector3 a, out Vector3 b, out Vector3 c) {
         a = b = c = Vector3.Zero;
         switch(mode) {
             case 0: {
                 // (the shaft's own sides, as the grip uses them - its left, its up)
-                if(hold.ShaftDirWorld.LengthSquared() < 1e-6f) return false;
-                var z = SafeNormal(Vector3.Transform(hold.ShaftDirWorld, Quaternion.Inverse(rootTurn)), Vector3.UnitZ);
+                if(hold.Grip.ShaftDirWorld.LengthSquared() < 1e-6f) return false;
+                var z = SafeNormal(Vector3.Transform(hold.Grip.ShaftDirWorld, Quaternion.Inverse(rootTurn)), Vector3.UnitZ);
                 ShaftFrame(hold, rootTurn, z, out var x, out var y);
-                var size = MathF.Max(hold.ShaftScale, 0.3f);
+                var size = MathF.Max(hold.Grip.ShaftScale, 0.3f);
                 a = Vector3.Transform(x, rootTurn) * size;
                 b = Vector3.Transform(y, rootTurn) * size;
                 return true;
@@ -183,8 +188,8 @@ public sealed partial class Plugin {
             }
             default: {
                 // (their front and up where the hand taps: across them, up them, out in front)
-                var front = hold.OutwardWorld;
-                var up = hold.UpWorld;
+                var front = hold.Part.OutwardWorld;
+                var up = hold.Part.UpWorld;
                 if(front.LengthSquared() < 1e-6f || up.LengthSquared() < 1e-6f) return false;
                 front = Vector3.Normalize(front);
                 up = SafeNormal(up - front * Vector3.Dot(up, front), Vector3.UnitY);
@@ -195,7 +200,9 @@ public sealed partial class Plugin {
             }
         }
     }
+}
 
+internal sealed partial class HandDpsEdit {
     /// <summary>A move in the world onto the hand's offsets - each by how far the move goes its way.</summary>
     private static void MoveHandEdit(HandStroke set, int mode, Vector3 move, Vector3 a, Vector3 b, Vector3 c) {
         float Along(Vector3 way) => way.LengthSquared() < 1e-8f ? 0f : Vector3.Dot(move, way) / way.LengthSquared();

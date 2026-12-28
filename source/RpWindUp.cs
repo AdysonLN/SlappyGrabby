@@ -1,6 +1,7 @@
 #nullable disable
 using System;
 using System.Numerics;
+using Ape.Posing;
 
 namespace SlappyProps;
 
@@ -23,22 +24,22 @@ public sealed partial class PropScene
     public const float WindTakes=.40f,SwingLets=.17f,SwingDone=.62f;
     /// <summary>What can be thrown (the host's: it knows what it weighs).</summary>
     public static Func<Prop,bool> Throwable {get;set;}
-    static readonly ArmAt FlungBack=ArmAt.Of(new(.70f,.36f,-.22f),new(-.16f,.80f,-.58f),new(-.12f,.62f,-.78f),new(-.90f,.12f,.42f)),
-        FlungOut=ArmAt.Of(new(.28f,.38f,.88f),new(-.06f,.34f,.94f),new(-.05f,.06f,1f),new(-.98f,.04f,-.05f)),
-        FlungPast=ArmAt.Of(new(.02f,-.52f,.85f),new(-.42f,-.66f,.62f),new(-.50f,-.74f,.45f),new(-.80f,.35f,-.48f)),
-        PushBack=ArmAt.Of(new(.46f,-.74f,-.49f),new(.06f,.56f,.83f),new(-.16f,.26f,.95f),new(-.97f,.04f,-.17f)),
-        PushOut=ArmAt.Of(new(.20f,-.02f,.98f),new(-.06f,.30f,.95f),new(-.08f,.12f,.99f),new(-.98f,.05f,-.08f)),
-        PushPast=ArmAt.Of(new(.14f,-.40f,.91f),new(-.16f,-.05f,.99f),new(-.18f,-.30f,.93f),new(-.96f,.14f,-.14f));
+    static readonly ArmSample FlungBack=ArmSample.Of(new(.70f,.36f,-.22f),new(-.16f,.80f,-.58f),new(-.12f,.62f,-.78f),new(-.90f,.12f,.42f)),
+        FlungOut=ArmSample.Of(new(.28f,.38f,.88f),new(-.06f,.34f,.94f),new(-.05f,.06f,1f),new(-.98f,.04f,-.05f)),
+        FlungPast=ArmSample.Of(new(.02f,-.52f,.85f),new(-.42f,-.66f,.62f),new(-.50f,-.74f,.45f),new(-.80f,.35f,-.48f)),
+        PushBack=ArmSample.Of(new(.46f,-.74f,-.49f),new(.06f,.56f,.83f),new(-.16f,.26f,.95f),new(-.97f,.04f,-.17f)),
+        PushOut=ArmSample.Of(new(.20f,-.02f,.98f),new(-.06f,.30f,.95f),new(-.08f,.12f,.99f),new(-.98f,.05f,-.08f)),
+        PushPast=ArmSample.Of(new(.14f,-.40f,.91f),new(-.16f,-.05f,.99f),new(-.18f,-.30f,.93f),new(-.96f,.14f,-.14f));
     static bool Pushed(Prop p)=>p.Rig.Kind=="drink"&&(p.Rig.Cap.Length==0||p.Uncapped)&&p.Fill>.02f&&!p.Rig.Can||p.Rig.Kind is "gift" or "box" or "ashtray"||p.Rig.Kind=="bag"&&p.Fill>.02f;
     /// <summary>The arm as it's drawn back that way, then thrown: so long since that began. own: where it's let go of.</summary>
-    public static ArmAt ThrownArm(Prop p,float since)
+    public static ArmSample ThrownArm(Prop p,float since)
     {
         if(Plays(p))return PlayThrown(p,since);
         bool push=Pushed(p);var (back,out_,past)=push?(PushBack,PushOut,PushPast):(FlungBack,FlungOut,FlungPast);
-        var at=since<=0?back:since<SwingLets?ArmAt.Whip(back,out_,since/SwingLets):ArmAt.Between(out_,past,1-MathF.Pow(1-Math.Clamp((since-SwingLets)/(SwingDone-SwingLets),0,1),2.6f));
+        var at=since<=0?back:since<SwingLets?SceneArm.Whip(back,out_,since/SwingLets):SceneArm.Between(out_,past,1-MathF.Pow(1-Math.Clamp((since-SwingLets)/(SwingDone-SwingLets),0,1),2.6f));
         // (round to where it goes; as high as it goes. Drawn back it's turned less far: it comes round as it's thrown)
         float on=since<=0?0:Math.Clamp(since/SwingLets,0,1),out__=Math.Clamp(p.AimOut,-.70f,1.15f)*(.55f+.45f*on),up=Math.Clamp(p.AimUp,-.26f,.75f)*(.25f+.45f*on);
-        return at.Round(Quaternion.Normalize(Rot(Y,out__)*Rot(X,-up)));
+        return at.AboutShoulder(Quaternion.Normalize(Rot(Y,out__)*Rot(X,-up)));
     }
     void WindUp(Prop p,ActorPose a)=>p.Arm=ThrownArm(p,p.Swung);
     /// <summary>About to be thrown: how far back it is, which way. 0: not any more.</summary>

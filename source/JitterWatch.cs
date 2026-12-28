@@ -8,7 +8,8 @@ namespace GrabbySlappy;
 // (Debug logging on) fingers shaking: each posed character's fingers, against their own hand, watched frame to frame as
 // we leave them. Going back and forth (a move one way, then back the other way, over and over) is logged now and then
 // with what posed that character this frame - to find which part of the plugin fights which.
-public sealed partial class Plugin {
+internal sealed class JitterWatch(Scene scene, Crouching crouching, WatchPeople people, WatchPoses poses,
+    Func<nint, bool> bowed, string[] sideNames) {
     private sealed class FingerTrack {
         public readonly Vector3[] Last = new Vector3[6], Move = new Vector3[6];
         public readonly bool[] Known = new bool[6];
@@ -17,10 +18,8 @@ public sealed partial class Plugin {
         public string Posed = string.Empty;
     }
 
-    private readonly Dictionary<nint, FingerTrack> fingerTracks = new();
+    private readonly Dictionary<nint, FingerTrack> fingerTracks = ByAddress.Map<FingerTrack>();
     private DateTime fingerTracksSaidAt = DateTime.UtcNow;
-    private static int frozenStartsNow;   // (this frame: bones put back as the game had them, its pose not renewed)
-    private static int frozenAfterOthersNow;   // (the same, the bone changed after us last frame - Customize+ & co)
 
     // ---- (debug logging on) legs shaking, carrying or carried: the knees and ankles against the hips, frame to frame
     private sealed class LegTrack {
@@ -33,7 +32,7 @@ public sealed partial class Plugin {
         public Vector3 At;
     }
 
-    private readonly Dictionary<nint, LegTrack> legTracks = new();
+    private readonly Dictionary<nint, LegTrack> legTracks = ByAddress.Map<LegTrack>();
     private DateTime legTracksSaidAt = DateTime.UtcNow;
     private static readonly string[] WatchedLegs = { "j_asi_b_l", "j_asi_d_l", "j_asi_b_r", "j_asi_d_r" };
 
@@ -43,9 +42,9 @@ public sealed partial class Plugin {
     private nint legTraceWho;
     private readonly System.Text.StringBuilder legTraceLine = new();
 
-    private unsafe void LegTrace(string stage) {
+    internal unsafe void LegTrace(string stage) {
         if(legTraceLeft <= 0) return;
-        if(!LoggingOn || !ObjectAlive(legTraceWho)) { legTraceLeft = 0; legTraceLine.Clear(); return; }
+        if(!LoggingOn || !Presence.Has(legTraceWho)) { legTraceLeft = 0; legTraceLine.Clear(); return; }
         var pose = Pose(legTraceWho, out _);
         if(pose == null) return;
         var body = HandBody(legTraceWho);
@@ -60,17 +59,17 @@ public sealed partial class Plugin {
 
     private void LegTraceEnd() {
         if(legTraceLeft <= 0) return;
-        if(legTraceLine.Length > 0) Log.Warning($"[legs] frame {renderFrame}{legTraceLine}");
+        if(legTraceLine.Length > 0) Log.Trace("legs", $"frame {renderFrame}{legTraceLine}");
         legTraceLine.Clear();
         legTraceLeft--;
     }
 
     private unsafe void WatchLegs(int frozen) {
-        if(!LoggingOn) { if(legTracks.Count > 0) legTracks.Clear(); return; }
-        var seen = new HashSet<nint>(carryCarriers);
-        seen.UnionWith(carryPosed);
+        var seen = new HashSet<nint>(scene.CarrierCount);
+        scene.AddCarriersTo(seen);
+        scene.AddCarriedTo(seen);
         foreach(var actor in seen) {
-            if(!ObjectAlive(actor)) continue;
+            if(!Presence.Has(actor)) continue;
             var pose = Pose(actor, out _);
             if(pose == null) continue;
             var body = HandBody(actor);
@@ -80,9 +79,9 @@ public sealed partial class Plugin {
             if(frozen > 0) track.Frozen++;
             if(Vector3.Distance(rootAt, track.At) > 0.002f) track.Walking++;
             track.At = rootAt;
-            track.Posed = (carryCarriers.Contains(actor) ? "carrying " : "") + (carryPosed.Contains(actor) ? "carried " : "") + (kissStances.ContainsKey(actor) ? "legs-stance " : "") +
-                (kissWeight.ContainsKey(actor) ? "kissing " : "") + (handsBowLast.ContainsKey(actor) ? "hands-bow " : "") + (CrouchLevelOf(actor) > 0.001f ? "crouch-key " : "") +
-                (handsPosedNow.ContainsKey(actor) ? "hands " : "") + (phoneWeight.ContainsKey(actor) ? "phone " : "") + (BodyFor(actor).LocalDelta != null ? "C+ " : "");
+            track.Posed = (scene.Carrier(actor) ? "carrying " : "") + (scene.CarryMoved(actor) ? "carried " : "") + (scene.Stances.Has(actor) ? "legs-stance " : "") +
+                (poses.KissWeight(actor) != null ? "kissing " : "") + (bowed(actor) ? "hands-bow " : "") + (crouching.Level(actor) > 0.001f ? "crouch-key " : "") +
+                (scene.Posed.Has(actor) ? "hands " : "") + (poses.Phone(actor) ? "phone " : "") + (BodyFor(actor).LocalDelta != null ? "C+ " : "");
             var undo = Quaternion.Inverse(hipsTurn);
             for(var k = 0; k < WatchedLegs.Length; k++) {
                 if(!Read(pose, BoneIndex(body, pose, WatchedLegs[k]), out var at, out _)) { track.Known[k] = false; continue; }
@@ -101,7 +100,7 @@ public sealed partial class Plugin {
         foreach(var (actor, track) in legTracks)
             if(track.Frames > 30 && track.Flips > track.Frames / 2) {
                 if(legTraceLeft <= 0) { legTraceWho = actor; legTraceLeft = 6; }
-                Log.Warning($"[legs] shaking: {track.Flips} reversals in {track.Frames} frames, {track.Size / Math.Max(track.Flips, 1) * 1000:0.0} mm each - {track.Posed.Trim()}; moving in {track.Walking} of them; frames with a frozen start {track.Frozen}; by bone {WatchedLegs[0]} {track.FlipsOf[0]} {WatchedLegs[1]} {track.FlipsOf[1]} {WatchedLegs[2]} {track.FlipsOf[2]} {WatchedLegs[3]} {track.FlipsOf[3]}; you {(SelfActor() is { } me && me.Address == actor)}");
+                Log.Warning($"[legs] shaking: {track.Flips} reversals in {track.Frames} frames, {track.Size / Math.Max(track.Flips, 1) * 1000:0.0} mm each - {track.Posed.Trim()}; moving in {track.Walking} of them; frames with a frozen start {track.Frozen}; by bone {WatchedLegs[0]} {track.FlipsOf[0]} {WatchedLegs[1]} {track.FlipsOf[1]} {WatchedLegs[2]} {track.FlipsOf[2]} {WatchedLegs[3]} {track.FlipsOf[3]}; you {(people.SelfActor() is { } me && me.Address == actor)}");
             }
         legTracks.Clear();
     }
@@ -109,16 +108,14 @@ public sealed partial class Plugin {
     private static readonly string[] WatchedFingers = { "j_hito_b", "j_naka_b", "j_oya_b" };
 
     /// <summary>End of the bone update: the fingers of everyone posed, against their hands.</summary>
-    private unsafe void WatchFingers() {
-        var frozen = frozenStartsNow;
-        var frozenAfter = frozenAfterOthersNow;
-        frozenStartsNow = frozenAfterOthersNow = 0;
+    internal unsafe void WatchFingers() {
+        var (frozen, frozenAfter) = TakeFrozenStarts();
+        if(!LoggingOn) { legTracks.Clear(); fingerTracks.Clear(); return; }
         LegTraceEnd();
         WatchLegs(frozen);
-        if(!LoggingOn) { if(fingerTracks.Count > 0) fingerTracks.Clear(); return; }
         var seen = new HashSet<nint>();
-        foreach(var actor in deltaActors) {
-            if(!seen.Add(actor) || !ObjectAlive(actor)) continue;
+        foreach(var actor in Followed) {
+            if(!seen.Add(actor) || !Presence.Has(actor)) continue;
             var pose = Pose(actor, out _);
             if(pose == null) continue;
             var body = HandBody(actor);
@@ -126,16 +123,17 @@ public sealed partial class Plugin {
             track.Frames++;
             if(frozen > 0) track.FrozenFrames++;
             if(frozenAfter > 0) track.FrozenAfterOthers++;
-            if(leashCancelled.Contains(actor)) track.Cancelled++;
-            var posed = (handsPosedNow.ContainsKey(actor) ? "hands " : "") + (leashFistPosed.ContainsKey((actor, 0)) || leashFistPosed.ContainsKey((actor, 1)) ? "leash-fists " : "") +
-                (phoneWeight.ContainsKey(actor) ? "phone " : "") + (carryWeight.ContainsKey(actor) ? "carrying " : "");
+            var leash = poses.Leash();
+            if(leash.Cancelled(actor)) track.Cancelled++;
+            var posed = (scene.Posed.Has(actor) ? "hands " : "") + (leash.Fist(actor, 0) || leash.Fist(actor, 1) ? "leash-fists " : "") +
+                (poses.Phone(actor) ? "phone " : "") + (leash.Carrying(actor) ? "carrying " : "");
             if(posed.Length > 0) track.Posed = posed;
             for(var side = 0; side < 2; side++) {
-                if(!Read(pose, BoneIndex(body, pose, $"j_te_{SideName[side]}"), out var wrist, out var wristTurn)) continue;
+                if(!Read(pose, BoneIndex(body, pose, $"j_te_{sideNames[side]}"), out var wrist, out var wristTurn)) continue;
                 var undo = Quaternion.Inverse(wristTurn);
                 for(var f = 0; f < WatchedFingers.Length; f++) {
                     var k = side * WatchedFingers.Length + f;
-                    if(!Read(pose, BoneIndex(body, pose, $"{WatchedFingers[f]}_{SideName[side]}"), out var at, out _)) { track.Known[k] = false; continue; }
+                    if(!Read(pose, BoneIndex(body, pose, $"{WatchedFingers[f]}_{sideNames[side]}"), out var at, out _)) { track.Known[k] = false; continue; }
                     var local = Vector3.Transform(at - wrist, undo);
                     if(track.Known[k]) {
                         var move = local - track.Last[k];
@@ -156,7 +154,7 @@ public sealed partial class Plugin {
         foreach(var (actor, track) in fingerTracks) {
             // (shaking: fingers reversing more often than every other frame - a hand slid about reverses now and then)
             if(track.Frames > 30 && track.Flips > track.Frames / 2)
-                Log.Warning($"[fingers] shaking on {NameOf(actor)}: {track.Flips} reversals in {track.Frames} frames, {track.Size / Math.Max(track.Flips, 1) * 1000:0.0} mm each - posed by: {track.Posed.Trim()}; " +
+                Log.Warning($"[fingers] shaking on {people.Who(actor)}: {track.Flips} reversals in {track.Frames} frames, {track.Size / Math.Max(track.Flips, 1) * 1000:0.0} mm each - posed by: {track.Posed.Trim()}; " +
                     $"frames with a frozen start {track.FrozenFrames} (changed after us {track.FrozenAfterOthers}), arm C+ undone by the leash {track.Cancelled}, C+ measured {(BodyFor(actor).LocalDelta != null)}");
         }
         fingerTracks.Clear();

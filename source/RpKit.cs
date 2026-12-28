@@ -18,6 +18,7 @@ public sealed partial class PropScene
         switch(p.Rig.Kind)
         {
             case "dumbbell" or "fan" or "towel" or "book" or "bubbles" or "ball" or "dart":GymLives(p,dt);break;
+            case "sparkler":SparkLives(p,dt);break;
             case "hoop":HoopLives(p,dt);break;
             case "smoke" when BurnsDown(p):Smoulders(p,dt);break;
             case "smoke" when p.Rig.Burns.Length==3:
@@ -50,6 +51,7 @@ public sealed partial class PropScene
         var r=p.Rig;
         if(r.Burns.Length==3)return new(0,0,r.Burns[1]+(r.Burns[0]-r.Burns[1])*p.Fill+p.Pushed);
         if(r.Kind=="match"){var (x,z)=Burnt(p);return new(x*.6f,0,MathF.Min(z+.013f,r.Tip[2]-.002f*(1-p.Fill)));}
+        if(r.Kind=="sparkler")return new(0,0,SparkZ(p));
         return r.Tip.Length==3?new(r.Tip):default;
     }
     // (a match: how far down it's charred, and how far over what's charred has bent)
@@ -82,6 +84,7 @@ public sealed partial class PropScene
                 else{b[5]=Part.Move(by+fell);b[6]=Part.Move(by+fell-Z*(full*(1-MathF.Max(ash,.05f))));}
                 break;
             }
+            case "firework" or "sparkler":SampleFire(p);break;
             case "hoop":SampleHoop(p);break;
             case "dartboard":SampleBoard(p);break;
             case "match":
@@ -204,8 +207,7 @@ public sealed partial class PropScene
         // (held up for a drink that's being made: from there, not from where it's only held)
         if(!p.Kept&&p.Up is {} up){goal=Pose.Blend(up,goal,near);p.Grip=p.Before;near=1-(1-Smooth(p.Raised))*(1-near);}
         p.Placing=true;p.Away=near;p.Lipped=false;
-        var from=actors[p.Owner].Shoulder(p.Side.Value);var off=goal.At-from;float most=.96f*actors[p.Owner].Reach;
-        if(off.Length()>most)goal=goal with {At=from+Unit(off,Z)*most};
+        goal=goal with {At=Ape.Posing.ArmPlacer.Within(actors[p.Owner].Shoulder(p.Side.Value),goal.At,.96f*actors[p.Owner].Reach)};
         p.ToBe=goal;p.Grip=Pose.Blend(p.Grip,goal,near);if(way is {} w)p.HandWay=w;
     }
     // (put down, a little further than an arm goes: the hand as near as it gets, the rest let be)
@@ -272,7 +274,7 @@ public sealed partial class PropScene
         // (its burning end there: from the hand's side, so steeply down)
         var spot=t.World(own);var from=a.Shoulder(p.Side.Value);var ahead=Unit(Flat(spot-from),Z);ahead=Vector3.Transform(ahead,Rot(Y,yaw));
         var way=ahead*MathF.Cos(down)-Y*MathF.Sin(down);
-        return AtSocket(p,TipOf(p),spot,Quaternion.Normalize(Between(Z,way)));
+        return AtSocket(p,TipOf(p),spot,Quaternion.Normalize(Ape.Posing.TwoBone.Between(Z,way)));
     }
     // How steeply down it goes in there to have its ash tapped off, to be stubbed out, and which way its other end is up, off facing whoever has it (a right
     // hand's): by how it's held, the way that wrist has it easiest. Worked out offline ("Grip fixes") - its end to them whatever the hold, it was folded double.
@@ -294,7 +296,7 @@ public sealed partial class PropScene
             var way=TrayWay(p);goal=InTray(p,t,new(0,0,t.Rig.Floor+.040f+Hang(p)),way.Tap,way.Way,a);
         }
         // (none near: out to the side, onto the ground)
-        else goal=AtSocket(p,TipOf(p),f.At(new(.27f,-.42f,.30f)),Between(Z,f.Way(Vector3.Normalize(new(.35f,-.62f,.70f)))));
+        else goal=AtSocket(p,TipOf(p),f.At(new(.27f,-.42f,.30f)),Ape.Posing.TwoBone.Between(Z,f.Way(Vector3.Normalize(new(.35f,-.62f,.70f)))));
         // (knocked: its end down a little, quick, and up)
         var over=Vector3.Transform(X,goal.Turn);
         goal=goal with {Turn=Quaternion.Normalize(Rot(Unit(Vector3.Cross(Vector3.Transform(Z,goal.Turn),-Y),over),.16f*tap)*goal.Turn)};
@@ -342,6 +344,8 @@ public sealed partial class PropScene
     {
         if(!items.TryGetValue(id,out var p)||p.Busy||p.Rig.Kind is "drink" or "shaker")return;
         if(BurnsDown(p)){HearBurn(p,fill,cut,ash);return;}
+        // (a sparkler burns down here by itself: only what's news)
+        if(p.Rig.Kind=="sparkler"&&p.Lit&&MathF.Abs(fill-p.Fill)<.15f)return;
         if(fill>=0)p.Fill=fill;if(count>=0&&p.Rig.Holds>0)p.Count=Math.Min(count,p.Rig.Holds);p.Cut=cut;p.Ash=ash;if(p.Rig.Kind=="ashtray")p.Ends=ends??"";
     }
     public void Refill(long id){if(items.TryGetValue(id,out var p)&&!p.Busy&&p.Rig.Holds>0)p.Count=p.Rig.Holds;}
@@ -359,7 +363,7 @@ public sealed partial class PropScene
         // (so deep in it as it's wide)
         float deep=MathF.Sqrt(MathF.Max(0,1-MathF.Min(1,(thick/t.Rig.CutR)*(thick/t.Rig.CutR))));
         var spot=new Vector3(n[0],n[1],n[2]-t.Rig.CutR*.86f+thick+t.Rig.CutR*.30f*(1-deep));
-        var turn=Quaternion.Normalize(t.Grip.Turn*Between(Z,way));
+        var turn=Quaternion.Normalize(t.Grip.Turn*Ape.Posing.TwoBone.Between(Z,way));
         return AtSocket(p,new(0,0,on),t.World(spot),turn);
     }
     public bool RestIn(long actor,long id,long tray)

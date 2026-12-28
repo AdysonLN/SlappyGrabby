@@ -66,7 +66,7 @@ internal sealed unsafe class RpHearing {
     }
 
     // ---- SlappyEars.dll
-    private static nint library;
+    private static readonly EarsDll library = new(NativeLibrary.Free);
     private static delegate* unmanaged<nint, float, float, void> begin;
     private static delegate* unmanaged<nint, float*, int, double, void> want;
     private static delegate* unmanaged<nint, int> rests;
@@ -76,12 +76,12 @@ internal sealed unsafe class RpHearing {
     internal static delegate* unmanaged<int> SeatInside;
     internal static nint SeatSkips, SeatRun;
     private static int size;
-    internal static bool Loaded => library != 0;
+    internal static bool Loaded => library.Loaded;
 
-    /// <summary>What went wrong, or nothing.</summary>
-    internal static string? Load(string path) {
-        if(library != 0) return null;
-        if(!NativeLibrary.TryLoad(path, out var from)) return "SlappyEars.dll isn't there, or Windows won't have it";
+    /// <summary>(Beside the frame: the disk, a virus scanner) there after it, or it throws what went wrong.</summary>
+    internal static void Load(string path) {
+        if(Loaded) return;
+        if(!NativeLibrary.TryLoad(path, out var from)) throw new InvalidOperationException("SlappyEars.dll isn't there, or Windows won't have it");
         try {
             nint Of(string name) => NativeLibrary.GetExport(from, name);
             size = ((delegate* unmanaged<int>)Of("ears_size"))();
@@ -91,12 +91,11 @@ internal sealed unsafe class RpHearing {
             rests = (delegate* unmanaged<nint, int>)Of("ears_rests"); process = (delegate* unmanaged<nint, float*, int, int, int, void>)Of("ears_process");
             SeatTake = (delegate* unmanaged<int, nint, nint, nint, nint, void>)Of("seat_take"); SeatLeave = (delegate* unmanaged<int, void>)Of("seat_leave"); SeatInside = (delegate* unmanaged<int>)Of("seat_inside");
             (SeatSkips, SeatRun) = (Of("seat_skips"), Of("seat_run"));
-        } catch(Exception ex) { NativeLibrary.Free(from); return ex.Message; }
-        library = from;
-        return null;
+        } catch(Exception) { NativeLibrary.Free(from); throw; }
+        library.Ready(from);   // (last: whoever sees it has all of the above)
     }
     /// <summary>(Unloading) only once nobody's in it.</summary>
-    internal static void Unload() { if(library == 0) return; var from = library; library = 0; NativeLibrary.Free(from); }
+    internal static void Unload() => library.Unload();
 
     // ---- one pair of ears
     private readonly nint at; private readonly float rate;

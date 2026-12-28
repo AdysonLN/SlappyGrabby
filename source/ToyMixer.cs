@@ -16,10 +16,11 @@ internal sealed class ToyMixer {
 
     private readonly List<(ToyChannel Channel, float Level, double From, double Hold, double Until)> pulses = new();
     private float steady, depthNow, remote;
+    private float max = 1f;
     private double heardAt = double.NegativeInfinity;
 
     /// <summary>The most the toy is ever driven at (0 to 1) - every level is scaled by it.</summary>
-    public float Max = 1f;
+    public void SetMax(float value) => max = Clamp01(value);
 
     /// <summary>The steady level and how deep it is (both 0 to 1) - the game sets them every frame, 0 included: that's
     /// how the link knows it's alive.</summary>
@@ -51,7 +52,7 @@ internal sealed class ToyMixer {
         return true;
     }
 
-    /// <summary>The level to drive a toy at now (0 to Max), of what it takes (Test pulses always) - 0 if the game
+    /// <summary>The level to drive a toy at now (0 to max), of what it takes (Test pulses always) - 0 if the game
     /// hasn't been heard from for a while.</summary>
     public float Level(double now, bool impacts, bool depth, bool slaps, bool remoteToo = true) {
         if(Stale(now)) return 0f;
@@ -62,7 +63,7 @@ internal sealed class ToyMixer {
             if(channel == ToyChannel.Impacts && !impacts || channel == ToyChannel.Slaps && !slaps) continue;
             most = MathF.Max(most, At(level, from, hold, until, now));
         }
-        return Clamp01(most) * Clamp01(Max);
+        return Clamp01(most) * max;
     }
 
     /// <summary>How deep it is now (0 to 1, not scaled by anything) - a Test pulse too, so a stroker strokes once - 0 if
@@ -94,7 +95,7 @@ internal sealed class ToyStroke {
     private readonly Queue<(double At, float Low, float High)> before = new();
     private (double At, float Low, float High) slice;
 
-    public readonly double StartedAt;
+    public double StartedAt { get; }
     /// <summary>It's been in at all, lately.</summary>
     public bool In { get; private set; }
 

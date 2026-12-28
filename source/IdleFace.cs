@@ -9,644 +9,583 @@ using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
 
-// Idle face (main window: Character > Face). A DPS's own face takes over
-// while one's going on. The idle expression returns after the fade.
-// Pairs near you see it on you; theirs show on them. Lalafell too - it's a face, not a DPS (drool too: a silly face).
-public sealed partial class Plugin {
-    internal Window idleFaceWindow = null!;
-    private const float MinIdleStrength = .05f, MaxIdleStrength = 5f;
-    private static float ClampIdleStrength(float value) =>
-        float.IsFinite(value) ? Math.Clamp(value, MinIdleStrength, MaxIdleStrength) : .8f;
+/// <summary>Base two-column scrollable list window with fixed width and measured footer height for character pickers.</summary>
+internal abstract class CharacterListWindow : ZoomWindow {
+    private float minHeight;
+    protected float FooterHeight { get; private set; }
 
-    /// <summary>The idle face this actor wears now, if any: yours, or a pair's as they sent it.</summary>
-    private static float MouthStrength(float value) => float.IsFinite(value) ? Math.Clamp(value,0f,MaxIdleStrength) : .8f;
-
-    private (int Style, float Strength, bool Tongue, bool Drool, float Mouth, float Cheeks, int MouthStyle, SignExpression Sign)? IdleFaceFor(nint actor) {
-        if(!config.Enabled || actor == 0) return null;
-        (int Style, float Strength, bool Tongue, bool Drool, float Mouth, float Cheeks, int MouthStyle) face;
-        if(SelfActor() is { } me && me.Address == actor) {
-            if(phoneUp && myFace != 0) return null;
-            if(FaceCapturing) return null;   // (the game's own face being written down: FaceCapture.cs)
-            var c = mainConfig;
-            face = (c.IdleFace, c.IdleFaceStrength, c.IdleFaceTongue, c.IdleFaceDrool,
-                c.IdleFaceLinked ? ClampIdleStrength(c.IdleFaceStrength) : MouthStrength(c.IdleMouthStrength),
-                c.IdleFaceLinked ? ClampIdleStrength(c.IdleFaceStrength) : MouthStrength(c.IdleCheekStrength),
-                CombinedMouth(c));
-        } else if(CrowdFace(CrowdOf(actor)) is { } given) {
-            var strong = ClampIdleStrength(given.Strength);   // (one you gave them for the shot: PhoneCrowdUi.cs)
-            face = (given.Face, strong, given.Tongue, given.Drool, given.Linked ? strong : MouthStrength(given.MouthStrength),
-                given.Linked ? strong : MouthStrength(given.CheekStrength), CombinedMouth(given.Combine, given.Face, given.Mouth));
-        } else if(RemoteFor(actor) is { } remote) {
-            if(remote.PhoneUp && remote.Face != 0) return null;
-            face = remote.IdleFace ?? default;
-        } else if(IsActor(actor) || signArms.ContainsKey((actor, 0)) || signArms.ContainsKey((actor, 1)) || RpFaceOf(actor) != null || TipsyLids(actor) >= .02f || tipsies.TryGetValue(actor, out var t) && t.Wired > .02f) {
-            face = (0, 0, false, false, 0, 0, -1);
-        } else return null;
-        if(MatchingLook(actor) is var match && match > 0) return (match, 1f, false, false, 1f, 1f, -1, default);
-        var sign = TipsyFace(actor, RpFaceFor(actor) ?? SignFaceFor(actor));
-        if(IdleLookFor(face.Style) == null && face.MouthStyle <= 0)
-            return sign.Weight > 0 ? (0, 1f, false, false, 1f, 1f, -1, sign) : null;
-        return (face.Style, ClampIdleStrength(face.Strength), face.Tongue, face.Drool, face.Mouth, face.Cheeks, face.MouthStyle, sign);
+    protected CharacterListWindow(string name) : base(name,
+        ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
+        Size = new Vector2(420, 680);
+        SizeCondition = ImGuiCond.FirstUseEver;
     }
 
-    /// <summary>Combined: the mouth's own expression - -1 not combined (the eyes' one all over, or both the same one),
-    /// 0 combined with no mouth (left as it is), else the mouth's expression.</summary>
-    private static int CombinedMouth(Settings c) => CombinedMouth(c.IdleFaceCombine, c.IdleFace, c.IdleFaceMouth);
-    private static int CombinedMouth(bool combine, int eyes, int other) {
-        if(!combine) return -1;
-        var mouth = IdleLookFor(other) != null ? other : 0;
-        return mouth > 0 && mouth == eyes ? -1 : mouth;
+    protected static float ListColumn() => MathF.Max(ImGui.GetFontSize() * 11.6f,
+        ImGui.CalcTextSize("Holding Back Laughter").X + ImGui.GetFontSize() * 1.8f);
+
+    public override void PreDraw() {
+        ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
+        var em = ImGui.GetFontSize();
+        var width = WindowWidth();
+        var cap = ImGui.GetMainViewport().WorkSize.Y;
+        ImGui.SetNextWindowSizeConstraints(new Vector2(width, MathF.Min(cap, MathF.Max(minHeight, 26 * em))), new Vector2(width, cap));
     }
 
-    /// <summary>(Each frame, before the faces are worn) a face for everyone with an idle face who hasn't one going.</summary>
-    private void IdleFaceMoods(double now) {
-        if(!config.Enabled) return;
-        if(SelfActor() is { } me) Want(me.Address);
-        if(duoState?.Preview is { } preview && PreviewActorReady(preview.Actor)) Want(preview.Actor.Address);
-        foreach(var remote in remotes.Values) Want(remote.Owner);
-        foreach(var one in crowdNow) if(one.Worn != null || one.Sign.Kind != Gesture.None) Want(one.Who);
-        if(rpScene is { } props) foreach(var cue in props.Faces) Want((nint)cue.Actor);
-        foreach(var who in tipsies.Keys) Want(who);
-
-        void Want(nint actor) {
-            if(actor == 0 || faceMoods.ContainsKey(actor) || faceMoods.Count > 32) return;
-            if(!ObjectAlive(actor) || IdleFaceFor(actor) == null) return;
-            faceMoods[actor] = new FaceMood { Arousal = 0.15f, NextIdle = now + 6, NextBlink = now + 1 };
-        }
+    protected static float WindowWidth() {
+        var style = ImGui.GetStyle();
+        return MathF.Ceiling(2 * ListColumn() + style.ScrollbarSize + 2 * (style.ItemSpacing.X + style.WindowPadding.X));
     }
 
-    // ---------------------------------------------------------------- sync
+    public override void PostDraw() => ImGui.PopStyleColor();
 
-    private string IdleFaceState() {
-        if(phoneUp && myFace != 0) return string.Empty;
-        var s = mainConfig;
-        var combined = CombinedMouth(s);
-        var eyes = IdleLookFor(s.IdleFace) != null ? s.IdleFace : 0;
-        if(!s.Enabled || (eyes == 0 && combined <= 0)) return string.Empty;
-        // Keep the original payload for linked expressions. Older clients ignore the optional values after the fifth:
-        // the mouth's and the cheeks' strengths (unlinked or combined), then the mouth's own expression (combined: 0 -
-        // none). Eyes 0 (only a mouth): older ones show nothing
-        var mouth = s.IdleFaceLinked && combined < 0 ? "" : FormattableString.Invariant(
-            $",{(s.IdleFaceLinked ? ClampIdleStrength(s.IdleFaceStrength) : MouthStrength(s.IdleMouthStrength)):0.##},{(s.IdleFaceLinked ? ClampIdleStrength(s.IdleFaceStrength) : MouthStrength(s.IdleCheekStrength)):0.##}");
-        if(combined >= 0) mouth += FormattableString.Invariant($",{combined}");
-        var state = FormattableString.Invariant($",\"idf\":[{eyes},{ClampIdleStrength(s.IdleFaceStrength):0.##},{(s.IdleFaceTongue ? 1 : 0)},{(s.IdleFaceDrool ? 1 : 0)},{Math.Clamp(s.IdleFaceTongueLift, -TongueLiftMost, TongueLiftMost):0.#}{mouth}]");
-        // (gives way to an animation's own expression: its own key - not said, older ones': worn over it, as ever)
-        if(!s.IdleFaceInEmotes && !phoneUp) state += ",\"idfe\":0";
-        // (the tongue swung left / right: its own key - older ones leave it)
-        if(MathF.Abs(s.IdleFaceTongueSide) >= 0.5f) state += FormattableString.Invariant($",\"idts\":{Math.Clamp(s.IdleFaceTongueSide, -TongueLiftMost, TongueLiftMost):0.#}");
-        // (the drool's spots: the same ones the DPS face uses - sent here only when that doesn't send them already)
-        if(s.IdleFaceDrool && !(s.DpsOn && s.FacesOn && s.FaceDrool))
-            state += DroolRestState("fmlp", s.FaceLipRest) + DroolRestState("fmtp", s.FaceTongueRest);
-        return state;
+    protected float ListHeight() {
+        var em = ImGui.GetFontSize();
+        return MathF.Max(3 * em, ImGui.GetContentRegionAvail().Y - (FooterHeight > 0 ? FooterHeight : 6 * em));
     }
 
-    private static void ReceiveIdleFace(RemotePlayer remote, JsonElement d) {
-        remote.IdleFace = null;
-        remote.IdleTongueLift = 0;
-        remote.IdleFaceInEmotes = !(d.TryGetProperty("idfe", out var through) && through.NumInt32(out var over) && over == 0);
-        remote.IdleTongueSide = d.TryGetProperty("idts", out var ts) && ts.ValueKind == JsonValueKind.Number && ts.TryGetSingle(out var swung) && float.IsFinite(swung)
-            ? Math.Clamp(swung, -TongueLiftMost, TongueLiftMost) : 0f;
-        if(!d.TryGetProperty("idf", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() < 2) return;
-        if(!a[0].NumInt32(out var id) || !a[1].NumSingle(out var strength) || !float.IsFinite(strength)) return;
-        // (combined: the mouth's own expression - 0 none; -1 not combined)
-        var mouthStyle = a.GetArrayLength() > 7 && a[7].NumInt32(out var other) ? (IdleLookFor(other) != null ? other : 0) : -1;
-        if(mouthStyle > 0 && mouthStyle == id) mouthStyle = -1;
-        if(IdleLookFor(id) == null && mouthStyle <= 0) return;
-        var tongue = a.GetArrayLength() > 2 && a[2].NumInt32(out var t) && t == 1;
-        var drool = a.GetArrayLength() > 3 && a[3].NumInt32(out var dr) && dr == 1;
-        var mouth = a.GetArrayLength() > 5 && a[5].NumSingle(out var blend) && float.IsFinite(blend)
-            ? MouthStrength(blend) : ClampIdleStrength(strength);
-        // (the cheeks: their own - else with the upper face, as before they had one)
-        var cheeks = a.GetArrayLength() > 6 && a[6].NumSingle(out var puff) && float.IsFinite(puff)
-            ? MouthStrength(puff) : ClampIdleStrength(strength);
-        remote.IdleFace = (id, ClampIdleStrength(strength), tongue, drool, mouth, cheeks, mouthStyle);
-        if(a.GetArrayLength() > 4 && a[4].NumSingle(out var tipped) && float.IsFinite(tipped)) remote.IdleTongueLift = Math.Clamp(tipped, -TongueLiftMost, TongueLiftMost);
-        // (the drool's spots, when only the idle face sent them)
-        if(drool && remote.FaceLipRest == default && remote.FaceTongueRest == default) {
-            remote.FaceLipRest = ReadDroolRest(d, "fmlp");
-            remote.FaceTongueRest = ReadDroolRest(d, "fmtp");
-        }
+    protected void MeasureFooter(float listTop, float footerStart) {
+        FooterHeight = ImGui.GetCursorPosY() - footerStart;
+        minHeight = listTop + 3 * ImGui.GetFontSize() + FooterHeight + ImGui.GetStyle().WindowPadding.Y;
     }
 
-    // ---------------------------------------------------------------- the window
+    protected static void Outline(bool lit) {
+        if(lit || ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) return;
+        ImGui.GetWindowDrawList().AddRect(ImGui.GetItemRectMin(), ImGui.GetItemRectMax(),
+            ImGui.GetColorU32(new Vector4(1, 1, 1, .2f)), 5 * UiScale);
+    }
+}
 
+/// <summary>The Face window: your idle face (main window: Character, Face). A DPS's own face takes over while one's going on; the idle expression
+/// returns after the fade. Pairs near you see it on you, theirs show on them. Lalafell too - it's a face, not a DPS (drool too: a silly face).</summary>
+internal sealed class IdleFaceWindow(Settings config, WornFace worn, PhoneFaces phoneFaces, HeldFaces held, FacePoseExport facePose, SignSelection signs,
+    PairEmotes pairEmotes, Drool drool, FluidPick fluidPick, Phone phone, Action save) : CharacterListWindow("Face###GrabbySlappyIdleFace") {
     private static readonly Vector4 TonguePink = new(1f, 0.55f, 0.72f, 1f);
     private static readonly Vector4 DroolBlue = new(0.6f, 0.72f, 0.86f, 1f);   // (greyish blue)
+    private string search = string.Empty;
+    private string favoriteName = string.Empty;
+    private bool blendOpen, tongueOpen;   // (the two sections below the list: folded to start with)
 
-    /// <summary>An expression whose own animation is the tongue out (picking it puts the tongue out).</summary>
-    private static bool TongueStyleOn(Settings c) => c.IdleFace == 220 || (c.IdleFaceCombine && c.IdleFaceMouth == 220);
+    // ---- as they are this frame
+    private bool changed, combine;
+    private float em, gap, column, width;
+    private Vector2 sliderMin, sliderMax;   // (the last slider's own box - the chain's lines go to it)
+    private List<IdleFacePreset> favorites => config.IdleFaceFavorites ??= new();
 
-    private abstract class CharacterListWindow : ZoomWindow {
-        protected float footerHeight, minHeight;
+    protected override void DrawBody() {
+        if(!config.Enabled) { ImGui.TextDisabled("Enable Slappy to select an expression."); return; }
+        if(phone.IsOut && PhoneChoice()) return;
+        changed = false;
+        em = ImGui.GetFontSize();
+        gap = ImGui.GetStyle().ItemSpacing.X;
+        column = ListColumn();
+        width = column * 2 + ImGui.GetStyle().ScrollbarSize + gap * 2;
+        combine = config.IdleFaceCombine;
+        var eyesPick = IdleLookFor(config.IdleFace);
+        var mouthPick = combine ? IdleLookFor(config.IdleFaceMouth) : null;
+        var anything = eyesPick != null || mouthPick != null;
 
-        protected CharacterListWindow(Plugin plugin, string name) : base(plugin, name,
-            ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
-            Size = new Vector2(420, 680);
-            SizeCondition = ImGuiCond.FirstUseEver;
+        Top(anything);
+        SaveAs();
+        InEmotes();
+        Notice();
+
+        // ---- search, then the list
+        ImGui.SetNextItemWidth(width);
+        ImGui.InputTextWithHint("##idlefacesearch", "Search...", ref search, 64);
+        var listTop = ImGui.GetCursorPosY();
+        var height = ListHeight();
+        if(ImGui.BeginChild("##idlelist", new Vector2(width, height), false)) {
+            FavoritesList();
+            Grid("Expressions", 2);
+            Grid("Everyday", 1);
+            Grid("More expressions", 0);
         }
-
-        protected static float ListColumn() => MathF.Max(ImGui.GetFontSize() * 11.6f,
-            ImGui.CalcTextSize("Holding Back Laughter").X + ImGui.GetFontSize() * 1.8f);
-
-        public override void PreDraw() {
-            ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
-            var em = ImGui.GetFontSize();
-            var width = WindowWidth();
-            var cap = ImGui.GetMainViewport().WorkSize.Y;
-            ImGui.SetNextWindowSizeConstraints(new Vector2(width, MathF.Min(cap, MathF.Max(minHeight, 26 * em))), new Vector2(width, cap));
-        }
-
-        protected static float WindowWidth() {
-            var style = ImGui.GetStyle();
-            return MathF.Ceiling(2 * ListColumn() + style.ScrollbarSize + 2 * (style.ItemSpacing.X + style.WindowPadding.X));
-        }
-
-        public override void PostDraw() => ImGui.PopStyleColor();
-
-        protected float ListHeight() {
-            var em = ImGui.GetFontSize();
-            return MathF.Max(3 * em, ImGui.GetContentRegionAvail().Y - (footerHeight > 0 ? footerHeight : 6 * em));
-        }
-
-        protected void MeasureFooter(float listTop, float footerStart) {
-            footerHeight = ImGui.GetCursorPosY() - footerStart;
-            minHeight = listTop + 3 * ImGui.GetFontSize() + footerHeight + ImGui.GetStyle().WindowPadding.Y;
-        }
-
-        protected static void Outline(bool lit) {
-            if(lit || ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) return;
-            ImGui.GetWindowDrawList().AddRect(ImGui.GetItemRectMin(), ImGui.GetItemRectMax(),
-                ImGui.GetColorU32(new Vector4(1, 1, 1, .2f)), 5 * UiScale);
+        ImGui.EndChild();
+        var footerStart = ImGui.GetCursorPosY();
+        Blend();
+        Tongue();
+        ImGui.Spacing();
+        Buttons(anything);
+        if(facePose.Open) Moment();
+        MeasureFooter(listTop, footerStart);
+        if(changed) {
+            if(phone.IsOut) phoneFaces.Unlink();
+            save();
         }
     }
 
-    private sealed class IdleFaceWindow : CharacterListWindow {
-        private string search = string.Empty;
-        private string favoriteName = string.Empty;
-        private bool blendOpen, tongueOpen;   // (the two sections below the list: folded to start with)
-
-        public IdleFaceWindow(Plugin plugin) : base(plugin, "Face###GrabbySlappyIdleFace") { }
-
-        protected override void DrawBody() {
-            var config = plugin.mainConfig;
-            if(!config.Enabled) { ImGui.TextDisabled("Enable Slappy to select an expression."); return; }
-            if(plugin.phoneUp && plugin.DrawPhoneFaceChoice()) return;
-            var favorites = config.IdleFaceFavorites ??= new List<IdleFacePreset>();
-            var changed = false;
-            var em = ImGui.GetFontSize();
-            var gap = ImGui.GetStyle().ItemSpacing.X;
-            var column = ListColumn();
-            var width = column * 2 + ImGui.GetStyle().ScrollbarSize + gap * 2;
-            var combine = config.IdleFaceCombine;
-            var eyesPick = IdleLookFor(config.IdleFace);
-            var mouthPick = combine ? IdleLookFor(config.IdleFaceMouth) : null;
-            var anything = eyesPick != null || mouthPick != null;
-
-            // ---- top: Keep Expression | Combine | Save
-            var third = (width - 2 * gap) / 3;
-            var buttonSize = new Vector2(third, ImGui.GetFrameHeight() * 1.14f);
-            var keep = config.PreserveEmotion;
-            if(SettingsWindow.ActionButton("##keepexpression", keep ? FontAwesomeIcon.Check : null, "Keep Expression", buttonSize, keep,
-                SettingsWindow.Teal, Vector4.Lerp(SettingsWindow.ActionBackground, SettingsWindow.Teal, 0.42f))) {
-                config.PreserveEmotion = !keep;
-                changed = true;
-            }
-            Outline(keep);
-            if(ImGui.IsItemHovered()) PluginTip.Text("Restore this expression after switching Slappy back on, logging in or reloading. Applies across characters.");
-            ImGui.SameLine();
-            if(PanelChoice("Combine", third, combine, FontAwesomeIcon.Clone)) {
-                Picking(() => config.IdleFaceCombine = !combine);
-                changed = true;
-            }
-            Outline(combine);
-            if(ImGui.IsItemHovered()) PluginTip.Text("Left click: select eyes\nRight click: select mouth.");
-            ImGui.SameLine();
-            ImGui.BeginDisabled(!anything);
-            if(SettingsWindow.ActionButton("##idlefacesave", FontAwesomeIcon.Save, "Save", buttonSize, false, SettingsWindow.Amber, SettingsWindow.ActionBackground)) {
-                favoriteName = CurrentName();
-                ImGui.OpenPopup("##idlefacesavename");
-            }
-            Outline(false);
-            ImGui.EndDisabled();
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(anything ? "Save this expression as a favorite." : "Pick an expression first.");
-            if(PluginTip.BeginPopup("##idlefacesavename")) {
-                ImGui.TextUnformatted("Save as:");
-                ImGui.SetNextItemWidth(14 * em);
-                if(ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
-                var enter = ImGui.InputText("##idlefacesavenameinput", ref favoriteName, 48, ImGuiInputTextFlags.EnterReturnsTrue);
-                var name = favoriteName.Trim();
-                var existing = favorites.FindIndex(f => f.Name == name);
-                if(existing >= 0) ImGui.TextDisabled("Replaces the favorite of that name.");
-                ImGui.BeginDisabled(name.Length == 0);
-                if((ImGui.Button(existing >= 0 ? "Replace" : "Save") || enter) && name.Length > 0) {
-                    var saved = plugin.CaptureFace(name);
-                    if(existing >= 0) favorites[existing] = saved; else favorites.Add(saved);
-                    changed = true;
-                    ImGui.CloseCurrentPopup();
-                }
-                ImGui.EndDisabled();
-                PluginTip.EndPopup();
-            }
-
-            // (over an animation's own expression too - or giving way to it while it plays)
-            // (the phone out: always over it)
-            var inEmotes = config.IdleFaceInEmotes || plugin.phoneUp;
-            ImGui.BeginDisabled(plugin.phoneUp);
-            if(PanelChoice("Play in emotes", width, inEmotes, FontAwesomeIcon.Running)) {
-                config.IdleFaceInEmotes = !config.IdleFaceInEmotes;
-                changed = true;
-            }
-            PanelOutline(inEmotes);
-            ImGui.EndDisabled();
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(plugin.phoneUp ? "Always on while the phone is out." : "On: your expression stays on through emotes and animations.\nOff: an animation that has its own expression shows that instead, and yours comes back after.");
-            var sign = plugin.characterSign;
-            if(plugin.duoState is { Stage: DuoStage.Joined or DuoStage.Playing } duo)
-                ExpressionNotice(width, "Pair emote: " + DuoNames[(int)duo.Kind], duo.Face
-                    ? "This emote can change your expression.\nStop it in Signs to restore your idle face."
-                    : "Matching Face is off for this emote.\nResetting Face keeps the emote active.");
-            else if(sign.Kind != Gesture.None)
-                ExpressionNotice(width, "Sign active: " + GestureNames[(int)sign.Kind],
-                    sign.Face && (SuggestiveSign(sign.Kind) || sign.Kind == Gesture.CheekHook || GestureLook(sign.Kind) > 0)
-                    ? "This sign can override your expression.\nLower hands or disable Matching Face."
-                    : "This sign leaves your expression alone.\nResetting Face keeps the sign active.");
-
-            // ---- search, then the list
-            ImGui.SetNextItemWidth(width);
-            ImGui.InputTextWithHint("##idlefacesearch", "Search...", ref search, 64);
-            var query = search.Trim();
-            bool Matches(string name) => query.Length == 0 || name.Contains(query, StringComparison.OrdinalIgnoreCase);
-            var listTop = ImGui.GetCursorPosY();
-            var height = ListHeight();
-            if(ImGui.BeginChild("##idlelist", new Vector2(width, height), false)) {
-                Favorites();
-                Grid("Expressions", 2);
-                Grid("Everyday", 1);
-                Grid("More expressions", 0);
-            }
-            ImGui.EndChild();
-            var footerStart = ImGui.GetCursorPosY();
-
-            void Favorites() {
-                var shown = new List<int>();
-                for(var i = 0; i < favorites.Count; i++) if(Matches(favorites[i].Name)) shown.Add(i);
-                if(shown.Count == 0) return;
-                PanelHeading("Favorites", FontAwesomeIcon.Star, ImGui.GetContentRegionAvail().X);
-                if(!ImGui.BeginTable("##idlefavorites", 2, ImGuiTableFlags.SizingFixedFit)) return;
-                ImGui.TableSetupColumn("a", ImGuiTableColumnFlags.WidthFixed, column);
-                ImGui.TableSetupColumn("b", ImGuiTableColumnFlags.WidthFixed, column);
-                var remove = -1;
-                foreach(var i in shown) {
-                    var fav = favorites[i];
-                    ImGui.TableNextColumn();
-                    ImGui.PushID("fav" + i);
-                    if(PanelChoice(fav.Name, column, plugin.FavoriteWorn(fav), FavoriteIcon(fav))) {
-                        plugin.WearFavorite(fav);
-                        changed = true;
-                    }
-                    if(ImGui.IsItemHovered()) PluginTip.Show(fav.Name, Describe(fav), ("Apply", "LMB"), ("Delete", "RMB"));
-                    if(PluginTip.BeginPopup("##favmenu", contextItem: true)) {
-                        if(ImGui.Selectable("Delete " + fav.Name)) remove = i;
-                        PluginTip.EndPopup();
-                    }
-                    ImGui.PopID();
-                }
-                ImGui.EndTable();
-                if(remove >= 0) { favorites.RemoveAt(remove); changed = true; }
-                ImGui.Spacing();
-            }
-
-            void Grid(string label, int group) {
-                var looks = IdleLooks.Value.Where(e => group == (e.Key >= 200 ? 2 : e.Key >= 100 || e.Key == 4 ? 1 : 0) && Matches(e.Value.Style.Name)).ToList();
-                var none = group == 2 && Matches("None");
-                if(looks.Count == 0 && !none) return;
-                PanelHeading(label, group == 1 ? FontAwesomeIcon.Sun : FontAwesomeIcon.TheaterMasks, ImGui.GetContentRegionAvail().X);
-                if(!ImGui.BeginTable(label + "##idlefaces", 2, ImGuiTableFlags.SizingFixedFit)) return;
-                ImGui.TableSetupColumn("a", ImGuiTableColumnFlags.WidthFixed, column);
-                ImGui.TableSetupColumn("b", ImGuiTableColumnFlags.WidthFixed, column);
-                if(none) {
-                    // (None: first of all - only the favorites above it)
-                    ImGui.TableNextColumn();
-                    changed |= Choice(0, FontAwesomeIcon.Meh, "None");
-                }
-                foreach(var (id, look) in looks) {
-                    ImGui.TableNextColumn();
-                    changed |= Choice(id, look.Icon, look.Style.Name);
-                    if(ImGui.IsItemHovered()) {
-                        var lips = look.Lips switch {
-                            IdleLipPose.Teeth => "Shows teeth with the jaw closed.",
-                            IdleLipPose.Parted => "This expression parts the lips.",
-                            _ => "Closed lips unless Tongue is on."
-                        };
-                        var about = id == 219 ? "A brief tongue peek with each smile." : group == 1 ? lips + "\nBased on a female Miqo'te pose." : lips;
-                        if(combine) PluginTip.Show(look.Style.Name, about, ("Eyes", "LMB"), ("Mouth", "RMB"));
-                        else PluginTip.Show(look.Style.Name, about, ("Select expression", "LMB"));
-                    }
-                }
-                ImGui.EndTable();
-                ImGui.Spacing();
-            }
-
-            // ---- below the list: blend, tongue and drool (folded away to start with)
-            Vector2 sliderMin = default, sliderMax = default;   // (the last slider's own box - the chain's lines go to it)
-            if(Fold("##idleblend", "Expression blend", FontAwesomeIcon.SlidersH, ref blendOpen)) {
-                // (chained: one bar for the whole face. Unchained: the three, the chain left of them - lines from the upper
-                // face and the cheeks into it, by the mouth)
-                var chainWidth = 1.7f * em;
-                var linked = config.IdleFaceLinked;
-                var draw = ImGui.GetWindowDrawList();
-                var thick = 1.5f * UiScale;
-                float Mid((Vector2 Min, Vector2 Max) row) => (row.Min.Y + row.Max.Y) / 2;
-                (Vector2 Min, Vector2 Max) chainRow;
-                if(linked) {
-                    var was = config.IdleFaceStrength;
-                    Slider("Face",ref config.IdleFaceStrength,MinIdleStrength,MaxIdleStrength,SettingsDefaults.IdleFaceStrength,true,chainWidth);
-                    chainRow = (sliderMin, sliderMax);
-                    // (the mouth and cheeks kept with it: unchained, they start where the face is)
-                    if(config.IdleFaceStrength != was) config.IdleMouthStrength = config.IdleCheekStrength = config.IdleFaceStrength;
-                } else {
-                    Slider("Upper face",ref config.IdleFaceStrength,MinIdleStrength,MaxIdleStrength,SettingsDefaults.IdleFaceStrength,true,chainWidth);
-                    var upperRow = (sliderMin, sliderMax);
-                    Slider("Mouth",ref config.IdleMouthStrength,0,MaxIdleStrength,SettingsDefaults.IdleMouthStrength,true,chainWidth);
-                    chainRow = (sliderMin, sliderMax);
-                    Slider("Cheeks",ref config.IdleCheekStrength,0,MaxIdleStrength,SettingsDefaults.IdleCheekStrength,true,chainWidth);
-                    var cheeksRow = (sliderMin, sliderMax);
-                    var lineColour = ImGui.GetColorU32(ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled] with { W = .6f });
-                    var x = chainRow.Min.X - chainWidth / 2;
-                    var end = chainRow.Min.X - 3 * UiScale;
-                    var gapY = ImGui.GetFrameHeight() * .42f;
-                    var (y1, y2, y3) = (Mid(upperRow), Mid(chainRow), Mid(cheeksRow));
-                    draw.AddLine(new Vector2(end, y1), new Vector2(x, y1), lineColour, thick);
-                    draw.AddLine(new Vector2(x, y1), new Vector2(x, y2 - gapY), lineColour, thick);
-                    draw.AddLine(new Vector2(end, y3), new Vector2(x, y3), lineColour, thick);
-                    draw.AddLine(new Vector2(x, y3), new Vector2(x, y2 + gapY), lineColour, thick);
-                }
-                var after = ImGui.GetCursorScreenPos();
-                // (the chain itself: just the icon - linked or broken)
-                var centre = new Vector2(chainRow.Min.X - chainWidth / 2, Mid(chainRow));
-                var chainHalf = ImGui.GetFrameHeight() * .45f;
-                ImGui.SetCursorScreenPos(centre - new Vector2(chainHalf));
-                if(ImGui.InvisibleButton("##idlechain", new Vector2(2 * chainHalf))) {
-                    config.IdleFaceLinked = !linked;
-                    if(config.IdleFaceLinked) config.IdleMouthStrength = config.IdleCheekStrength = ClampIdleStrength(config.IdleFaceStrength);
-                    changed = true;
-                }
-                var over = ImGui.IsItemHovered();
-                SettingsWindow.IconText(draw, centre, linked ? FontAwesomeIcon.Link : FontAwesomeIcon.Unlink,
-                    over ? SettingsWindow.White : linked ? PanelAccent : ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled], .95f);
-                if(over) PluginTip.Text(linked ? "Unchain: the upper face, mouth and cheeks each their own." : "Chain: one strength for the whole face.");
-                ImGui.SetCursorScreenPos(after);
-                ImGui.Dummy(Vector2.Zero);
-            }
-            // (on its heading: the tongue and drool as two small buttons - seen and switched folded too)
-            var headToggles = 2 * (em * 1.24f) + gap;
-            if(Fold("##idletongue", "Tongue and drool", FontAwesomeIcon.Tint, ref tongueOpen, headToggles + gap, room => {
-                var y = room.Y + em * .8f;
-                var r = em * .62f;
-                if(RoundToggle("##headtongue", new Vector2(room.X + r, y), config.IdleFaceTongue, TonguePink,
-                    config.IdleFaceTongue ? "Tongue: on" : "Tongue: off", (d, c, col) => TongueGlyph(d, c, .72f, col))) {
-                    config.IdleFaceTongue = !config.IdleFaceTongue;
-                    changed = true;
-                }
-                if(RoundToggle("##headdrool", new Vector2(room.X + 3 * r + gap, y), config.IdleFaceDrool, DroolBlue,
-                    config.IdleFaceDrool ? "Drool: on" : "Drool: off", (d, c, col) => SettingsWindow.IconText(d, c, FontAwesomeIcon.Tint, col, .7f))) {
-                    config.IdleFaceDrool = !config.IdleFaceDrool;
-                    if(!config.IdleFaceDrool) plugin.droolPick = null;
-                    changed = true;
-                }
-            })) {
-                // (two big buttons: the tongue out, the drool - the drool's spot picked from its right end)
-                var big = new Vector2((width - gap) / 2, ImGui.GetFrameHeight() * 1.6f);
-                var tongueOn = config.IdleFaceTongue;
-                if(SettingsWindow.ActionButton("##idlefacetongue", null, null, big, tongueOn, TonguePink, Vector4.Lerp(SettingsWindow.ActionBackground, TonguePink, 0.42f))) {
-                    config.IdleFaceTongue = !tongueOn;
-                    changed = true;
-                }
-                TongueLabel(tongueOn);
-                Outline(tongueOn);
-                if(ImGui.IsItemHovered()) PluginTip.Text("Opens the mouth even on closed-lip expressions.");
-                ImGui.SameLine();
-                var droolOn = config.IdleFaceDrool;
-                var who = plugin.FluidPickWho();
-                var pickTongue = config.IdleFaceTongue;   // (the tongue out: its tip - else the lip)
-                var picking = plugin.droolPick is { } dp && dp.Actor == who;
-                var pickSize = new Vector2(big.Y, big.Y);
-                var droolFill = Vector4.Lerp(SettingsWindow.ActionBackground, DroolBlue, 0.42f);
-                if(SettingsWindow.ActionButton("##idlefacedrool", FontAwesomeIcon.Tint, "Drool", droolOn ? big - new Vector2(pickSize.X, 0) : big, droolOn, DroolBlue, droolFill)) {
-                    config.IdleFaceDrool = !droolOn;
-                    if(!config.IdleFaceDrool) plugin.droolPick = null;
-                    changed = true;
-                }
-                if(ImGui.IsItemHovered()) PluginTip.Text("Drips from the lips or the tip of the extended tongue.");
-                if(droolOn) {
-                    plugin.droolPickShown = plugin.renderFrame;
-                    ImGui.SameLine(0, 0);
-                    ImGui.BeginDisabled(who == 0);
-                    if(SettingsWindow.ActionButton("##idledroolpick", picking ? FontAwesomeIcon.Times : FontAwesomeIcon.Crosshairs, null, pickSize, picking, DroolBlue, droolFill))
-                        plugin.droolPick = picking ? null : new DroolPick { Actor = who, Tongue = pickTongue, Idle = true };
-                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) {
-                        // (the spot back to as it comes)
-                        if(pickTongue) config.FaceTongueRest = SettingsDefaults.FaceTongueRest; else config.FaceLipRest = SettingsDefaults.FaceLipRest;
-                        plugin.droolPick = null;
-                        changed = true;
-                    }
-                    ImGui.EndDisabled();
-                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                        PluginTip.Show(pickTongue ? "Tongue drip" : "Lip drip", picking ? "Click on your face to set the spot." : "Where it drips from - the tongue's while it's out, else the lip's.",
-                            (picking ? "Cancel" : "Pick the spot", "LMB"), ("Reset the spot", "RMB"));
-                    // (one button, the two parts: a line between them)
-                    var pickMin = ImGui.GetItemRectMin();
-                    ImGui.GetWindowDrawList().AddLine(pickMin + new Vector2(0, 4 * UiScale), pickMin + new Vector2(0, pickSize.Y - 4 * UiScale), ImGui.GetColorU32(new Vector4(1, 1, 1, .18f)), UiScale);
-                } else Outline(false);
-                Slider("Tongue tilt",ref config.IdleFaceTongueLift,-TongueLiftMost,TongueLiftMost,0,false);
-                Slider("Tongue side",ref config.IdleFaceTongueSide,-TongueLiftMost,TongueLiftMost,0,false);
-            }
-            ImGui.Spacing();
-            var footer = (width-2*gap)/3;
-            if(OptionsWindow.ToolButton("Reset",FontAwesomeIcon.Redo,footer,PanelAccent,
-                hint:"Restore blend, tongue and drool settings. Keep the selected face and shared anchor points.")) Reset(false);
-            PanelOutline(false);
-            ImGui.SameLine();
-            if(OptionsWindow.ToolButton("Restore",FontAwesomeIcon.Undo,footer,SettingsWindow.Coral,
-                hint:"Clear the idle expression and restore its settings. Favorites and shared DPS anchor points are kept.")) Reset(true);
-            PanelOutline(false);
-            ImGui.SameLine();
-            var frames = plugin.WatchFaceFrames();
-            if(!anything) plugin.FacePoseOpen = false;
-            ImGui.BeginDisabled(!anything || plugin.FacePoseBusy);
-            if(OptionsWindow.ToolButton("Export Pose",FontAwesomeIcon.FileExport,footer,SettingsWindow.Teal,
-                hint:"Save this face as a .pose file. In Brio or Anamnesis, load it as an expression.",active:plugin.FacePoseOpen)) plugin.FacePoseOpen = !plugin.FacePoseOpen;
-            PanelOutline(plugin.FacePoseOpen);
-            ImGui.EndDisabled();
-            if(plugin.FacePoseOpen) {
-                // (the moment of it: held on the face as the slider goes over it)
-                ImGui.Spacing();
-                var step = ImGui.GetFrameHeight();
-                var at = Math.Clamp(plugin.FacePoseFrame,0,Math.Max(0,frames-1));
-                ImGui.BeginDisabled(frames == 0);
-                if(OptionsWindow.ToolButton("Back##posestep",FontAwesomeIcon.ChevronLeft,step,PanelAccent,true,"Previous frame")) at = Math.Max(0,at-1);
-                ImGui.SameLine();
-                ImGui.SetNextItemWidth(width-2*(step+gap));
-                var number = at+1;
-                if(ImGui.SliderInt("##poseframe",ref number,1,Math.Max(1,frames),frames == 0 ? "Bring your face into view" : $"Frame %d / {frames}",ImGuiSliderFlags.AlwaysClamp)) at = number-1;
-                ImGui.SameLine();
-                if(OptionsWindow.ToolButton("Next##posestep",FontAwesomeIcon.ChevronRight,step,PanelAccent,true,"Next frame")) at = Math.Min(Math.Max(0,frames-1),at+1);
-                plugin.FacePoseFrame = at;
-                var pair = (width-gap)/2;
-                if(OptionsWindow.ToolButton("Save .pose",FontAwesomeIcon.Save,pair,SettingsWindow.Teal)) plugin.ExportFacePose(CurrentName());
-                PanelOutline(false);
-                ImGui.EndDisabled();
-                ImGui.SameLine();
-                if(OptionsWindow.ToolButton("Cancel",FontAwesomeIcon.Times,pair,SettingsWindow.Coral)) plugin.FacePoseOpen = false;
-                PanelOutline(false);
-            }
-            MeasureFooter(listTop, footerStart);
-            if(changed) {
-                if(plugin.phoneUp) plugin.UnlinkPhoneFace();
-                plugin.Save();
-            }
-
-            // (the tongue button's label: a tongue drawn - the icons have it only on a face - and its name)
-            void TongueLabel(bool lit) {
-                var min = ImGui.GetItemRectMin();
-                var size = ImGui.GetItemRectSize();
-                var hovered = ImGui.IsItemHovered();
-                var draw = ImGui.GetWindowDrawList();
-                var label = ImGui.CalcTextSize("Tongue");
-                var w = em * .62f;
-                var centre = min + size / 2;
-                var at = centre - new Vector2((label.X + w + 6 * UiScale) / 2, 0);
-                TongueGlyph(draw, at + new Vector2(w / 2, 0), 1f, lit || hovered ? SettingsWindow.White : TonguePink);
-                draw.AddText(new Vector2(at.X + w + 6 * UiScale, centre.Y - label.Y / 2), ImGui.GetColorU32(lit || hovered ? SettingsWindow.White : SettingsWindow.Soft), "Tongue");
-            }
-
-
-            // (a section heading as the others - icon, name, line - that folds what's under it away)
-            // (reserve: room left of the arrow for small buttons of its own - drawn by extras, given that room's top-left)
-            bool Fold(string id, string text, FontAwesomeIcon icon, ref bool open, float reserve = 0, Action<Vector2>? extras = null) => PanelFold(id, text, icon, ref open, width, reserve, extras);
-
-            // (a small round on / off button: an icon, no text - its tooltip says what it is)
-            bool RoundToggle(string id, Vector2 centre, bool on, Vector4 colour, string tip, Action<ImDrawListPtr, Vector2, Vector4> glyph) {
-                var r = em * .62f;
-                ImGui.SetCursorScreenPos(centre - new Vector2(r));
-                var clicked = ImGui.InvisibleButton(id, new Vector2(2 * r));
-                var over = ImGui.IsItemHovered();
-                var draw = ImGui.GetWindowDrawList();
-                var fill = on ? Vector4.Lerp(SettingsWindow.ActionBackground, colour, 0.42f) : over ? SettingsWindow.ActionHover(false) : SettingsWindow.ActionBackground;
-                draw.AddCircleFilled(centre, r, ImGui.GetColorU32(fill), 20);
-                draw.AddCircle(centre, r, ImGui.GetColorU32(on ? colour : new Vector4(1, 1, 1, over ? .35f : .2f)), 20, UiScale);
-                glyph(draw, centre, on || over ? SettingsWindow.White : colour);
-                if(over) PluginTip.Text(tip);
-                return clicked;
-            }
-
-            // (a tongue, drawn: the icons only have it on a face)
-            void TongueGlyph(ImDrawListPtr draw, Vector2 centre, float scale, Vector4 colour) {
-                var w = em * .62f * scale;
-                var h = em * .78f * scale;
-                draw.AddRectFilled(centre - new Vector2(w / 2, h / 2), centre + new Vector2(w / 2, h / 2), ImGui.GetColorU32(colour), w / 2, ImDrawFlags.RoundCornersBottom);
-                draw.AddLine(centre + new Vector2(0, -h / 2), centre + new Vector2(0, h * .1f), ImGui.GetColorU32(new Vector4(0, 0, 0, .45f)), 1.3f * UiScale * scale);
-            }
-
-            string CurrentName() {
-                var eyes = IdleLookFor(config.IdleFace);
-                if(!config.IdleFaceCombine) return eyes?.Style.Name ?? "No expression";
-                var mouth = IdleLookFor(config.IdleFaceMouth);
-                if(eyes != null && mouth != null) return eyes == mouth ? eyes.Style.Name : eyes.Style.Name + " + " + mouth.Style.Name;
-                return eyes != null ? eyes.Style.Name + " (eyes)" : mouth != null ? mouth.Style.Name + " (mouth)" : "No expression";
-            }
-
-            static string Describe(IdleFacePreset fav) {
-                var eyes = IdleLookFor(fav.Face)?.Style.Name;
-                var mouth = fav.Combine ? IdleLookFor(fav.Mouth)?.Style.Name : null;
-                var what = !fav.Combine ? eyes ?? "No expression"
-                    : eyes != null && mouth != null ? (eyes == mouth ? eyes : $"Eyes: {eyes}\nMouth: {mouth}")
-                    : eyes != null ? $"Eyes: {eyes}" : mouth != null ? $"Mouth: {mouth}" : "No expression";
-                var extras = new List<string>();
-                if(fav.Tongue) extras.Add("tongue");
-                if(fav.Drool) extras.Add("drool");
-                return extras.Count > 0 ? what + "\nWith " + string.Join(" and ", extras) + "." : what;
-            }
-
-            void Reset(bool clear) {
-                plugin.beforeFavorite = plugin.wornFavorite = null;
-                if(clear) {
-                    config.IdleFace = SettingsDefaults.IdleFace;
-                    config.IdleFaceMouth = SettingsDefaults.IdleFaceMouth;
-                    config.IdleFaceCombine = SettingsDefaults.IdleFaceCombine;
-                    config.PreserveEmotion = false;
-                }
-                config.IdleFaceStrength = SettingsDefaults.IdleFaceStrength;
-                config.IdleMouthStrength = SettingsDefaults.IdleMouthStrength;
-                config.IdleCheekStrength = SettingsDefaults.IdleCheekStrength;
-                config.IdleFaceLinked = SettingsDefaults.IdleFaceLinked;
-                config.IdleFaceTongueLift = SettingsDefaults.IdleFaceTongueLift;
-                config.IdleFaceTongueSide = SettingsDefaults.IdleFaceTongueSide;
-                config.IdleFaceTongue = SettingsDefaults.IdleFaceTongue;
-                config.IdleFaceDrool = SettingsDefaults.IdleFaceDrool;
-                plugin.droolPick = null;
-                changed = true;
-            }
-
-            void Slider(string title, ref float value, float min, float max, float initial, bool percent, float indent = 0) {
-                ImGui.PushID(title);
-                var factor = percent ? 100f : 1f;
-                var number = (float.IsFinite(value) ? Math.Clamp(value,min,max) : initial)*factor;
-                ImGui.AlignTextToFramePadding();
-                ImGui.TextUnformatted(title);
-                ImGui.SameLine(6.6f*em+ImGui.GetStyle().WindowPadding.X+indent);
-                ImGui.SetNextItemWidth(width-6.6f*em-indent-ImGui.GetFrameHeight()-gap);
-                if(ImGui.SliderFloat("##level",ref number,min*factor,max*factor,percent ? "%.0f%%" : "%+.0f°")) {
-                    value = Math.Clamp(number/factor,min,max);
-                }
-                sliderMin = ImGui.GetItemRectMin();
-                sliderMax = ImGui.GetItemRectMax();
-                changed |= ImGui.IsItemDeactivatedAfterEdit();
-                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) {
-                    value = initial;
-                    changed = true;
-                }
-                if(ImGui.IsItemHovered()) PluginTip.Show(title, percent ? "Above 100% exaggerates the pose and may cause clipping." : title == "Tongue side" ? "Swing the extended tongue left or right." : "Tilt the extended tongue up or down.",
-                    ("Adjust value", "LMB"), ("Reset to default", "RMB"));
-                ImGui.SameLine();
-                if(OptionsWindow.ToolButton("Reset",FontAwesomeIcon.Redo,ImGui.GetFrameHeight(),PanelAccent,true)) {
-                    value = initial;
-                    changed = true;
-                }
-                ImGui.PopID();
-            }
-
-            // (a pick changed: the tongue out with an expression that's the tongue out, back in when there's none any more)
-            void Picking(Action pick) {
-                var was = TongueStyleOn(config);
-                pick();
-                var now = TongueStyleOn(config);
-                if(now && !was) config.IdleFaceTongue = true;
-                else if(was && !now) config.IdleFaceTongue = false;
-                if(IdleLookFor(config.IdleFace) == null && !(config.IdleFaceCombine && IdleLookFor(config.IdleFaceMouth) != null)) plugin.droolPick = null;
-            }
-
-            // (left click: the expression - or, combined, the eyes'; right click, combined: the mouth's. Clicked again: unselected)
-            bool Choice(int id, FontAwesomeIcon icon, string name) {
-                var eyesOn = id == 0 ? config.IdleFace == 0 && (!combine || config.IdleFaceMouth == 0) : config.IdleFace == id;
-                var mouthOn = combine && id != 0 && config.IdleFaceMouth == id;
-                ImGui.PushID(id);
-                var clicked = mouthOn && !eyesOn
-                    ? SettingsWindow.ActionButton(name, icon, name, new Vector2(column, ImGui.GetFrameHeight() * 1.14f), true,
-                        SettingsWindow.Coral, Vector4.Lerp(SettingsWindow.ActionBackground, SettingsWindow.Coral, 0.42f))
-                    : PanelChoice(name,column,eyesOn,icon);
-                var rightClicked = combine && ImGui.IsItemClicked(ImGuiMouseButton.Right);
-                ImGui.PopID();
-                if(rightClicked) {
-                    var left = plugin.LeaveFavorite();
-                    Picking(() => config.IdleFaceMouth = (mouthOn && !left) || id == 0 ? 0 : id);
-                    return true;
-                }
-                if(!clicked) return false;
-                plugin.LeaveFavorite();
-                Picking(() => config.IdleFace = id == 0 || config.IdleFace == id ? 0 : id);
-                return true;
+    /// <summary>(The phone out) your expressions or the game's own. True: the game's, and here they are.</summary>
+    private bool PhoneChoice() {
+        if(ImGui.RadioButton("Expressions", !phoneFaces.Vanilla)) phoneFaces.ChooseVanilla(false);
+        ImGui.SameLine();
+        if(ImGui.RadioButton("Vanilla", phoneFaces.Vanilla)) phoneFaces.ChooseVanilla(true);
+        ImGui.Separator();
+        if(!phoneFaces.Vanilla) return false;
+        var all = held.All();
+        if(ImGui.Button("Clear")) held.Stop();
+        ImGui.SameLine();
+        ImGui.BeginDisabled(held.Mine == 0);
+        if(ImGui.Button("Replay")) held.Wear(held.Mine);
+        ImGui.EndDisabled();
+        if(ImGui.BeginChild("##phoneVanilla", ImGui.GetContentRegionAvail())) {
+            for(int i = 0; i < all.Count; ++i) {
+                var (id, name) = all[i];
+                if(ImGui.Selectable($"{name}##vanilla{id}", id == held.Mine)) phoneFaces.WearVanilla(id);
             }
         }
+        ImGui.EndChild();
+        return true;
+    }
+
+    /// <summary>Keep Expression, Combine, Save.</summary>
+    private void Top(bool anything) {
+        var third = (width - 2 * gap) / 3;
+        var buttonSize = new Vector2(third, ImGui.GetFrameHeight() * 1.14f);
+        var keep = config.PreserveEmotion;
+        if(Look.ActionButton("##keepexpression", keep ? FontAwesomeIcon.Check : null, "Keep Expression", buttonSize, keep,
+            Look.Teal, Vector4.Lerp(Look.ActionBackground, Look.Teal, 0.42f))) {
+            config.PreserveEmotion = !keep;
+            changed = true;
+        }
+        Outline(keep);
+        if(ImGui.IsItemHovered()) PluginTip.Text("Restore this expression after switching Slappy back on, logging in or reloading. Applies across characters.");
+        ImGui.SameLine();
+        if(Look.PanelChoice("Combine", third, combine, FontAwesomeIcon.Clone)) {
+            Picking(() => config.IdleFaceCombine = !combine);
+            changed = true;
+        }
+        Outline(combine);
+        if(ImGui.IsItemHovered()) PluginTip.Text("Left click: select eyes\nRight click: select mouth.");
+        ImGui.SameLine();
+        ImGui.BeginDisabled(!anything);
+        if(Look.ActionButton("##idlefacesave", FontAwesomeIcon.Save, "Save", buttonSize, false, Look.Amber, Look.ActionBackground)) {
+            favoriteName = CurrentName();
+            ImGui.OpenPopup("##idlefacesavename");
+        }
+        Outline(false);
+        ImGui.EndDisabled();
+        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(anything ? "Save this expression as a favorite." : "Pick an expression first.");
+    }
+
+    /// <summary>What it's saved as.</summary>
+    private void SaveAs() {
+        if(PluginTip.BeginPopup("##idlefacesavename")) {
+            ImGui.TextUnformatted("Save as:");
+            ImGui.SetNextItemWidth(14 * em);
+            if(ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
+            var enter = ImGui.InputText("##idlefacesavenameinput", ref favoriteName, 48, ImGuiInputTextFlags.EnterReturnsTrue);
+            var name = favoriteName.Trim();
+            var existing = favorites.FindIndex(f => f.Name == name);
+            if(existing >= 0) ImGui.TextDisabled("Replaces the favorite of that name.");
+            ImGui.BeginDisabled(name.Length == 0);
+            if((ImGui.Button(existing >= 0 ? "Replace" : "Save") || enter) && name.Length > 0) {
+                var saved = worn.Capture(name);
+                if(existing >= 0) favorites[existing] = saved; else favorites.Add(saved);
+                changed = true;
+                ImGui.CloseCurrentPopup();
+            }
+            ImGui.EndDisabled();
+            PluginTip.EndPopup();
+        }
+    }
+
+    /// <summary>Over an animation's own expression too, or giving way to it while it plays.</summary>
+    private void InEmotes() {
+        // (the phone out: always over it)
+        var inEmotes = config.IdleFaceInEmotes || phone.IsOut;
+        ImGui.BeginDisabled(phone.IsOut);
+        if(Look.PanelChoice("Play in emotes", width, inEmotes, FontAwesomeIcon.Running)) {
+            config.IdleFaceInEmotes = !config.IdleFaceInEmotes;
+            changed = true;
+        }
+        Look.PanelOutline(inEmotes);
+        ImGui.EndDisabled();
+        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(phone.IsOut ? "Always on while the phone is out." : "On: keep your idle expression during emotes and animations.\nOff: let animations with their own expressions play, then restore yours afterward.\nIn a DPS, On: yours is worn instead of Reactive faces. Off: only while Reactive faces are off.");
+    }
+
+    /// <summary>What else has a say in your face now.</summary>
+    private void Notice() {
+        var sign = signs.Mine;
+        if(pairEmotes.CurrentDuo is { Stage: DuoStage.Joined or DuoStage.Playing } duo)
+            Look.ExpressionNotice(width, "Pair emote: " + DuoNames[(int)duo.Kind], duo.Face
+                ? "This emote can change your expression.\nStop it in Signs to restore your idle face."
+                : "Matching Face is off for this emote.\nResetting Face keeps the emote active.");
+        else if(sign.Kind != Gesture.None)
+            Look.ExpressionNotice(width, "Sign active: " + GestureNames[(int)sign.Kind],
+                sign.Face && (SuggestiveSign(sign.Kind) || sign.Kind == Gesture.CheekHook || GestureLook(sign.Kind) > 0)
+                ? "This sign can override your expression.\nLower hands or disable Matching Face."
+                : "This sign leaves your expression alone.\nResetting Face keeps the sign active.");
+    }
+
+    private bool Matches(string name) => search.Trim() is var query && (query.Length == 0 || name.Contains(query, StringComparison.OrdinalIgnoreCase));
+
+    private void FavoritesList() {
+        var shown = new List<int>();
+        for(var i = 0; i < favorites.Count; i++) if(Matches(favorites[i].Name)) shown.Add(i);
+        if(shown.Count == 0) return;
+        Look.PanelHeading("Favorites", FontAwesomeIcon.Star, ImGui.GetContentRegionAvail().X);
+        if(!ImGui.BeginTable("##idlefavorites", 2, ImGuiTableFlags.SizingFixedFit)) return;
+        ImGui.TableSetupColumn("a", ImGuiTableColumnFlags.WidthFixed, column);
+        ImGui.TableSetupColumn("b", ImGuiTableColumnFlags.WidthFixed, column);
+        var remove = -1;
+        foreach(var i in shown) {
+            var fav = favorites[i];
+            ImGui.TableNextColumn();
+            ImGui.PushID("fav" + i);
+            if(Look.PanelChoice(fav.Name, column, worn.Is(fav), FavoriteIcon(fav))) {
+                worn.Wear(fav);
+                changed = true;
+            }
+            if(ImGui.IsItemHovered()) PluginTip.Show(fav.Name, Describe(fav), ("Apply", "LMB"), ("Delete", "RMB"));
+            if(PluginTip.BeginPopup("##favmenu", contextItem: true)) {
+                if(ImGui.Selectable("Delete " + fav.Name)) remove = i;
+                PluginTip.EndPopup();
+            }
+            ImGui.PopID();
+        }
+        ImGui.EndTable();
+        if(remove >= 0) { favorites.RemoveAt(remove); changed = true; }
+        ImGui.Spacing();
+    }
+
+    private void Grid(string label, int group) {
+        var looks = IdleLooks.Value.Where(e => group == (e.Key >= 200 ? 2 : e.Key >= 100 || e.Key == 4 ? 1 : 0) && Matches(e.Value.Style.Name)).ToList();
+        var none = group == 2 && Matches("None");
+        if(looks.Count == 0 && !none) return;
+        Look.PanelHeading(label, group == 1 ? FontAwesomeIcon.Sun : FontAwesomeIcon.TheaterMasks, ImGui.GetContentRegionAvail().X);
+        if(!ImGui.BeginTable(label + "##idlefaces", 2, ImGuiTableFlags.SizingFixedFit)) return;
+        ImGui.TableSetupColumn("a", ImGuiTableColumnFlags.WidthFixed, column);
+        ImGui.TableSetupColumn("b", ImGuiTableColumnFlags.WidthFixed, column);
+        if(none) {
+            // (None: first of all - only the favorites above it)
+            ImGui.TableNextColumn();
+            changed |= Choice(0, FontAwesomeIcon.Meh, "None");
+        }
+        foreach(var (id, look) in looks) {
+            ImGui.TableNextColumn();
+            changed |= Choice(id, look.Icon, look.Style.Name);
+            if(ImGui.IsItemHovered()) {
+                var lips = look.Lips switch {
+                    IdleLipPose.Teeth => "Shows teeth with the jaw closed.",
+                    IdleLipPose.Parted => "This expression parts the lips.",
+                    _ => "Closed lips unless Tongue is on."
+                };
+                var about = id == 219 ? "A brief tongue peek with each smile." : group == 1 ? lips + "\nBased on a female Miqo'te pose." : lips;
+                if(combine) PluginTip.Show(look.Style.Name, about, ("Eyes", "LMB"), ("Mouth", "RMB"));
+                else PluginTip.Show(look.Style.Name, about, ("Select expression", "LMB"));
+            }
+        }
+        ImGui.EndTable();
+        ImGui.Spacing();
+    }
+
+    // (left click: the expression - or, combined, the eyes'; right click, combined: the mouth's. Clicked again: unselected)
+    private bool Choice(int id, FontAwesomeIcon icon, string name) {
+        var eyesOn = id == 0 ? config.IdleFace == 0 && (!combine || config.IdleFaceMouth == 0) : config.IdleFace == id;
+        var mouthOn = combine && id != 0 && config.IdleFaceMouth == id;
+        ImGui.PushID(id);
+        var clicked = mouthOn && !eyesOn
+            ? Look.ActionButton(name, icon, name, new Vector2(column, ImGui.GetFrameHeight() * 1.14f), true,
+                Look.Coral, Vector4.Lerp(Look.ActionBackground, Look.Coral, 0.42f))
+            : Look.PanelChoice(name,column,eyesOn,icon);
+        var rightClicked = combine && ImGui.IsItemClicked(ImGuiMouseButton.Right);
+        ImGui.PopID();
+        if(rightClicked) {
+            var left = worn.Leave();
+            Picking(() => config.IdleFaceMouth = (mouthOn && !left) || id == 0 ? 0 : id);
+            return true;
+        }
+        if(!clicked) return false;
+        worn.Leave();
+        Picking(() => config.IdleFace = id == 0 || config.IdleFace == id ? 0 : id);
+        return true;
+    }
+
+    // (a pick changed: the tongue out with an expression that's the tongue out, back in when there's none any more)
+    private void Picking(Action pick) {
+        var was = TongueStyleOn(config);
+        pick();
+        var now = TongueStyleOn(config);
+        if(now && !was) config.IdleFaceTongue = true;
+        else if(was && !now) config.IdleFaceTongue = false;
+        if(IdleLookFor(config.IdleFace) == null && !(config.IdleFaceCombine && IdleLookFor(config.IdleFaceMouth) != null)) drool.StopPicking();
+    }
+
+    /// <summary>How strongly it's worn: one bar for the whole face, or each part its own.</summary>
+    private void Blend() {
+        if(!Fold("##idleblend", "Expression blend", FontAwesomeIcon.SlidersH, ref blendOpen)) return;
+        // (chained: one bar for the whole face. Unchained: the three, the chain left of them - lines from the upper
+        // face and the cheeks into it, by the mouth)
+        var chainWidth = 1.7f * em;
+        var linked = config.IdleFaceLinked;
+        var draw = ImGui.GetWindowDrawList();
+        var thick = 1.5f * UiScale;
+        float Mid((Vector2 Min, Vector2 Max) row) => (row.Min.Y + row.Max.Y) / 2;
+        (Vector2 Min, Vector2 Max) chainRow;
+        if(linked) {
+            var was = config.IdleFaceStrength;
+            Slider("Face",ref config.IdleFaceStrength,MinIdleStrength,MaxIdleStrength,SettingsDefaults.IdleFaceStrength,true,chainWidth);
+            chainRow = (sliderMin, sliderMax);
+            // (the mouth and cheeks kept with it: unchained, they start where the face is)
+            if(config.IdleFaceStrength != was) config.IdleMouthStrength = config.IdleCheekStrength = config.IdleFaceStrength;
+        } else {
+            Slider("Upper face",ref config.IdleFaceStrength,MinIdleStrength,MaxIdleStrength,SettingsDefaults.IdleFaceStrength,true,chainWidth);
+            var upperRow = (sliderMin, sliderMax);
+            Slider("Mouth",ref config.IdleMouthStrength,0,MaxIdleStrength,SettingsDefaults.IdleMouthStrength,true,chainWidth);
+            chainRow = (sliderMin, sliderMax);
+            Slider("Cheeks",ref config.IdleCheekStrength,0,MaxIdleStrength,SettingsDefaults.IdleCheekStrength,true,chainWidth);
+            var cheeksRow = (sliderMin, sliderMax);
+            var lineColour = ImGui.GetColorU32(ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled] with { W = .6f });
+            var x = chainRow.Min.X - chainWidth / 2;
+            var end = chainRow.Min.X - 3 * UiScale;
+            var gapY = ImGui.GetFrameHeight() * .42f;
+            var (y1, y2, y3) = (Mid(upperRow), Mid(chainRow), Mid(cheeksRow));
+            draw.AddLine(new Vector2(end, y1), new Vector2(x, y1), lineColour, thick);
+            draw.AddLine(new Vector2(x, y1), new Vector2(x, y2 - gapY), lineColour, thick);
+            draw.AddLine(new Vector2(end, y3), new Vector2(x, y3), lineColour, thick);
+            draw.AddLine(new Vector2(x, y3), new Vector2(x, y2 + gapY), lineColour, thick);
+        }
+        var after = ImGui.GetCursorScreenPos();
+        // (the chain itself: just the icon - linked or broken)
+        var centre = new Vector2(chainRow.Min.X - chainWidth / 2, Mid(chainRow));
+        var chainHalf = ImGui.GetFrameHeight() * .45f;
+        ImGui.SetCursorScreenPos(centre - new Vector2(chainHalf));
+        if(ImGui.InvisibleButton("##idlechain", new Vector2(2 * chainHalf))) {
+            config.IdleFaceLinked = !linked;
+            if(config.IdleFaceLinked) config.IdleMouthStrength = config.IdleCheekStrength = ClampIdleStrength(config.IdleFaceStrength);
+            changed = true;
+        }
+        var over = ImGui.IsItemHovered();
+        Look.IconText(draw, centre, linked ? FontAwesomeIcon.Link : FontAwesomeIcon.Unlink,
+            over ? Look.White : linked ? Look.PanelAccent : ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled], .95f);
+        if(over) PluginTip.Text(linked ? "Unlink: adjust upper face, mouth, and cheeks separately." : "Link: use one strength slider for the whole face.");
+        ImGui.SetCursorScreenPos(after);
+        ImGui.Dummy(Vector2.Zero);
+    }
+
+    /// <summary>The tongue and the drool.</summary>
+    private void Tongue() {
+        // (on its heading: the tongue and drool as two small buttons - seen and switched folded too)
+        var headToggles = 2 * (em * 1.24f) + gap;
+        if(!Fold("##idletongue", "Tongue and drool", FontAwesomeIcon.Tint, ref tongueOpen, headToggles + gap, room => {
+            var y = room.Y + em * .8f;
+            var r = em * .62f;
+            if(RoundToggle("##headtongue", new Vector2(room.X + r, y), config.IdleFaceTongue, TonguePink,
+                config.IdleFaceTongue ? "Tongue: on" : "Tongue: off", (d, c, col) => TongueGlyph(d, c, .72f, col))) {
+                config.IdleFaceTongue = !config.IdleFaceTongue;
+                changed = true;
+            }
+            if(RoundToggle("##headdrool", new Vector2(room.X + 3 * r + gap, y), config.IdleFaceDrool, DroolBlue,
+                config.IdleFaceDrool ? "Drool: on" : "Drool: off", (d, c, col) => Look.IconText(d, c, FontAwesomeIcon.Tint, col, .7f))) {
+                config.IdleFaceDrool = !config.IdleFaceDrool;
+                if(!config.IdleFaceDrool) drool.StopPicking();
+                changed = true;
+            }
+        })) return;
+        // (two big buttons: the tongue out, the drool)
+        var big = new Vector2((width - gap) / 2, ImGui.GetFrameHeight() * 1.6f);
+        var tongueOn = config.IdleFaceTongue;
+        if(Look.ActionButton("##idlefacetongue", null, null, big, tongueOn, TonguePink, Vector4.Lerp(Look.ActionBackground, TonguePink, 0.42f))) {
+            config.IdleFaceTongue = !tongueOn;
+            changed = true;
+        }
+        TongueLabel(tongueOn);
+        Outline(tongueOn);
+        if(ImGui.IsItemHovered()) PluginTip.Text("Opens the mouth even on closed-lip expressions.");
+        ImGui.SameLine();
+        Drool(big);
+        Slider("Tongue tilt",ref config.IdleFaceTongueLift,-TongueLiftMost,TongueLiftMost,0,false);
+        Slider("Tongue side",ref config.IdleFaceTongueSide,-TongueLiftMost,TongueLiftMost,0,false);
+    }
+
+    /// <summary>The drool, its spot picked from the button's right end.</summary>
+    private void Drool(Vector2 big) {
+        var droolOn = config.IdleFaceDrool;
+        var yours = fluidPick.FluidYours(config);
+        var who = fluidPick.FluidPickWho(yours);
+        var pickTongue = config.IdleFaceTongue;   // (the tongue out: its tip - else the lip)
+        var picking = drool.PickingOn(who);
+        var pickSize = new Vector2(big.Y, big.Y);
+        var droolFill = Vector4.Lerp(Look.ActionBackground, DroolBlue, 0.42f);
+        if(Look.ActionButton("##idlefacedrool", FontAwesomeIcon.Tint, "Drool", droolOn ? big - new Vector2(pickSize.X, 0) : big, droolOn, DroolBlue, droolFill)) {
+            config.IdleFaceDrool = !droolOn;
+            if(!config.IdleFaceDrool) drool.StopPicking();
+            changed = true;
+        }
+        if(ImGui.IsItemHovered()) PluginTip.Text("Drips from the lips or the tip of the extended tongue.");
+        if(droolOn) {
+            drool.Shown();
+            ImGui.SameLine(0, 0);
+            ImGui.BeginDisabled(who == 0);
+            if(Look.ActionButton("##idledroolpick", picking ? FontAwesomeIcon.Times : FontAwesomeIcon.Crosshairs, null, pickSize, picking, DroolBlue, droolFill))
+                drool.PickIdleDrool(who, pickTongue, yours);
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) {
+                // (the spot back to as it comes)
+                if(pickTongue) config.FaceTongueRest = SettingsDefaults.FaceTongueRest; else config.FaceLipRest = SettingsDefaults.FaceLipRest;
+                drool.StopPicking();
+                changed = true;
+            }
+            ImGui.EndDisabled();
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                PluginTip.Show(pickTongue ? "Tongue drip" : "Lip drip", picking ? "Click on your face to set the drip point." : "Sets the drip origin (tongue tip when extended, otherwise lips).",
+                    (picking ? "Cancel" : "Pick point", "LMB"), ("Reset point", "RMB"));
+            // (one button, the two parts: a line between them)
+            var pickMin = ImGui.GetItemRectMin();
+            ImGui.GetWindowDrawList().AddLine(pickMin + new Vector2(0, 4 * UiScale), pickMin + new Vector2(0, pickSize.Y - 4 * UiScale), ImGui.GetColorU32(new Vector4(1, 1, 1, .18f)), UiScale);
+        } else Outline(false);
+    }
+
+    /// <summary>Reset, Restore, Export Pose.</summary>
+    private void Buttons(bool anything) {
+        var footer = (width-2*gap)/3;
+        if(Look.ToolButton("Reset",FontAwesomeIcon.Redo,footer,Look.PanelAccent,
+            hint:"Restore blend, tongue and drool settings. Keep the selected face and shared anchor points.")) Reset(false);
+        Look.PanelOutline(false);
+        ImGui.SameLine();
+        if(Look.ToolButton("Restore",FontAwesomeIcon.Undo,footer,Look.Coral,
+            hint:"Clear the idle expression and restore its settings. Favorites and shared DPS anchor points are kept.")) Reset(true);
+        Look.PanelOutline(false);
+        ImGui.SameLine();
+        facePose.Watch();
+        if(!anything) facePose.Show(false);
+        ImGui.BeginDisabled(!anything || facePose.Busy);
+        if(Look.ToolButton("Export Pose",FontAwesomeIcon.FileExport,footer,Look.Teal,
+            hint:"Save this face as a .pose file. In Brio or Anamnesis, load it as an expression.",active:facePose.Open)) facePose.Show(!facePose.Open);
+        Look.PanelOutline(facePose.Open);
+        ImGui.EndDisabled();
+    }
+
+    /// <summary>Export Pose: the moment of it, held on the face as the slider goes over it.</summary>
+    private void Moment() {
+        var frames = facePose.Frames;
+        ImGui.Spacing();
+        var step = ImGui.GetFrameHeight();
+        var at = Math.Clamp(facePose.Frame,0,Math.Max(0,frames-1));
+        ImGui.BeginDisabled(frames == 0);
+        if(Look.ToolButton("Back##posestep",FontAwesomeIcon.ChevronLeft,step,Look.PanelAccent,true,"Previous frame")) at = Math.Max(0,at-1);
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(width-2*(step+gap));
+        var number = at+1;
+        if(ImGui.SliderInt("##poseframe",ref number,1,Math.Max(1,frames),frames == 0 ? "Bring your face into view" : $"Frame %d / {frames}",ImGuiSliderFlags.AlwaysClamp)) at = number-1;
+        ImGui.SameLine();
+        if(Look.ToolButton("Next##posestep",FontAwesomeIcon.ChevronRight,step,Look.PanelAccent,true,"Next frame")) at = Math.Min(Math.Max(0,frames-1),at+1);
+        facePose.Hold(at);
+        var pair = (width-gap)/2;
+        if(Look.ToolButton("Save .pose",FontAwesomeIcon.Save,pair,Look.Teal)) facePose.Export(CurrentName());
+        Look.PanelOutline(false);
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        if(Look.ToolButton("Cancel",FontAwesomeIcon.Times,pair,Look.Coral)) facePose.Show(false);
+        Look.PanelOutline(false);
+    }
+
+    private void Reset(bool clear) {
+        worn.Forget();
+        if(clear) {
+            config.IdleFace = SettingsDefaults.IdleFace;
+            config.IdleFaceMouth = SettingsDefaults.IdleFaceMouth;
+            config.IdleFaceCombine = SettingsDefaults.IdleFaceCombine;
+            config.PreserveEmotion = false;
+        }
+        config.IdleFaceStrength = SettingsDefaults.IdleFaceStrength;
+        config.IdleMouthStrength = SettingsDefaults.IdleMouthStrength;
+        config.IdleCheekStrength = SettingsDefaults.IdleCheekStrength;
+        config.IdleFaceLinked = SettingsDefaults.IdleFaceLinked;
+        config.IdleFaceTongueLift = SettingsDefaults.IdleFaceTongueLift;
+        config.IdleFaceTongueSide = SettingsDefaults.IdleFaceTongueSide;
+        config.IdleFaceTongue = SettingsDefaults.IdleFaceTongue;
+        config.IdleFaceDrool = SettingsDefaults.IdleFaceDrool;
+        drool.StopPicking();
+        changed = true;
+    }
+
+    private void Slider(string title, ref float value, float min, float max, float initial, bool percent, float indent = 0) {
+        ImGui.PushID(title);
+        var factor = percent ? 100f : 1f;
+        var number = (float.IsFinite(value) ? Math.Clamp(value,min,max) : initial)*factor;
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted(title);
+        ImGui.SameLine(6.6f*em+ImGui.GetStyle().WindowPadding.X+indent);
+        ImGui.SetNextItemWidth(width-6.6f*em-indent-ImGui.GetFrameHeight()-gap);
+        if(ImGui.SliderFloat("##level",ref number,min*factor,max*factor,percent ? "%.0f%%" : "%+.0f°")) {
+            value = Math.Clamp(number/factor,min,max);
+        }
+        sliderMin = ImGui.GetItemRectMin();
+        sliderMax = ImGui.GetItemRectMax();
+        changed |= ImGui.IsItemDeactivatedAfterEdit();
+        if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) {
+            value = initial;
+            changed = true;
+        }
+        if(ImGui.IsItemHovered()) PluginTip.Show(title, percent ? "Above 100% exaggerates the pose and may cause clipping." : title == "Tongue side" ? "Swing the extended tongue left or right." : "Tilt the extended tongue up or down.",
+            ("Adjust value", "LMB"), ("Reset to default", "RMB"));
+        ImGui.SameLine();
+        if(Look.ToolButton("Reset",FontAwesomeIcon.Redo,ImGui.GetFrameHeight(),Look.PanelAccent,true)) {
+            value = initial;
+            changed = true;
+        }
+        ImGui.PopID();
+    }
+
+    // (a section heading as the others - icon, name, line - that folds what's under it away)
+    // (reserve: room left of the arrow for small buttons of its own - drawn by extras, given that room's top-left)
+    private bool Fold(string id, string text, FontAwesomeIcon icon, ref bool open, float reserve = 0, Action<Vector2>? extras = null) => Look.PanelFold(id, text, icon, ref open, width, reserve, extras);
+
+    // (a small round on / off button: an icon, no text - its tooltip says what it is)
+    private bool RoundToggle(string id, Vector2 centre, bool on, Vector4 colour, string tip, Action<ImDrawListPtr, Vector2, Vector4> glyph) {
+        var r = em * .62f;
+        ImGui.SetCursorScreenPos(centre - new Vector2(r));
+        var clicked = ImGui.InvisibleButton(id, new Vector2(2 * r));
+        var over = ImGui.IsItemHovered();
+        var draw = ImGui.GetWindowDrawList();
+        var fill = on ? Vector4.Lerp(Look.ActionBackground, colour, 0.42f) : over ? Look.ActionHover(false) : Look.ActionBackground;
+        draw.AddCircleFilled(centre, r, ImGui.GetColorU32(fill), 20);
+        draw.AddCircle(centre, r, ImGui.GetColorU32(on ? colour : new Vector4(1, 1, 1, over ? .35f : .2f)), 20, UiScale);
+        glyph(draw, centre, on || over ? Look.White : colour);
+        if(over) PluginTip.Text(tip);
+        return clicked;
+    }
+
+    // (the tongue button's label: a tongue drawn - the icons have it only on a face - and its name)
+    private void TongueLabel(bool lit) {
+        var min = ImGui.GetItemRectMin();
+        var size = ImGui.GetItemRectSize();
+        var hovered = ImGui.IsItemHovered();
+        var draw = ImGui.GetWindowDrawList();
+        var label = ImGui.CalcTextSize("Tongue");
+        var w = em * .62f;
+        var centre = min + size / 2;
+        var at = centre - new Vector2((label.X + w + 6 * UiScale) / 2, 0);
+        TongueGlyph(draw, at + new Vector2(w / 2, 0), 1f, lit || hovered ? Look.White : TonguePink);
+        draw.AddText(new Vector2(at.X + w + 6 * UiScale, centre.Y - label.Y / 2), ImGui.GetColorU32(lit || hovered ? Look.White : Look.Soft), "Tongue");
+    }
+
+    // (a tongue, drawn: the icons only have it on a face)
+    private void TongueGlyph(ImDrawListPtr draw, Vector2 centre, float scale, Vector4 colour) {
+        var w = em * .62f * scale;
+        var h = em * .78f * scale;
+        draw.AddRectFilled(centre - new Vector2(w / 2, h / 2), centre + new Vector2(w / 2, h / 2), ImGui.GetColorU32(colour), w / 2, ImDrawFlags.RoundCornersBottom);
+        draw.AddLine(centre + new Vector2(0, -h / 2), centre + new Vector2(0, h * .1f), ImGui.GetColorU32(new Vector4(0, 0, 0, .45f)), 1.3f * UiScale * scale);
+    }
+
+    private string CurrentName() {
+        var eyes = IdleLookFor(config.IdleFace);
+        if(!config.IdleFaceCombine) return eyes?.Style.Name ?? "No expression";
+        var mouth = IdleLookFor(config.IdleFaceMouth);
+        if(eyes != null && mouth != null) return eyes == mouth ? eyes.Style.Name : eyes.Style.Name + " + " + mouth.Style.Name;
+        return eyes != null ? eyes.Style.Name + " (eyes)" : mouth != null ? mouth.Style.Name + " (mouth)" : "No expression";
+    }
+
+    private static string Describe(IdleFacePreset fav) {
+        var eyes = IdleLookFor(fav.Face)?.Style.Name;
+        var mouth = fav.Combine ? IdleLookFor(fav.Mouth)?.Style.Name : null;
+        var what = !fav.Combine ? eyes ?? "No expression"
+            : eyes != null && mouth != null ? (eyes == mouth ? eyes : $"Eyes: {eyes}\nMouth: {mouth}")
+            : eyes != null ? $"Eyes: {eyes}" : mouth != null ? $"Mouth: {mouth}" : "No expression";
+        var extras = new List<string>();
+        if(fav.Tongue) extras.Add("tongue");
+        if(fav.Drool) extras.Add("drool");
+        return extras.Count > 0 ? what + "\nWith " + string.Join(" and ", extras) + "." : what;
     }
 }
 

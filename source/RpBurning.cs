@@ -41,7 +41,7 @@ public sealed partial class PropScene
     }
     static float AshHolds(Prop p){float r=MathF.Sin((p.Id*3+p.Falls)*12.9898f)*43758.547f;return .66f+.32f*(r-MathF.Floor(r));}
     /// <summary>How far down one is, as pairs are told: a step at a time. Never whole again once it's been lit.</summary>
-    internal static float FillSaid(Prop p)=>!BurnsDown(p)?p.Fill:p.Fill<=0?0:p.Fill>=.9999f?1:Math.Clamp(MathF.Round(p.Fill*FillSteps)/FillSteps,.5f/FillSteps,.99f);
+    internal static float FillSaid(Prop p)=>p.Rig.Kind=="sparkler"?p.Fill>SparkWhole?1:MathF.Ceiling(p.Fill*12)/12:!BurnsDown(p)?p.Fill:p.Fill<=0?0:p.Fill>=.9999f?1:Math.Clamp(MathF.Round(p.Fill*FillSteps)/FillSteps,.5f/FillSteps,.99f);
     const float FillSteps=40;
     void HearBurn(Prop p,float fill,bool cut,float ash)
     {

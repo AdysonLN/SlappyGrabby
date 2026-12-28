@@ -1,0 +1,9 @@
+# States with the words that came with 0.1.1933, read by it and by what came after it. (People and codes made up; to you: as in states.txt.)
+you-some = {"v":1,"h":[],"dpk":["14D692A53637BBF8D795A01D"],"dpw":[["14D692A53637BBF8D795A01D",2],["14D692A53637BBF8D795A01D",1,1]],"cyk":["14D692A53637BBF8D795A01D"],"cyc":["14D692A53637BBF8D795A01D"],"cyb":["14D692A53637BBF8D795A01D"]}
+you-tail = {"v":1,"h":[],"cyk":["14D692A53637BBF8D795A01D"],"cyd":["14D692A53637BBF8D795A01D"]}
+you-undress-no = {"v":1,"h":[],"udn":["14D692A53637BBF8D795A01D"]}
+touch-all-but = {"v":1,"h":[],"tx":["0123456789ABCDEF01234567","*"],"txo":["14D692A53637BBF8D795A01D"]}
+out = {"v":1,"h":[],"rpo":[2,1,1,3.5,0.25]}
+out-wave = {"v":1,"h":[],"rpo":[0,0.5]}
+wired = {"v":1,"h":[],"rpt":[0.5,0.25,4242,1,0.6]}
+prop-asked = {"v":1,"h":[],"rpa":1,"rph":["invented1",2,3]}

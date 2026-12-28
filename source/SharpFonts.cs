@@ -78,12 +78,15 @@ internal static class SharpFonts {
     // (Dalamud's own font: a zoom of 1)
     private static float BaseSize => SizeOf(UiBuilder.DefaultFont);
 
+    private static bool leftoverSaid;
+
     // once a frame, before the first font's handed out
     private static void Tick() {
         var frame = ImGui.GetFrameCount();
         if(frame == inUseFrame) return;
         inUseFrame = frame;
-        UiTidy.Leftover();
+        // (before every window: it mustn't keep them from being drawn)
+        try { UiTidy.Leftover(); } catch(Exception ex) { if(!leftoverSaid) { leftoverSaid = true; Log.Warning(ex, "[fonts] couldn't look for an icon font left on"); } }
         foreach(var held in inUse.Values) held.Dispose();
         inUse.Clear();
         var now = Environment.TickCount64;
@@ -120,7 +123,7 @@ internal static class SharpFonts {
             if(handle.TryLock(out _) is not { } got) return null;
             inUse[handle] = locked = got;
         }
-        if(unlogged.Remove(handle, out var what)) Plugin.Log.Debug($"[fonts] {what}: {locked.ImFont.Glyphs.Size} glyphs");
+        if(unlogged.Remove(handle, out var what)) Log.Debug($"[fonts] {new OurText(what)}: {locked.ImFont.Glyphs.Size} glyphs");
         return locked.ImFont;
     }
 
@@ -159,23 +162,36 @@ internal static class SharpFonts {
         var icons = Font(step, true);
         if(text == null || icons == null) text = Font(step = Nearest(step), false);
         var pushed = text != null;
-        var under = Current;
+        var stack = Zooms;
+        var under = stack.Count > 0 ? stack.Peek().Step : 0;
         if(pushed) ImGui.PushFont(text!.Value);
-        var windowScale = scale * BaseSize / SizeOf(ImGui.GetFont());
-        ImGui.SetWindowFontScale(windowScale);
-        Zooms.Push((pushed, windowScale, pushed ? step : under));
-        return default;
+        try {
+            var windowScale = scale * BaseSize / SizeOf(ImGui.GetFont());
+            ImGui.SetWindowFontScale(windowScale);
+            stack.Push((pushed, windowScale, pushed ? step : under));
+            return default;
+        } catch(Exception) {
+            // (no Zoomed handed back yet to put it right)
+            if(pushed) ImGui.PopFont();
+            ImGui.SetWindowFontScale(stack.Count > 0 ? stack.Peek().WindowScale : 1f);
+            throw;
+        }
     }
 
     /// <summary>Back to how it was before the last Begin.</summary>
-    public static void End() {
+    private static void End() {
         if(Zooms.Count == 0) return;
         if(Zooms.Pop().Pushed) ImGui.PopFont();
         ImGui.SetWindowFontScale(Zooms.Count > 0 ? Zooms.Peek().WindowScale : 1f);
     }
 
-    /// <summary>The icon font pushed, as sharp as the text around it (ImGui.PopFont after, as always).</summary>
-    public static void PushIcon() => ImGui.PushFont(Font(Current, true) ?? UiBuilder.IconFont);
+    public readonly struct PushedFont : IDisposable {
+        public PushedFont(ImFontPtr font) => ImGui.PushFont(font);
+        public void Dispose() => ImGui.PopFont();
+    }
+
+    /// <summary>Icons as sharp as the text around them. Keep in a using so a throw can't leave every window in the icon font.</summary>
+    public static PushedFont Icon() => new(Font(Current, true) ?? UiBuilder.IconFont);
 
     /// <summary>The font to draw text (or icons) this many pixels tall with: the current one, or - bigger than that was
     /// made - one made at about that size.</summary>

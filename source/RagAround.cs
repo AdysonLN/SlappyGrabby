@@ -15,15 +15,27 @@ internal static unsafe class RagAround {
     /// <summary>How the last one went: what was looked through, what was near, how many triangles.</summary>
     internal static (int Colliders, int Near, int Triangles) Last;
 
+    internal static (Vector3 At, Vector3 Normal)? RpHits(Vector3 from, Vector3 way, float far) =>
+        CardTables.CardFlat(from, way, far, out var top) && !(BGCollisionModule.RaycastMaterialFilter(from, way, out var first, far) && Vector3.Distance(from, first.Point) < Vector3.Distance(from, top)) ? (top, Vector3.UnitY) :   // (a card table's top isn't the game's own)
+        BGCollisionModule.RaycastMaterialFilter(from, way, out var hit, far) ? (hit.Point, PropGhost.RpNormal(hit, way)) : null;
+
+    internal static void Look(RagWorld world, Vector3 at, float reach) {
+        if(Gather(world, at, reach)) return;
+        // (some floors have no triangles we can read. Over an edge even the ray misses, and it falls on)
+        if(RpHits(at + Vector3.UnitY * .3f, -Vector3.UnitY, reach + .4f) is { } under) Fight.LookRound(world, at with { Y = under.At.Y });
+        else world.Clear(at, reach);
+    }
+
     /// <param name="most">Not more triangles than that: the nearest ones.</param>
     /// <returns>Whether there was anything.</returns>
-    internal static bool Gather(RagWorld world, Vector3 at, float reach, int most = 1200) {
+    private static bool Gather(RagWorld world, Vector3 at, float reach, int most = 1200) {
+        Presence.OnThread("the map's collision");
         var module = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework.Instance() is var f && f != null ? f->BGCollisionModule : null;
         if(module == null || module->SceneManager == null || module->LoadInProgressCounter > 0) return false;
         return Gather(module->SceneManager->FirstScene, world, at, reach, most);
     }
 
-    internal static bool Gather(SceneWrapper* first, RagWorld world, Vector3 at, float reach, int most) {
+    private static bool Gather(SceneWrapper* first, RagWorld world, Vector3 at, float reach, int most) {
         world.Clear(at, reach);
         found.Clear(); had.Clear();
         int seen = 0, near = 0;

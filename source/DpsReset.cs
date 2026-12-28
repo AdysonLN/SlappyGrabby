@@ -10,19 +10,19 @@ namespace GrabbySlappy;
 
 // The DPS settings' reset buttons: a small reload arrow after a slider or a dropdown (that one back to as it comes),
 // and Reset on each dropdown's bar (everything in it). Whose settings: the ones being edited - yours, or an actor's.
-public sealed partial class Plugin {
-    internal static readonly Settings SettingsDefaults = new();
-    private static readonly HandStroke HandStrokeDefault = new();
+internal static class DpsReset {
+    internal static readonly Settings SettingsDefaults = new() { DefThrows = true, DefFluids = true };
+    internal static readonly HandStroke HandStrokeDefault = new();
     private static readonly Dictionary<(Type, string), FieldInfo?> resetFieldCache = new();
 
-    private static FieldInfo? ResetField(Type type, string name) {
+    internal static FieldInfo? ResetField(Type type, string name) {
         if(!resetFieldCache.TryGetValue((type, name), out var field))
             resetFieldCache[(type, name)] = field = type.GetField(name, BindingFlags.Public | BindingFlags.Instance);
         return field;
     }
 
     /// <summary>"Name" or "Name[3]": that field (or that one of it) on <paramref name="owner"/> - false: no such thing.</summary>
-    private static bool ResetRead(object owner, string spec, out object? value) {
+    internal static bool ResetRead(object owner, string spec, out object? value) {
         value = null;
         var at = spec.IndexOf('[');
         var field = ResetField(owner.GetType(), at < 0 ? spec : spec[..at]);
@@ -36,7 +36,7 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static bool ResetSame(object? a, object? b) {
+    internal static bool ResetSame(object? a, object? b) {
         if(a is Array x && b is Array y) {
             if(x.Length != y.Length) return false;
             for(var i = 0; i < x.Length; i++) if(!Equals(x.GetValue(i), y.GetValue(i))) return false;
@@ -45,11 +45,11 @@ public sealed partial class Plugin {
         return Equals(a, b);
     }
 
-    private static bool ResetIsDefault(object owner, object defaults, string spec) =>
+    internal static bool ResetIsDefault(object owner, object defaults, string spec) =>
         !ResetRead(owner, spec, out var now) || !ResetRead(defaults, spec, out var was) || ResetSame(now, was);
 
     /// <summary>Puts one back as it comes (an array: a copy of the one it comes with; an object of settings: a new one).</summary>
-    private static void ResetPut(object owner, object defaults, string spec) {
+    internal static void ResetPut(object owner, object defaults, string spec) {
         if(!ResetRead(defaults, spec, out var was)) return;
         var at = spec.IndexOf('[');
         var field = ResetField(owner.GetType(), at < 0 ? spec : spec[..at]);
@@ -71,13 +71,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The reload arrow after the last item: dim as it comes, lit when changed, pink under the mouse - clicked,
-    /// these back to as they come (yours or the actor's being edited). True: put back.</summary>
-    internal bool ResetIcon(params string[] specs) => ResetIconOf(config, SettingsDefaults, specs);
+    /// these of <paramref name="of"/>'s back to as they come. True: put back.</summary>
+    internal static bool ResetIcon(Settings of, params string[] specs) => ResetIconOf(of, SettingsDefaults, specs);
 
-    /// <summary>The same, for your own settings that are only ever yours (how far a sound's heard, say).</summary>
-    internal bool ResetIconMine(params string[] specs) => ResetIconOf(mainConfig, SettingsDefaults, specs);
-
-    internal bool ResetIconOf(object owner, object defaults, params string[] specs) {
+    internal static bool ResetIconOf(object owner, object defaults, params string[] specs) {
         var same = true;
         foreach(var spec in specs) if(!ResetIsDefault(owner, defaults, spec)) { same = false; break; }
         if(!ResetArrow("##rst" + string.Join(",", specs), same)) return false;
@@ -85,7 +82,7 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private bool ResetArrow(string id, bool same) {
+    private static bool ResetArrow(string id, bool same) {
         ImGui.SameLine(0, 4 * UiScale);
         var height = ImGui.GetFrameHeight();
         var size = new Vector2(height * 0.8f, height);
@@ -93,9 +90,9 @@ public sealed partial class Plugin {
         var clicked = ImGui.InvisibleButton(id, size);
         var hovered = ImGui.IsItemHovered();
         var alpha = ImGui.GetStyle().Alpha;   // (in a part that's off: faded with it)
-        var colour = hovered ? PanelAccent : ImGui.GetStyle().Colors[(int)(same ? ImGuiCol.TextDisabled : ImGuiCol.Text)];
+        var colour = hovered ? Look.PanelAccent : ImGui.GetStyle().Colors[(int)(same ? ImGuiCol.TextDisabled : ImGuiCol.Text)];
         colour.W *= alpha;
-        SettingsWindow.IconText(ImGui.GetWindowDrawList(), at + size / 2, FontAwesomeIcon.Redo, colour, 0.8f);
+        Look.IconText(ImGui.GetWindowDrawList(), at + size / 2, FontAwesomeIcon.Redo, colour, 0.8f);
         if(hovered) PluginTip.Action(same ? "Already at default" : "Restore default");
         return clicked;
     }
@@ -103,57 +100,111 @@ public sealed partial class Plugin {
     // ------------------------------------------------------------------ a whole dropdown
 
     // (what's in each dropdown - by its number; "M:" yours alone: not put back while editing an actor)
-    private static readonly Dictionary<int, string[]> DpsSectionResets = new() {
-        [0] = new[] { "HandStrokes" },
+    internal static readonly Dictionary<int, string[]> DpsSectionResets = new() {
+        [0] = new[] { nameof(Settings.HandStrokes), nameof(Settings.HandTiming) },
         [17] = new[] {
-            "SndStrokeOn", "SndStrokeVolume", "SndFingerOn", "SndFingerVolume", "SndTitsOn", "SndTitsVolume", "SndSquelchOn", "SndSquelchVolume",
-            "SndThrobOn", "SndThrobVolume", "SndHeartOn", "SndHeartVolume", "M:SndStrokeFar", "M:SndFingerFar", "M:SndTitsFar", "M:SndSquelchFar", "M:SndThrobFar",
-            "PlapOn", "PlapSound", "PlapBoost", "M:PlapFar", "MoanOn", "MoanGender", "MoanVoice", "MoanVoiceMale", "MoanVolume", "MoanRate", "M:MoanFar",
-            "BjSucks", "BjSuckSound", "BjVolume", "BjGags", "BjGagSound", "BjGagVolume", "M:MouthFar", "RoomEcho" },
-        [3] = new[] { "JiggleOn[0]", "JiggleOn[1]", "JiggleOn[2]", "JiggleStrength[0]", "JiggleStrength[1]", "JiggleStrength[2]",
-            "JigglePartStyle[0]", "JigglePartStyle[1]", "JigglePartStyle[2]", "ReactOn", "ReactStrength" },
-        [4] = new[] { "JiggleOn[3]", "JiggleStrength[3]", "BellyDepthFrom", "BellyDepthTo" },
-        [5] = new[] { "OralBob", "OralBobSpeed", "OralBobFrom", "OralBobTo", "MouthOpens", "MouthJaw", "ThroatOn", "ThroatStrength", "ThroatDepthFrom", "ThroatDepthTo" },
-        [16] = new[] { "TitsMove", "TitsMirror", "TitsCrouch", "TitsBob", "TitsDepth" },
-        [15] = new[] { "OralLick", "OralLickSpeed", "OralLickLength", "OralTongue", "OralLickVolume", "OralLickGap", "OralRimGap" },
-        [6] = new[] { "ButtholeOpens", "ButtholeStrength", "ButtholeGapes", "BellyFills" },
-        [7] = new[] { "IHavePussy", "PussyOpens", "PussyStrength", "PussyGapes" },
-        [8] = new[] { "FacesOn", "FaceStrength", "FaceStyle", "FaceTongue", "FaceTongueLift", "FaceTongueSide", "FaceGiverStyle", "FaceGiverTongue", "FaceDrool",
-            "FaceLipRest", "FaceTongueRest" },
-        [10] = new[] { "KnotOn", "KnotAtCm", "KnotGiveCm" },
-        [14] = new[] { "ClimaxUi", "HeartScale", "HeartOpacity" },
-        [12] = new[] { "CumColor", "CumDroplets", "CumSplats", "CumThickness", "CumRopeThickMin", "CumRopeThickMax", "CumAmount", "CumDistanceMin", "CumDistanceMax", "CumSpread", "CumEyeClose" },
-        [13] = new[] { "IHavePenis", "PenisPhysicsOn", "PenisRests", "PenisSoftens", "PenisPermaSoft", "PenisSoftAfterCums", "PenisStaysHard", "PenisSwingUp", "PenisSwingDown", "PenisSwingSides",
-            "PenisSoftOut", "PenisSoftUp", "BallPhysics", "BallsShrink", "BallDroop", "BallDroopMost", "BallLower", "CumShowTip", "PenisTip", "PenisTipSet", "PenisTipSetF",
-            "DripTipAlong", "DripTipUp", "DripTipSide", "CumTipAlong", "CumTipUp", "CumTipSide", "CumTipPitch", "CumTipYaw",
-            "CumTipAlongF", "CumTipUpF", "CumTipSideF", "CumTipPitchF", "CumTipYawF" },
-        [18] = new[] { "MilkDrips", "MilkDripsDps", "LactateOnClimax", "PussyDrips", "SquirtOnClimax", "MilkThickness", "SquirtThickness", "MilkSpotSet", "SquirtSpotSet" },
-        [11] = new[] { "PermaDangle", "DangleStyle", "DangleParts", "DangleStrength", "DangleNoLeft", "DangleNoRight" },
+            nameof(Settings.SndStrokeOn), nameof(Settings.SndStrokeVolume), nameof(Settings.SndFingerOn), nameof(Settings.SndFingerVolume),
+            nameof(Settings.SndTitsOn), nameof(Settings.SndTitsVolume), nameof(Settings.SndSquelchOn), nameof(Settings.SndSquelchVolume),
+            nameof(Settings.SndThrobOn), nameof(Settings.SndThrobVolume), nameof(Settings.SndHeartOn), nameof(Settings.SndHeartVolume),
+            "M:" + nameof(Settings.SndStrokeFar), "M:" + nameof(Settings.SndFingerFar), "M:" + nameof(Settings.SndTitsFar),
+            "M:" + nameof(Settings.SndSquelchFar), "M:" + nameof(Settings.SndThrobFar), nameof(Settings.PlapOn), nameof(Settings.PlapSound),
+            nameof(Settings.PlapBoost), "M:" + nameof(Settings.PlapFar), nameof(Settings.MoanOn), nameof(Settings.MoanGender),
+            nameof(Settings.MoanVoice), nameof(Settings.MoanVoiceMale), nameof(Settings.MoanVolume), nameof(Settings.MoanRate),
+            "M:" + nameof(Settings.MoanFar), nameof(Settings.BjSucks), nameof(Settings.BjSuckSound), nameof(Settings.BjVolume),
+            nameof(Settings.BjGags), nameof(Settings.BjGagSound), nameof(Settings.BjGagVolume), "M:" + nameof(Settings.MouthFar),
+            nameof(Settings.RoomEcho),
+        },
+        [3] = new[] {
+            nameof(Settings.JiggleOn) + "[0]", nameof(Settings.JiggleOn) + "[1]", nameof(Settings.JiggleOn) + "[2]",
+            nameof(Settings.JiggleStrength) + "[0]", nameof(Settings.JiggleStrength) + "[1]", nameof(Settings.JiggleStrength) + "[2]",
+            nameof(Settings.JigglePartStyle) + "[0]", nameof(Settings.JigglePartStyle) + "[1]", nameof(Settings.JigglePartStyle) + "[2]",
+            nameof(Settings.ReactOn), nameof(Settings.ReactStrength),
+        },
+        [4] = new[] {
+            nameof(Settings.JiggleOn) + "[3]", nameof(Settings.JiggleStrength) + "[3]", nameof(Settings.BellyDepthFrom), nameof(Settings.BellyDepthTo),
+        },
+        [5] = new[] {
+            nameof(Settings.OralBob), nameof(Settings.OralBobSpeed), nameof(Settings.OralBobFrom), nameof(Settings.OralBobTo),
+            nameof(Settings.MouthOpens), nameof(Settings.MouthJaw), nameof(Settings.ThroatOn), nameof(Settings.ThroatStrength),
+            nameof(Settings.ThroatDepthFrom), nameof(Settings.ThroatDepthTo),
+        },
+        [16] = new[] {
+            nameof(Settings.TitsMove), nameof(Settings.TitsMirror), nameof(Settings.TitsCrouch), nameof(Settings.TitsBob), nameof(Settings.TitsDepth),
+        },
+        [15] = new[] {
+            nameof(Settings.OralLick), nameof(Settings.OralLickSpeed), nameof(Settings.OralLickLength), nameof(Settings.OralTongue),
+            nameof(Settings.OralLickVolume), nameof(Settings.OralLickGap), nameof(Settings.OralRimGap),
+        },
+        [6] = new[] {
+            nameof(Settings.ButtholeOpens), nameof(Settings.ButtholeStrength), nameof(Settings.ButtholeGapes), nameof(Settings.BellyFills),
+            "M:" + nameof(Settings.HolesFit),
+        },
+        [7] = new[] {
+            nameof(Settings.IHavePussy), nameof(Settings.PussyOpens), nameof(Settings.PussyStrength), nameof(Settings.PussyGapes),
+            "M:" + nameof(Settings.HolesFit),
+        },
+        [8] = new[] {
+            nameof(Settings.FacesOn), nameof(Settings.FaceStrength), nameof(Settings.FaceStyle), nameof(Settings.FaceTongue),
+            nameof(Settings.FaceTongueLift), nameof(Settings.FaceTongueSide), nameof(Settings.FaceGiverStyle), nameof(Settings.FaceGiverTongue),
+            nameof(Settings.FaceDrool), nameof(Settings.FaceLipRest), nameof(Settings.FaceTongueRest),
+        },
+        [10] = new[] { nameof(Settings.KnotOn), nameof(Settings.KnotAtCm), nameof(Settings.KnotGiveCm) },
+        [14] = new[] {
+            nameof(Settings.ClimaxUi), nameof(Settings.HeartScale), nameof(Settings.HeartOpacity), "M:" + nameof(Settings.HeartHideWithUi),
+        },
+        [12] = new[] {
+            nameof(Settings.CumColor), nameof(Settings.CumDroplets), nameof(Settings.CumSplats), nameof(Settings.CumThickness),
+            nameof(Settings.CumRopeThickMin), nameof(Settings.CumRopeThickMax), nameof(Settings.CumAmount), nameof(Settings.CumDistanceMin),
+            nameof(Settings.CumDistanceMax), nameof(Settings.CumSpread), nameof(Settings.CumEyeClose), "M:" + nameof(Settings.CumOn),
+        },
+        [13] = new[] {
+            nameof(Settings.IHavePenis), nameof(Settings.PenisPhysicsOn), nameof(Settings.PenisRests), nameof(Settings.PenisSoftens),
+            nameof(Settings.PenisPermaSoft), nameof(Settings.PenisSoftAfterCums), nameof(Settings.PenisStaysHard), nameof(Settings.PenisSwingUp),
+            nameof(Settings.PenisSwingDown), nameof(Settings.PenisSwingSides), nameof(Settings.PenisSoftOut), nameof(Settings.PenisSoftUp),
+            "M:" + nameof(Settings.PenisSoftTransfer), nameof(Settings.BallPhysics), nameof(Settings.BallsShrink), nameof(Settings.BallDroop),
+            nameof(Settings.BallDroopMost), nameof(Settings.BallLower), nameof(Settings.CumShowTip), nameof(Settings.PenisTip),
+            nameof(Settings.PenisTipSet), nameof(Settings.PenisTipSetF), nameof(Settings.DripTipAlong), nameof(Settings.DripTipUp),
+            nameof(Settings.DripTipSide), nameof(Settings.CumTipAlong), nameof(Settings.CumTipUp), nameof(Settings.CumTipSide),
+            nameof(Settings.CumTipPitch), nameof(Settings.CumTipYaw), nameof(Settings.CumTipAlongF), nameof(Settings.CumTipUpF),
+            nameof(Settings.CumTipSideF), nameof(Settings.CumTipPitchF), nameof(Settings.CumTipYawF),
+            "M:" + nameof(Settings.CageSquirt), "M:" + nameof(Settings.CageSquirtStyle),
+        },
+        [18] = new[] {
+            nameof(Settings.MilkDrips), nameof(Settings.MilkDripsDps), nameof(Settings.LactateOnClimax), nameof(Settings.PussyDrips),
+            nameof(Settings.SquirtOnClimax), nameof(Settings.MilkThickness), nameof(Settings.SquirtThickness), nameof(Settings.MilkSpotSet),
+            nameof(Settings.SquirtSpotSet),
+        },
+        [11] = new[] {
+            nameof(Settings.PermaDangle), nameof(Settings.DangleStyle), nameof(Settings.DangleParts), nameof(Settings.DangleStrength),
+            nameof(Settings.DangleNoLeft), nameof(Settings.DangleNoRight),
+        },
     };
 
-    internal bool DpsSectionHasReset(int index) => DpsSectionResets.ContainsKey(index);
+    internal static bool DpsSectionHasReset(int index) => DpsSectionResets.ContainsKey(index);
 
     /// <summary>Is everything in this dropdown as it comes?</summary>
-    internal bool DpsSectionIsDefault(int index) {
+    /// <param name="of">whose settings it shows</param>
+    /// <param name="mine">yours, for what's yours alone ("M:") - null: that's left out, it isn't shown</param>
+    internal static bool DpsSectionIsDefault(int index, Settings of, Settings? mine) {
         if(!DpsSectionResets.TryGetValue(index, out var specs)) return true;
         foreach(var spec in specs) {
-            if(spec.StartsWith("M:")) { if(!EditingAnActor && !ResetIsDefault(mainConfig, SettingsDefaults, spec[2..])) return false; continue; }
-            if(spec == "HandStrokes") {
-                foreach(var stroke in config.HandStrokes ?? Array.Empty<HandStroke>())
+            if(spec.StartsWith("M:")) { if(mine != null && !ResetIsDefault(mine, SettingsDefaults, spec[2..])) return false; continue; }
+            if(spec == nameof(Settings.HandStrokes)) {
+                foreach(var stroke in of.HandStrokes ?? Array.Empty<HandStroke>())
                     if(stroke != null) foreach(var f in typeof(HandStroke).GetFields()) if(!Equals(f.GetValue(stroke), f.GetValue(new HandStroke()))) return false;
                 continue;
             }
-            if(!ResetIsDefault(config, SettingsDefaults, spec)) return false;
+            if(!ResetIsDefault(of, SettingsDefaults, spec)) return false;
         }
         return true;
     }
 
-    /// <summary>Everything in this dropdown back to as it comes.</summary>
-    internal void DpsSectionReset(int index) {
+    /// <summary>Everything in this dropdown back to as it comes: whose settings as above.</summary>
+    internal static void DpsSectionReset(int index, Settings of, Settings? mine) {
         if(!DpsSectionResets.TryGetValue(index, out var specs)) return;
         foreach(var spec in specs) {
-            if(spec.StartsWith("M:")) { if(!EditingAnActor) ResetPut(mainConfig, SettingsDefaults, spec[2..]); continue; }
-            ResetPut(config, SettingsDefaults, spec);
+            if(spec.StartsWith("M:")) { if(mine != null) ResetPut(mine, SettingsDefaults, spec[2..]); continue; }
+            ResetPut(of, SettingsDefaults, spec);
         }
     }
 }

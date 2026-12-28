@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using SlappyProps;
 
@@ -8,91 +9,8 @@ namespace GrabbySlappy;
 
 // A dumbbell, a fan, a towel in a hand: the arm as the scene has it (RpGym.cs), the fingers round each, the fan's tassel, what the towel's on. The
 // cloth itself: RpTowel.cs.
-public sealed partial class Plugin {
-    // ---- the hand
-
-    /// <summary>The hand of what the scene has a whole arm for: that arm, the prop as the hand has it then.</summary>
-    private void RpGymHand(RpArm arm, RpItem item, ArmAt at, float scale, float outward) {
-        var p = item.P;
-        var type = RpHoldType(p);
-        // (a bag, from how else it was held: over to this. Anything else goes with the hand)
-        if(item.Shown && p.Rig.Kind == "purse" && arm.Weight > .2f && arm.Hold != null && (!arm.Gym || arm.Type != type)) item.Over = 0;
-        var own = arm.HandLength * scale;
-        if(!arm.Gym || arm.Type != type || arm.Hold == null || arm.HoldFor != (p.Size, scale, arm.Form) || MathF.Abs(arm.HoldPalm - arm.HandLength) > .01f * arm.HandLength)
-            (arm.Hold, arm.HoldFor, arm.HoldPalm) = (RpGripFor(RpHowOf(p), arm.Form!, own, p.Size, p.Rig.Anchor.Z), (p.Size, scale, arm.Form), arm.HandLength);
-        var hold = arm.Hold!;
-        (arm.Type, arm.Second, arm.Brought, arm.WasBusy, arm.WasAway, arm.NaturalPalm, arm.Gym, item.Idle) = (type, false, false, false, 0, Vector3.Zero, true, 1);
-        arm.Off *= MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 6);
-        // (hanging down: some of the game's own swing in it, less with something heavy. Out far enough to be beside them)
-        var wrist = at.Wrist;
-        if(p.Rig.Kind == "ball" && p.Pose == 0 && !p.Busy && p.Wind <= 0) wrist += Vector3.UnitX * RpBallClear(p, arm);
-        if(p.Pose == 0 && p.Rig.Kind is "dumbbell" or "towel" or "book" || p.Pose == 1 && p.Rig.Kind is "bubbles" or "dart") {
-            var low = SmoothStep(Math.Clamp((-wrist.Y - .58f) / .34f, 0, 1));
-            var sway = arm.Sway * (p.Rig.Kind == "dumbbell" ? .28f : .42f) * low;
-            // (over to the side in a moment: it isn't pushed there)
-            var beside = RpGymClear(p, arm, scale, outward, wrist) * low;
-            arm.Beside = arm.Weight <= 0 ? beside : arm.Beside + (beside - arm.Beside) * (1 - MathF.Exp(-9 * Math.Clamp(lastDt, 0, .1f)));
-            wrist += sway + Vector3.UnitX * arm.Beside;
-            if(wrist.Length() > .985f) wrist = Vector3.Normalize(wrist) * .985f;
-        }
-        if(p.Rig.Kind == "book") {
-            // (against the chest: as far off as theirs is, whoever has it)
-            var close = p.Pose == 1 ? RpBookClose(p, arm, scale, wrist, hold) : 0;
-            arm.Ahead = arm.Weight <= 0 ? close : arm.Ahead + (close - arm.Ahead) * (1 - MathF.Exp(-9 * Math.Clamp(lastDt, 0, .1f)));
-            wrist += Vector3.UnitZ * arm.Ahead;
-            if(wrist.Length() > .985f) wrist = Vector3.Normalize(wrist) * .985f;
-        }
-        var edit = RpEditOf(item);
-        wrist += OwnSide(edit.Move, outward);
-        if(wrist != at.Wrist) at = at.To(wrist);
-        var (f, n) = (at.Fingers, at.Palm);
-        if(edit.Turn != Quaternion.Identity) { var by = OwnSide(edit.Turn, outward); (f, n) = (Vector3.Transform(f, by), Vector3.Transform(n, by)); }
-        arm.WristOwn = OwnSide(at.Wrist, outward);
-        (arm.Fingers, arm.Palm) = (OwnSide(f, outward), OwnSide(n, outward));
-        // (what the hand's in now, all of it by that)
-        var frame = arm.FrameWorld;
-        (f, n) = (OwnSide(arm.Fingers, outward), OwnSide(arm.Palm, outward));
-        var t = Vector3.Cross(n, f);
-        Vector3 World(Vector3 hand) => Vector3.Transform(OwnSide(f * hand.X + n * hand.Y + t * hand.Z, outward), frame);
-        var wristAt = arm.ShoulderWorld + Vector3.Transform(arm.WristOwn, frame) * (arm.Length * scale) + arm.Off;
-        (arm.WristWorld, arm.FingersWorld, arm.PalmWorld, arm.GripWorld) = (wristAt, World(Vector3.UnitX), World(Vector3.UnitY), wristAt + World(hold.At) * own);
-        // (its up along the hold's; its front, -Y, out from under the thumb)
-        var up = World(hold.Axis);
-        var across = SafeNormal(World(hold.Side) - up * Vector3.Dot(World(hold.Side), up), Vector3.UnitX);
-        if(hold.Press != Vector3.Zero && Vector3.Dot(Vector3.Cross(up, across), World(hold.Press)) < 0) across = -across;
-        // (a bag's, by a bar across it: that along the hold's instead, the bag down from it)
-        if(hold.How.Barred) { var level = SafeNormal(Vector3.UnitY - up * up.Y, across); p.Grip = new SlappyProps.Pose(arm.GripWorld, Quaternion.Normalize(Basis(up, Vector3.Cross(level, up), level))); }
-        else p.Grip = new SlappyProps.Pose(arm.GripWorld, Quaternion.Normalize(Basis(across, Vector3.Cross(up, across), up)));
-        if(p.Rig.Kind == "book") { p.Grip = p.Grip with { At = p.Grip.At - Vector3.Transform(RpBookOff(p) * p.Size, p.Grip.Turn) }; arm.GripWorld = p.Grip.At; }
-        p.Held = new SlappyProps.Pose(Vector3.Transform(p.Grip.At - arm.ShoulderWorld, Quaternion.Inverse(frame)), Quaternion.Normalize(Quaternion.Inverse(frame) * p.Grip.Turn));
-        arm.HeldTurn = p.Grip.Turn;
-        // (nothing gripped, a towel only lying on the arm: the hand easy)
-        if(p.Rig.Kind == "towel" && p.Pose == 1 && !p.Busy) hold = hold with { Shape = RpCrookFingers };
-        arm.ShapeNow = RpShapeNow(arm, hold, 0, p.HoldOpen);
-        // (the elbow: where that arm has it - never flipped over by a hand that's nearly straight below)
-        arm.Carried = new PlacedPose(Vector3.Transform(OwnSide(at.Upper, outward), arm.Heading), SignShoulder(at.Wrist.Y, at.Wrist.Z, outward, false), Vector3.Zero);
-        arm.Placed.Arm.Reset();
-        arm.Placed.Solved = false;
-        // (put down, handed to someone: from here)
-        Span<float> joints = stackalloc float[HandPlace.Joints];
-        if(p.Busy != arm.GymBusy || renderFrame % 20 == 0 || !arm.Over.Known) {
-            PropMotion.Put(at.Upper, 0, 0, HandPlace.Shoulder + at.Wrist * HandPlace.Arm, f, n, joints);
-            var hand = Quaternion.Inverse(RpFrame(arm.FingersWorld, arm.PalmWorld));
-            arm.Over.From(joints, HandPlace.Shoulder + at.Wrist * HandPlace.Arm, f, n, new SlappyProps.Pose(Vector3.Transform(arm.GripWorld - arm.WristWorld, hand), Quaternion.Normalize(hand * p.Grip.Turn)));
-        }
-        (arm.GymBusy, arm.Over.Known) = (p.Busy, true);
-    }
-
-    /// <summary>How much further out to the side a hand that's down is to be, for what's in it to clear their leg (arm lengths).</summary>
-    private float RpGymClear(Prop p, RpArm arm, float scale, float outward, Vector3 wrist) {
-        float wide = 0, y = arm.MidShoulder.Y + (wrist.Y - .14f) * arm.Length, half = p.Rig.Kind == "dumbbell" ? .050f : .020f;
-        if(rpRooms.TryGetValue((nint)p.Owner, out var room))
-            for(int i = Math.Max(0, BodyRoom.Bin(y + .06f)), to = Math.Min(BodyRoom.Bins - 1, BodyRoom.Bin(y - .06f)); i <= to; i++) wide = MathF.Max(wide, (outward > 0 ? room.Left : room.Right)[i]);
-        if(wide <= 0) return 0;
-        var inner = outward * arm.MidShoulder.X + wrist.X * arm.Length - (.032f + half) * p.Size / scale;   // (its near side, off the middle of them)
-        return Math.Clamp((wide + .006f - inner) / arm.Length, 0, .26f);
-    }
-
+// (the fingers round a fan: RpGrip.cs)
+internal static partial class GripWork {
     /// <summary>A fan open: its foot in the fingers, them straight up behind it, the thumb along its front.</summary>
     private static RpGripped RpFanHold(in RpHow how, RpHandForm hand, float metre) {
         const float rad = MathF.PI / 180;
@@ -106,20 +24,143 @@ public sealed partial class Plugin {
         var away = new Vector3(-MathF.Sin(b * rad), MathF.Cos(b * rad), 0);                       // (off the fingers, to the thumb)
         var axis = Vector3.Normalize(new Vector3(MathF.Cos(b * rad), MathF.Sin(b * rad), 0) * .46f + Vector3.UnitZ * .89f);
         var at = on + away * (RpHandForm.Skin * .98f + how.Radius * metre) + new Vector3(MathF.Cos(b * rad), MathF.Sin(b * rad), 0) * .10f + axis * .05f;
-        var thumb = RpThumbTo(hand, at + away * (how.Radius * metre + RpHandForm.Skin * .90f) + axis * .10f, -away);
-        RpSetThumb(shape, hand, thumb.First, thumb.Second, -away);
+        RpSetThumb(shape, HandShapes.ThumbTo(hand[0], at + away * (how.Radius * metre + RpHandForm.Skin * .90f) + axis * .10f, -away));
         return new RpGripped(how, shape, at, axis, Vector3.Normalize(Vector3.Cross(axis, away))) { Press = -away };
     }
+}
+
+internal sealed partial class PropHands {
+    // ---- the hand
+
+    /// <summary>The hand of what the scene has a whole arm for: that arm, the prop as the hand has it then.</summary>
+    private void RpGymHand(RpArm arm, RpItem item, ArmSample at, float scale, float outward) {
+        var p = item.P;
+        var type = RpHoldType(p);
+        var own = arm.HandLength * scale;
+        if(!arm.Gym || arm.Type != type || arm.Hold == null || arm.HoldFor != (p.Size, scale, arm.Form) || MathF.Abs(arm.HoldPalm - arm.HandLength) > .01f * arm.HandLength) {
+            if(grips.WhenReady(RpHowOf(p), arm.Form!, own, p.Size, p.Rig.Anchor.Z) is not { } next) return;
+            // (a bag, from how else it was held: over to this. Anything else goes with the hand)
+            if(item.Shown && p.Rig.Kind == "purse" && arm.Weight > .2f && arm.Hold != null && (!arm.Gym || arm.Type != type)) item.Way.Start();
+            (arm.Hold, arm.HoldFor, arm.HoldPalm) = (next, (p.Size, scale, arm.Form), arm.HandLength);
+        }
+        var hold = arm.Hold!;
+        (arm.Type, arm.Second, arm.Brought, arm.WasBusy, arm.WasAway, arm.NaturalPalm, arm.Gym, item.Idle) = (type, false, false, false, 0, Vector3.Zero, true, 1);
+        arm.Off *= MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 6);
+        // (hanging down: some of the game's own swing in it, less with something heavy. Out far enough to be beside them)
+        var wrist = at.Wrist();
+        if(p.Rig.Kind == "ball" && p.Pose == 0 && !p.Busy && p.Wind <= 0) wrist += Vector3.UnitX * RpBallClear(p, arm.View);
+        if(p.Pose == 0 && p.Rig.Kind is "dumbbell" or "towel" or "book" || p.Pose == 1 && p.Rig.Kind is "bubbles" or "dart") {
+            var low = SmoothStep(Math.Clamp((-wrist.Y - .58f) / .34f, 0, 1));
+            var sway = arm.Sway * (p.Rig.Kind == "dumbbell" ? .28f : .42f) * low;
+            // (over to the side in a moment: it isn't pushed there)
+            var beside = RpGymClear(p, arm.View, scale, outward, wrist) * low;
+            arm.Beside = arm.Weight <= 0 ? beside : arm.Beside + (beside - arm.Beside) * (1 - MathF.Exp(-9 * Math.Clamp(lastDt, 0, .1f)));
+            wrist = ArmPlacer.Within(Vector3.Zero, wrist + sway + Vector3.UnitX * arm.Beside, .985f);
+        }
+        if(p.Rig.Kind == "book") {
+            // (against the chest: as far off as theirs is, whoever has it)
+            var close = p.Pose == 1 ? Reading.RpBookClose(p, arm.View, scale, wrist, hold, RpRoomFor((nint)p.Owner)) : 0;
+            arm.Ahead = arm.Weight <= 0 ? close : arm.Ahead + (close - arm.Ahead) * (1 - MathF.Exp(-9 * Math.Clamp(lastDt, 0, .1f)));
+            wrist = ArmPlacer.Within(Vector3.Zero, wrist + Vector3.UnitZ * arm.Ahead, .985f);
+        }
+        var edit = RpEditOf(item);
+        wrist += PlacedHands.OwnSide(edit.Move, outward);
+        if(wrist != at.Wrist()) at = at.To(wrist);
+        wrist = at.Wrist();
+        var (f, n) = (at.Fingers, at.Palm);
+        if(edit.Turn != Quaternion.Identity) { var by = PlacedHands.OwnSide(edit.Turn, outward); (f, n) = (Vector3.Transform(f, by), Vector3.Transform(n, by)); }
+        arm.WristOwn = PlacedHands.OwnSide(wrist, outward);
+        (arm.Fingers, arm.Palm) = (PlacedHands.OwnSide(f, outward), PlacedHands.OwnSide(n, outward));
+        // (what the hand's in now, all of it by that)
+        var frame = arm.FrameWorld;
+        (f, n) = (PlacedHands.OwnSide(arm.Fingers, outward), PlacedHands.OwnSide(arm.Palm, outward));
+        var t = Vector3.Cross(n, f);
+        Vector3 World(Vector3 hand) => Vector3.Transform(PlacedHands.OwnSide(f * hand.X + n * hand.Y + t * hand.Z, outward), frame);
+        var wristAt = arm.ShoulderWorld + Vector3.Transform(arm.WristOwn, frame) * (arm.Length * scale) + arm.Off;
+        (arm.WristWorld, arm.FingersWorld, arm.PalmWorld, arm.GripWorld) = (wristAt, World(Vector3.UnitX), World(Vector3.UnitY), wristAt + World(hold.At) * own);
+        // (its up along the hold's; its front, -Y, out from under the thumb)
+        var up = World(hold.Axis);
+        var across = SafeNormal(World(hold.Side) - up * Vector3.Dot(World(hold.Side), up), Vector3.UnitX);
+        if(hold.Press != Vector3.Zero && Vector3.Dot(Vector3.Cross(up, across), World(hold.Press)) < 0) across = -across;
+        // (a bag's, by a bar across it: that along the hold's instead, the bag down from it)
+        if(hold.How.Barred) { var level = SafeNormal(Vector3.UnitY - up * up.Y, across); p.Grip = new SlappyProps.Pose(arm.GripWorld, Quaternion.Normalize(Basis(up, Vector3.Cross(level, up), level))); }
+        else p.Grip = new SlappyProps.Pose(arm.GripWorld, Quaternion.Normalize(Basis(across, Vector3.Cross(up, across), up)));
+        if(p.Rig.Kind == "book") { p.Grip = p.Grip with { At = p.Grip.At - Vector3.Transform(Reading.RpBookOff(p) * p.Size, p.Grip.Turn) }; arm.GripWorld = p.Grip.At; }
+        p.Held = new SlappyProps.Pose(Vector3.Transform(p.Grip.At - arm.ShoulderWorld, Quaternion.Inverse(frame)), Quaternion.Normalize(Quaternion.Inverse(frame) * p.Grip.Turn));
+        arm.HeldTurn = p.Grip.Turn;
+        // (nothing gripped, a towel only lying on the arm: the hand easy)
+        if(p.Rig.Kind == "towel" && p.Pose == 1 && !p.Busy) hold = hold with { Shape = RpCrookFingers };
+        arm.ShapeNow = RpShapeNow(arm, hold, 0, p.HoldOpen);
+        // (the elbow: where that arm has it - never flipped over by a hand that's nearly straight below)
+        arm.Carried = new PlacedPose(Vector3.Transform(PlacedHands.OwnSide(at.Upper, outward), arm.Heading), SignShoulder(wrist.Y, wrist.Z, outward, false), Vector3.Zero);
+        arm.Placed.Arm.Reset();
+        arm.Placed.Solved = false;
+        // (put down, handed to someone: from here)
+        Span<float> joints = stackalloc float[HandPlace.Joints];
+        if(p.Busy != arm.GymBusy || renderFrame % 20 == 0 || !arm.Over.Known) {
+            if(!HandPlace.Guide.Refit(HandPlace.Goal(HandPlace.Shoulder + wrist * HandPlace.Arm, f, n), joints, at.Upper, 0, joints).Found) joints.Clear();
+            var hand = Quaternion.Inverse(RpFrame(arm.FingersWorld, arm.PalmWorld));
+            arm.Over.From(joints, HandPlace.Shoulder + wrist * HandPlace.Arm, f, n, new SlappyProps.Pose(Vector3.Transform(arm.GripWorld - arm.WristWorld, hand), Quaternion.Normalize(hand * p.Grip.Turn)));
+        }
+        (arm.GymBusy, arm.Over.Known) = (p.Busy, true);
+    }
+
+    /// <summary>How much further out to the side a hand that's down is to be, for what's in it to clear their leg (arm lengths).</summary>
+    private float RpGymClear(Prop p, in RpArmView arm, float scale, float outward, Vector3 wrist) {
+        float y = arm.MidShoulder.Y + (wrist.Y - .14f) * arm.Length, half = p.Rig.Kind == "dumbbell" ? .050f : .020f;
+        var wide = RpRoomFor((nint)p.Owner)?.Wide(outward > 0 ? 0 : 1, y - .06f, y + .06f) ?? 0;
+        if(wide <= 0) return 0;
+        var inner = outward * arm.MidShoulder.X + wrist.X * arm.Length - (.032f + half) * p.Size / scale;   // (its near side, off the middle of them)
+        return Math.Clamp((wide + .006f - inner) / arm.Length, 0, .26f);
+    }
+}
+
+internal sealed partial class HeldThings(Props props, PropHands propHands) {
+    private sealed class FanTassel { public Vector3 A, B, Va, Vb, Root; public bool Set; }
+
+    private sealed class Worn {
+        public TowelCloth? Cloth;
+        public PurseSwing? Purse;
+        public ShoulderStrap? Strap;
+        public float Crooked, Thick, Slung;
+        public Vector3 Root;
+        public readonly Func<Vector3, float> Ground;
+
+        // (the cloth and the bag work off where the wearer stands)
+        public Worn(RpItem item) => Ground = v => item.Ground.Under(Root + v) - Root.Y;
+    }
+
+    private readonly Dictionary<long, FanTassel> tassels = new();
+    private readonly Dictionary<long, Worn> worn = new();
+
+    private Worn Wearing(RpItem item, Vector3 root) {
+        if(!worn.TryGetValue(item.P.Id, out var wear)) worn[item.P.Id] = wear = new Worn(item);
+        wear.Root = root;
+        return wear;
+    }
+
+    internal void Forget(long id) {
+        tassels.Remove(id);
+        worn.Remove(id);
+    }
+
+    internal Part[]? Parts(RpItem item, Vector3 at, Quaternion turn) => item.P.Rig.Kind switch {
+        "purse" => RpPurseParts(item, at, turn),
+        "towel" => RpTowelParts(item, at, turn),
+        "book" => RpFanParts(item, at, turn),             // (its ribbon hangs as a fan's tassel does)
+        "fan" when item.P.Rig.Many == 0 => RpFanParts(item, at, turn),
+        _ => null,
+    };
 
     // ---- the fan's tassel
 
-    internal sealed class FanTassel { public Vector3 A, B, Va, Vb, Root; public bool Set; }
-    private unsafe Part[] RpFanParts(RpItem item, Vector3 at, Quaternion turn) {
+    private Part[] RpFanParts(RpItem item, Vector3 at, Quaternion turn) {
         var p = item.P;
-        if(p.Rig.Tail.Length != 4) return p.Parts;
-        var tail = item.Tassel ??= new FanTassel();
+        if(p.Rig.Many == 0 && p.Rig.Tail.Length != 4) return p.Parts;
         if(item.DrinkParts == null) { item.DrinkParts = new Part[p.Rig.Many != 0 ? DrinkLevel.Bones : p.Parts.Length]; Array.Fill(item.DrinkParts, Part.Identity); }
         Array.Copy(p.Parts, item.DrinkParts, p.Parts.Length);
+        if(p.Rig.Tail.Length != 4) return p.Parts;
+        if(!tassels.TryGetValue(p.Id, out var tail)) tassels[p.Id] = tail = new FanTassel();
         float l1 = (p.Rig.Tail[1] - p.Rig.Tail[2]) * p.Size, l2 = p.Rig.Tail[3] * p.Size, dt = Math.Clamp(lastDtRp, 0, .05f);
         Vector3 from = at + Vector3.Transform((new Vector3(0, 0, p.Rig.Tail[1]) - p.Rig.Anchor) * p.Size, turn), floor = p.Placed ? p.PutAt : default;
         if(!tail.Set || Vector3.DistanceSquared(from, tail.Root) > 1) (tail.A, tail.B, tail.Va, tail.Vb, tail.Set) = (from - Vector3.UnitY * l1, from - Vector3.UnitY * (l1 + l2), Vector3.Zero, Vector3.Zero, true);
@@ -156,13 +197,13 @@ public sealed partial class Plugin {
 
     // ---- the towel: what it's on
 
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, TorsoShape> rpTorsos = new();
-    private unsafe Part[] RpTowelParts(RpItem item, Vector3 at, Quaternion turn) {
+    private Part[] RpTowelParts(RpItem item, Vector3 at, Quaternion turn) {
         var p = item.P;
         if(item.DrinkParts == null) { item.DrinkParts = new Part[DrinkLevel.Bones]; Array.Fill(item.DrinkParts, Part.Identity); }
         var who = (nint)p.Owner;
         if(!Root(who, out var rootAt, out var rootTurn, out var rootScale)) return item.DrinkParts;
-        var cloth = item.Cloth ??= new TowelCloth(p.Rig);
+        var wear = Wearing(item, rootAt);
+        var cloth = wear.Cloth ??= new TowelCloth(p.Rig);
         var hold = new TowelHold { Yaw = p.PutYaw, Middle = p.PutAt - rootAt, Scale = rootScale.Y };
         Span<PurseLimb> limbs = stackalloc PurseLimb[12];
         var count = 0;
@@ -170,45 +211,53 @@ public sealed partial class Plugin {
         if(p.Placed) { RpFalling(p, ref thrown, ref falling); hold.On = falling ? TowelOn.Flying : TowelOn.Down; if(thrown) hold.Middle = at + Vector3.Transform(new Vector3(0, 0, -p.Rig.Net[1] / 2) * p.Size, turn) - rootAt; }
         cloth.thrown = thrown;
         if(!p.Placed) {
-            count = RpPurseLimbs(who, rootTurn, rootScale, limbs[..7]);
-            RpChestNow(who, rootAt, rootTurn, rootScale, ref hold);
-            var body = rpPurseBodies.GetValueOrDefault(who, RpPurseUsual);
+            count = propHands.RpPurseLimbs(who, rootTurn, rootScale, limbs[..7]);
+            propHands.RpChestNow(who, rootAt, rootTurn, rootScale, ref hold);
+            var sleeves = propHands.RpSleeves(who);
             for(var s = 0; s < 2 && count > 0; s++) {
-                if(!RpArmNow(who, s, out var shoulder, out var elbow, out var wrist)) continue;
+                if(!propHands.RpArmNow(who, s, out var shoulder, out var elbow, out var wrist)) continue;
                 Vector3 S(Vector3 v) => Vector3.Transform(v * rootScale, rootTurn);
-                var thick = body.Fore[s] * rootScale.Y;
+                var sleeve = s == 0 ? sleeves.Left : sleeves.Right;
+                var thick = sleeve.Fore * rootScale.Y;
                 // (it's on them: an arm that goes by goes under it)
                 if(p.Worn > 0 || p.Lays > 0) continue;
-                limbs[count++] = new PurseLimb(S(elbow), S(wrist), thick, body.Wrist[s] * rootScale.Y);
+                limbs[count++] = new PurseLimb(S(elbow), S(wrist), thick, sleeve.Wrist * rootScale.Y);
                 limbs[count++] = new PurseLimb(S(Vector3.Lerp(shoulder, elbow, .42f)), S(elbow), thick * 1.12f, thick);
                 if(p.Side is { } mine && RpSide(mine) == s) (hold.Elbow, hold.Wrist, hold.Thick) = (S(elbow), S(wrist), thick);
             }
             hold.Lay = 1;
-            if(p.Worn > 0 && p.Side == null) (hold.On, hold.Side, hold.From) = (p.Worn == 3 ? TowelOn.Neck : TowelOn.Shoulder, p.Worn, item.Crooked);
-            else if(p.Side is { } hand && rpArms.TryGetValue((who, RpSide(hand)), out var arm)) {
+            if(p.Worn > 0 && p.Side == null) (hold.On, hold.Side, hold.From) = (p.Worn == 3 ? TowelOn.Neck : TowelOn.Shoulder, p.Worn, wear.Crooked);
+            else if(p.Side is { } hand && propHands.RpArmOf(who, RpSide(hand)) is { } arm) {
                 // (the hand as it's drawn, from what's in it)
                 var by = Quaternion.Normalize(turn * Quaternion.Inverse(p.Grip.Turn));
                 Vector3 f = Vector3.Transform(arm.FingersWorld, by), n = Vector3.Transform(arm.PalmWorld, by), t = Vector3.Cross(n, f) * (RpSide(hand) == 0 ? 1 : -1);
                 hold.Hand = new SlappyProps.Pose(at - rootAt, Basis(f, Vector3.Cross(t, f), t));
                 hold.Flip = Vector3.Dot(Vector3.Cross(t, f), n) < 0 ? -1 : 1;
                 hold.On = TowelOn.Hand;
-                if(p.Lays > 0) { (hold.Next, hold.Over, hold.Side, hold.Lay) = (p.LaysOn == 3 ? TowelOn.Neck : TowelOn.Shoulder, SmoothStep(MathF.Min(1, p.Lays / .45f)), p.LaysOn, Math.Clamp((p.Lays - .30f) / .70f, 0, 1)); hold.From = item.Crooked = RpSide(hand) == 0 ? 1 : -1; }
+                if(p.Lays > 0) { (hold.Next, hold.Over, hold.Side, hold.Lay) = (p.LaysOn == 3 ? TowelOn.Neck : TowelOn.Shoulder, SmoothStep(MathF.Min(1, p.Lays / .45f)), p.LaysOn, Math.Clamp((p.Lays - .30f) / .70f, 0, 1)); hold.From = wear.Crooked = RpSide(hand) == 0 ? 1 : -1; }
                 else if(p.Dabs > 0) (hold.Next, hold.Over) = (TowelOn.Palm, SmoothStep(p.Dabs));
                 else {
-                    item.Crooked = Math.Clamp(MathF.Max(item.Crooked, 0) + (p.Pose == 1 && !p.Busy ? 1 : -1) * Math.Clamp(lastDtRp, 0, .1f) / .5f, 0, 1);
-                    if(!item.Shown) item.Crooked = p.Pose == 1 ? 1 : 0;
-                    if(item.Crooked > 0) (hold.Next, hold.Over) = (TowelOn.Arm, SmoothStep(item.Crooked));
+                    wear.Crooked = Math.Clamp(MathF.Max(wear.Crooked, 0) + (p.Pose == 1 && !p.Busy ? 1 : -1) * Math.Clamp(lastDtRp, 0, .1f) / .5f, 0, 1);
+                    if(!item.Shown) wear.Crooked = p.Pose == 1 ? 1 : 0;
+                    if(wear.Crooked > 0) (hold.Next, hold.Over) = (TowelOn.Arm, SmoothStep(wear.Crooked));
                 }
                 if(hold.Over >= 1) (hold.On, hold.Over) = (hold.Next, 0);
             }
         }
-        cloth.Step(Math.Clamp(lastDtRp, 0, .1f), hold, rootAt, rootTurn, p.Size, limbs[..count], v => RpUnder(item, rootAt + v) - rootAt.Y);
+        cloth.Step(Math.Clamp(lastDtRp, 0, .1f), hold, rootAt, rootTurn, p.Size, limbs[..count], wear.Ground);
         cloth.Pose(item.DrinkParts.AsSpan(0, TowelCloth.Bones), rootAt, at, turn, p.Size, p.Rig.Anchor);
         return item.DrinkParts;
     }
 
+    /// <summary>Whether it's lying as it was thrown; whether it's still on its way.</summary>
+    partial void RpFalling(Prop p, ref bool thrown, ref bool falling);
+}
+
+internal sealed partial class PropHands {
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, TorsoShape> rpTorsos = ByAddress.Shared<TorsoShape>();
+
     /// <summary>Between their shoulders, the way their chest looks, how far out a shoulder is - and how that body's shaped, once it's been looked at.</summary>
-    private unsafe void RpChestNow(nint who, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, ref TowelHold hold) {
+    internal unsafe void RpChestNow(nint who, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, ref TowelHold hold) {
         var pose = Pose(who, out _);
         if(pose == null || pose->ModelInSync == 0) return;
         var body = HandBody(who);
@@ -220,9 +269,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>An arm as it is (model): shoulder, elbow, wrist.</summary>
-    private unsafe bool RpArmNow(nint who, int side, out Vector3 shoulder, out Vector3 elbow, out Vector3 wrist) {
+    internal unsafe bool RpArmNow(nint who, int side, out Vector3 shoulder, out Vector3 elbow, out Vector3 wrist) {
         (shoulder, elbow, wrist) = (default, default, default);
-        if(rpArms.TryGetValue((who, side), out var arm) && renderFrame - arm.Joints.Frame <= 1) { (shoulder, elbow, wrist) = (arm.Shoulder, arm.Joints.Elbow, arm.Joints.Wrist); return true; }
+        if(RpArmOf(who, side) is { } arm && renderFrame - arm.Joints.Frame <= 1) { (shoulder, elbow, wrist) = (arm.Shoulder, arm.Joints.Elbow, arm.Joints.Wrist); return true; }
         var pose = Pose(who, out _);
         if(pose == null) return false;
         var body = HandBody(who);
@@ -230,27 +279,26 @@ public sealed partial class Plugin {
         return Read(pose, BoneIndex(body, pose, "j_ude_a_" + s), out shoulder, out _) && Read(pose, BoneIndex(body, pose, "j_ude_b_" + s), out elbow, out _) && Read(pose, BoneIndex(body, pose, "j_te_" + s), out wrist, out _);
     }
 
-    /// <summary>Whether it's lying as it was thrown; whether it's still on its way.</summary>
-    partial void RpFalling(Prop p, ref bool thrown, ref bool falling);
+    private static bool UpperPoint(SkinVertex v) => ArmOrHandSide(v.PartBone) < 0 && (v.PartBone.StartsWith("j_sebo", StringComparison.Ordinal) || v.PartBone.StartsWith("j_mune", StringComparison.Ordinal) || v.PartBone.StartsWith("j_sako", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kubi", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kosi", StringComparison.Ordinal) || v.Kind is ZoneKind.Breasts or ZoneKind.Belly);
 
-    /// <summary>(Once a second, while they've a towel) how their upper body's shaped, clothes and all.</summary>
-    private void RpTorsoOf(nint who, SkinCloud cloud) {
-        var body = BodyFor(who);
-        if(!CurrentTransform(who, body, "j_ude_a_l", out var left, out _, out _) || !CurrentTransform(who, body, "j_ude_a_r", out var right, out _, out _) || !CurrentTransform(who, body, "j_sebo_c", out _, out var chest, out _) || !cloud.Rest.TryGetValue("j_sebo_c", out var rest)) return;
-        static bool Upper(SkinVertex v) => ArmOrHandSide(v.PartBone) < 0 && (v.PartBone.StartsWith("j_sebo", StringComparison.Ordinal) || v.PartBone.StartsWith("j_mune", StringComparison.Ordinal) || v.PartBone.StartsWith("j_sako", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kubi", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kosi", StringComparison.Ordinal) || v.Kind is ZoneKind.Breasts or ZoneKind.Belly);
-        if(!SkinNow(who, cloud, rpRoomSkin, which: rpRoomOf, keep: Upper)) return;
-        var back = Quaternion.Inverse(Quaternion.Normalize(chest * Quaternion.Inverse(rest.Turn)));
-        var middle = (left + right) / 2;
-        var torso = new TorsoShape();
-        for(var i = 0; i < rpRoomSkin.Count; i++) torso.Add(Vector3.Transform(rpRoomSkin[i].Model - middle, back));
-        if(rpTorsos.Count > 64) rpTorsos.Clear();
+    /// <summary>How their upper body's shaped, clothes and all.</summary>
+    private void RpTorsoOf(nint who, Vector3 middle, Quaternion back) {
+        TorsoShape? torso = null;
+        for(var i = 0; i < rpRoomSkin.Count; i++) {
+            if(!UpperPoint(rpRoomVertices[i])) continue;
+            (torso ??= new TorsoShape()).Add(Vector3.Transform(rpRoomSkin[i].Model - middle, back));
+        }
+        if(torso == null) return;
+        ByAddress.MakeRoom(rpTorsos, 64, who);
         rpTorsos[who] = torso;
     }
+}
 
+internal sealed partial class HeldThings {
     // ---- what they're called, their colours
 
     internal static readonly string[] RpDumbbellPoses = { "At your side", "Held up", "On your shoulder" }, RpFanPoses = { "Open", "Over your mouth", "Closed" }, RpTowelPoses = { "In your hand", "Over your arm" };
-    private static readonly string[] RpDumbbellTips = { "Hanging down, next to your leg.", "Arm bent, the weight up in front of you.", "Resting up by your shoulder." }, RpFanTips = { "Up beside your face.", "Your eyes over the top of it.", "Folded, in front of you." }, RpTowelTips = { "Hanging from your hand.", "Across your forearm." };
+    private static readonly string[] RpDumbbellTips = { "Hanging down, next to your leg.", "Arm bent, the weight up in front of you.", "Resting up by your shoulder." }, RpFanTips = { "Held up beside your face.", "Your eyes over the top of it.", "Folded, in front of you." }, RpTowelTips = { "Hanging from your hand.", "Across your forearm." };
     internal static readonly string[] RpDumbbellDyes = { "Weights", "Handle", "Lettering", "Rings" }, RpFanDyes = { "Paper", "Pattern", "Sticks", "Tassel" }, RpTowelDyes = { "Towel", "Stripes", "Edge", "Lettering" };
     internal static readonly (string Name, string Dyes)[] RpDumbbellSets = {
         ("Black", "1b1c1fc4c8cfd7dae07e838b"), ("All black", "17181a3b3d422c2d313b3d42"), ("Pink", "f0719fd5d8deffffffd5d8de"), ("Lilac", "a98be0d5d8defff6ffd5d8de"), ("Baby blue", "7db4ead5d8deffffffd5d8de"), ("Mint", "7fd1b9d5d8deffffffd5d8de"),
@@ -268,5 +316,5 @@ public sealed partial class Plugin {
         "dumbbell" => (RpDumbbellPoses, RpDumbbellTips, RpDumbbellDyes, RpDumbbellSets), "fan" => (RpFanPoses, RpFanTips, RpFanDyes, RpFanSets), "towel" => (RpTowelPoses, RpTowelTips, RpTowelDyes, RpTowelSets), _ => default,
     };
     /// <summary>What you've on: over a shoulder, round your neck.</summary>
-    private RpItem? RpWorn(nint who) => rpScene?.Wearing(who) is { } p && rpItems.TryGetValue(p.Id, out var item) && !item.Going ? item : null;
+    internal RpItem? RpWorn(nint who) => props.Scene?.Wearing(who) is { } p && props.Find(p.Id, out var item) && !item.Going ? item : null;
 }

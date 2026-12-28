@@ -5,10 +5,10 @@ using Dalamud.Interface;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
-    private static FontAwesomeIcon PermissionIcon(string name) => name switch {
+internal static partial class Look {
+    internal static FontAwesomeIcon PermissionIcon(string name) => name switch {
         "Hands" => FontAwesomeIcon.HandHoldingHeart,
-        "Leash" => FontAwesomeIcon.Link,
+        "Leash" or "18+" => FontAwesomeIcon.Link,
         "Carry" => FontAwesomeIcon.PeopleCarry,
         "Kiss" => FontAwesomeIcon.Kiss,
         "Undress" => FontAwesomeIcon.Tshirt,
@@ -16,13 +16,33 @@ public sealed partial class Plugin {
         "Pair Emotes" => FontAwesomeIcon.UserFriends,
         "Animation Sync" => FontAwesomeIcon.Film,
         "Touch" => FontAwesomeIcon.HandPointer,
+        "Thrown items" or "Throws" => FontAwesomeIcon.BaseballBall,
+        "18+ fluids" or "Fluids" => FontAwesomeIcon.Tint,
         _ => FontAwesomeIcon.UserShield,
     };
 
-    private bool PairEmoteOverride(ref Settings.EmotePolicy? policy, float width) {
+    internal static bool PermissionCheck(string label, FontAwesomeIcon icon, ref bool value) {
+        var at = ImGui.GetCursorScreenPos();
+        var height = ImGui.GetFrameHeight();
+        var gap = ImGui.GetStyle().ItemInnerSpacing;
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing, new Vector2(height + 2 * gap.X, gap.Y));
+        var changed = UiToggle(label, ref value);
+        ImGui.PopStyleVar();
+        var center = at + new Vector2(ToggleWidth + height / 2 + gap.X, height / 2);
+        IconText(ImGui.GetWindowDrawList(), center, icon, ImGui.GetStyle().Colors[(int)ImGuiCol.Text], 0.85f);
+        return changed;
+    }
+}
+
+/// <summary>Draws the cog popup menu for toggling a pair's permissions, emote policies, and unpair actions.</summary>
+internal sealed class PairSettingsMenu(Settings config, PairList pairList, PairSounds pairSounds, Consents consents,
+    AnimationSync animationSync, PairSettingsMenu.PolicySwitch emoteSwitch, PairSettingsMenu.PolicySwitch animSwitch) {
+    internal delegate bool PolicySwitch(ref Settings.EmotePolicy value, float width);
+
+    internal bool PairEmoteOverride(ref Settings.EmotePolicy? policy, float width) {
         ImGui.TextDisabled(policy.HasValue ? "Pair Emotes" : "Pair Emotes (default)");
         var value = policy ?? config.PairEmotes;
-        var changed = optionsWindow.EmoteSwitch(ref value, width, true);
+        var changed = emoteSwitch(ref value, width);
         if(changed) policy = value;
         var reset = ImGui.IsItemClicked(ImGuiMouseButton.Right);
         if(ImGui.IsItemHovered()) PluginTip.Show("Pair Emotes", "Only applies to invitations from this player.",
@@ -32,28 +52,28 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private bool AnimSyncOverride(string key, ref Settings.EmotePolicy? policy, float width) {
+    internal bool AnimSyncOverride(string key, ref Settings.EmotePolicy? policy, float width) {
         ImGui.TextDisabled(policy.HasValue ? "Animation Sync" : "Animation Sync (default)");
         var value = policy ?? config.AnimSync;
-        var changed = optionsWindow.AnimSwitch(ref value, width);
+        var changed = animSwitch(ref value, width);
         if(changed) policy = value;
         var reset = ImGui.IsItemClicked(ImGuiMouseButton.Right);
         if(ImGui.IsItemHovered()) PluginTip.Show("Animation Sync", "Partner animations this player starts with you through Plappy." +
-            (AnimReadyFor(key) switch { true => "\nThey have Plappy.", false => "\nPlappy hasn't been seen on their side.", _ => string.Empty }),
+            (animationSync.AnimReadyFor(key) switch { true => "\nThey have Plappy.", false => "\nPlappy hasn't been detected for this player.", _ => string.Empty }),
             ("Set permission", "LMB"), ("Use default", "RMB"));
         if(!reset || !policy.HasValue) return changed;
         policy = null;
         return true;
     }
 
-    private bool PairSettingsMenu(string key, SyncPair? direct, out bool remove, string autoName = "", bool configured = false) {
+    internal bool Draw(string key, SyncPair? direct, out bool remove, string autoName = "", bool configured = false) {
         remove = false;
-        if(PairButton("settings", FontAwesomeIcon.Cog, ImGui.IsPopupOpen("##pairsettings") ? SettingsWindow.Sky : null)) ImGui.OpenPopup("##pairsettings");
+        if(Look.PairButton("settings", FontAwesomeIcon.Cog, ImGui.IsPopupOpen("##pairsettings") ? Look.Sky : null)) ImGui.OpenPopup("##pairsettings");
         if(ImGui.IsItemHovered()) PluginTip.Action("Open pair settings");
         if(!PluginTip.BeginPopup("##pairsettings")) return false;
 
-        var pref = direct == null ? AutoPrefShown(key) : null;
-        var choices = ReadChoices(direct, pref);
+        var pref = direct == null ? pairList.AutoPrefShown(key) : null;
+        var choices = consents.ReadChoices(direct, pref);
         var height = ImGui.GetFrameHeight();
         var textOffset = height + ImGui.GetStyle().ItemInnerSpacing.X;
         const string resetLabel = "Reset to defaults";
@@ -71,11 +91,14 @@ public sealed partial class Plugin {
         var changed = Toggle("Hands", ref choices.Hands);
         changed |= Toggle("Leash", ref choices.Leash);
         changed |= Toggle("Carry", ref choices.Carry);
+        changed |= Toggle("18+", ref choices.Lewd);
         changed |= Toggle("Kiss", ref choices.Kiss);
         changed |= Toggle("Undress", ref choices.Undress);
         changed |= Toggle("DPS", ref choices.Dps);
         ImGui.Separator();
         changed |= Toggle("Touch", ref choices.Touch);
+        changed |= Toggle("Thrown items", ref choices.Throws);
+        changed |= Toggle("18+ fluids", ref choices.Fluids);
         ImGui.Separator();
         changed |= PairEmoteOverride(ref choices.PairEmotes, width);
         changed |= AnimSyncOverride(key, ref choices.AnimSync, width);
@@ -99,17 +122,16 @@ public sealed partial class Plugin {
         PluginTip.EndPopup();
 
         if(reset) {
-            choices = ReadChoices(null, null);
-            AudioPrefs.Set(key, null);
-            if(direct != null && AudioPrefs.DirectMuted) StopPairAudio(key);
+            choices = consents.ReadChoices(null, null);
+            pairSounds.SetOverride(key, null);
+            if(direct != null && pairSounds.DirectMuted) pairSounds.Stop(key);
         }
         if(!changed && !reset) return false;
-        if(direct != null) SetPermissions(direct, choices);
-        else if(pref != null || !reset) SetPermissions(AutoPrefMake(key, autoName), choices);
+        if(direct != null || pref != null || !reset) consents.SetPermissions(direct, key, autoName, choices);
         return true;
 
         bool Toggle(string name, ref bool enabled) {
-            var clicked = Row(name, PermissionIcon(name), (enabled ? "Disable " : "Enable ") + name, enabled);
+            var clicked = Row(name, Look.PermissionIcon(name), (enabled ? "Disable " : "Enable ") + name, enabled);
             if(clicked) enabled = !enabled;
             ConsentTip(name);
             return clicked;
@@ -121,7 +143,7 @@ public sealed partial class Plugin {
             var draw = ImGui.GetWindowDrawList();
             var color = danger ? new Vector4(1f, 0.32f, 0.32f, 1f) : ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
             var center = at + new Vector2(height / 2);
-            SettingsWindow.IconText(draw, center, icon, color, 0.85f);
+            Look.IconText(draw, center, icon, color, 0.85f);
             if(strike) {
                 var slash = new Vector2(height * 0.33f, height * 0.29f);
                 draw.AddLine(center - slash, center + slash, ImGui.GetColorU32(ImGuiCol.PopupBg), height * 0.17f);

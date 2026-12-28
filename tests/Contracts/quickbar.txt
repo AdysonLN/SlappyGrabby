@@ -1,0 +1,222 @@
+# What can go on the Quick Bar (QuickIds.cs): group | id | label, in the picker's order. Written down from 755067c7, before the bar was taken out of Plugin.
+# Slots are saved by id: one here never changes. A new button gets its line.
+Together | main:hold | Hands
+Together | main:carry | Carry
+Together | main:kiss | Kiss
+Together | main:hug | Hug
+Together | main:leash | Leash
+Fun | main:games | Games
+Fun | main:fight | Fight
+Fun | main:phone | Phone
+Fun | main:dangle | Dangle
+Fun | main:balloon | Balloon
+Character | main:face | Face
+Character | main:signs | Signs
+Character | main:props | RP Props
+Character | main:status | Status
+Props | prop:rp_rocks | Whiskey glass
+Props | prop:rp_shot | Shot
+Props | prop:rp_highball | Highball
+Props | prop:rp_martini | Martini
+Props | prop:rp_coupe | Coupe
+Props | prop:rp_wine | Wine
+Props | prop:rp_soda | Tall glass
+Props | prop:rp_bottle | Bourbon
+Props | prop:rp_decanter | Decanter
+Props | prop:rp_vodka | Vodka
+Props | prop:rp_whiskey | Whiskey
+Props | prop:rp_liqueur | Herbal liqueur
+Props | prop:rp_winebottle | Red wine
+Props | prop:rp_champagne | Champagne
+Props | prop:rp_sake | Sake
+Props | prop:rp_syrup | Syrup
+Props | prop:rp_juice | Juice
+Props | prop:rp_shaker | Shaker
+Props | prop:rp_beer_amber | Amber ale
+Props | prop:rp_beer_lager | Lager
+Props | prop:rp_can_dry | Dry lager can
+Props | prop:rp_can_stout | Stout can
+Props | prop:rp_six_amber | Six ales
+Props | prop:rp_six_lager | Six lagers
+Props | prop:rp_six_dry | Six lager cans
+Props | prop:rp_six_stout | Six stout cans
+Props | prop:rp_mug | Mug
+Props | prop:rp_cup | Coffee cup
+Props | prop:rp_espresso | Espresso cup
+Props | prop:rp_teacup | Teacup
+Props | prop:rp_latte | Latte glass
+Props | prop:rp_togo | Paper cup
+Props | prop:rp_iced | Iced cup
+Props | prop:rp_shake | Milkshake glass
+Props | prop:rp_coffeepot | Coffee pot
+Props | prop:rp_teapot | Teapot
+Props | prop:rp_milkjug | Creamer
+Props | prop:rp_can_cola | Cola
+Props | prop:rp_can_citrus | Citrus soda
+Props | prop:rp_can_energy | Energy drink
+Props | prop:rp_water | Water
+Props | prop:rp_sandwich | Club sandwich
+Props | prop:rp_burger | Burger
+Props | prop:rp_pizza | Pizza slice
+Props | prop:rp_hotdog | Hot dog
+Props | prop:rp_taco | Taco
+Props | prop:rp_onigiri | Rice ball
+Props | prop:rp_apple | Apple
+Props | prop:rp_lolly | Lollipop
+Props | prop:rp_donut | Donut
+Props | prop:rp_cookie | Cookie
+Props | prop:rp_icecream | Ice cream
+Props | prop:rp_chocolate | Chocolate bar
+Props | prop:rp_crisps | Bag of crisps
+Props | prop:rp_popcorn | Popcorn
+Props | prop:rp_fries | Fries
+Props | prop:rp_pizzabox | Pizza box
+Props | prop:rp_cigarette | Cigarette
+Props | prop:rp_joint | Joint
+Props | prop:rp_lighter | Lighter
+Props | prop:rp_torch | Blowtorch
+Props | prop:rp_pack | Cigarette pack
+Props | prop:rp_vape | Pod vape
+Props | prop:rp_vapepen | Vape pen
+Props | prop:rp_burn_cigarette | Burning cigarette
+Props | prop:rp_burn_joint | Burning joint
+Props | prop:rp_burn_cigar | Burning cigar
+Props | prop:rp_cigar | Cigar
+Props | prop:rp_cigarbox | Cigar box
+Props | prop:rp_cutter | Cigar cutter
+Props | prop:rp_matchbox | Matches
+Props | prop:rp_ashtray | Glass ashtray
+Props | prop:rp_ashtray_big | Marble ashtray
+Props | prop:rp_mic | Microphone
+Props | prop:rp_pressmic | News mic
+Props | prop:rp_newscam | News camera
+Props | prop:rp_basketball | Basketball
+Props | prop:rp_hoop | Hoop
+Props | prop:rp_volleyball | Volleyball
+Props | prop:rp_dart | Dart
+Props | prop:rp_dartboard | Dart board
+Props | prop:rp_race_mountain | Pinball Pass
+Props | prop:rp_chess | Chess
+Props | prop:rp_checkers | Checkers
+Props | prop:rp_cardtable | Poker
+Props | prop:rp_blackjack | Blackjack
+Props | prop:rp_roulette | Roulette
+Props | prop:rp_pooltable | Pool table
+Props | prop:rp_sparkler | Sparkler
+Props | prop:rp_rocket | Rocket
+Props | prop:rp_cake | Battery
+Props | prop:rp_dumbbell | Dumbbell
+Props | prop:rp_towel | Towel
+Props | prop:rp_lipstick | Lipstick
+Props | prop:rp_fan | Hand fan
+Props | prop:rp_bubbles | Soap bubbles
+Props | prop:rp_pistol | Pistol
+Signs | sign:Wave | Wave
+Signs | sign:Peace | Peace
+Signs | sign:ThumbsUp | Thumbs up
+Signs | sign:Horns | Horns
+Signs | sign:NumberOne | Erm Actually
+Signs | sign:Rock | Rock
+Signs | sign:FistPump | Fist pump
+Signs | sign:MiddleFinger | Middle finger
+Signs | sign:Heart | Heart
+Signs | sign:Diamond | Diamond
+Signs | sign:Prayer | Prayer
+Signs | sign:Salute | Salute
+Signs | sign:FingerGuns | Finger Guns
+Signs | sign:Point | Point
+Signs | sign:Okay | Okay
+Signs | sign:CrossedFingers | Fingers Crossed
+Signs | sign:ThumbsDown | Thumbs Down
+Signs | sign:Shush | Shush
+Signs | sign:Facepalm | Facepalm
+Signs | sign:Beckon | Beckon
+Signs | sign:PinkyPromise | Pinky Promise
+Signs | sign:CatPaws | Cat Paws
+Signs | sign:BunnyEars | Bunny Ears
+Signs | sign:Watching | Keep Watching
+Signs | sign:Frame | Finger Frame
+Signs | sign:Shrug | Shrug
+Signs | sign:Tiny | Tiny
+Signs | sign:Gasp | Dramatic Gasp
+Signs | sign:CheekHook | Cheek Hook
+Faces | facefav:Smug | Smug
+Faces | face:200 | Eyebrow Raise
+Faces | face:201 | Judging
+Faces | face:202 | Unimpressed
+Faces | face:203 | Suspicious
+Faces | face:204 | Mischievous
+Faces | face:205 | Cocky
+Faces | face:206 | Flustered
+Faces | face:207 | Embarrassed
+Faces | face:208 | Crazy
+Faces | face:209 | Bored
+Faces | face:210 | Puppy Eyes
+Faces | face:211 | Sulking
+Faces | face:212 | Holding Back Laughter
+Faces | face:213 | Disgusted
+Faces | face:214 | Disappointed
+Faces | face:215 | Lost in Thought
+Faces | face:216 | Whistling
+Faces | face:217 | Cheek Puff
+Faces | face:218 | Lip Bite
+Faces | face:219 | Teasing
+Faces | face:220 | Tongue Out
+Faces | face:221 | Smitten
+Faces | face:222 | Dead Inside
+Faces | face:223 | Chewing
+Faces | face:224 | Talking
+Faces | face:225 | Eye Pop
+Faces | face:101 | Alert
+Faces | face:102 | Amazed
+Faces | face:129 | Angry
+Faces | face:103 | Annoyed
+Faces | face:130 | Apologetic
+Faces | face:104 | Beam
+Faces | face:105 | Big Grin
+Faces | face:106 | Concentrate
+Faces | face:107 | Confused
+Faces | face:108 | Content
+Faces | face:109 | Endure
+Faces | face:110 | Fake Smile
+Faces | face:111 | Furrow
+Faces | face:112 | Grin
+Faces | face:131 | Laugh
+Faces | face:113 | Ouch
+Faces | face:114 | Ponder
+Faces | face:115 | Pucker Up
+Faces | face:116 | Reflect
+Faces | face:117 | Sad
+Faces | face:118 | Scared
+Faces | face:119 | Scoff
+Faces | face:120 | Shut Eyes
+Faces | face:121 | Simper
+Faces | face:122 | Smile
+Faces | face:4 | Smirk
+Faces | face:123 | Sneer
+Faces | face:124 | Straight Face
+Faces | face:132 | Stunned
+Faces | face:133 | Surprised
+Faces | face:125 | Taunt
+Faces | face:126 | Wink (Left)
+Faces | face:127 | Wink (Right)
+Faces | face:128 | Worried
+Faces | face:1 | Warm Smile
+Faces | face:2 | Excited
+Faces | face:12 | Eepy
+Faces | face:8 | Super eepy
+Faces | face:9 | Needy
+Faces | face:14 | Eyes rolling back
+Faces | face:18 | Ahegao
+DPS | dps:top:0 | Top: Pussy
+DPS | dps:bot:0 | Bottom: Pussy
+DPS | dps:top:1 | Top: Anus
+DPS | dps:bot:1 | Bottom: Anus
+DPS | dps:top:2 | Top: Oral
+DPS | dps:bot:2 | Bottom: Oral
+DPS | dps:top:3 | Top: Left hand
+DPS | dps:bot:3 | Bottom: Left hand
+DPS | dps:top:4 | Top: Right hand
+DPS | dps:bot:4 | Bottom: Right hand
+DPS | dps:top:5 | Top: Titjob
+DPS | dps:bot:5 | Bottom: Titjob

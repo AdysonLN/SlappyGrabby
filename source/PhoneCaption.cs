@@ -2,125 +2,73 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface;
 
 namespace GrabbySlappy;
 
 // The text on a shot: a see-through black bar right across it, white text in its middle. Clicked: typed in; dragged: up or
-// down; by its top or bottom edge: taller or thinner. It stays with the game's UI hidden, as the shot's own black edges do. Also here: the shot's shape on the screen.
-public sealed partial class Plugin {
-    private const int PhoneTextMost = 160;
-    private string phoneText = string.Empty;
-    private bool phoneTextOn, phoneTextTyping;
-    private int phoneTextFocus;                 // (frames left to take the keyboard)
-    private DateTime phoneTextEndedAt;
-    private enum TextHold { None, Bar, Top, Bottom }
-    private TextHold phoneTextHold;             // (what of the bar the mouse has)
-    private Vector2 phoneTextPress;             // (where it took it)
-    private float phoneTextOff;                 // (...and how far that was from the bar's middle, or the edge)
-    private bool phoneTextMoved;
+// down; by its top or bottom edge: taller or thinner. It stays with the game's UI hidden, as the shot's own black edges do.
+internal sealed class PhoneCaption(Settings config, Action save) {
+    private const int Most = 160;
+    private string text = string.Empty;
+    private bool on, typed;                // (there; being typed)
+    private int focus;                     // (frames left to take the keyboard)
+    private DateTime endedAt;
+    /// <summary>Region of the photo caption bar currently being dragged: body, top edge, or bottom edge.</summary>
+    private enum Part { None, Bar, Top, Bottom }
+    private Part hold;                     // (what of the bar the mouse has)
+    private Vector2 pressAt;               // (where it took it)
+    private float pressOff;                // (...and how far that was from the bar's middle, or the edge)
+    private bool moved;
 
-    // the shot's shapes: the whole screen (0), wide ones, then square and tall ones
-    private static readonly (string Name, float Aspect)[] PhoneShapes = {
-        ("Full", 0), ("16:9", 16f / 9), ("3:2", 3f / 2), ("4:3", 4f / 3), ("5:4", 5f / 4),
-        ("1:1", 1), ("9:16", 9f / 16), ("2:3", 2f / 3), ("3:4", 3f / 4), ("4:5", 4f / 5),
-    };
-    private const int PhoneShapesAcross = 5;
-
-    private int PhoneShapeNow => Array.FindIndex(PhoneShapes, shape => shape.Name == config.PhoneShape) is >= 0 and var at ? at : PhoneShapeUsual;
-    private const int PhoneShapeUsual = 1;   // (16:9)
-    private string PhoneShapeName => PhoneShapes[PhoneShapeNow].Name;
-
-    /// <summary>The shot's shape, width to height. 16:9 on a screen that's about that (a window's title bar and the
-    /// taskbar take some of its height): the whole screen, no thin black edges.</summary>
-    private float PhoneShotAspect => PhoneShapeNow switch {
-        0 => phoneAspect,
-        PhoneShapeUsual when phoneAspect is > 1.68f and < 1.97f => phoneAspect,
-        var shape => PhoneShapes[shape].Aspect,
-    };
-
-    /// <summary>The shapes to pick from: each drawn as it is, its name under it.</summary>
-    private void PhoneShapeButton(Vector2 size) {
-        if(PhoneLabelled("shape", PhoneShapeName, size, PhoneShapeNow != PhoneShapeUsual, ShapePicture)) ImGui.OpenPopup("##phoneshapes");
-        if(ImGui.IsItemHovered()) PluginTip.Text("The shot's shape");
-        if(!PluginTip.BeginPopup("##phoneshapes")) return;
-        var scale = UiScale;
-        var line = ImGui.GetTextLineHeight();
-        var box = 26 * scale;
-        var tile = new Vector2(MathF.Max(46 * scale, ImGui.CalcTextSize("16:9").X + 14 * scale), box + line + 18 * scale);
-        for(var i = 0; i < PhoneShapes.Length; i++) {
-            var (name, aspect) = PhoneShapes[i];
-            if(aspect == 0) aspect = Math.Clamp(phoneAspect, .3f, 4);
-            if(i % PhoneShapesAcross != 0) ImGui.SameLine(0, 5 * scale);
-            if(PhoneButton("##shape" + name, tile, i == PhoneShapeNow)) {
-                config.PhoneShape = name;
-                Save();
-                ImGui.CloseCurrentPopup();
-            }
-            var draw = ImGui.GetWindowDrawList();
-            var at = ImGui.GetItemRectMin();
-            var half = (aspect >= 1 ? new Vector2(box, box / aspect) : new Vector2(box * aspect, box)) / 2;
-            var middle = at + new Vector2(tile.X / 2, 7 * scale + box / 2);
-            if(i == 0) draw.AddRectFilled(middle - half, middle + half, 0x55FFFFFF, 2 * scale);
-            draw.AddRect(middle - half, middle + half, 0xFFFFFFFF, 2 * scale, ImDrawFlags.None, 1.5f * scale);
-            draw.AddText(at + new Vector2((tile.X - ImGui.CalcTextSize(name).X) / 2, tile.Y - line - 5 * scale), 0xFFFFFFFF, name);
-        }
-        PluginTip.EndPopup();
+    internal bool On => on;
+    /// <summary>On the shot, being typed - or off it.</summary>
+    internal void Switch() {
+        if(on) Clear();
+        else if((DateTime.UtcNow - endedAt).TotalSeconds > .4) { on = true; Type(); }   // (pressed while an empty one was being typed: that press ended it - it isn't started again)
     }
 
-    /// <summary>Where the shot is on the screen ("Me": all of it).</summary>
-    private (Vector2 Min, Vector2 Max) PhoneShotOnScreen() {
-        var viewport = ImGui.GetMainViewport();
-        var size = viewport.Size;
-        if(phoneCam is not (0 or 1)) return (viewport.Pos, viewport.Pos + size);
-        var aspect = PhoneShotAspect;
-        var w = MathF.Min(size.X, size.Y * aspect);
-        var shot = new Vector2(w, w / aspect);
-        var min = viewport.Pos + (size - shot) / 2;
-        return (min, min + shot);
+    /// <summary>Off the shot. What it said is kept for next time.</summary>
+    internal void Clear() => on = typed = false;
+
+    private void Type() {
+        typed = true;
+        focus = 3;
     }
 
-    private void PhoneTextButton(Vector2 size) {
-        if(PhoneLabelled("text", "Text", size, phoneTextOn, PhonePicture(FontAwesomeIcon.Font))) {
-            // (pressed while an empty one was being typed: that press ended it - it isn't started again)
-            if(phoneTextOn) phoneTextOn = phoneTextTyping = false;
-            else if((DateTime.UtcNow - phoneTextEndedAt).TotalSeconds > .4) { phoneTextOn = true; TypePhoneText(); }
-        }
-        if(ImGui.IsItemHovered()) PluginTip.Text(phoneTextOn ? "Remove the text" : "Add text to the shot");
+    /// <summary>Done typing. Nothing typed: it's gone.</summary>
+    internal void End() {
+        if(!typed) return;
+        typed = false;
+        text = text.Trim();
+        if(text.Length > 0) return;
+        on = false;
+        endedAt = DateTime.UtcNow;
     }
 
-    private void TypePhoneText() {
-        phoneTextTyping = true;
-        phoneTextFocus = 3;
-    }
+    /// <summary>What draws it on a photo that big, with a white pixel of the photo's own. Null: there's none on it.</summary>
+    internal Action<ImDrawListPtr, Vector2, ImTextureID>? OnPhoto() => !on || text.Length == 0 ? null : (draw, size, white) => Paint(draw, Vector2.Zero, size, false, white);
 
-    private void EndPhoneText() {
-        if(!phoneTextTyping) return;
-        phoneTextTyping = false;
-        phoneText = phoneText.Trim();
-        if(phoneText.Length > 0) return;
-        phoneTextOn = false;
-        phoneTextEndedAt = DateTime.UtcNow;
-    }
-
-    private readonly record struct TextLaid(float Px, float Taller, float Needs, float Tall, float Middle, float Top, float Wide);
+    private readonly record struct Laid(float Px, float Taller, float Needs, float Tall, float Middle, float Top, float Wide);
 
     /// <summary>The bar and its text painted on a shot that's there on it - the screen's, or a photo's own (drawn with its
     /// <paramref name="white"/> pixel). Typing: the bar alone, the text is the box's.</summary>
-    private TextLaid PaintPhoneText(ImDrawListPtr draw, Vector2 min, Vector2 max, bool typing, ImTextureID? white = null) {
+    private Laid Paint(ImDrawListPtr draw, Vector2 min, Vector2 max, bool typing, ImTextureID? white = null) {
         float w = max.X - min.X, h = max.Y - min.Y;
         // (thinner than the text needs: the text's smaller with it; taller: more black round it)
         var taller = Math.Clamp(config.PhoneTextTall, .4f, 30);
         var px = MathF.Round(Math.Clamp(MathF.Min(h * .036f, w * .05f) * MathF.Min(taller, 1), 8, 160));
         var pad = MathF.Round(px * .42f);
         var font = SharpFonts.For(px);
+        List<string> lines;
+        float[] widths;
         ImGui.PushFont(font);
-        var ratio = px / MathF.Max(1, ImGui.GetFontSize());
-        float Wide(string text) => text.Length == 0 ? 0 : ImGui.CalcTextSize(text).X * ratio;
-        var lines = typing ? new List<string> { phoneText } : WrapPhoneText(phoneText, w - 2 * pad - px, Wide);
-        var widths = new float[lines.Count];
-        for(var i = 0; i < widths.Length; i++) widths[i] = Wide(lines[i]);
-        ImGui.PopFont();
+        try {
+            var ratio = px / MathF.Max(1, ImGui.GetFontSize());
+            float Wide(string some) => some.Length == 0 ? 0 : ImGui.CalcTextSize(some).X * ratio;
+            lines = typing ? new List<string> { text } : Wrap(text, w - 2 * pad - px, Wide);
+            widths = new float[lines.Count];
+            for(var i = 0; i < widths.Length; i++) widths[i] = Wide(lines[i]);
+        } finally { ImGui.PopFont(); }
         var step = MathF.Round(px * 1.18f);
         var needs = lines.Count * step + 2 * pad;
         var tall = MathF.Round(MathF.Min(needs * MathF.Max(taller, 1), h));
@@ -137,20 +85,21 @@ public sealed partial class Plugin {
         return new(px, taller, needs, tall, middle, top, widths[0]);
     }
 
-    /// <summary>The bar and its text. <paramref name="still"/>: the UI hidden - only shown.</summary>
-    private void DrawPhoneText(bool still) {
-        if(!phoneTextOn) return;
-        if(still && phoneText.Length == 0) return;
-        var (min, max) = PhoneShotOnScreen();
+    /// <summary>The bar and its text, on the shot as it's on the screen. <paramref name="still"/>: the UI hidden - only shown.
+    /// <paramref name="scale"/>: the plugin's windows'.</summary>
+    internal void Draw((Vector2 Min, Vector2 Max) shot, bool still, float scale) {
+        if(!on) return;
+        if(still && text.Length == 0) return;
+        var (min, max) = shot;
         float w = max.X - min.X, h = max.Y - min.Y;
         if(w < 40 || h < 40) return;
-        var typing = phoneTextTyping && !still;
-        var (px, taller, needs, tall, middle, top, wide) = PaintPhoneText(ImGui.GetBackgroundDrawList(), min, max, typing);
+        var typing = typed && !still;
+        var (px, taller, needs, tall, middle, top, wide) = Paint(ImGui.GetBackgroundDrawList(), min, max, typing);
         var pad = MathF.Round(px * .42f);
-        if(still) { phoneTextHold = TextHold.None; return; }
+        if(still) { hold = Part.None; return; }
 
         // (a little past the bar's edges: they're taken hold of from just outside too)
-        var edge = MathF.Round(MathF.Max(6 * UiScale, MathF.Min(tall * .18f, 12 * UiScale)));
+        var edge = MathF.Round(MathF.Max(6 * scale, MathF.Min(tall * .18f, 12 * scale)));
         ImGui.SetNextWindowPos(new Vector2(min.X, top - edge), ImGuiCond.Always);
         ImGui.SetNextWindowSize(new Vector2(w, tall + 2 * edge), ImGuiCond.Always);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
@@ -160,38 +109,38 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoFocusOnAppearing;
         if(ImGui.Begin("##slappyphonetext", flags)) {
             var mouse = ImGui.GetIO().MousePos;
-            var over = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || phoneTextHold != TextHold.None;
-            var part = mouse.Y < top + edge * .6f ? TextHold.Top : mouse.Y > top + tall - edge * .6f ? TextHold.Bottom : TextHold.Bar;
+            var over = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || hold != Part.None;
+            var part = mouse.Y < top + edge * .6f ? Part.Top : mouse.Y > top + tall - edge * .6f ? Part.Bottom : Part.Bar;
             // (held: worked out from the mouse alone - typing or not, and whatever's under it by then)
-            if(phoneTextHold == TextHold.None && over && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
-                phoneTextHold = part;
-                phoneTextPress = mouse;
-                phoneTextOff = mouse.Y - (part == TextHold.Top ? top : part == TextHold.Bottom ? top + tall : middle);
-                phoneTextMoved = false;
+            if(hold == Part.None && over && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
+                hold = part;
+                pressAt = mouse;
+                pressOff = mouse.Y - (part == Part.Top ? top : part == Part.Bottom ? top + tall : middle);
+                moved = false;
             }
-            if(phoneTextHold != TextHold.None) {
-                part = phoneTextHold;
-                var by = mouse - phoneTextPress;
-                if(!phoneTextMoved && MathF.Abs(by.Y) > ImGui.GetIO().MouseDragThreshold * .6f && (part != TextHold.Bar || MathF.Abs(by.Y) > MathF.Abs(by.X))) phoneTextMoved = true;
+            if(hold != Part.None) {
+                part = hold;
+                var by = mouse - pressAt;
+                if(!moved && MathF.Abs(by.Y) > ImGui.GetIO().MouseDragThreshold * .6f && (part != Part.Bar || MathF.Abs(by.Y) > MathF.Abs(by.X))) moved = true;
                 if(ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
-                    if(phoneTextMoved) {
-                        var to = mouse.Y - phoneTextOff;
-                        if(part == TextHold.Bar) config.PhoneTextAt = Math.Clamp((to - min.Y) / h, 0, 1);
+                    if(moved) {
+                        var to = mouse.Y - pressOff;
+                        if(part == Part.Bar) config.PhoneTextAt = Math.Clamp((to - min.Y) / h, 0, 1);
                         else {
                             // (the other edge stays where it is)
-                            float low = part == TextHold.Top ? to : top, high = part == TextHold.Top ? top + tall : to;
+                            float low = part == Part.Top ? to : top, high = part == Part.Top ? top + tall : to;
                             low = MathF.Max(low, min.Y);
                             high = MathF.Min(high, max.Y);
                             var usual = needs / MathF.Max(.4f, MathF.Min(taller, 1));   // (as tall as the text needs at its own size)
                             var asked = Math.Clamp((high - low) / usual, .4f, 30);
                             var gets = MathF.Max(.4f * usual, high - low);
                             config.PhoneTextTall = asked;
-                            config.PhoneTextAt = Math.Clamp(((part == TextHold.Top ? high - gets / 2 : low + gets / 2) - min.Y) / h, 0, 1);
+                            config.PhoneTextAt = Math.Clamp(((part == Part.Top ? high - gets / 2 : low + gets / 2) - min.Y) / h, 0, 1);
                         }
                     }
                 } else {
-                    phoneTextHold = TextHold.None;
-                    if(phoneTextMoved) Save(); else if(!phoneTextTyping) TypePhoneText();
+                    hold = Part.None;
+                    if(moved) save(); else if(!typed) Type();
                 }
             }
             if(typing) {
@@ -204,11 +153,11 @@ public sealed partial class Plugin {
                 ImGui.PushStyleColor(ImGuiCol.Text, Vector4.One);
                 ImGui.SetCursorPos(new Vector2(0, edge));
                 ImGui.SetNextItemWidth(w + px);
-                if(phoneTextFocus > 0) { phoneTextFocus--; ImGui.SetKeyboardFocusHere(); }
-                var done = ImGui.InputText("##phonetext", ref phoneText, PhoneTextMost, ImGuiInputTextFlags.EnterReturnsTrue);
+                if(focus > 0) { focus--; ImGui.SetKeyboardFocusHere(); }
+                var done = ImGui.InputText("##phonetext", ref text, Most, ImGuiInputTextFlags.EnterReturnsTrue);
                 // (its edge taken hold of: still being typed in)
-                if(done) EndPhoneText();
-                else if(phoneTextFocus == 0 && ImGui.IsItemDeactivated()) { if(phoneTextHold != TextHold.None) phoneTextFocus = 2; else EndPhoneText(); }
+                if(done) End();
+                else if(focus == 0 && ImGui.IsItemDeactivated()) { if(hold != Part.None) focus = 2; else End(); }
                 ImGui.PopStyleColor(4);
                 ImGui.PopStyleVar(2);
             } else {
@@ -216,7 +165,7 @@ public sealed partial class Plugin {
                 ImGui.SetCursorPos(Vector2.Zero);
                 ImGui.InvisibleButton("##phonetextbar", new Vector2(w, tall + 2 * edge));
             }
-            if(over) ImGui.SetMouseCursor(part is TextHold.Top or TextHold.Bottom ? ImGuiMouseCursor.ResizeNs : phoneTextMoved && phoneTextHold == TextHold.Bar ? ImGuiMouseCursor.ResizeAll
+            if(over) ImGui.SetMouseCursor(part is Part.Top or Part.Bottom ? ImGuiMouseCursor.ResizeNs : moved && hold == Part.Bar ? ImGuiMouseCursor.ResizeAll
                 : typing ? ImGuiMouseCursor.TextInput : ImGuiMouseCursor.Hand);
         }
         ImGui.End();
@@ -224,7 +173,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The text in as many lines as it takes, broken between words (a word longer than a line: anywhere).</summary>
-    private static List<string> WrapPhoneText(string text, float most, Func<string, float> wide) {
+    internal static List<string> Wrap(string text, float most, Func<string, float> wide) {
         var lines = new List<string>();
         var line = string.Empty;
         foreach(var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries)) {

@@ -5,32 +5,40 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
+/// <summary>Extracts lip and tongue triangles from character meshes and resolves saved drool anchor points.</summary>
+internal static class DroolMesh {
+    internal const string TongueEnd = "j_f_bero_03";   // (the tongue's last bone)
+
     // The face is read with the same model masks, rest skeleton and race
     // deformations as the body. Keep its selectable surfaces separate.
-    private sealed class DroolSurface {
+    internal sealed class DroolSurface {
         public readonly List<HandPoint> Points = new();
+        public readonly List<Vector3> WireRest = new();
         public readonly List<(int A, int B, int C)> Triangles = new();
         public Vector3 Saved;
         public DroolHit Resolved;
     }
 
-    private readonly record struct DroolHit(int A, int B, int C, Vector3 Blend) {
-        public Vector3 Rest(DroolSurface surface) => surface.Points[A].Rest * Blend.X +
-            surface.Points[B].Rest * Blend.Y + surface.Points[C].Rest * Blend.Z;
+    internal readonly record struct DroolHit(int A, int B, int C, Vector3 Blend) {
+        public Vector3 Rest(DroolSurface surface) => surface.WireRest[A] * Blend.X +
+            surface.WireRest[B] * Blend.Y + surface.WireRest[C] * Blend.Z;
         public Vector3 Position(Vector3[] points) => points[A] * Blend.X + points[B] * Blend.Y + points[C] * Blend.Z;
     }
 
-    private static bool IsTongueBone(string name) =>
+    internal static bool ValidDroolRest(Vector3 p) => p.LengthSquared() is > 0 and < 25;
+
+    internal static bool IsTongueBone(string name) =>
         name.StartsWith("j_f_bero_", StringComparison.Ordinal) || name.StartsWith("j_bero_", StringComparison.Ordinal);
-    private static bool IsDroolBone(string name) => IsTongueBone(name) ||
+    internal static bool IsDroolBone(string name) => IsTongueBone(name) ||
         (name.StartsWith("j_", StringComparison.Ordinal) && name.Contains("lip_", StringComparison.Ordinal));
 
-    private static void CollectDroolMesh(SkinCloud cloud, MdlReader.MeshData mesh, Func<string, RaceDeformer.Affine>? reshape) {
+    internal static void CollectDroolMesh(SkinCloud cloud, SkinMesh mesh, bool reshaped, Func<string, SkinRaces.Affine>? oldShape) {
         var kinds = Array.ConvertAll(mesh.Bones, b => IsTongueBone(b) ? 2 : IsDroolBone(b) ? 1 : 0);
         var map = new int[mesh.Vertices.Count]; // positive lip, negative tongue, zero outside
         for(var i = 0; i < map.Length; i++) {
-            var (position, _, slots, weights) = mesh.Vertices[i];
+            var vertex = mesh.Vertices[i];
+            var slots = vertex.Indices;
+            var weights = vertex.Weights;
             var count = Math.Min(slots.Length, weights.Length);
             float lip = 0, tongue = 0;
             for(var k = 0; k < count; k++) {
@@ -39,16 +47,17 @@ public sealed partial class Plugin {
                 else if(kinds[slots[k]] == 1) lip += weights[k];
             }
             if(Math.Max(lip, tongue) < .20f) continue;
-            var point = HandPointOf(cloud, mesh.Bones, slots, weights, count, string.Empty, position, reshape);
+            var point = HandPointOf(cloud, mesh, i, string.Empty, reshaped);
             if(point == null || !ValidDroolRest(point.Rest) || !Array.Exists(point.Bones, IsDroolBone)) continue;
             // Undo the rest scale too, before applying the live scale for each bone.
             for(var k = 0; k < point.Bones.Length; k++) point.Locals[k] /= cloud.Rest[point.Bones[k]].Scale;
             var surface = tongue > lip ? cloud.Tongue : cloud.Lip;
             surface.Points.Add(point);
+            surface.WireRest.Add(SavedRest(point, vertex.Position, oldShape));
             map[i] = tongue > lip ? -surface.Points.Count : surface.Points.Count;
         }
-        if(mesh.Triangles is not { } indices) return;
-        for(var i = 0; i + 2 < indices.Count; i += 3) {
+        var indices = mesh.Triangles.Span;
+        for(var i = 0; i + 2 < indices.Length; i += 3) {
             var a = indices[i]; var b = indices[i + 1]; var c = indices[i + 2];
             if(a < 0 || b < 0 || c < 0) continue;
             a = map[a]; b = map[b]; c = map[c];
@@ -57,10 +66,8 @@ public sealed partial class Plugin {
         }
     }
 
-    private static bool ValidDroolRest(Vector3 p) => p.LengthSquared() is > 0 and < 25;
-
     // Project onto the triangle plane. Works in rest space and in screen XY.
-    private static bool DroolWeights(Vector3 p, Vector3 a, Vector3 b, Vector3 c, out Vector3 blend) {
+    internal static bool DroolWeights(Vector3 p, Vector3 a, Vector3 b, Vector3 c, out Vector3 blend) {
         var ab = b - a; var ac = c - a; var ap = p - a;
         var normal = Vector3.Cross(ab, ac);
         var area = normal.LengthSquared();
@@ -78,17 +85,17 @@ public sealed partial class Plugin {
 
     // Only the rest position is persisted. Rebind once after a skin reload,
     // keeping the exact sub-triangle position when the same mesh is available.
-    private static DroolHit ResolveDroolHit(DroolSurface surface, Vector3 rest) {
+    internal static DroolHit ResolveDroolHit(DroolSurface surface, Vector3 rest) {
         if(surface.Saved == rest) return surface.Resolved;
-        var points = surface.Points;
+        var points = surface.WireRest;
         var best = float.MaxValue;
         var hit = default(DroolHit);
         for(var i = 0; i < points.Count; i++) {
-            var distance = Vector3.DistanceSquared(rest, points[i].Rest);
+            var distance = Vector3.DistanceSquared(rest, points[i]);
             if(distance < best) { best = distance; hit = new(i, i, i, Vector3.UnitX); }
         }
         foreach(var (a, b, c) in surface.Triangles) {
-            if(!DroolWeights(rest, points[a].Rest, points[b].Rest, points[c].Rest, out var blend)) continue;
+            if(!DroolWeights(rest, points[a], points[b], points[c], out var blend)) continue;
             var test = new DroolHit(a, b, c, blend);
             var distance = Vector3.DistanceSquared(rest, test.Rest(surface));
             if(distance < best) { best = distance; hit = test; }
@@ -97,8 +104,8 @@ public sealed partial class Plugin {
         return surface.Resolved = hit;
     }
 
-    // Read the face after WearFace, even if a body picker cached earlier transforms.
-    private unsafe Vector3 DroolVertex(nint actor, hkaPose* pose, Dictionary<string, int> names, HandPoint point) {
+    // Read the face after it's worn, even if a body picker cached earlier transforms.
+    internal static unsafe Vector3 DroolVertex(nint actor, hkaPose* pose, Dictionary<string, int> names, HandPoint point) {
         var result = Vector3.Zero;
         var total = 0f;
         for(var k = 0; k < point.Bones.Length; k++) {
@@ -106,7 +113,7 @@ public sealed partial class Plugin {
             Vector3 at, scale;
             Quaternion turn;
             if(names.TryGetValue(name, out var index) && PeekModel(pose, index, out var bone)) {
-                at = V(bone.Translation); scale = V(bone.Scale); turn = Q(bone.Rotation);
+                at = ToVector(bone.Translation); scale = ToVector(bone.Scale); turn = TurnOf(bone);
             } else if(!CurrentTransform(actor, BodyFor(actor), name, out at, out turn, out scale)) continue;
             result += (at + Vector3.Transform(point.Locals[k] * scale, turn)) * point.Weights[k];
             total += point.Weights[k];

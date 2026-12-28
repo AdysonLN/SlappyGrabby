@@ -2,6 +2,8 @@
 // (from RP_Props/runtime/PropGestures.cs)
 using System;
 using System.Numerics;
+using Ape.Posing;
+using static SlappyProps.PropTurns;
 
 namespace SlappyProps;
 
@@ -24,8 +26,8 @@ public sealed partial class PropScene
     /// <summary>As near there as an arm goes, with no stop to it: slower and slower over its last bit.</summary>
     static Vector3 Within(Vector3 from,Vector3 to,float reach)
     {
-        var off=to-from;float far=off.Length(),free=.82f*reach,rest=.12f*reach;
-        return far<=free?to:from+off*((free+rest*(1-MathF.Exp(-(far-free)/rest)))/far);
+        var off=to-from;float far=off.Length();
+        return far<=.82f*reach?to:from+off*(PinSolver.SoftDistance(far,.94f*reach,.12f*reach)/far);
     }
     // Its lid in the other hand: down over the bow, up and off to that hand's side, back on. A ring's box is small enough to flick open
     void LidHeld(Prop p,ActorPose a,float age,float after)
@@ -88,7 +90,8 @@ public sealed partial class PropScene
                 goal=p.Rig.Kind=="gift"?new(m.At+forward*.29f+outward*.09f-Y*.33f,turn*Upright):
                     // (its screen out, the arm behind it: its other end in the hand, let turn round in that on the way up)
                     p.Rig.Kind=="console"?new(m.At+forward*.24f+outward*.03f-Y*.27f,turn*Rot(X,-.17f)*Upright):
-                    p.Rig.Kind=="purse"&&p.Rig.Lugs.Length==1?new(m.At+forward*.25f-outward*.02f-Y*.27f,turn*Rot(X,-.17f)*Upright):new(ahead+forward*.12f+outward*.055f,turn*Upright);
+                    p.Rig.Kind=="purse"&&p.Rig.Lugs.Length==1?new(m.At+forward*.25f-outward*.02f-Y*.27f,turn*Rot(X,-.17f)*Upright):
+                    p.Rig.Kind=="food"?new(ahead+forward*.12f+outward*.055f,turn*FoodShown(p.Type,side)):new(ahead+forward*.12f+outward*.055f,turn*Upright);
                 faces.Add(new(p.Owner,j.R.Action,0,0,0,0,0,0,.70f,window));
                 // (a flat bag: by its end while it's shown, no hand over the front of it)
                 p.Offered=p.Rig.Kind=="purse"&&p.Rig.Lugs.Length==1&&age>.12f&&u<j.Hold+.45f;
@@ -154,8 +157,7 @@ public sealed partial class PropScene
         // (these are held out into the air: as far as the arm goes, not given up on)
         if(j.R.Action is Use.Present or Use.Reveal or Use.Film or Use.Photo or Use.Tug)
         {
-            var from=actor.Shoulder(p.Side.Value);var off=goal.At-from;
-            if(off.Length()>.94f*actor.Reach)goal=goal with {At=from+Unit(off,Z)*(.94f*actor.Reach)};
+            goal=goal with {At=ArmPlacer.Within(actor.Shoulder(p.Side.Value),goal.At,.94f*actor.Reach)};
         }
         // (what's held out, or up to the eye: the arm over to that joint by joint)
         if(j.R.Action is Use.Present or Use.Reveal or Use.Film or Use.Photo&&p.Rig.Kind!="drink"){Bring(p,goal,null,window,false);return true;}

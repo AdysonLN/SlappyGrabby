@@ -2,39 +2,42 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using static GrabbySlappy.GposeActors;
+using static GrabbySlappy.GposeLinks;
+using static GrabbySlappy.IpcFields;
+using static GrabbySlappy.StrokeSettings;
 
 namespace GrabbySlappy;
 
-// IPC: what can be set over it - an actor's GPose settings, a carry's, a leash's... Each kind of thing has the one list of
-// fields: its schema, what it's set to now and what's set are all made from that list, so none can say other than the rest.
-public sealed partial class Plugin {
+/// <summary>IPC: what can be set over it - an actor's GPose settings, a carry's, a leash's... Each kind of thing has the one list of
+/// fields: its schema, what it's set to now and what's set are all made from that list, so none can say other than the rest.</summary>
+internal static class IpcFields {
     internal delegate ref bool FlagOf(Settings s);
     internal delegate ref int WholeOf(Settings s);
     internal delegate ref float NumberOf(Settings s);
 
     /// <summary>One thing that can be set: on or off as 1 / 0, a choice by its place in the list.</summary>
-    private sealed record IpcField<T>(string Group, string Key, string Label, string Type, double Min, double Max, double Step, string[] Choices, Func<T, double> Get, Action<T, double> Set);
+    internal sealed record IpcField<T>(string Group, string Key, string Label, string Type, double Min, double Max, double Step, string[] Choices, Func<T, double> Get, Action<T, double> Set);
 
-    private static IpcField<T> IpcFlag<T>(string group, string key, string label, Func<T, bool> get, Action<T, bool> set) =>
+    internal static IpcField<T> IpcFlag<T>(string group, string key, string label, Func<T, bool> get, Action<T, bool> set) =>
         new(group, key, label, "bool", 0, 1, 1, Array.Empty<string>(), t => get(t) ? 1 : 0, (t, v) => set(t, v > 0.5));
-    private static IpcField<T> IpcNumber<T>(string group, string key, string label, float min, float max, float step, Func<T, float> get, Action<T, float> set) =>
+    internal static IpcField<T> IpcNumber<T>(string group, string key, string label, float min, float max, float step, Func<T, float> get, Action<T, float> set) =>
         new(group, key, label, "float", min, max, step, Array.Empty<string>(), t => get(t), (t, v) => set(t, (float)v));
-    private static IpcField<T> IpcChoice<T>(string group, string key, string label, string[] names, Func<T, int> get, Action<T, int> set) =>
+    internal static IpcField<T> IpcChoice<T>(string group, string key, string label, string[] names, Func<T, int> get, Action<T, int> set) =>
         new(group, key, label, "choice", 0, names.Length - 1, 1, names, t => get(t), (t, v) => set(t, (int)v));
 
-    private static string IpcJson(Action<Utf8JsonWriter> write) {
+    internal static string IpcJson(Action<Utf8JsonWriter> write) {
         using var stream = new MemoryStream();
         using(var writer = new Utf8JsonWriter(stream)) write(writer);
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
     /// <summary>(JSON has no NaN; a float written as one - not with a double's noise after it.)</summary>
-    private static double IpcValueOf<T>(IpcField<T> field, T of) => field.Get(of) is var v && double.IsFinite(v) ? Math.Clamp(v, field.Min, field.Max) : field.Min;
+    internal static double IpcValueOf<T>(IpcField<T> field, T of) => field.Get(of) is var v && double.IsFinite(v) ? Math.Clamp(v, field.Min, field.Max) : field.Min;
 
-    private static string IpcSchema<T>(IReadOnlyList<IpcField<T>> fields) => IpcJson(w => {
+    internal static string IpcSchema<T>(IReadOnlyList<IpcField<T>> fields) => IpcJson(w => {
         w.WriteStartArray();
         foreach(var f in fields) {
             w.WriteStartObject();
@@ -53,7 +56,7 @@ public sealed partial class Plugin {
         w.WriteEndArray();
     });
 
-    private static string IpcValues<T>(IReadOnlyList<IpcField<T>> fields, T of, Action<Utf8JsonWriter>? more = null) => IpcJson(w => {
+    internal static string IpcValues<T>(IReadOnlyList<IpcField<T>> fields, T of, Action<Utf8JsonWriter>? more = null) => IpcJson(w => {
         w.WriteStartObject();
         foreach(var f in fields) {
             var v = IpcValueOf(f, of);
@@ -67,7 +70,7 @@ public sealed partial class Plugin {
 
     /// <summary>What a JSON object has of these fields - null: not an object, or one of them isn't a value it can have
     /// (nothing's set then). Keys that aren't a field: left out. Numbers past the field's ends: at the end.</summary>
-    private static List<(IpcField<T> Field, double Value)>? IpcRead<T>(IReadOnlyList<IpcField<T>> fields, string? json) {
+    internal static List<(IpcField<T> Field, double Value)>? IpcRead<T>(IReadOnlyList<IpcField<T>> fields, string? json) {
         if(string.IsNullOrWhiteSpace(json)) return null;
         try {
             using var doc = JsonDocument.Parse(json);
@@ -88,7 +91,10 @@ public sealed partial class Plugin {
             return found;
         } catch(JsonException) { return null; }
     }
+}
 
+// The lists themselves: they go by what each feature has to pick from.
+internal sealed partial class Ipc {
     // ---------------------------------------------------------------- an actor's GPose settings
 
     private IpcField<Settings>[]? ipcProfileFields;
@@ -131,7 +137,7 @@ public sealed partial class Plugin {
         Number("BallLower", "Balls: hang lower when soft (cm)", s => ref s.BallLower, 0f, 3f, 0.1f);
         Flag("BallsShrink", "Balls draw in after cumming", s => ref s.BallsShrink);
         Flag("CageSquirt", "Squirt in cages", s => ref s.CageSquirt);
-        Choice("CageSquirtStyle", "Squirt in cages: as a", s => ref s.CageSquirtStyle, OptionsWindow.CageSquirtStyles);
+        Choice("CageSquirtStyle", "Squirt in cages: as a", s => ref s.CageSquirtStyle, FluidLooks.CageSquirtStyles);
         Number("CumTipAlong", "Cum's start: along (cm)", s => ref s.CumTipAlong, -5f, 5f, 0.1f);
         Number("CumTipUp", "Cum's start: down / up (cm)", s => ref s.CumTipUp, -3f, 3f, 0.1f);
         Number("CumTipSide", "Cum's start: left / right (cm)", s => ref s.CumTipSide, -3f, 3f, 0.1f);
@@ -161,7 +167,7 @@ public sealed partial class Plugin {
         group = "Spots";
         // (left / up / forward in the body's own directions, metres; At and Way: clicked on the body in Configure Holes)
         foreach(var (which, name) in new[] { (0, "Pussy"), (1, "Anus"), (2, "Mouth") }) {
-            var key = IpcSpotKeys[which];
+            var key = IpcSpotKeys[which].Key;
             void Spot(string part, string label, float most, Func<DpsHole, float> get, Action<DpsHole, float> set, float least = float.NaN) =>
                 list.Add(IpcNumber<Settings>(group, key + part, $"{name}: {label}", float.IsNaN(least) ? -most : least, most, 0.001f, s => get(HoleIn(s, which)), (s, v) => set(HoleIn(s, which), v)));
             Spot("InOut", "further in / out (m)", 0.05f, h => h.InOut, (h, v) => h.InOut = v);
@@ -169,12 +175,12 @@ public sealed partial class Plugin {
             Spot("StartUp", "start up / down (m)", 0.05f, h => h.StartBy.Y, (h, v) => h.StartBy.Y = v);
             Spot("StartForward", "start forward / back (m)", 0.05f, h => h.StartBy.Z, (h, v) => h.StartBy.Z = v);
             Spot("MidAlong", "middle point, how far along", 0.95f, h => h.MidAlong, (h, v) => h.MidAlong = v, 0.05f);
-            Spot("MidLeft", "middle point left / right (m)", IpcMidMost.X, h => h.Mid.X, (h, v) => h.Mid.X = v);
-            Spot("MidUp", "middle point up / down (m)", IpcMidMost.Y, h => h.Mid.Y, (h, v) => h.Mid.Y = v);
-            Spot("MidForward", "middle point forward / back (m)", IpcMidMost.Z, h => h.Mid.Z, (h, v) => h.Mid.Z = v);
-            Spot("InsideLeft", "inside point left / right (m)", IpcInsideMost.X, h => h.Inside.X, (h, v) => h.Inside.X = v);
-            Spot("InsideUp", "inside point up / down (m)", IpcInsideMost.Y, h => h.Inside.Y, (h, v) => h.Inside.Y = v);
-            Spot("InsideForward", "inside point forward / back (m)", IpcInsideMost.Z, h => h.Inside.Z, (h, v) => h.Inside.Z = v);
+            Spot("MidLeft", "middle point left / right (m)", SceneMidLimit.X, h => h.Mid.X, (h, v) => h.Mid.X = v);
+            Spot("MidUp", "middle point up / down (m)", SceneMidLimit.Y, h => h.Mid.Y, (h, v) => h.Mid.Y = v);
+            Spot("MidForward", "middle point forward / back (m)", SceneMidLimit.Z, h => h.Mid.Z, (h, v) => h.Mid.Z = v);
+            Spot("InsideLeft", "inside point left / right (m)", SceneInsideLimit.X, h => h.Inside.X, (h, v) => h.Inside.X = v);
+            Spot("InsideUp", "inside point up / down (m)", SceneInsideLimit.Y, h => h.Inside.Y, (h, v) => h.Inside.Y = v);
+            Spot("InsideForward", "inside point forward / back (m)", SceneInsideLimit.Z, h => h.Inside.Z, (h, v) => h.Inside.Z = v);
         }
 
         group = "Blowjob";
@@ -208,6 +214,9 @@ public sealed partial class Plugin {
         Number("TitsBob", "Body bob", s => ref s.TitsBob, 0f, 3f);
         Number("TitsDepth", "Titjob depth (m)", s => ref s.TitsDepth, -0.1f, 0.04f, 0.001f);
 
+        group = "Both hands";
+        Choice("HandTiming", "Two hands stroking", s => ref s.HandTiming, HandDpsEdit.HandTimingNames);
+
         for(var h = 0; h < 2; h++) {
             var side = h;
             var hand = side == 0 ? "Left" : "Right";
@@ -219,8 +228,8 @@ public sealed partial class Plugin {
             Hand("Speed", "strokes a minute", 10f, 240f, 1f, x => x.Speed, (x, v) => x.Speed = v);
             Hand("Amount", "how much of it", 0.1f, 1f, 0.01f, x => x.Amount, (x, v) => x.Amount = v);
             HandChoice("Motion", "on a penis", HandMotionNames, x => x.Motion, (x, v) => x.Motion = v);
-            HandChoice("From", "grip from", HandStrokeFroms, x => x.From, (x, v) => x.From = v);
-            HandChoice("Thumb", "thumb toward", HandThumbWays, x => x.Thumb, (x, v) => x.Thumb = v);
+            HandChoice("From", "grip from", HandDpsEdit.HandStrokeFroms, x => x.From, (x, v) => x.From = v);
+            HandChoice("Thumb", "thumb toward", HandDpsEdit.HandThumbWays, x => x.Thumb, (x, v) => x.Thumb = v);
             Hand("Left", "stroking, left / right (m)", -HandEditReach, HandEditReach, 0.001f, x => x.Left, (x, v) => x.Left = v);
             Hand("Up", "stroking, up / down (m)", -HandEditReach, HandEditReach, 0.001f, x => x.Up, (x, v) => x.Up = v);
             Hand("Thick", "stroking, thickness (m)", -0.02f, HandEditThick, 0.001f, x => x.Thick, (x, v) => x.Thick = v);
@@ -253,15 +262,15 @@ public sealed partial class Plugin {
 
         group = "Moans";
         Flag("MoanOn", "Moans", s => ref s.MoanOn);
-        Choice("MoanGender", "Voice", s => ref s.MoanGender, MoanGenderNames);
-        Choice("MoanVoice", "Female voice", s => ref s.MoanVoice, MoanNames[..MoanFemaleCount]);
-        Choice("MoanVoiceMale", "Male voice", s => ref s.MoanVoiceMale, MoanNames[MoanFemaleCount..]);
+        Choice("MoanGender", "Voice", s => ref s.MoanGender, Voices.MoanGenderNames);
+        Choice("MoanVoice", "Female voice", s => ref s.MoanVoice, Voices.MoanNames[..Voices.MoanFemaleCount]);
+        Choice("MoanVoiceMale", "Male voice", s => ref s.MoanVoiceMale, Voices.MoanNames[Voices.MoanFemaleCount..]);
         Number("MoanVolume", "Moan volume", s => ref s.MoanVolume, 0f, 2f);
         Number("MoanRate", "Moans: how often", s => ref s.MoanRate, 0.1f, 2f);
 
         group = "Impacts";
         Flag("PlapOn", "Plaps", s => ref s.PlapOn);
-        Choice("PlapSound", "Plap sound", s => ref s.PlapSound, PlapNames);
+        Choice("PlapSound", "Plap sound", s => ref s.PlapSound, Plaps.PlapNames);
         Number("PlapBoost", "Plap volume", s => ref s.PlapBoost, 0f, 2f);
         Flag("RoomEcho", "Room echo", s => ref s.RoomEcho);
         Flag("ReactOn", "Body reacts to impacts", s => ref s.ReactOn);
@@ -279,7 +288,7 @@ public sealed partial class Plugin {
         Range("BellyDepthFrom", "BellyDepthTo", "Belly bulge: from this deep (m)", "Belly bulge: to this deep (m)", s => ref s.BellyDepthFrom, s => ref s.BellyDepthTo, 0f, BellyDeepest, 0.01f);
 
         group = "Loose limbs";
-        Choice("DangleStyle", "Loose limbs: style", s => ref s.DangleStyle, Array.ConvertAll(LooseStyles, s => s.Name));
+        Choice("DangleStyle", "Loose limbs: style", s => ref s.DangleStyle, DangleStyleNames());
         foreach(var (name, bit) in new[] { ("Head", LooseHead), ("Torso", LooseTorso), ("Hips", LooseHips), ("Arms", LooseArms), ("Hands", LooseHands), ("Fingers", LooseFingers), ("Legs", LooseLegs), ("Feet", LooseFeet), ("Tail", LooseTail), ("Penis", LoosePenis) }) {
             var slot = System.Numerics.BitOperations.TrailingZeroCount(bit);
             list.Add(IpcFlag<Settings>(group, $"dangle{name}", $"{name} loose", s => (s.DangleParts & bit) != 0, (s, v) => s.DangleParts = v ? s.DangleParts | bit : s.DangleParts & ~bit));
@@ -293,8 +302,8 @@ public sealed partial class Plugin {
         list.Add(IpcNumber<Settings>(group, "cumColorR", "Colour: red", 0f, 1f, 0.01f, s => s.CumColor.X, (s, v) => s.CumColor.X = v));
         list.Add(IpcNumber<Settings>(group, "cumColorG", "Colour: green", 0f, 1f, 0.01f, s => s.CumColor.Y, (s, v) => s.CumColor.Y = v));
         list.Add(IpcNumber<Settings>(group, "cumColorB", "Colour: blue", 0f, 1f, 0.01f, s => s.CumColor.Z, (s, v) => s.CumColor.Z = v));
-        list.Add(IpcChoice<Settings>(group, "cumDroplets", "Style", OptionsWindow.CumStyleNames, s => s.CumDroplets ? 1 : 0, (s, v) => s.CumDroplets = v == 1));
-        list.Add(IpcChoice<Settings>(group, "cumSplats", "Shape", OptionsWindow.CumShapeNames, s => s.CumSplats ? 1 : 0, (s, v) => s.CumSplats = v == 1));
+        list.Add(IpcChoice<Settings>(group, "cumDroplets", "Style", FluidLooks.CumStyleNames, s => s.CumDroplets ? 1 : 0, (s, v) => s.CumDroplets = v == 1));
+        list.Add(IpcChoice<Settings>(group, "cumSplats", "Shape", FluidLooks.CumShapeNames, s => s.CumSplats ? 1 : 0, (s, v) => s.CumSplats = v == 1));
         Number("CumThickness", "Thickness", s => ref s.CumThickness, 0.4f, 2f);
         Range("CumRopeThickMin", "CumRopeThickMax", "Ropes: thinnest", "Ropes: thickest", s => ref s.CumRopeThickMin, s => ref s.CumRopeThickMax, 0.3f, 1f, 0f);
         Number("CumAmount", "Amount", s => ref s.CumAmount, 0.25f, 3f);
@@ -318,8 +327,8 @@ public sealed partial class Plugin {
         return list.ToArray();
     }
 
-    private static readonly string[] IpcSpotKeys = { "pussy", "anus", "mouth" };
-    private static readonly Vector3 IpcMidMost = new(0.15f, 0.15f, 0.15f), IpcInsideMost = new(0.15f, 0.25f, 0.2f);
+    private static readonly (string Key, string Mid, string Inside)[] IpcSpotKeys =
+        Array.ConvertAll(new[] { "pussy", "anus", "mouth" }, key => (key, key + "Mid", key + "Inside"));
 
     private static readonly string[] HandMotionNames = { "By itself", "Always stroked", "Always tapped" };
 
@@ -331,54 +340,46 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- a link's options
 
-    private static readonly IpcField<IpcLink>[] IpcNoFields = Array.Empty<IpcField<IpcLink>>();
-    private IpcField<IpcLink>[]? ipcCarryFields, ipcHoldFields, ipcLeashFields, ipcBalloonFields;
+    private static readonly IpcField<GposeLink>[] IpcNoFields = Array.Empty<IpcField<GposeLink>>();
+    private IpcField<GposeLink>[]? ipcCarryFields, ipcHoldFields, ipcLeashFields, ipcBalloonFields;
 
     /// <summary>What can be set on a link of that action (its type as the DPS tab's list has it) - as its row's cog there.</summary>
-    private IpcField<IpcLink>[] IpcLinkFields(int type) => type switch {
+    private IpcField<GposeLink>[] IpcLinkFields(int type) => type switch {
         2 => ipcCarryFields ??= MakeIpcCarryFields(),
-        3 => ipcHoldFields ??= new[] { IpcChoice<IpcLink>("Hand hold", "way", "Way", SceneHoldNames, l => SceneHoldPick(l.Doer, l.Other), (l, v) => SceneHoldPickSet(l.Doer, l.Other, v)) },
+        3 => ipcHoldFields ??= new[] { IpcChoice<GposeLink>("Hand hold", "way", "Way", LinkKinds(3), l => l.Kind, (l, v) => l.Kind = v) },
         4 => ipcLeashFields ??= MakeIpcLeashFields(false),
         5 => ipcBalloonFields ??= MakeIpcLeashFields(true),
         _ => IpcNoFields,
     };
 
-    private static IpcField<IpcLink>[] MakeIpcCarryFields() {
+    private static IpcField<GposeLink>[] MakeIpcCarryFields() {
         const string group = "Carry";
-        IpcField<IpcLink> Slide(string key, string label, float most, float step, Func<SceneCarry, float> get, Action<SceneCarry, float> set) =>
-            IpcNumber<IpcLink>(group, key, label, -most, most, step, l => get(l.Carry!), (l, v) => set(l.Carry!, v));
+        IpcField<GposeLink> Slide(string key, string label, float most, float step, Func<GposeLink, float> get, Action<GposeLink, float> set) =>
+            IpcNumber(group, key, label, -most, most, step, get, set);
         return new[] {
-            IpcChoice<IpcLink>(group, "way", "Way", SettingsWindow.CarryOrderNames, l => Math.Max(Array.IndexOf(CarryData.Order, l.Carry!.One.Kind), 0), (l, v) => l.Carry!.One.Kind = CarryData.Order[v]),
-            Slide("nudgeLeft", "Left / right (m)", 2f, 0.001f, c => c.Nudge.X, (c, v) => c.Nudge.X = v),
-            Slide("nudgeUp", "Up / down (m)", 2f, 0.001f, c => c.Nudge.Y, (c, v) => c.Nudge.Y = v),
-            Slide("nudgeForward", "Forward / back (m)", 2f, 0.001f, c => c.Nudge.Z, (c, v) => c.Nudge.Z = v),
-            Slide("tip", "Tip fwd / back (degrees)", 180f, 0.2f, c => c.Turn.X, (c, v) => c.Turn.X = v),
-            Slide("turn", "Turn (degrees)", 180f, 0.2f, c => c.Turn.Y, (c, v) => c.Turn.Y = v),
-            Slide("roll", "Roll (degrees)", 180f, 0.2f, c => c.Turn.Z, (c, v) => c.Turn.Z = v),
+            IpcChoice<GposeLink>(group, "way", "Way", LinkKinds(2), l => l.Kind, (l, v) => l.Kind = v),
+            Slide("nudgeLeft", "Left / right (m)", 2f, 0.001f, l => l.NudgeLeft, (l, v) => l.NudgeLeft = v),
+            Slide("nudgeUp", "Up / down (m)", 2f, 0.001f, l => l.NudgeUp, (l, v) => l.NudgeUp = v),
+            Slide("nudgeForward", "Forward / back (m)", 2f, 0.001f, l => l.NudgeForward, (l, v) => l.NudgeForward = v),
+            Slide("tip", "Tip fwd / back (degrees)", 180f, 0.2f, l => l.Tip, (l, v) => l.Tip = v),
+            Slide("turn", "Turn (degrees)", 180f, 0.2f, l => l.Turn, (l, v) => l.Turn = v),
+            Slide("roll", "Roll (degrees)", 180f, 0.2f, l => l.Roll, (l, v) => l.Roll = v),
         };
     }
 
-    private IpcField<IpcLink>[] MakeIpcLeashFields(bool balloon) {
+    private IpcField<GposeLink>[] MakeIpcLeashFields(bool balloon) {
         var group = balloon ? "Balloon" : "Leash";
-        var list = new List<IpcField<IpcLink>> {
-            IpcNumber<IpcLink>(group, "length", balloon ? "String length" : "Chain length", 0.1f, 1f, 0.01f, l => l.Line!.Length, (l, v) => l.Line!.Length = v),
-            IpcChoice<IpcLink>(group, "hand", "Hand", new[] { "Left hand", "Right hand" }, l => l.Line!.Side, (l, v) => { if(l.Line!.Side != v) { l.Line.Side = v; PoseLeashesChanged(); } }),
+        var list = new List<IpcField<GposeLink>> {
+            IpcNumber<GposeLink>(group, "length", balloon ? "String length" : "Chain length", 0.1f, 1f, 0.01f, l => l.Length, (l, v) => l.Length = v),
+            IpcChoice<GposeLink>(group, "hand", "Hand", new[] { "Left hand", "Right hand" }, l => l.Hand, (l, v) => l.Hand = v),
         };
         if(!balloon) {
-            list.Add(IpcChoice<IpcLink>(group, "look", "Look", IpcLeashLooks, l => IpcLeashLookOf(l.Line!), (l, v) => { if(IpcLeashLookOf(l.Line!) != v) l.Line!.Skin = IpcLeashLook(l.Line.Skin, v); }));
-            // (where it's clipped is picked with the mouse, on the one on it: only taken back from here)
-            list.Add(IpcFlag<IpcLink>(group, "clipMoved", "Clip on the spot picked (off: back)", l => l.Line!.SpotRest != null, (l, v) => { if(!v) { l.Line!.SpotRest = null; l.Line.SpotOut = 0; } }));
+            list.Add(IpcChoice<GposeLink>(group, "look", "Look", LinkKinds(4), l => l.Kind, (l, v) => l.Kind = v));
+            list.Add(IpcFlag<GposeLink>(group, "clipMoved", "Clip on the spot picked (off: back)", l => l.ClipMoved, (l, v) => l.ClipMoved = v));
         }
         // (these two: every leash's - kept in your settings)
-        list.Add(IpcNumber<IpcLink>(group, "chainScale", balloon ? "String scale, all of them" : "Chain scale, all of them", 0.5f, 2f, 0.01f, _ => mainConfig.LeashChainScale, (_, v) => { mainConfig.LeashChainScale = v; IpcSaveSoon(); }));
-        if(!balloon) list.Add(IpcNumber<IpcLink>(group, "clearance", "Keeps off the body, all of them (m)", 0f, 0.5f, 0.01f, _ => mainConfig.LeashClearance, (_, v) => { mainConfig.LeashClearance = v; IpcSaveSoon(); }));
+        list.Add(IpcNumber<GposeLink>(group, "chainScale", balloon ? "String scale, all of them" : "Chain scale, all of them", 0.5f, 2f, 0.01f, l => l.ChainScale, (l, v) => { l.ChainScale = v; IpcSaveSoon(); }));
+        if(!balloon) list.Add(IpcNumber<GposeLink>(group, "clearance", "Keeps off the body, all of them (m)", 0f, 0.5f, 0.01f, l => l.Clearance, (l, v) => { l.Clearance = v; IpcSaveSoon(); }));
         return list.ToArray();
     }
-
-    // (made when asked for: LeashSkins is another file's static - set up after this file's own)
-    private static string[] IpcLeashLooks => ipcLeashLooks ??= Array.ConvertAll(LeashSkins, s => s.Name);
-    private static string[]? ipcLeashLooks;
-    private static int IpcLeashLookOf(LeashLine line) => Math.Max(Array.FindIndex(LeashSkins, s => s.Id == SkinPart(line.Skin)), 0);
-    /// <summary>That look, on a leash of the type (and with the handle) it had.</summary>
-    private static string IpcLeashLook(string had, int look) => KnownSkin(LookKey(TypePart(had), LeashSkins[look].Id, HandlePart(had)));
 }

@@ -1,0 +1,549 @@
+# Files and classes from before the rules on how they're cut (Shape.cs), and how far each may go. Nothing new belongs here: what's over a line gets cut.
+# The numbers only fall, "dotnet run --project tests/Structure -- lower" writes them and takes off what's gone. They're rounded up a little (lines to 100,
+# fields to 5, methods to 10), so a mend in an old file passes, and going on in it doesn't.
+# One that has to be here all the same says why beside it ("  Name 12  # why"), and its commit says "Raises: Name, because ...".
+
+files named after no class in them, from before the rule:
+  AnimSync.cs
+  ArmCores.cs
+  ArmHold.cs
+  ArmLife.cs
+  ArmMeet.cs
+  ArmPoses.cs
+  ArmPreview.cs
+  ArmTold.cs
+  BellyBone.cs
+  BellyFill.cs
+  Bodies.cs
+  CharacterSigns.cs
+  ClickMove.cs
+  CodeTrust.cs
+  Commands.cs
+  ConsentPrompt.cs
+  ConsentRules.cs
+  CumFlood.cs
+  CumKeep.cs
+  CumKeepSync.cs
+  CumLooks.cs
+  CumPullOut.cs
+  DpsLive.cs
+  DpsProp.cs
+  DpsRestHands.cs
+  DpsSearch.cs
+  DripPuddle.cs
+  DripTest.cs
+  ElbowHandle.cs
+  Expressions.cs
+  FaceDynamics.cs
+  FloorProbe.cs
+  FluidActors.cs
+  FluidSync.cs
+  FluidTest.cs
+  FollowNatural.cs
+  FreeElbow.cs
+  GPose.cs
+  GposeProfiles.cs
+  GposeScene.cs
+  GposeStance.cs
+  GripTableData.cs
+  HandConsent.cs
+  HandGrasp.cs
+  HandHolding.cs
+  HandPlaceArm.cs
+  HandPreviewGpu.cs
+  HandPreviewMesh.cs
+  HandPreviewSkin.cs
+  HandSigns.cs
+  Hands.cs
+  HeartRequests.cs
+  HoldElbow.cs
+  HoleOpen.cs
+  Humanized.cs
+  IdleFacePoses.cs
+  JointLimits.cs
+  KeyCombos.cs
+  KissLegs.cs
+  LeadSwap.cs
+  LeadWalk.cs
+  LeashConsent.cs
+  LeashGPose.cs
+  LeashNipple.cs
+  LeashPets.cs
+  LeashSpot.cs
+  LeashWindow.cs
+  LessGarbage.cs
+  MeasuredParts.cs
+  MountRelease.cs
+  MouthFace.cs
+  PairBreak.cs
+  PairContextMenu.cs
+  PairCopies.cs
+  PairEmoteMotion.cs
+  PairMove.cs
+  PairPermissions.cs
+  PenisPat.cs
+  PenisSoft.cs
+  PenisSoftEve.cs
+  PenisTipPick.cs
+  Pet.cs
+  PhoneBarParts.cs
+  PhoneCarry.cs
+  PhoneCrouch.cs
+  PhoneCrowdUi.cs
+  PhoneGrip.cs
+  PhoneHands.cs
+  PhoneMotion.cs
+  PhonePick.cs
+  PhonePoses.cs
+  PhoneStick.cs
+  PhoneTurn.cs
+  Physics.cs
+  PosedArm.cs
+  QuickBarCatalog.cs
+  QuickBarData.cs
+  QuickBarTypes.cs
+  RaceDeformer.cs
+  ReceiverClimax.cs
+  RemoteToyProps.cs
+  RpActions.cs
+  RpAtTheBar.cs
+  RpAuto.cs
+  RpBaking.cs
+  RpBallGame.cs
+  RpBallHold.cs
+  RpBalls.cs
+  RpBookHold.cs
+  RpBooks.cs
+  RpBottle.cs
+  RpBreaking.cs
+  RpBringing.cs
+  RpBurning.cs
+  RpCalm.cs
+  RpCarry.cs
+  RpClear.cs
+  RpCues.cs
+  RpDrag.cs
+  RpDrunk.cs
+  RpEars.cs
+  RpEasy.cs
+  RpEven.cs
+  RpFaces.cs
+  RpFeed.cs
+  RpFeeding.cs
+  RpFiles.cs
+  RpGestures.cs
+  RpGhost.cs
+  RpGlass.cs
+  RpGripsKept.cs
+  RpGym.cs
+  RpGymHold.cs
+  RpHead.cs
+  RpHitThem.cs
+  RpHose.cs
+  RpIce.cs
+  RpJittery.cs
+  RpKit.cs
+  RpLevel.cs
+  RpLook.cs
+  RpMake.cs
+  RpMaking.cs
+  RpMood.cs
+  RpMotion.cs
+  RpMotionData.cs
+  RpMouth.cs
+  RpNewBody.cs
+  RpOutBubble.cs
+  RpPassOut.cs
+  RpPhone.cs
+  RpPipes.cs
+  RpPistol.cs
+  RpPlaced.cs
+  RpPropCount.cs
+  RpPropTest.cs
+  RpProps.cs
+  RpPurse.cs
+  RpPurseHold.cs
+  RpRig.cs
+  RpRoom.cs
+  RpScene.cs
+  RpSharing.cs
+  RpSharingHold.cs
+  RpShoulder.cs
+  RpSmoking.cs
+  RpSnack.cs
+  RpSnacking.cs
+  RpSurface.cs
+  RpSync.cs
+  RpTaking.cs
+  RpThroat.cs
+  RpThrow.cs
+  RpTip.cs
+  RpTipsyBody.cs
+  RpTogether.cs
+  RpTold.cs
+  RpTopHold.cs
+  RpTops.cs
+  RpToss.cs
+  RpTossing.cs
+  RpTowel.cs
+  RpTumble.cs
+  RpTwoHands.cs
+  RpUnseen.cs
+  RpWeapon.cs
+  RpWindUp.cs
+  RpWindow.cs
+  SceneAlignPoints.cs
+  SceneFacts.cs
+  SelfieStick.cs
+  SettingsBrowser.cs
+  SettingsCatalog.cs
+  SettingsControls.cs
+  SettingsOverview.cs
+  SignFaces.cs
+  SkeletonBodies.cs
+  SkeletonBones.cs
+  SkeletonMoves.cs
+  SkinBaseHands.cs
+  SkinReading.cs
+  SkinSurfaceGame.cs
+  SkinSurfaces.cs
+  SkinTrack.cs
+  SocialSigns.cs
+  SoftLog.cs
+  SoloClimax.cs
+  StickArm.cs
+  StringDrip.cs
+  SurfaceBody.cs
+  Surfaces.cs
+  SweepCum.cs
+  TestClone.cs
+  TestCloneDev.cs
+  TimelineSequence.cs
+  TipDrawn.cs
+  TipSync.cs
+  ToyBox.cs
+  ToyWindow.cs
+  Toys.cs
+  UiToggle.cs
+  WalkJumps.cs
+  WalkWithPair.cs
+  Watchers.cs
+
+files with several classes of their own, over 60 lines each, and how many:
+  ActorLooks.cs 2
+  AutoPair.cs 2
+  Bodies.cs 2
+  BodyView.cs 2
+  Cages.cs 2
+  CharacterSigns.cs 3
+  Climax.cs 2
+  CumKeepSync.cs 2
+  Dangle.cs 2
+  Dps.cs 4
+  DpsPanel.cs 2
+  DpsPresets.cs 2
+  DpsWindows.cs 2
+  ExpressionStyles.cs 2
+  FightDraw.cs 2
+  FreeElbow.cs 2
+  GPose.cs 4
+  HairFall.cs 3
+  HandDps.cs 2
+  HandHolding.cs 2
+  HandPreview.cs 2
+  HandPreviewNative.cs 2
+  Hands.cs 8
+  HoldHandsWindow.cs 3
+  IdleExpressions.cs 2
+  IpcFields.cs 2
+  Jiggle.cs 2
+  Kiss.cs 3
+  LeadWalk.cs 2
+  Leash.cs 7
+  LeashDev.cs 2
+  LeashSpot.cs 2
+  OptionsWindow.cs 9
+  PairListView.cs 2
+  PenisPat.cs 2
+  PenisSoft.cs 2
+  PenisSoftEve.cs 2
+  Phone.cs 3
+  PhoneCrowd.cs 3
+  PhonePoses.cs 2
+  Physics.cs 2
+  Presence.cs 3
+  PropBubble.cs 2
+  QuickBar.cs 2
+  QuickBarWindow.cs 2
+  RemoteHands.cs 2
+  RpAtTheBar.cs 2
+  RpDrag.cs 2
+  RpGymHold.cs 2
+  RpLevel.cs 2
+  RpMore.cs 2
+  RpMotion.cs 2
+  RpScene.cs 2
+  RpSharing.cs 4
+  RpSurface.cs 2
+  RpSync.cs 2
+  RpTumble.cs 2
+  RpWeapon.cs 2
+  RpWindow.cs 4
+  SelfieStick.cs 2
+  SettingsWindow.cs 4
+  ShotHits.cs 2
+  SignEdit.cs 2
+  SkinPoints.cs 4
+  SkinSurfaceGame.cs 2
+  SoftSpacing.cs 2
+  Sync.cs 4
+  TimelineRec.cs 2
+  Tits.cs 2
+  Toys.cs 2
+  TuningWindow.cs 2
+  Undress.cs 2
+  WalkWithPair.cs 2
+
+files that are too long, over 500 lines, and how many they may have:
+  ArmHold.cs 1100
+  BodyView.cs 800
+  Carry.cs 800
+  CarryPoser.cs 1200
+  Climax.cs 600
+  ClimaxHeart.cs 600
+  ConsentRules.cs 700
+  CumKeepSync.cs 1000
+  Dangle.cs 600
+  Dps.cs 900
+  DpsPanel.cs 700
+  FacePoses.cs 1000
+  Fight.cs 700
+  FluidTest.cs 600
+  GPose.cs 800
+  Grabbing.cs 700
+  HairFall.cs 900
+  HandDps.cs 800
+  HandGrasp.cs 600
+  HandPlaceData.cs 900
+  HandPoser.cs 800
+  HandPoserAim.cs 800
+  HandPreview.cs 600
+  HandSigns.cs 600
+  Hands.cs 1600
+  IdleFace.cs 600
+  IdleFacePoses.cs 2000
+  Jiggle.cs 700
+  KeptDrawing.cs 600
+  Kiss.cs 900
+  KissLegs.cs 1200
+  LeadWalk.cs 1300
+  Leash.cs 2200
+  LooseChains.cs 900
+  OptionsWindow.cs 1700
+  Oral.cs 600
+  PenisSoft.cs 900
+  Phone.cs 1800
+  Plugin.cs 1300
+  PropBubble.cs 800
+  PropHands.cs 1000
+  RemoteHands.cs 700
+  RemoteToy.cs 700
+  RpActions.cs 600
+  RpGrip.cs 600
+  RpLevel.cs 600
+  RpOutData.cs 1100
+  RpScene.cs 600
+  RpSharing.cs 700
+  RpWindow.cs 1100
+  Settings.cs 700
+  SettingsBrowser.cs 600
+  SettingsWindow.cs 1400
+  SignTables.cs 600
+  SkinPoints.cs 800
+  SkinReading.cs 1000
+  SkinSurfaceGame.cs 800
+  StandIns.cs 600
+  SurfaceBody.cs 700
+  Sync.cs 800
+  Tits.cs 700
+  ToyPosing.cs 1100
+  WalkWithPair.cs 700
+
+classes in several files, and in how many:
+  Arms 11
+  BallGame 2
+  Bartending 2
+  Body 2
+  BodyKind 4
+  BreastShape 2
+  ClimaxHearts 2
+  Climaxes 3
+  Companions 3
+  Consents 8
+  DpsCommands 2
+  DpsFrame 2
+  DrinkColour 2
+  Drool 2
+  FaceMotion 2
+  Fight 4
+  FluidLooks 2
+  Following 4
+  GhostSkins 5
+  GposeSession 3
+  Grabbing 5
+  GripTables 2
+  GripWork 9
+  HandDpsEdit 2
+  HandInHand 2
+  HandPoser 13
+  HandPreview 2
+  HeldThings 5
+  Holds 13
+  Ipc 5
+  Jets 3
+  JiggleSync 2
+  Jiggles 2
+  Keys 4
+  KnownCodes 3
+  Leading 8
+  LeashArms 2
+  LeashCommands 4
+  LeashMouse 4
+  LeashRopes 3
+  Leashes 4
+  Look 3
+  MeasuredBodies 3
+  ModPaths 2
+  OptionsWindow 7
+  PairEmotes 2
+  PairList 3
+  PairRoster 2
+  Perf 2
+  Phone 5
+  PhoneBodies 3
+  PhoneModel 3
+  PhonePoser 8
+  PhoneToolbar 5
+  Presence 3
+  Prop 2
+  PropBench 2
+  PropDoings 11
+  PropExchanges 2
+  PropHandles 4
+  PropHands 14
+  PropMessages 2
+  PropNames 3
+  PropOffers 2
+  PropOwners 4
+  PropScene 22
+  PropSharing 2
+  PropWords 4
+  PropsWindow 3
+  Rig 23
+  SceneAligns 2
+  ServerLink 2
+  ShaftTips 3
+  Shafts 4
+  Shots 2
+  SignHandles 2
+  SignTables 2
+  Signs 4
+  Skeletons 8
+  SkinCloud 4
+  SkinLanding 2
+  SkinLibrary 7
+  SkinPicker 2
+  StandingBody 2
+  StrokeSettings 2
+  SupportSessions 2
+  Throwing 5
+  Tumble 2
+  Tumbling 5
+  WalkSync 3
+  Walker 3
+
+classes with many fields, over 30, and how many they may have:
+  Arms.ArmHand 35
+  BodyProjection 35
+  CarryPoser.CarryPlacement 35
+  ClimaxHearts 50
+  Climaxes 60
+  Consents 55
+  FaceMotion 50
+  Fight 55
+  Following 65
+  GposeSession 50
+  GrabTits 35
+  Grabbing 55
+  HandPoser 50
+  HandPreview 45
+  HandSpot 50
+  KeptFluidSync 45
+  Leading 40
+  LeanHand 45
+  LeanPicker 35
+  MainPanel 50
+  OptionsWindow 70
+  Perf 50
+  Phone 95
+  PhonePoser 35
+  PhonePoser.ArmPose 70
+  Prop 160
+  PropBubbles 35
+  PropHandles 35
+  PropHands.RpArm 85
+  PropHands.RpCarry 40
+  PropScene 50
+  PropScene.Job 35
+  PurseSwing 55
+  RemotePlayer 40
+  RpItem 60
+  RpMoreSaid 35
+  ServerLink 35
+  ShaftGrip 50
+  Shafts 50
+  SignArm 35
+  Signs 35
+  SkinPicker 35
+  SlashCommands 35
+  Throwing 35
+  Tits 35
+  TowelCloth 40
+  ToyPosing.ToyboxRun 55
+  ToyRemote 40
+  Tumble.Body 40
+  Walker 55
+
+classes with many methods, over 40, and how many they may have:
+  Arms 120
+  CarryPoser 50
+  Carrying 50
+  Climaxes 70
+  Companions 50
+  Consents 140
+  DpsSession 50
+  Fight 50
+  Grabbing 80
+  GripWork 60
+  HandPoser 90
+  Holds 70
+  Leading 80
+  Leashes 80
+  Look 60
+  LooseChains 50
+  MeasuredBodies 50
+  OptionsWindow 60
+  Phone 80
+  PhonePoser 70
+  PropDoings 80
+  PropHands 110
+  PropScene 400
+  PropSharing 50
+  Shafts 60
+  Skeletons 70
+  SkinLibrary 90
+  Stances 70
+  StandingBody 70
+  Tumbling 60
+
+classes that don't say what they're for, from before the rule:

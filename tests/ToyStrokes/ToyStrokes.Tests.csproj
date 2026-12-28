@@ -1,14 +1,27 @@
 <Project Sdk="Microsoft.NET.Sdk">
-	<!-- Offline checks of a stroker's strokes (ToyStroke, source/ToyMixer.cs): dotnet run. No game, no toy. -->
+	<!-- Strokes on made-up motions, and what reaches the link in the built plugin. dotnet run, after a Debug build of source. No game, server or toy. -->
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>
-		<TargetFramework>net10.0</TargetFramework>
+		<TargetFramework>net10.0-windows</TargetFramework>
+		<Platforms>x64</Platforms>
+		<PlatformTarget>x64</PlatformTarget>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<Nullable>enable</Nullable>
 		<LangVersion>latest</LangVersion>
 		<RootNamespace>GrabbySlappy.Tests</RootNamespace>
 		<AssemblyName>ToyStrokes.Tests</AssemblyName>
+		<DalamudLibPath>$(appdata)\XIVLauncher\addon\Hooks\dev\</DalamudLibPath>
+		<DalamudLibPath Condition="$(DALAMUD_HOME) != ''">$(DALAMUD_HOME)/</DalamudLibPath>
 	</PropertyGroup>
 	<ItemGroup>
 		<Compile Include="..\..\source\ToyMixer.cs" Link="ToyMixer.cs"/>
+		<Compile Include="..\Contracts\Headless.cs" Link="Headless.cs"/>
+		<Compile Include="..\Contracts\StandIn.cs" Link="StandIn.cs"/>
+		<Reference Include="Dalamud"><HintPath>$(DalamudLibPath)Dalamud.dll</HintPath><Private>false</Private></Reference>
+		<Reference Include="FFXIVClientStructs"><HintPath>$(DalamudLibPath)FFXIVClientStructs.dll</HintPath><Private>false</Private></Reference>
+		<Reference Include="InteropGenerator.Runtime"><HintPath>$(DalamudLibPath)InteropGenerator.Runtime.dll</HintPath><Private>false</Private></Reference>
+		<Reference Include="Newtonsoft.Json"><HintPath>$(DalamudLibPath)Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>
+		<AssemblyMetadata Include="Here" Value="$(MSBuildProjectDirectory)"/>
+		<AssemblyMetadata Include="Dalamud" Value="$(DalamudLibPath)"/>
 	</ItemGroup>
 </Project>

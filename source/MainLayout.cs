@@ -2,8 +2,10 @@ using System;
 
 namespace GrabbySlappy;
 
+/// <summary>Reorderable card sections displayed in the main plugin window.</summary>
 public enum MainSection { Toolbar, RightNow, Together, Fun, Dps, Sync }
 
+/// <summary>Computes main window section ordering, drag-and-drop insertion indices, and smooth row slide transitions.</summary>
 internal static class MainLayout {
     internal static MainSection[] Default() => Enum.GetValues<MainSection>();
 
@@ -44,6 +46,12 @@ internal static class MainLayout {
 
     internal static float Slide(float current, float target, float blend) =>
         MathF.Abs(current - target) < 0.5f ? target : current + (target - current) * blend;
+
+    /// <summary>What's shown with this one out of sight. (The order itself keeps it, in its place)</summary>
+    internal static MainSection[] Without(MainSection[] order, MainSection hidden) => Array.FindAll(order, s => s != hidden);
+
+    /// <summary>One to where another is now, whatever is out of sight between them.</summary>
+    internal static void Move(MainSection[] order, MainSection section, MainSection to) => Move(order, Array.IndexOf(order, section), Array.IndexOf(order, to));
 
     internal static void Move(MainSection[] order, int from, int to) {
         var section = order[from];

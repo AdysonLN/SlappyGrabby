@@ -1,10 +1,14 @@
 using System;
-using System.Linq;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
+using OralSet = (bool Bob, float BobSpeed, float BobFrom, float BobTo, bool Lick, float LickSpeed, float LickLength, bool Tongue, float LickVolume);
 
 namespace GrabbySlappy;
 
@@ -14,7 +18,9 @@ namespace GrabbySlappy;
 // reaching the opening, one per thrust - shove every part (spread over 4 frames, so it reads as a shove, not a snap), as
 // hard as the two closed in. The belly swells instead: on the one being entered it follows how deep the shaft is - up
 // going in, held while inside, down coming out - with a wobble on each impact. The giver's doesn't.
-public sealed partial class Plugin {
+internal sealed partial class Jiggles(ActorSettings whose, Reactions reactions, Plaps plaps, Voices voices, Tally tally, MouthSounds mouthSounds,
+    Jiggles.ToyNotes toys, Func<nint, bool> standIn, Func<nint, bool> bulgeBone, float looseWithin) {
+    internal sealed record ToyNotes(Action<nint, nint, float> Depth, Action<nint, nint, int, float> Stroke, Action<ToyHit, nint, nint, float> Hit);
     private enum JiggleKind { Thigh, Breast, Butt }
     internal const int JiggleBreasts = 0, JiggleButt = 1, JiggleThighs = 2, JiggleBelly = 3;
     internal static readonly string[] JiggleNames = { "Breasts", "Butt", "Thighs", "Belly" };
@@ -30,8 +36,10 @@ public sealed partial class Plugin {
         (0.6f, 1.1f, 1.4f),    // Heavy: slow, big swings
     };
 
+    internal static int JiggleStyleCount => JiggleStyles.Length;
+
     /// <summary>Your own: each part's style - breasts, butt, thighs, belly.</summary>
-    private static int[] JigglePartStyles(Settings config) {
+    internal static int[] JigglePartStyles(Settings config) {
         if(config.JigglePartStyle is not { Length: 4 }) {
             var was = Math.Clamp(config.JiggleStyle, 0, JiggleStyles.Length - 1);   // (from when one style went for every part)
             config.JigglePartStyle = new[] { was, was, was, was };
@@ -42,7 +50,7 @@ public sealed partial class Plugin {
 
     /// <summary>Whose jiggle style a part has: yours on you, a pair's on them (as they sent it) - anyone else, yours.</summary>
     private int JiggleStyleIndex(nint actor, int part) {
-        var styles = MineFor(actor) ? JigglePartStyles(config) : StyleFor(actor)?.JiggleStyle ?? JigglePartStyles(config);
+        var styles = whose.Mine(actor) ? JigglePartStyles(whose.Yours()) : whose.JiggleStyle(actor) ?? JigglePartStyles(whose.Yours());
         return Math.Clamp(part >= 0 && part < styles.Length ? styles[part] : 0, 0, JiggleStyles.Length - 1);
     }
 
@@ -66,7 +74,7 @@ public sealed partial class Plugin {
         new("iv_shiri_r", JiggleKind.Butt, 1, 2f, 0.35f, 1.5f, 1f, 0.10f, 0.10f, 32f, 20f, 2f, 1f, 0.5f, JiggleButt),
     };
     private static readonly float[] JiggleSpread = { 0.35f, 0.35f, 0.2f, 0.1f };
-    private const float JiggleRandom = 0.3f;
+    internal const float JiggleRandom = 0.3f;
     private const float JiggleButtTilt = 12f;          // (degrees, at the slide's most)
     private const float JiggleBellyMost = 0.2f;        // (how much wider, at 100%)
     private const float JiggleBellyTaken = 3f;
@@ -102,22 +110,26 @@ public sealed partial class Plugin {
         public double LastImpact;
     }
 
-    private readonly Dictionary<nint, JiggleRun> jiggleRuns = new();
-    private readonly Dictionary<(nint From, nint On), JiggleThrust> jiggleThrusts = new();
-    private readonly Dictionary<(nint Pose, int Index), Written> jiggleWritten = new();
+    private readonly Dictionary<nint, JiggleRun> jiggleRuns = ByAddress.Map<JiggleRun>();
+    private readonly Dictionary<(nint From, nint On), JiggleThrust> jiggleThrusts = ByAddress.Map<(nint From, nint On), JiggleThrust>(k => k.From, k => k.On);
+    private readonly WrittenOn<Written> jiggleWritten = new();
+}
 
-    private string JiggleState() {
+/// <summary>What pairs send of their jiggle and reactions. A GPose actor's own style takes the same way through.</summary>
+internal sealed partial class JiggleSync(Bellies bellies, Func<Settings, OralSet> oralMine) {
+    internal void JiggleState(StringBuilder text, Settings config) {
         // (sent with your DPS switched off too: a pair you allow DPS with still has it on their screen - they drew you
         // with their own jiggle, mouth and holes then, not yours)
-        if(SelfLalafell) return string.Empty;
+        if(SelfLalafell) return;
         var s = JiggleSettings(config);
+        var style = JigglePartStyles(config);
         var (from, to) = BellyDepths(config);
-        var o = OralMine();   // (the speeds as they go now: pairs show yours the same)
-        return FormattableString.Invariant($",\"jg\":[{s[0]:0.##},{s[1]:0.##},{s[2]:0.##},{s[3]:0.##}],\"jgd\":[{from:0.###},{to:0.###}],\"jgs\":[{string.Join(",", JigglePartStyles(config))}],\"mo\":[{(config.MouthOpens ? 1 : 0)},{Math.Clamp(config.MouthJaw, 0f, 40f):0.#},{(config.ThroatOn ? Math.Clamp(config.ThroatStrength, 0f, 3f) : 0f):0.##},{Math.Clamp(config.ThroatDepthFrom, 0f, ThroatDeepest):0.###},{Math.Clamp(config.ThroatDepthTo, 0f, ThroatDeepest):0.###},{(config.BjSucks ? 1 : 0)},{(config.BjGags ? 1 : 0)},{Math.Clamp(config.BjVolume, 0f, 2f):0.##},{Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1)},{Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1)},{Math.Clamp(config.BjGagVolume, 0f, 2f):0.##},{(o.Bob ? 1 : 0)},{o.BobSpeed:0.#},{o.BobFrom:0.###},{o.BobTo:0.###},{(o.Lick ? 1 : 0)},{o.LickSpeed:0.#},{o.LickLength:0.###},{(o.Tongue ? 1 : 0)},{o.LickVolume:0.##},{Math.Clamp(config.OralLickGap, -20f, 20f):0.#},{Math.Clamp(config.OralRimGap, -20f, 20f):0.#}],\"ho\":[{(config.PussyOpens ? 1 : 0)},{Math.Clamp(config.PussyStrength, 0f, 2f):0.##},{(config.ButtholeOpens ? 1 : 0)},{Math.Clamp(config.ButtholeStrength, 0f, 2f):0.##}],\"hg\":[{(config.PussyGapes ? 1 : 0)},{(config.ButtholeGapes ? 1 : 0)}],\"bf\":{BellyFillSent:0.##},\"tj\":[{Math.Clamp(config.TitsMove, 0f, 2f):0.##},{Math.Clamp(config.TitsBob, 0f, 3f):0.##},{Math.Clamp(config.TitsDepth, -0.1f, 0.04f):0.###},{(config.TitsMirror ? 1 : 0)}]");
+        var o = oralMine(config);   // (the speeds as they go now: pairs show yours the same)
+        text.Append(CultureInfo.InvariantCulture, $",\"jg\":[{s[0]:0.##},{s[1]:0.##},{s[2]:0.##},{s[3]:0.##}],\"jgd\":[{from:0.###},{to:0.###}],\"jgs\":[{style[0]},{style[1]},{style[2]},{style[3]}],\"mo\":[{(config.MouthOpens ? 1 : 0)},{Math.Clamp(config.MouthJaw, 0f, 40f):0.#},{(config.ThroatOn ? Math.Clamp(config.ThroatStrength, 0f, 3f) : 0f):0.##},{Math.Clamp(config.ThroatDepthFrom, 0f, ThroatDeepest):0.###},{Math.Clamp(config.ThroatDepthTo, 0f, ThroatDeepest):0.###},{(config.BjSucks ? 1 : 0)},{(config.BjGags ? 1 : 0)},{Math.Clamp(config.BjVolume, 0f, 2f):0.##},{Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1)},{Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1)},{Math.Clamp(config.BjGagVolume, 0f, 2f):0.##},{(o.Bob ? 1 : 0)},{o.BobSpeed:0.#},{o.BobFrom:0.###},{o.BobTo:0.###},{(o.Lick ? 1 : 0)},{o.LickSpeed:0.#},{o.LickLength:0.###},{(o.Tongue ? 1 : 0)},{o.LickVolume:0.##},{Math.Clamp(config.OralLickGap, -20f, 20f):0.#},{Math.Clamp(config.OralRimGap, -20f, 20f):0.#}],\"ho\":[{(config.PussyOpens ? 1 : 0)},{Math.Clamp(config.PussyStrength, 0f, 2f):0.##},{(config.ButtholeOpens ? 1 : 0)},{Math.Clamp(config.ButtholeStrength, 0f, 2f):0.##}],\"hg\":[{(config.PussyGapes ? 1 : 0)},{(config.ButtholeGapes ? 1 : 0)}],\"bf\":{bellies.BellyFillSent(config):0.##},\"tj\":[{Math.Clamp(config.TitsMove, 0f, 2f):0.##},{Math.Clamp(config.TitsBob, 0f, 3f):0.##},{Math.Clamp(config.TitsDepth, -0.1f, 0.04f):0.###},{(config.TitsMirror ? 1 : 0)}]");
     }
 
-    private static void ReceiveJiggle(RemotePlayer remote, JsonElement d) {
-        if(!d.TryGetProperty("jg", out var list) || list.ValueKind != JsonValueKind.Array) { remote.Jiggle = null; return; }
+    internal static void ReceiveJiggle(RemotePlayer remote, JsonElement d) {
+        if(!d.TryGetProperty("jg", out var list) || list.ValueKind != JsonValueKind.Array) { remote.Jiggles.Jiggle = null; return; }
         var got = new float[4];
         var i = 0;
         foreach(var v in list.EnumerateArray()) {
@@ -125,60 +137,62 @@ public sealed partial class Plugin {
             got[i] = v.ValueKind == JsonValueKind.Number && v.TryGetSingle(out var f) && float.IsFinite(f) ? Math.Clamp(f, 0f, JiggleMostOf(i)) : 1f;
             i++;
         }
-        remote.Jiggle = i == 4 ? got : null;
-        remote.JiggleStyle = null;
+        remote.Jiggles.Jiggle = i == 4 ? got : null;
+        remote.Jiggles.JiggleStyle = null;
         if(d.TryGetProperty("jgs", out var style)) {
-            if(style.ValueKind == JsonValueKind.Number && style.TryGetInt32(out var one)) { one = Math.Clamp(one, 0, JiggleStyles.Length - 1); remote.JiggleStyle = new[] { one, one, one, one }; }
+            if(style.ValueKind == JsonValueKind.Number && style.TryGetInt32(out var one)) { one = Math.Clamp(one, 0, JiggleStyleCount - 1); remote.Jiggles.JiggleStyle = new[] { one, one, one, one }; }
             else if(style.ValueKind == JsonValueKind.Array && style.GetArrayLength() == 4) {
                 var each = new int[4];
-                for(var p = 0; p < 4; p++) each[p] = style[p].ValueKind == JsonValueKind.Number && style[p].TryGetInt32(out var v) ? Math.Clamp(v, 0, JiggleStyles.Length - 1) : 0;
-                remote.JiggleStyle = each;
+                for(var p = 0; p < 4; p++) each[p] = style[p].ValueKind == JsonValueKind.Number && style[p].TryGetInt32(out var v) ? Math.Clamp(v, 0, JiggleStyleCount - 1) : 0;
+                remote.Jiggles.JiggleStyle = each;
             }
         }
-        remote.MouthOpens = null; remote.MouthJaw = null; remote.Throat = null; remote.ThroatDepth = null; remote.Bj = null; remote.Oral = null; remote.LickGap = null;
+        remote.Mouth.MouthOpens = null; remote.Mouth.MouthJaw = null; remote.Mouth.Throat = null; remote.Mouth.ThroatDepth = null; remote.Mouth.Bj = null; remote.Mouth.Oral = null; remote.Mouth.LickGap = null;
         if(d.TryGetProperty("mo", out var mouth) && mouth.ValueKind == JsonValueKind.Array && mouth.GetArrayLength() >= 2 &&
            mouth[0].ValueKind == JsonValueKind.Number && mouth[1].ValueKind == JsonValueKind.Number &&
            mouth[0].TryGetInt32(out var mouthOn) && mouth[1].TryGetSingle(out var mouthJaw) && float.IsFinite(mouthJaw)) {
-            remote.MouthOpens = mouthOn != 0;
-            remote.MouthJaw = Math.Clamp(mouthJaw, 0f, 40f);
+            remote.Mouth.MouthOpens = mouthOn != 0;
+            remote.Mouth.MouthJaw = Math.Clamp(mouthJaw, 0f, 40f);
             if(mouth.GetArrayLength() >= 3 && mouth[2].ValueKind == JsonValueKind.Number && mouth[2].TryGetSingle(out var throat) && float.IsFinite(throat))
-                remote.Throat = Math.Clamp(throat, 0f, 3f);
+                remote.Mouth.Throat = Math.Clamp(throat, 0f, 3f);
             float? At(int i) => mouth.GetArrayLength() > i && mouth[i].ValueKind == JsonValueKind.Number && mouth[i].TryGetSingle(out var v) && float.IsFinite(v) ? v : null;
-            if(At(3) is { } throatFrom && At(4) is { } throatTo) remote.ThroatDepth = (Math.Clamp(throatFrom, 0f, ThroatDeepest), Math.Clamp(throatTo, 0f, ThroatDeepest));
+            if(At(3) is { } throatFrom && At(4) is { } throatTo) remote.Mouth.ThroatDepth = (Math.Clamp(throatFrom, 0f, ThroatDeepest), Math.Clamp(throatTo, 0f, ThroatDeepest));
             if(At(5) is { } sucks && At(6) is { } gags && At(7) is { } bjVolume)
-                remote.Bj = (sucks != 0, gags != 0, Math.Clamp(bjVolume, 0f, 2f), At(8) is { } suck ? Math.Clamp((int)suck, 0, BjSuckNames.Length - 1) : 0, At(9) is { } gag ? Math.Clamp((int)gag, 0, BjGagNames.Length - 1) : 0,
+                remote.Mouth.Bj = (sucks != 0, gags != 0, Math.Clamp(bjVolume, 0f, 2f), At(8) is { } suck ? Math.Clamp((int)suck, 0, BjSuckNames.Length - 1) : 0, At(9) is { } gag ? Math.Clamp((int)gag, 0, BjGagNames.Length - 1) : 0,
                     At(10) is { } gagVolume ? Math.Clamp(gagVolume, 0f, 2f) : Math.Clamp(bjVolume, 0f, 2f));
             // (their head bobbing / licking by itself - Oral.cs: all nine, or none)
             if(At(11) is { } bob && At(12) is { } bobSpeed && At(13) is { } bobFrom && At(14) is { } bobTo && At(15) is { } lick &&
                At(16) is { } lickSpeed && At(17) is { } lickLength && At(18) is { } tongue && At(19) is { } lickVolume)
-                remote.Oral = OralClamped((bob != 0, bobSpeed, bobFrom, bobTo, lick != 0, lickSpeed, lickLength, tongue != 0, lickVolume));
+                remote.Mouth.Oral = Oral.Clamped((bob != 0, bobSpeed, bobFrom, bobTo, lick != 0, lickSpeed, lickLength, tongue != 0, lickVolume));
             // (how far off the skin their licking mouth keeps - a pussy's, a rimjob's: cm, an older version sends none)
-            if(At(20) is { } gapFront && At(21) is { } gapBehind) remote.LickGap = (Math.Clamp(gapFront, -20f, 20f), Math.Clamp(gapBehind, -20f, 20f));
+            if(At(20) is { } gapFront && At(21) is { } gapBehind) remote.Mouth.LickGap = (Math.Clamp(gapFront, -20f, 20f), Math.Clamp(gapBehind, -20f, 20f));
         }
-        remote.Tits = d.TryGetProperty("tj", out var tj) && tj.ValueKind == JsonValueKind.Array && tj.GetArrayLength() >= 2 &&
+        remote.Breasts.Tits = d.TryGetProperty("tj", out var tj) && tj.ValueKind == JsonValueKind.Array && tj.GetArrayLength() >= 2 &&
             tj[0].ValueKind == JsonValueKind.Number && tj[1].ValueKind == JsonValueKind.Number && tj[0].TryGetSingle(out var tjMove) && tj[1].TryGetSingle(out var tjBob) &&
             float.IsFinite(tjMove) && float.IsFinite(tjBob) ? (Math.Clamp(tjMove, 0f, 2f), Math.Clamp(tjBob, 0f, 3f), tj.GetArrayLength() >= 3 && tj[2].ValueKind == JsonValueKind.Number && tj[2].TryGetSingle(out var tjDepth) && float.IsFinite(tjDepth) ? Math.Clamp(tjDepth, -0.1f, 0.04f) : 0f,
             tj.GetArrayLength() >= 4 && tj[3].ValueKind == JsonValueKind.Number && tj[3].TryGetInt32(out var tjMirror) && tjMirror != 0) : null;
-        remote.Holes = null;
-        remote.Gapes = null;
-        remote.BellyFill = d.TryGetProperty("bf", out var bf) && bf.ValueKind == JsonValueKind.Number && bf.TryGetSingle(out var fill) && float.IsFinite(fill) ? Math.Clamp(fill, 0f, 1f) : 0f;
+        remote.Body.Holes = null;
+        remote.Body.Gapes = null;
+        remote.Body.BellyFill = d.TryGetProperty("bf", out var bf) && bf.ValueKind == JsonValueKind.Number && bf.TryGetSingle(out var fill) && float.IsFinite(fill) ? Math.Clamp(fill, 0f, 1f) : 0f;
         if(d.TryGetProperty("hg", out var gapes) && gapes.ValueKind == JsonValueKind.Array && gapes.GetArrayLength() == 2 &&
            gapes[0].ValueKind == JsonValueKind.Number && gapes[1].ValueKind == JsonValueKind.Number && gapes[0].TryGetInt32(out var pg) && gapes[1].TryGetInt32(out var bg))
-            remote.Gapes = (pg != 0, bg != 0);
+            remote.Body.Gapes = (pg != 0, bg != 0);
         if(d.TryGetProperty("ho", out var ho) && ho.ValueKind == JsonValueKind.Array && ho.GetArrayLength() >= 4 && ho.EnumerateArray().Take(4).All(v => v.ValueKind == JsonValueKind.Number) &&
            ho[1].TryGetSingle(out var pussy) && float.IsFinite(pussy) && ho[3].TryGetSingle(out var butt) && float.IsFinite(butt))
-            remote.Holes = (ho[0].TryGetInt32(out var pOn) && pOn != 0, Math.Clamp(pussy, 0f, 2f), ho[2].TryGetInt32(out var bOn) && bOn != 0, Math.Clamp(butt, 0f, 2f));
-        remote.BellyDepth = null;
+            remote.Body.Holes = (ho[0].TryGetInt32(out var pOn) && pOn != 0, Math.Clamp(pussy, 0f, 2f), ho[2].TryGetInt32(out var bOn) && bOn != 0, Math.Clamp(butt, 0f, 2f));
+        remote.Body.BellyDepth = null;
         if(d.TryGetProperty("jgd", out var depth) && depth.ValueKind == JsonValueKind.Array && depth.GetArrayLength() == 2 &&
            depth[0].ValueKind == JsonValueKind.Number && depth[0].TryGetSingle(out var a) && float.IsFinite(a) &&
            depth[1].ValueKind == JsonValueKind.Number && depth[1].TryGetSingle(out var b) && float.IsFinite(b))
-            remote.BellyDepth = (Math.Clamp(a, 0f, BellyDeepest), Math.Clamp(b, 0f, BellyDeepest));
+            remote.Body.BellyDepth = (Math.Clamp(a, 0f, BellyDeepest), Math.Clamp(b, 0f, BellyDeepest));
     }
+}
 
+internal sealed partial class Jiggles {
     internal const float BellyDeepest = 0.6f;   // (m: as deep as the belly's depth settings go)
 
     /// <summary>Where the belly starts to swell and where it's swollen all the way (m of the shaft in).</summary>
-    private static (float From, float To) BellyDepths(Settings config) {
+    internal static (float From, float To) BellyDepths(Settings config) {
         var from = Math.Clamp(config.BellyDepthFrom, 0f, BellyDeepest);
         var to = Math.Clamp(config.BellyDepthTo, 0f, BellyDeepest);
         return (from, MathF.Max(to, from + 0.01f));
@@ -188,7 +202,7 @@ public sealed partial class Plugin {
     internal static float JiggleMostOf(int part) => part == JiggleBelly ? 10f : 3f;
 
     /// <summary>Your own: each part's strength (0: off) - breasts, butt, thighs, belly.</summary>
-    private static float[] JiggleSettings(Settings config) {
+    internal static float[] JiggleSettings(Settings config) {
         if(config.JiggleStrength is not { Length: 4 }) config.JiggleStrength = new[] { 1f, 1f, 1f, 3f };
         if(config.JiggleOn is not { Length: 4 }) config.JiggleOn = new[] { true, true, true, false };
         var s = new float[4];
@@ -198,34 +212,34 @@ public sealed partial class Plugin {
 
     /// <summary>Whose settings a body jiggles by: yours on you, a pair's on them (as they sent them) - anyone else, yours.</summary>
     private float[] JiggleSettingsOf(nint actor) {
-        if(MineFor(actor)) return JiggleSettings(config);
-        return StyleFor(actor)?.Jiggle ?? JiggleSettings(config);
+        if(whose.Mine(actor)) return JiggleSettings(whose.Yours());
+        return whose.Jiggle(actor) ?? JiggleSettings(whose.Yours());
     }
 
     /// <summary>From the shaft's bend, every frame it's bent: how far its base is from the opening (m) - one impact each
     /// time that closes right in and turns back; and how deep it is, for the belly.</summary>
-    private void JiggleNote(nint from, nint on, int which, float far, float length, float weight, Vector3 thrust, Vector3 holeAt, float channel) {
-        if(!config.Enabled || length < 0.01f || !float.IsFinite(far) || !float.IsFinite(thrust.X)) return;
+    internal void Note(nint from, nint on, int which, float far, float length, float weight, Vector3 thrust, Vector3 holeAt) {
+        if(!whose.Yours().Enabled || length < 0.01f || !float.IsFinite(far) || !float.IsFinite(thrust.X)) return;
         var now = clock.Elapsed.TotalSeconds;
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
         if(!jiggleThrusts.TryGetValue((from, on), out var t)) {
-            if(jiggleThrusts.Count > 32) jiggleThrusts.Clear();
+            ByAddress.MakeRoom(jiggleThrusts, 32, (from, on));
             jiggleThrusts[(from, on)] = t = new JiggleThrust();
         }
-        if(!ToyStandInActor(from)) JiggleRunOf(from, now).Taken = false;
+        if(!standIn(from)) JiggleRunOf(from, now).Taken = false;
         var taken = JiggleRunOf(on, now);
         taken.Taken = true;
         // (how deep: as much of the shaft as is past the opening, against how far in the way in goes - all of it in from
         // the start as much as pushed in since)
         // (from where they've set it to start, swelling on to where it's all the way: the one entered's own settings)
         if(which != 2) {
-            var (start, full) = MineFor(on) ? BellyDepths(config) : StyleFor(on)?.BellyDepth ?? BellyDepths(config);
+            var (start, full) = whose.Mine(on) ? BellyDepths(whose.Yours()) : whose.BellyDepth(on) ?? BellyDepths(whose.Yours());
             if(full <= start + 0.005f) full = start + 0.01f;
             var deep = Math.Clamp((length - far - start) / (full - start), 0f, 1f) * weight;
             taken.Depth = MathF.Max(taken.Depth, deep);
-            ToyDepthNote(from, on, deep);   // (your toy: how deep - yours, or in you)
+            toys.Depth(from, on, deep);   // (your toy: how deep - yours, or in you)
         }
-        if(weight > 0.5f) ToyStrokeNote(from, on, which, Math.Clamp(length - far, 0f, length));   // (...and its stroke - the mouth's too)
+        if(weight > 0.5f) toys.Stroke(from, on, which, Math.Clamp(length - far, 0f, length));   // (...and its stroke - the mouth's too)
         if(float.IsNaN(t.FarWas) || MathF.Abs(far - t.FarWas) > 0.5f) { t.FarWas = far; t.Top = far; t.Fastest = 0f; return; }
         var closing = (t.FarWas - far) / dt;
         if(far < t.FarWas) t.Fastest = MathF.Max(t.Fastest, MathF.Min(closing, 3f));
@@ -237,22 +251,22 @@ public sealed partial class Plugin {
                 t.LastImpact = now;
                 var way = thrust.LengthSquared() > 1e-8f ? Vector3.Normalize(thrust) : Vector3.UnitZ;
                 // (the test prop giving: only the one taken reacts - and it's not counted)
-                var prop = ToyStandInActor(from);
-                JiggleImpact(on, true, way, t.Fastest);
-                if(!prop) JiggleImpact(from, false, way, t.Fastest);
-                ReactImpact(on, taken, true, way, t.Fastest);
-                if(!prop && jiggleRuns.TryGetValue(from, out var giver)) ReactImpact(from, giver, false, -way, t.Fastest);
-                PlayPlap(on, holeAt, t.Fastest);
-                ToyHitNote(ToyHit.Plap, from, on, t.Fastest);   // (your toy: the test prop in you too)
+                var prop = standIn(from);
+                Impact(on, true, way, t.Fastest);
+                if(!prop) Impact(from, false, way, t.Fastest);
+                Flinch(on, true, way, t.Fastest);
+                if(!prop) Flinch(from, false, -way, t.Fastest);
+                plaps.Play(on, holeAt, t.Fastest);
+                toys.Hit(ToyHit.Plap, from, on, t.Fastest);   // (your toy: the test prop in you too)
                 var depth = Math.Clamp(1 - deepest / length, 0, 1);
-                MoanImpact(on, from, t.Fastest, depth);
-                if(!prop) { CountImpact(from, on); MoanImpact(from, on, t.Fastest, depth); }
+                voices.Impact(on, from, t.Fastest, depth);
+                if(!prop) { tally.Impact(from, on); voices.Impact(from, on, t.Fastest, depth); }
                 if(LoggingOn) Log.Debug($"[jiggle] impact {t.Fastest:0.00} m/s at {deepest:0.000} of {length:0.000}");
             }
             // (the mouth: each stroke back out - the sounds of it, and the one giving's moans)
             if(which == 2 && weight > 0.5f && t.Top - deepest > 0.01f && t.Fastest > 0.03f && now - t.LastImpact > 0.18) {
                 t.LastImpact = now;
-                MouthStroke(from, on, t.Fastest, length - deepest);
+                mouthSounds.Stroke(from, on, t.Fastest, length - deepest);
             }
             t.Top = far;
             t.Fastest = 0f;
@@ -263,7 +277,7 @@ public sealed partial class Plugin {
 
     private JiggleRun JiggleRunOf(nint actor, double now) {
         if(!jiggleRuns.TryGetValue(actor, out var run)) {
-            MakeRoom(jiggleRuns, 32);
+            ByAddress.MakeRoom(jiggleRuns, 32, actor);
             jiggleRuns[actor] = run = new JiggleRun();
         }
         run.Seen = now;
@@ -271,12 +285,29 @@ public sealed partial class Plugin {
         return run;
     }
 
+    internal void JiggleFill(nint actor, double now, float fill) {
+        if(fill > 0f) JiggleRunOf(actor, now).Fill = fill;
+        else if(jiggleRuns.TryGetValue(actor, out var run)) run.Fill = 0f;   // (empty: don't keep it going)
+    }
+
+    internal void Buzz(nint actor, double now) => JiggleRunOf(actor, now).Taken = true;
+
+    internal void Tremble(nint actor, Vector3 hips, Vector3 torso, Vector3 head) {
+        if(!jiggleRuns.TryGetValue(actor, out var run)) return;
+        run.Hips.Kick(hips, Vector3.Zero);
+        run.Upper.Kick(torso, head);
+    }
+
+    internal void Flinch(nint actor, bool taken, Vector3 way, float speed) {
+        if(jiggleRuns.TryGetValue(actor, out var run)) reactions.ReactImpact(actor, run.Hips, run.Upper, taken, way, speed);
+    }
+
     private const float JiggleSlapSpin = 13f;          // (degrees, about: well under a thrust's)
 
     private JiggleRun JiggleSlapped(nint actor) {
         var now = clock.Elapsed.TotalSeconds;
         if(!jiggleRuns.TryGetValue(actor, out var run)) {
-            MakeRoom(jiggleRuns, 32);
+            ByAddress.MakeRoom(jiggleRuns, 32, actor);
             jiggleRuns[actor] = run = new JiggleRun { SlapOnly = true };
         }
         if(run.SlapOnly) run.Seen = now;
@@ -287,7 +318,7 @@ public sealed partial class Plugin {
 
     /// <summary>A slap on the head: knocked the way it's pushed there - turned by a hand on the cheek, tipped by one from above - and
     /// back. <paramref name="arm"/>: the spot off the neck; both in the body's own space.</summary>
-    private void HeadSlap(nint actor, Vector3 arm, Vector3 push) {
+    internal void HeadSlap(nint actor, Vector3 arm, Vector3 push) {
         var axis = Vector3.Cross(arm, push);
         // (right along the neck: nothing turns - a nod, then)
         if(axis.Length() < .02f) axis += Vector3.UnitX * .04f;
@@ -301,7 +332,7 @@ public sealed partial class Plugin {
 
     /// <summary>A slap on a thigh: that one twists round itself and settles, as it does on an impact - only less.
     /// <paramref name="way"/>: which way round (1, -1). <paramref name="share"/>: of a slap right on it.</summary>
-    private void JiggleSlap(nint actor, int side, float way, float share = 1) {
+    internal void JiggleSlap(nint actor, int side, float way, float share = 1) {
         var run = JiggleSlapped(actor);
         for(var k = 0; k < JiggleSpecs.Length; k++) {
             var spec = JiggleSpecs[k];
@@ -316,7 +347,7 @@ public sealed partial class Plugin {
 
     /// <summary>One impact on a body: every part shoved - the one entered pushed on along the way in (its flesh trails
     /// back), the giver's flesh carried on through. A bit different each time, left and right apart.</summary>
-    private void JiggleImpact(nint actor, bool taken, Vector3 way, float speed) {
+    internal void Impact(nint actor, bool taken, Vector3 way, float speed) {
         if(!jiggleRuns.TryGetValue(actor, out var run)) return;
         var size = MathF.Min(speed * 1.6f, 2f);
         var rootTurn = Root(actor, out _, out var turnNow, out _) ? turnNow : Quaternion.Identity;
@@ -345,27 +376,26 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The bone update (after the shaft's bent): every body in a DPS just now - and for a moment after, to settle.</summary>
-    private unsafe void ApplyJiggle() {
-        JiggleFoundLog();
+    internal void ApplyJiggle(ConcurrentQueue<Action> slapsFelt, bool strokesPossible, int carrying, int carried) {
+        JiggleFoundLog(carrying, carried);
         while(slapsFelt.TryDequeue(out var felt)) felt();
         if(jiggleRuns.Count == 0) return;
         var now = clock.Elapsed.TotalSeconds;
         var dt = Math.Clamp(lastDt, 0.001f, 0.05f);
         List<nint>? gone = null;
         foreach(var (actor, run) in jiggleRuns) {
-            if(now - run.Seen > 3.0 || !ObjectAlive(actor)) { (gone ??= new()).Add(actor); continue; }
+            if(now - run.Seen > 3.0 || !Presence.Has(actor)) { (gone ??= new()).Add(actor); continue; }
             try { JiggleOne(actor, run, dt); }
-            catch(Exception ex) { Log.Warning($"[jiggle] {ex.Message}"); (gone ??= new()).Add(actor); }
+            catch(Exception ex) { Log.Warning($"[jiggle] {ex}"); (gone ??= new()).Add(actor); }
             run.Depth = -1f;
         }
         if(gone != null) foreach(var who in gone) jiggleRuns.Remove(who);
-        if(jiggleThrusts.Count > 0 && dpsNow.Length == 0 && dpsPropActor == 0 && toyboxStandIns.Length == 0) jiggleThrusts.Clear();   // (the test prop's too: its strokes are told apart by them)
-        if(jiggleWritten.Count > 512) jiggleWritten.Clear();
+        if(jiggleThrusts.Count > 0 && !strokesPossible) jiggleThrusts.Clear();
     }
 
     private unsafe void JiggleOne(nint actor, JiggleRun run, float dt) {
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
-        if((CameraPosition(out var camera) && Vector3.Distance(camera, rootAt) >= CarryLooseWithin) || OffScreen(actor)) {
+        if((CameraPosition(out var camera) && Vector3.Distance(camera, rootAt) >= looseWithin) || OffScreen(actor)) {
             // (the knocks it takes meanwhile dropped - they piled up, and all of them hit at once when it was seen again)
             foreach(var p in run.Parts) { p.On = false; Array.Clear(p.Push); Array.Clear(p.SpinPush); }
             Array.Clear(run.PulsePush);
@@ -373,7 +403,7 @@ public sealed partial class Plugin {
             run.Upper.Reset(); run.Hips.Reset();
             return;
         }
-        if(!run.SlapOnly || run.Upper.Active) ReactOne(actor, run, dt);
+        if(!run.SlapOnly || run.Upper.Active) reactions.ReactOne(actor, run.Hips, run.Upper, dt);
         var settings = JiggleSettingsOf(actor);
         var size = MathF.Max(rootScale.Y, 0.01f);
         var undo = Quaternion.Inverse(rootTurn);
@@ -438,7 +468,7 @@ public sealed partial class Plugin {
             var spinMost = MathF.Max(spec.SpinTaken, spec.SpinGiven) * 1.5f * MathF.PI / 180;
             var spin = spinMost * MathF.Tanh(part.Spin / spinMost) * strength;
             var result = start;
-            var turn = DpsQ(start);
+            var turn = TurnOf(start);
             var moved = at;
             if(spec.Kind == JiggleKind.Butt) {
                 var slide = BoneSpring.SoftLimit(lag, spec.Most) * strength;
@@ -461,12 +491,12 @@ public sealed partial class Plugin {
             if(!float.IsFinite(turn.W + turn.X + moved.X + moved.Y + moved.Z)) continue;
             if(LoggingOn) {
                 // (debug: a snap - drawn this frame much further off from last frame than the frames before moved)
-                var startTurn = DpsQ(start);
+                var startTurn = TurnOf(start);
                 var shownAngle = 2f * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(Quaternion.Normalize(turn), Quaternion.Normalize(startTurn))), 0f, 1f)) * 180f / MathF.PI;
                 var shownSlide = Vector3.Distance(moved, at);
                 var change = MathF.Abs(shownAngle - part.ShownAngle) + MathF.Abs(shownSlide - part.ShownSlide) * 400f;   // (1 cm counted as 4 degrees)
                 if(change > 6f && change > part.ShownDelta * 3f) {
-                    var frozen = jiggleWritten.TryGetValue(((nint)pose, index), out var lastW) && lastW.Valid && Near(*bone, lastW.Result);
+                    var frozen = jiggleWritten.TryGetValue(pose, index, out var lastW) && lastW.Valid && Near(*bone, lastW.Result);
                     JiggleLog(actor, spec, FormattableString.Invariant(
                         $"snapped {part.ShownAngle:0}->{shownAngle:0} deg, {part.ShownSlide * 100:0.0}->{shownSlide * 100:0.0} cm (frame before changed {part.ShownDelta:0.0}); strength {strength:0.00}; tip kick {tipPushRaw:0.00} m/s{(tipPushRaw > 3f ? " (cut to 3)" : "")}, impact shove {push.Length():0.00}, spin shove {spinPush:0.00}; lag {lagWas * 100:0.0} cm{(lagWas > mostLag ? $" (held at {mostLag * 100:0.0})" : "")}; spin {part.Spin * 180 / MathF.PI:0} deg; animation {(frozen ? "frozen (our last frame kept)" : "fresh")}; dt {dt * 1000:0} ms (real {lastDt * 1000:0}); taken {run.Taken}"));
                 }
@@ -480,14 +510,14 @@ public sealed partial class Plugin {
             // a breast's: carried along, turned round it)
             JiggleWrite(actor, pose, index, bone, start, result);
             if(spec.Kind == JiggleKind.Breast) {
-                var carry = Quaternion.Normalize(turn * Quaternion.Inverse(DpsQ(start)));
+                var carry = Quaternion.Normalize(turn * Quaternion.Inverse(TurnOf(start)));
                 foreach(var c in JiggleBelow(pose, index)) {
                     var child = BoneAt(pose, c, hkaPose.PropagateOrNot.DontPropagate);
                     if(child == null) continue;
                     var childStart = JiggleStart(pose, c, *child);
                     var childResult = childStart;
                     var childAt = at + Vector3.Transform(ToVector(childStart.Translation) - at, carry);
-                    var childTurn = Quaternion.Normalize(carry * DpsQ(childStart));
+                    var childTurn = Quaternion.Normalize(carry * TurnOf(childStart));
                     if(!float.IsFinite(childAt.X + childAt.Y + childAt.Z + childTurn.W)) continue;
                     childResult.Translation.X = childAt.X; childResult.Translation.Y = childAt.Y; childResult.Translation.Z = childAt.Z;
                     childResult.Rotation.X = childTurn.X; childResult.Rotation.Y = childTurn.Y; childResult.Rotation.Z = childTurn.Z; childResult.Rotation.W = childTurn.W;
@@ -506,7 +536,7 @@ public sealed partial class Plugin {
         run.PulseHead = (run.PulseHead + 1) % 4;
         // (deep: swells quickly going in, held while in, goes down more slowly coming out - never below normal)
         var depth = run.Depth >= 0f ? run.Depth : 0f;
-        var byBone = WornParts(actor).BulgeBone;   // (BellyBone.cs)
+        var byBone = bulgeBone(actor);   // (BellyBone.cs)
         var rate = depth > run.Swell ? byBone ? BulgeSwells : 10f : byBone ? BulgeSinks : 4f;
         run.Swell += (depth - run.Swell) * (1 - MathF.Exp(-dt * rate));
         run.PulseSpeed += pulse;
@@ -528,7 +558,7 @@ public sealed partial class Plugin {
         var across = MathF.Min(amount * 0.6f, JiggleBellyAcross);
         // (full of it: more on top - and a little more to the sides)
         var fill = Math.Clamp(run.Fill, 0f, 1f);
-        if(fill > 0f) { amount += fill * BellyFillMost * (1f + run.Pulse * 0.1f); across += fill * BellyFillMost * 0.45f; }
+        if(fill > 0f) { amount += fill * Bellies.BellyFillMost * (1f + run.Pulse * 0.1f); across += fill * Bellies.BellyFillMost * 0.45f; }
         if(amount < 1e-4f || !float.IsFinite(amount)) return;
         amount = MathF.Min(amount, 6f);
         var pose = Pose(actor, out _);
@@ -571,32 +601,29 @@ public sealed partial class Plugin {
         if(SelfActor()?.Address != actor) return;   // (yours only: a crowd's filled the log - and took time doing it)
         if(jiggleLogged++ >= 10) return;
         var who = SelfActor() is { } self && self.Address == actor ? "you" : "them";
-        Log.Warning($"[jiggle] {who}, {spec.Bone} ({JiggleStyleNames[JiggleStyleIndex(actor, spec.Setting)]}): {what}");
+        Log.Trace("jiggle", $"{new OurText(who)}, {new OurText(spec.Bone)} ({new OurText(JiggleStyleNames[JiggleStyleIndex(actor, spec.Setting)])}): {new OurText(what)}");
     }
-
-    private readonly Dictionary<(nint, int), int[]> jiggleBelow = new();
 
     /// <summary>Every bone hanging off this one (not it) - kept, a skeleton's.</summary>
     private unsafe int[] JiggleBelow(hkaPose* pose, int root) {
-        var key = ((nint)pose->Skeleton, root);
-        if(jiggleBelow.TryGetValue(key, out var cached)) return cached;
+        var kept = Skeletons.Of(pose).Below;
+        if(kept.TryGetValue(root, out var cached)) return cached;
         var parents = pose->Skeleton->ParentIndices;
         var count = Math.Min(parents.Length, pose->ModelPose.Length);
         var list = new List<int>();
         var inTree = new HashSet<int> { root };
         for(var i = root + 1; i < count; i++)
             if(inTree.Contains(parents[i])) { inTree.Add(i); list.Add(i); }
-        if(jiggleBelow.Count > 256) jiggleBelow.Clear();
-        return jiggleBelow[key] = list.ToArray();
+        return kept[root] = list.ToArray();
     }
 
     private unsafe hkQsTransformf JiggleStart(hkaPose* pose, int index, hkQsTransformf current) =>
-        jiggleWritten.TryGetValue(((nint)pose, index), out var last) && last.Valid && Near(current, last.Result) ? last.Base : current;
+        jiggleWritten.TryGetValue(pose, index, out var last) && last.Valid && Near(current, last.Result) ? last.Base : current;
 
     private unsafe void JiggleWrite(nint actor, hkaPose* pose, int index, hkQsTransformf* bone, hkQsTransformf start, hkQsTransformf result) {
         *bone = result;
         var written = new Written { Valid = true, Base = start, Result = result };
-        jiggleWritten[((nint)pose, index)] = written;
+        jiggleWritten[pose, index] = written;
         // (noted too where the body's own parts and the hands, carry, kiss and the rest look before they start from a
         // bone - StartOf - so a bone the game didn't animate again isn't taken by them for a new pose: the main skeleton's)
         if(pose != Pose(actor, out _)) return;
@@ -604,26 +631,29 @@ public sealed partial class Plugin {
         if(handBodies.TryGetValue(actor, out var hands)) hands.Jiggled[index] = written;
     }
 
-    private static int jiggleFoundNow, jiggleMissedNow;   // (this frame, StartOf: the jiggle's own change found still on a bone - and of those, how many would've been taken for a new pose)
     private int jiggleFoundAll, jiggleMissedAll, jiggleFoundFrames, jiggleFrames;
     private double jiggleFoundSaidAt;
 
     /// <summary>(Debug) every few seconds: how often the jiggle's own change was found again on a bone it hadn't been
     /// animated again under - and how often only that told it from a new pose.</summary>
-    private void JiggleFoundLog() {
+    private void JiggleFoundLog(int carrying, int carried) {
+        var (found, missed) = TakeJiggleCounts();
         if(LoggingOn) {
-            jiggleFoundAll += jiggleFoundNow;
-            jiggleMissedAll += jiggleMissedNow;
+            jiggleFoundAll += found;
+            jiggleMissedAll += missed;
             jiggleFrames++;
-            if(jiggleFoundNow > 0) jiggleFoundFrames++;
+            if(found > 0) jiggleFoundFrames++;
             var now = clock.Elapsed.TotalSeconds;
             if(now - jiggleFoundSaidAt > 3) {
                 if(jiggleFoundAll > 0)
-                    Log.Warning($"[jiggle] its own change found again under {jiggleFoundAll} bones in {jiggleFoundFrames} of {jiggleFrames} frames (not animated again) - {jiggleMissedAll} of them would have been taken for a new pose; carrying {carryCarriers.Count}, carried {carryPosed.Count}");
+                    Log.Trace("jiggle", $"its own change found again under {jiggleFoundAll} bones in {jiggleFoundFrames} of {jiggleFrames} frames (not animated again) - {jiggleMissedAll} of them would have been taken for a new pose; carrying {carrying}, carried {carried}");
                 jiggleFoundAll = jiggleMissedAll = jiggleFoundFrames = jiggleFrames = 0;
                 jiggleFoundSaidAt = now;
             }
         }
-        jiggleFoundNow = jiggleMissedNow = 0;
     }
+}
+
+internal sealed partial class Rig {
+    internal readonly Dictionary<int, int[]> Below = new();                 // (every bone hanging off one, not it: JiggleBelow)
 }

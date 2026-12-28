@@ -1,23 +1,26 @@
-using System;
 using System.Collections.Generic;
-using System.Linq;
+using static GrabbySlappy.IpcObjects;
 
 namespace GrabbySlappy;
 
 // IPC: another plugin that plays a partner animation starts a DPS with it, between you and a pair of yours - never between
 // two others - and ends it with it. Theirs is asked as always, by their own DPS permission: having let the animation is no
 // yes to this. You aren't lined up: where you stand is that plugin's.
-public sealed partial class Plugin {
-    private const double DpsLiveAskSeconds = 40;   // (you haven't answered in a while: dropped)
-    private readonly List<(string Uid, int Spot, bool Receive, double At)> dpsLiveAsks = new();
-
+internal sealed partial class Ipc {
     private void RegisterLiveIpc() {
-        var start = Interface.GetIpcProvider<int, int, bool, bool, string>("GrabbySlappy.Dps.Live.Start");
-        start.RegisterFunc((partner, spot, receive, ask) => IpcTry("Dps.Live.Start", () => IpcDpsLiveStart(partner, spot, receive, ask), "Slappy & Grabby couldn't start it."));
-        ipcGposeOff.Add(start.UnregisterFunc);
-        var stop = Interface.GetIpcProvider<object>("GrabbySlappy.Dps.Live.Stop");
-        stop.RegisterAction(() => IpcTry("Dps.Live.Stop", IpcDpsLiveStop));
-        ipcGposeOff.Add(stop.UnregisterAction);
+        // (why not, from another thread than the game's too: it looks at that itself)
+        ipcGates.Add<int, int, bool, bool, string>("Dps.Live.Start", IpcDpsLiveStart, "Slappy & Grabby couldn't start it.", anyThread: true);
+        ipcGates.AddAction("Dps.Live.Stop", dpsCommands.DpsLiveStop);
+        ipcGates.AddList("Dps.Live.Pairs", IpcDpsLivePairs);
+        // (which way: receive as Start has it - both can run at one spot)
+        ipcGates.Add<int, int, bool, bool>("Dps.Live.End", IpcDpsLiveEnd, false);
+
+        // (the speed and the heart, for that plugin's own window)
+        ipcGates.Add("Dps.Speed", dpsCommands.DpsLiveSpeed, 1f, anyThread: true);
+        ipcGates.Add<float, bool>("Dps.SetSpeed", dpsCommands.DpsLiveSetSpeed, false);
+        // (asked again after a while: nothing till the next frame's worked it out)
+        ipcGates.Add("Heart.State", hearts.Ask, 0, anyThread: true);
+        ipcGates.Add<int, bool>("Heart.Press", hearts.Press, false);
     }
 
     /// <summary>With the pair at that object table index: theirs into your spot (<paramref name="receive"/>), or yours into
@@ -25,51 +28,26 @@ public sealed partial class Plugin {
     /// Why not, or empty (started, or asked).</summary>
     private string IpcDpsLiveStart(int partner, int spot, bool receive, bool ask) {
         if(!Framework.IsInFrameworkUpdateThread || spot is < 0 or > 5) return "Slappy & Grabby can't start that.";
-        if(!config.Enabled || !config.DpsOn) return "it's switched off in Slappy & Grabby.";
-        if(NoFollowHere || Client.IsGPosing) return "not in a duty, PvP or GPose.";
-        var who = RealActor(IpcActorAt(partner));
-        if(who == 0 || who == (Objects.LocalPlayer?.Address ?? 0) || RemoteFor(who) is not { } remote) return "only with your pairs.";
-        if(!ask || DpsAcceptedFor(remote, spot, !receive)) return DpsLiveBegin(who, spot, receive);
-        if((config.AutoDenyDps && !config.DefDpsOk) || DpsToldNo(remote.Uid)) return $"you don't allow it with {NameOf(who)}.";
-        if(!dpsLiveAsks.Any(a => a.Uid == remote.Uid && a.Spot == spot && a.Receive == receive)) dpsLiveAsks.Add((remote.Uid, spot, receive, clock.Elapsed.TotalSeconds));
-        return string.Empty;
+        return dpsCommands.DpsLiveUnavailable() ?? dpsCommands.DpsLiveStart(IpcActorAt(partner), spot, receive, ask);
     }
 
-    /// <summary>You've just said no to them, or ended theirs.</summary>
-    private bool DpsToldNo(string uid) => dpsDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow;
-
-    private string DpsLiveBegin(nint who, int spot, bool receive) {
-        if(Objects.LocalPlayer is not { } self || SelfLalafell || DrawnLalafell(who)) return "not with this character.";
-        // (going already, by your own hand: left alone - and not ended with the animation)
-        if(myDps.Any(m => m.Target == who && m.Hole == spot && m.Bottom == receive)) return string.Empty;
-        if(DpsWhyNot(self.Address, who, spot, receive, out var ident) is { } why) return why;
-        CancelLineUp(false);
-        if(spot == 2 && receive) Targets.Target = null;   // (in your mouth: no target turning your head)
-        DpsBegin(who, ident, spot, receive, live: true);
-        return string.Empty;
+    /// <summary>Every one going now with you in it (your own hand on yourself: you, twice) - Mine: begun here, by you or with
+    /// Dps.Live.Start.</summary>
+    private List<(int Giver, int Receiver, int Spot, bool Mine)> IpcDpsLivePairs() {
+        var list = new List<(int Giver, int Receiver, int Spot, bool Mine)>();
+        if(dpsFrame.DpsLiveSelf is not (var me and not 0)) return list;
+        using var lent = Spare.List(out List<(nint From, nint On, int Spot)> pairs);
+        dpsFrame.DpsLivePairs(me, pairs);
+        if(pairs.Count == 0) return list;
+        var index = IpcActorIndexes();
+        foreach(var (from, on, which) in pairs)
+            if(index.TryGetValue(from, out var giver) && index.TryGetValue(on, out var receiver))
+                list.Add((giver, receiver, which, dpsFrame.DpsLiveMine(from, on, which)));
+        return list;
     }
 
-    /// <summary>All of those over, and none asked about any more. Yours started by hand go on.</summary>
-    private void IpcDpsLiveStop() {
-        if(!Framework.IsInFrameworkUpdateThread) return;
-        dpsLiveAsks.Clear();
-        if(myDps.RemoveAll(m => m.Live) > 0) Say("[Slappy & Grabby] DPS stopped.");
-    }
-
-    /// <summary>(Every frame) the first of those you're asked about - nothing else being asked.</summary>
-    private void UpdateDpsLiveAsks() {
-        const string id = "dpslive";
-        var now = clock.Elapsed.TotalSeconds;
-        var (uid, spot, receive, at) = dpsLiveAsks[0];
-        if(now - at > DpsLiveAskSeconds || !config.DpsOn || DpsToldNo(uid) || !remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) { dpsLiveAsks.RemoveAt(0); return; }
-        if(phoneUp || Client.IsGPosing) return;
-        var name = NameOf(remote.Owner);
-        var where = $"{(spot == DpsTits ? "between" : "in")} {(receive ? "your" : "their")} {DpsNames[spot]}";
-        var answer = DpsAcceptedFor(remote, spot, !receive) ? ConsentChoice.Once : ConsentPrompt(id, remote, name, $"- the animation puts {(receive ? "theirs" : "yours")} {where}.");
-        if(answer == ConsentChoice.Pending) return;
-        dpsLiveAsks.RemoveAt(0);
-        if(answer == ConsentChoice.Deny) return;
-        if(answer == ConsentChoice.Always) DpsAlways(uid, name);
-        if(DpsLiveBegin(RealActor(remote.Owner), spot, receive) is { Length: > 0 } why) Say($"[Slappy & Grabby] {why}");
-    }
+    /// <summary>The one between you and them at that spot ended, as its row's X does: theirs into yours
+    /// (<paramref name="receive"/>), or yours into theirs. False: that one isn't going.</summary>
+    private bool IpcDpsLiveEnd(int partner, int spot, bool receive) =>
+        dpsFrame.DpsLiveSelf is var me and not 0 && dpsFrame.DpsLiveEnd(me, IpcActorAt(partner), spot, receive);
 }

@@ -9,20 +9,16 @@ namespace GrabbySlappy;
 // a profile making the penis longer / bigger had the cum come out where the tip would be without it. Every frame the UI
 // reads the shaft's end as drawn and compares it with what the bone update read: that difference (and how much longer it
 // is) is added to the bone update's tip next frame.
-public sealed partial class Plugin {
-    [ThreadStatic] private static bool inBoneUpdate;   // (inside the bone update, on its thread - the UI may be the same thread)
-    private static bool OnBoneThread => inBoneUpdate;
-
+internal sealed partial class ShaftTips(ActorSettings actorSettings, PenisModes modes, Settings usual) {
     // (root space - the shaft's end as the bone update read it, its length, when)
-    private readonly ConcurrentDictionary<nint, (Vector3 End, float Length, double At)> tipPosed = new();
-    private readonly ConcurrentDictionary<nint, (Vector3 Delta, float Ratio)> tipFixes = new();
+    private readonly ConcurrentDictionary<nint, (Vector3 End, float Length, double At)> tipPosed = ByAddress.Shared<(Vector3 End, float Length, double At)>();
+    private readonly ConcurrentDictionary<nint, (Vector3 Delta, float Ratio)> tipFixes = ByAddress.Shared<(Vector3 Delta, float Ratio)>();
 
-    /// <summary>A pair whose plugin didn't send that setting (an older one): theirs is off - never yours put on them. Not a
-    /// pair (GPose's actors, your copy): yours, as ever.</summary>
-    private bool PairSentNone(nint actor) => !Client.IsGPosing && actor != (SelfActor()?.Address ?? 0) && RemoteFor(actor) != null;
+    internal void TipPosed(nint actor, Vector3 end, float length) => tipPosed[actor] = (end, length, clock.Elapsed.TotalSeconds);
+    internal (Vector3 Delta, float Ratio)? Fix(nint actor) => tipFixes.TryGetValue(actor, out var fix) ? fix : null;
 
     /// <summary>(Every frame, UI) each shaft read by the bone update lately: how far off that is from how it's drawn.</summary>
-    private void UpdateTipFixes() {
+    internal void UpdateTipFixes() {
         var now = clock.Elapsed.TotalSeconds;
         foreach(var (actor, posed) in tipPosed) {
             if(now - posed.At > 1.0 || !ObjectAlive(actor)) { tipPosed.TryRemove(actor, out _); tipFixes.TryRemove(actor, out _); continue; }
@@ -36,18 +32,18 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The shaft's end as drawn (root space) and its length - the same chain the tip is worked out on.</summary>
-    private bool ShaftEndDrawn(nint actor, out Vector3 end, out float length) {
+    internal bool ShaftEndDrawn(nint actor, out Vector3 end, out float length) {
         end = default; length = 0;
         if(PenisZone < 0 || ZoneDef.All[PenisZone].Chains is not { Length: > 0 } chains) return false;
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var body = BodyFor(actor);
-        var order = PenisModeOf(actor) == PenisFlaccid && chains.Length > 1 ? new[] { chains[1], chains[0] } : chains;
+        var order = modes.PenisModeOf(actor) == PenisFlaccid && chains.Length > 1 ? new[] { chains[1], chains[0] } : chains;
         foreach(var chain in order) {
             var points = new List<Vector3>();
             foreach(var name in chain) { if(!ModelPoint(actor, body, name, out var p)) break; points.Add(rootAt + Vector3.Transform(p * rootScale, rootTurn)); }
             if(points.Count < 2) continue;
             for(var i = 1; i < points.Count; i++) length += Vector3.Distance(points[i - 1], points[i]);
-            if(length < 0.01f || !ShaftCurveAt(points, 1f, out var at, out _)) { length = 0; continue; }
+            if(length < 0.01f || !ShaftCurve.At(points, 1f, out var at, out _)) { length = 0; continue; }
             end = Vector3.Transform(at - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
             return float.IsFinite(end.X + end.Y + end.Z);
         }

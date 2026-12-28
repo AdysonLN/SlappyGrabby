@@ -1,4 +1,5 @@
 #nullable disable
+using Ape.Posing;
 using GrabbySlappy;
 using System;
 using System.Collections.Generic;
@@ -13,31 +14,31 @@ public sealed partial class PropScene
 {
     internal static bool Plays(Prop p)=>p.Rig.Kind is "ball" or "dart";
     /// <summary>Never in a hand: it's put where it's to stand.</summary>
-    internal static bool Fixture(string kind)=>kind is "hoop" or "dartboard";
-    internal static int PlayPoses(string kind)=>kind switch{"ball"=>3,"hoop"=>3,_=>2};
+    internal static bool Fixture(string kind)=>kind is "hoop" or "dartboard" or "race" or "board" or "cards" or "pool" or "firework";
+    internal static int PlayPoses(string kind)=>kind switch{"ball"=>3,"hoop" or "board"=>3,"firework"=>1,_=>2};
 
     // ---- how each is held (looked for: where it's to be, then the arm a hand has it there with most easily)
-    static readonly ArmAt BallHip=ArmAt.Of(new(.636f,-.639f,-.433f),new(.465f,-.782f,.414f),new(.049f,-.864f,.501f),new(-.977f,.064f,.206f)),
-        BallPalm=ArmAt.Of(new(.430f,-.900f,.075f),new(-.050f,-.048f,.998f),new(.036f,-.129f,.991f),new(-.267f,.954f,.134f)),
-        BallFinger=ArmAt.Of(new(.444f,-.889f,-.116f),new(.169f,.570f,.804f),new(.134f,.954f,.267f),new(-.037f,-.265f,.964f)),
-        Dribbling=ArmAt.Of(new(.522f,-.835f,.173f),new(-.200f,-.264f,.943f),new(-.208f,-.136f,.969f),new(0,-.990f,-.139f)),
-        Tossing=ArmAt.Of(new(.434f,-.900f,-.021f),new(-.108f,-.206f,.973f),new(.070f,-.251f,.966f),new(-.260f,.930f,.260f)),
-        ShotBack=ArmAt.Of(new(.090f,-.090f,.992f),new(.066f,.833f,-.549f),new(.101f,.721f,-.686f),new(-.267f,.683f,.679f)),
-        ShotOut=ArmAt.Of(new(.331f,.333f,.883f),new(-.258f,.948f,-.185f),new(-.306f,.812f,-.497f),new(-.137f,.479f,.867f)),
-        ShotEnd=ArmAt.Of(new(.324f,.480f,.815f),new(-.250f,.940f,.230f),new(-.200f,.700f,.690f),new(-.050f,-.690f,.720f)),
-        DartReady=ArmAt.Of(new(.169f,-.477f,.863f),new(.004f,.996f,.085f),new(.016f,.987f,-.157f),new(-.995f,0,-.098f)),
-        DartBack=ArmAt.Of(new(.313f,-.401f,.861f),new(-.080f,.965f,-.250f),new(-.122f,.980f,-.157f),new(-.985f,-.138f,-.098f)),
-        DartOut=ArmAt.Of(new(.180f,-.498f,.848f),new(-.015f,.835f,.551f),new(-.122f,.987f,-.108f),new(-.985f,-.133f,-.105f)),
-        DartEnd=ArmAt.Of(new(.140f,-.400f,.905f),new(-.110f,.420f,.900f),new(-.200f,.560f,.800f),new(-.960f,-.260f,-.050f)),
-        DartSide=ArmAt.Of(new(.431f,-.808f,-.401f),new(.014f,-.827f,.561f),new(-.331f,-.772f,.543f),new(-.939f,.327f,-.106f));
-    ArmAt PlayPose(Prop p,int pose)=>p.Rig.Kind=="dart"?pose==1?DartSide:ByFace(p,DartReady):pose switch{1=>BallPalm,2=>BallFinger,_=>BallHip};
+    static readonly ArmSample BallHip=ArmSample.Of(new(.636f,-.639f,-.433f),new(.465f,-.782f,.414f),new(.049f,-.864f,.501f),new(-.977f,.064f,.206f)),
+        BallPalm=ArmSample.Of(new(.430f,-.900f,.075f),new(-.050f,-.048f,.998f),new(.036f,-.129f,.991f),new(-.267f,.954f,.134f)),
+        BallFinger=ArmSample.Of(new(.444f,-.889f,-.116f),new(.169f,.570f,.804f),new(.134f,.954f,.267f),new(-.037f,-.265f,.964f)),
+        Dribbling=ArmSample.Of(new(.522f,-.835f,.173f),new(-.200f,-.264f,.943f),new(-.208f,-.136f,.969f),new(0,-.990f,-.139f)),
+        Tossing=ArmSample.Of(new(.434f,-.900f,-.021f),new(-.108f,-.206f,.973f),new(.070f,-.251f,.966f),new(-.260f,.930f,.260f)),
+        ShotBack=ArmSample.Of(new(.090f,-.090f,.992f),new(.066f,.833f,-.549f),new(.101f,.721f,-.686f),new(-.267f,.683f,.679f)),
+        ShotOut=ArmSample.Of(new(.331f,.333f,.883f),new(-.258f,.948f,-.185f),new(-.306f,.812f,-.497f),new(-.137f,.479f,.867f)),
+        ShotEnd=ArmSample.Of(new(.324f,.480f,.815f),new(-.250f,.940f,.230f),new(-.200f,.700f,.690f),new(-.050f,-.690f,.720f)),
+        DartReady=ArmSample.Of(new(.169f,-.477f,.863f),new(.004f,.996f,.085f),new(.016f,.987f,-.157f),new(-.995f,0,-.098f)),
+        DartBack=ArmSample.Of(new(.313f,-.401f,.861f),new(-.080f,.965f,-.250f),new(-.122f,.980f,-.157f),new(-.985f,-.138f,-.098f)),
+        DartOut=ArmSample.Of(new(.180f,-.498f,.848f),new(-.015f,.835f,.551f),new(-.122f,.987f,-.108f),new(-.985f,-.133f,-.105f)),
+        DartEnd=ArmSample.Of(new(.140f,-.400f,.905f),new(-.110f,.420f,.900f),new(-.200f,.560f,.800f),new(-.960f,-.260f,-.050f)),
+        DartSide=ArmSample.Of(new(.431f,-.808f,-.401f),new(.014f,-.827f,.561f),new(-.331f,-.772f,.543f),new(-.939f,.327f,-.106f));
+    ArmSample PlayPose(Prop p,int pose)=>p.Rig.Kind=="dart"?pose==1?DartSide:ByFace(p,DartReady):pose switch{1=>BallPalm,2=>BallFinger,_=>BallHip};
 
     /// <summary>Thrown: so long since that began. A ball: up over the head, and out from there. A dart: back to the cheek, and on.</summary>
-    static ArmAt PlayThrown(Prop p,float since)
+    static ArmSample PlayThrown(Prop p,float since)
     {
         var (back,out_,past)=p.Rig.Kind=="dart"?(DartBack,DartOut,DartEnd):(ShotBack,ShotOut,ShotEnd);float on=Math.Clamp(since/SwingLets,0,1);
-        var at=since<SwingLets?ArmAt.Between(back,out_,on*on*(1.4f-.4f*on)):ArmAt.Between(out_,past,1-MathF.Pow(1-Math.Clamp((since-SwingLets)/(SwingDone-SwingLets),0,1),2.6f));
-        return at.Round(Rot(Y,Math.Clamp(p.AimOut,-.55f,.95f)*(.7f+.3f*on)));
+        var at=since<SwingLets?SceneArm.Between(back,out_,on*on*(1.4f-.4f*on)):SceneArm.Between(out_,past,1-MathF.Pow(1-Math.Clamp((since-SwingLets)/(SwingDone-SwingLets),0,1),2.6f));
+        return at.AboutShoulder(Rot(Y,Math.Clamp(p.AimOut,-.55f,.95f)*(.7f+.3f*on)));
     }
 
     // ---- bounced on the floor, till it's stopped. Pushed down from the top of it, off the hand, and up into it again
@@ -63,8 +64,8 @@ public sealed partial class PropScene
         else{float u=(s-push-air)/push;up=MathF.Sin(u*MathF.PI/2);go=MathF.Cos(u*MathF.PI/2);}
         p.AirAt=t>=0&&!over&&s>push&&s<push+air?(s-push)/air:0;p.AirFor=air;p.AirDown=true;
         float into=Smooth(age/BounceIn)*(1-Smooth((t-last)/.45f));
-        var arm=Dribbling.To(Dribbling.Wrist+new Vector3(.07f+.02f*MathF.Sin(age*1.3f),BounceWith*up,.03f*MathF.Sin(age*.9f)));
-        arm=arm.Turned(Rot(X,-.34f*go));p.Arm=ArmAt.Between(GymRest(p),arm,into);
+        var arm=Dribbling.To(Dribbling.Wrist()+new Vector3(.07f+.02f*MathF.Sin(age*1.3f),BounceWith*up,.03f*MathF.Sin(age*.9f)));
+        arm=arm.TurnHand(Rot(X,-.34f*go));p.Arm=SceneArm.Between(GymRest(p),arm,into);
         // (looked at now and then, felt the rest of the time)
         Watches(p.Owner,Use.Dribble,p.Grip.At-Y*(.25f*a.Reach),(.30f+.22f*MathF.Sin(age*.8f))*into);
         return over&&t-last>=.45f?"complete":null;
@@ -86,7 +87,7 @@ public sealed partial class PropScene
         else{float u=(s-TossRest-TossPush-air)/TossPush;up=-down*(1-(1-u)*(1-u));}
         p.AirAt=air_>0?air_:0;p.AirFor=air;p.AirDown=false;
         float into=Smooth(age/TossIn)*(1-Smooth((t-last)/.45f));
-        p.Arm=ArmAt.Between(GymRest(p),Tossing.To(Tossing.Wrist+Y*up),into);
+        p.Arm=SceneArm.Between(GymRest(p),Tossing.To(Tossing.Wrist()+Y*up),into);
         Watches(p.Owner,Use.Juggle,p.Grip.At+Y*(p.AirAt>0?4*high*p.AirAt*(1-p.AirAt):0),.75f*into);
         faces.Add(new(p.Owner,Use.Juggle,0,0,0,0,0,0,.25f*into,into));
         return over&&t-last>=.45f?"complete":null;

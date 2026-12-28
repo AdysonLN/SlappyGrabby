@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!-- Offline checks of the support log: that nothing of who anybody is gets into it, and that it's there after a crash
+	     (source/SupportLog.cs, LogLine.cs, GatedLog.cs, SupportSettings.cs, CommandTable.cs, ActionWatch.cs): dotnet run. No game. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+		<NoWarn>$(NoWarn);CS0649</NoWarn>
+		<RootNamespace>GrabbySlappy.Tests</RootNamespace>
+		<AssemblyName>SupportLog.Tests</AssemblyName>
+	</PropertyGroup>
+	<ItemGroup>
+		<Compile Include="..\..\source\SupportLog.cs" Link="SupportLog.cs"/>
+		<Compile Include="..\..\source\LogLine.cs" Link="LogLine.cs"/>
+		<Compile Include="..\..\source\GatedLog.cs" Link="GatedLog.cs"/>
+		<Compile Include="..\..\source\SupportSettings.cs" Link="SupportSettings.cs"/>
+		<Compile Include="..\..\source\CommandTable.cs" Link="CommandTable.cs"/>
+		<Compile Include="..\..\source\ActionWatch.cs" Link="ActionWatch.cs"/>
+	</ItemGroup>
+</Project>

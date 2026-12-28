@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Ape.Posing;
 
 namespace GrabbySlappy;
 
@@ -60,72 +61,25 @@ internal readonly record struct PropMouth(float Along, float Out) {
     }
 }
 
+/// <summary>What of a prop's at the lips, and how far off them a hand has it.</summary>
+internal readonly record struct PropAtLips(RpHandGrip Grip, PropMouth Mouth, Vector3 Spot, Vector3 Up, Vector3 Lips) : IArmMiss {
+    public Vector3 Miss(in ArmGuidePose hand) {
+        var (spot, up, _) = Grip.In(hand.Wrist, hand.Fingers, hand.Palm);
+        return Mouth.Of(Spot, Up, Lips) - Mouth.Of(spot, up, Lips);
+    }
+}
+
+/// <summary>A prop's way from where it is held to the lips and back: how far along it is, and the arm for it, worked out by APE.</summary>
 internal sealed class PropMotion {
     private const float D = MathF.PI / 180;
     private const int N = HandPlace.Joints;
-
-    // ---- one arm for one hand
-
-    /// <summary>The arm for a hand there, as near as may be to one it's near (<paramref name="keep"/>: how much that counts).
-    /// Looked for all over: for once, not for every frame.</summary>
-    internal static float Solve(Vector3 wrist, Vector3 fingers, Vector3 palm, ReadOnlySpan<float> near, float keep, Span<float> best, bool rough = false) {
-        Span<float> row = stackalloc float[HandPlace.Columns], q = stackalloc float[N];
-        var at = wrist + fingers * HandPlace.GripAlong + palm * HandPlace.GripOut;
-        var least = float.MaxValue;
-        var any = HandPlace.Near(0, at) || HandPlace.Near(1, at);
-        for(var table = 0; table < 2; table++) {
-            // (right at the face neither table has a place: from the ones round it, then)
-            if(any && !HandPlace.Near(table, at)) continue;
-            for(var corner = -1; corner < (rough ? 0 : 8); corner++) {
-                if(corner < 0) HandPlace.Look(table, at, null, row); else HandPlace.Corner(table, at, corner).CopyTo(row);
-                row[..3].Clear();                              // (the arm by itself: the body's the animation's)
-                HandPlace.Give(at, row, fingers, palm, 180 * D, 0, 0, q, out _);
-                var cost = Cost(q, at, fingers, palm);
-                if(keep > 0) cost += keep * Apart(q, near);
-                if(cost >= least) continue;
-                least = cost;
-                q.CopyTo(best);
-            }
-        }
-        return least;
-    }
-
-    internal static float Cost(ReadOnlySpan<float> q, Vector3 at, Vector3 fingers, Vector3 palm) {
-        var (cost, deep) = HandPlace.Uneasy(q);
-        var p = HandPlace.Pose(q);
-        var off = MathF.Acos(Math.Clamp(Vector3.Dot(fingers, p.Fingers), -1, 1)) + MathF.Acos(Math.Clamp(Vector3.Dot(palm, p.Palm), -1, 1));
-        return cost + 3000 * MathF.Max(0, deep - .004f) + .25f * off / D + 400 * MathF.Max(0, Vector3.Distance(p.Grip, at) - .001f);
-    }
-
-    /// <summary>How far one arm is from another: degrees, the forearm's turn and the wrist counting double - they show.</summary>
-    internal static float Apart(ReadOnlySpan<float> a, ReadOnlySpan<float> b) {
-        var sum = 0f;
-        for(var i = 3; i < N; i++) sum += MathF.Abs(a[i] - b[i]) * (i >= 9 ? 2 : 1);
-        return sum / D;
-    }
-
-    /// <summary>The same arm, its hand put exactly there: the elbow and the collarbone as they are.</summary>
-    internal static void Put(ReadOnlySpan<float> arm, Vector3 wrist, Vector3 fingers, Vector3 palm, float swing, Span<float> q) {
-        Span<float> row = stackalloc float[HandPlace.Columns];
-        row.Clear();
-        arm[..5].CopyTo(row);
-        var p = HandPlace.Pose(arm);
-        var way = p.Elbow - p.Shoulder;
-        (row[5], row[6], row[7]) = (way.X, way.Y, way.Z);
-        HandPlace.Give(wrist + fingers * HandPlace.GripAlong + palm * HandPlace.GripOut, row, fingers, palm, swing, 0, .15f, q, out _);
-    }
-
-    /// <summary>The same hand with the elbow that way, the collarbone so.</summary>
-    internal static void Put(Vector3 way, float lift, float forward, Vector3 wrist, Vector3 fingers, Vector3 palm, Span<float> q) {
-        Span<float> row = stackalloc float[HandPlace.Columns];
-        row.Clear();
-        (row[HandPlace.Lift], row[HandPlace.Forward], row[5], row[6], row[7]) = (lift, forward, way.X, way.Y, way.Z);
-        HandPlace.Give(wrist + fingers * HandPlace.GripAlong + palm * HandPlace.GripOut, row, fingers, palm, 0, 0, 0, q, out _);
-    }
+    // (the shoulder and the elbow lead, the forearm and the wrist come after: all done together. On the one clock: upper arm, elbow, wrist)
+    private static readonly Vector3 Leads = new(0, .03f, .14f), Ends = new(.94f, .97f, 1);
 
     // ---- the motion
 
-    private readonly float[] hold = new float[N], lipsArm = new float[N], lips = new float[N], lipsFast = new float[N], now = new float[N], shown = new float[N], part = new float[N], partFrom = new float[N];   // (part: how far there each joint is)
+    private readonly float[] hold = new float[N], lipsArm = new float[N], lips = new float[N], lipsFast = new float[N], now = new float[N], shown = new float[N];
+    private Vector3 part, partFrom;                            // (how far there the upper arm, the elbow, the wrist are)
     private bool known, there;
     private float travel;                                      // (0: held, 1: at the lips)
     private float goneFrom, goneFor, goneIn = 1, toward;       // (a way there or back: from how far, how long ago, how long it takes)
@@ -140,19 +94,13 @@ internal sealed class PropMotion {
     /// <summary>(As it sets off) the arm it has at the lips.</summary>
     internal void ToLips(ReadOnlySpan<float> arm, float takes) { arm.CopyTo(lipsArm); if(!there) { arm.CopyTo(lips); Array.Clear(lipsFast); } there = true; Go(1, takes); }
     internal void Back(float takes) => Go(0, takes);
-    private void Go(float to, float takes) { (goneFrom, goneFor, goneIn, toward) = (travel, 0, MathF.Max(takes, .1f), to); part.CopyTo(partFrom, 0); }
+    private void Go(float to, float takes) { (goneFrom, goneFor, goneIn, toward) = (travel, 0, MathF.Max(takes, .1f), to); partFrom = part; }
 
     private static Quaternion Lean(Vector3 worldUp) {
         var axis = Vector3.Cross(Vector3.UnitY, worldUp);
         var sin = axis.Length();
         return sin < 1e-5f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(axis / sin, MathF.Atan2(sin, worldUp.Y));
     }
-
-    // (no jolt at either end: speed and its change both from nothing to nothing)
-    private static float Smooth(float x) { x = Math.Clamp(x, 0, 1); return x * x * x * (10 - 15 * x + 6 * x * x); }
-    // (the shoulder and the elbow lead, the forearm and the wrist come after: all done together)
-    private static float Lead(int joint) => joint <= HandPlace.Turn ? 0 : joint == HandPlace.Elbow ? .03f : .14f;
-    private static float Ends(int joint) => joint == HandPlace.Elbow ? .97f : joint < HandPlace.Elbow ? .94f : 1;
 
     /// <summary>On by <paramref name="dt"/>. <paramref name="want"/>: the held spot, up and side the prop's to have at the lips
     /// this moment - the head moves, a glass tips. <paramref name="worldUp"/>: in the arm's
@@ -161,40 +109,20 @@ internal sealed class PropMotion {
         if(!known) return;
         goneFor += dt;
         var clock = Math.Clamp(goneFor / goneIn, 0, 1);
-        travel = goneFrom + (toward - goneFrom) * Smooth(clock);
+        travel = goneFrom + (toward - goneFrom) * MotionMath.Quintic(clock);
         var grip = RpHandGrip.Between(held, atLips, travel);
         Span<float> q = stackalloc float[N];
         if(there && want is { } w && travel > 0) {
-            // (the arm at the lips as they are now. What the wrist doesn't give is made up for: the end's on the lips)
-            // (as near as it comes: where no arm gets it there - a bottle not tipped yet - going on after it only led away)
-            var spot = w.Spot;
-            Off = float.MaxValue;
-            Span<float> tried = stackalloc float[N];
-            for(var round = 0; round < 5; round++) {
-                var (wrist, f, n) = atLips.Hand(spot, w.Up, w.Side);
-                Put(lipsArm, wrist, f, n, round == 0 && mouth.Down == Vector3.Zero ? 6 * D : 0, tried);   // (a glass: its elbow's right already, and kept or not it hopped)
-                var p = HandPlace.Pose(tried);
-                var had = atLips.In(p.Wrist, p.Fingers, p.Palm);
-                var miss = mouth.Of(w.Spot, w.Up, lipsAt) - mouth.Of(had.Spot, had.Up, lipsAt);
-                var off = miss.Length();
-                if(off >= Off * .97f) break;
-                Off = off;
-                tried.CopyTo(q);
-                if(off < .0004f || off > .12f) break;
-                spot += miss;
-            }
-            // (never a jump of it: eased on, but exactly there once it's to be)
-            var k = 1 - MathF.Exp(-dt / .03f);
-            // (nor faster than an arm goes: two ways to be there no hand changes between at once)
-            for(var i = 0; i < N; i++) {
-                var by = (q[i] - lips[i]) * MathF.Max(k, Smooth((travel - .8f) / .2f));
-                var most = 6 * dt;
-                // (with a drink not from still to that in one go either: picking up speed takes a moment, stopping doesn't)
-                if(mouth.Down != Vector3.Zero) most = MathF.Min(most, (MathF.Max(0, lipsFast[i] * MathF.Sign(by)) + 45 * dt) * dt);
-                by = Math.Clamp(by, -most, most);
-                lipsFast[i] = dt > 0 ? by / dt : 0;
-                lips[i] += by;
-            }
+            // (the arm at the lips as they are now. What the wrist doesn't give is made up for: the end's on the lips. A glass: its elbow's right
+            // already, and kept or not it hopped)
+            var (wrist, f, n) = atLips.Hand(w.Spot, w.Up, w.Side);
+            var glass = mouth.Down != Vector3.Zero;
+            lipsArm.CopyTo(q);
+            HandPlace.Guide.Land(new PropAtLips(atLips, mouth, w.Spot, w.Up, lipsAt), HandPlace.Goal(wrist, f, n), lipsArm, glass ? 0 : 6 * D, q, out var off);
+            Off = off;
+            // (never a jump of it: eased on, but exactly there once it's to be. Nor faster than an arm goes: two ways to be there no hand changes
+            // between at once. With a drink not from still to that in one go either)
+            ArmGuide.Follow(q, MathF.Max(1 - MathF.Exp(-dt / .03f), MotionMath.Quintic((travel - .8f) / .2f)), 6, glass ? 45 : 0, dt, lips, lipsFast);
         }
         // the arm hangs as the world pulls, not as the chest leans: turned at the shoulder - all of it with a glass, half without
         Span<float> held_ = stackalloc float[N];
@@ -203,28 +131,15 @@ internal sealed class PropMotion {
         if(lean.LengthSquared() > 1e-7f) {
             var by = MathF.Min(MathF.Atan2(lean.Length(), worldUp.Y), 40 * D) * (upright ? 1 : .5f);
             var hang = Quaternion.CreateFromAxisAngle(Vector3.Normalize(lean), by);
-            var p = HandPlace.Pose(hold);
-            Span<float> arm = stackalloc float[HandPlace.Columns], q2 = stackalloc float[N];
-            hold.AsSpan(0, 5).CopyTo(arm);
-            var elbow = Vector3.Transform(p.Elbow - p.Shoulder, hang);
-            (arm[5], arm[6], arm[7]) = (elbow.X, elbow.Y, elbow.Z);
-            var (f, n, w2) = (Vector3.Transform(p.Fingers, hang), Vector3.Transform(p.Palm, hang), p.Shoulder + Vector3.Transform(p.Wrist - p.Shoulder, hang));
-            HandPlace.Give(w2 + f * HandPlace.GripAlong + n * HandPlace.GripOut, arm, f, n, 0, 0, 0, q2, out _);
-            q2.CopyTo(held_);
+            HandPlace.Guide.AboutShoulder(hold, hang, held_);
         }
-        if(travel <= 0 && toward <= 0) { held_.CopyTo(now); Array.Clear(part); there = false; Off = 0; }
-        else for(var i = 0; i < N; i++) {
-            // (each joint on its own stretch of the one clock - back the other way round: the wrist lets go of its turn first. Turned
-            // round half way: on from wherever each has got to)
-            var (starts, ends) = toward > goneFrom ? (Lead(i), Ends(i)) : (1 - Ends(i), 1 - Lead(i));
-            part[i] = partFrom[i] + (toward - partFrom[i]) * Smooth((clock - starts) / (ends - starts));
-            now[i] = held_[i] + (lips[i] - held_[i]) * part[i];
-        }
+        if(travel <= 0 && toward <= 0) { held_.CopyTo(now); part = Vector3.Zero; there = false; Off = 0; }
+        else ArmGuide.Travel(held_, lips, partFrom, toward > goneFrom, clock, Leads, Ends, out part, now);   // (turned round half way: on from wherever each has got to)
         now.CopyTo(shown, 0);
         if(upright && travel < 1) {
             // (a glass: level however the chest leans; and joint by joint it'd tip over on its way to the mouth. The wrist sees to it)
             Span<float> level = stackalloc float[N];
-            var p = HandPlace.Pose(now);
+            var p = HandPlace.Guide.Pose(now);
             var had = grip.In(p.Wrist, p.Fingers, p.Palm);
             var level_ = Vector3.Transform(heldUp, Lean(worldUp));
             var up = there && want is { } to ? Vector3.Normalize(Vector3.Lerp(level_, to.Up, travel)) : level_;
@@ -233,15 +148,13 @@ internal sealed class PropMotion {
             if(sin > 1e-4f) {
                 // (less and less of it as it gets there: all of it till the last moment and then none was a hop, where the wrist
                 // doesn't get to what's asked)
-                var fix = Quaternion.CreateFromAxisAngle(axis / sin, MathF.Atan2(sin, Vector3.Dot(had.Up, up)) * (mouth.Down == Vector3.Zero ? 1 : 1 - Smooth((travel - .3f) / .7f)));
-                var (f, n) = (Vector3.Transform(p.Fingers, fix), Vector3.Transform(p.Palm, fix));
-                Put(now, had.Spot - grip.In(default, f, n).Spot, f, n, 0, level);
-                level.CopyTo(shown);
+                var fix = Quaternion.CreateFromAxisAngle(axis / sin, MathF.Atan2(sin, Vector3.Dot(had.Up, up)) * (mouth.Down == Vector3.Zero ? 1 : 1 - MotionMath.Quintic((travel - .3f) / .7f)));
+                if(HandPlace.Guide.TurnHand(now, had.Spot, fix, Vector3.Zero, level, out _).Found) level.CopyTo(shown);
             }
         }
         if(life == null) return;
         // the life in it: all of it while it's held, none of it well before it's at the lips
-        var free = 1 - Smooth(travel / .75f);
+        var free = 1 - MotionMath.Quintic(travel / .75f);
         life.Step(dt, body);
         if(free > 0) life.On(shown, grip, free);
     }
@@ -368,33 +281,27 @@ internal sealed class PropLife(uint seed, PropLife.Kind kind) {
                 break;
         }
         // the rest's the hand moved: put there with the elbow as it is
-        var p = HandPlace.Pose(eased);
+        var p = HandPlace.Guide.Pose(eased);
         var by = Limited(off + went, .045f) * much + ring;
         var spin = Limited(turned, 9 * D) * (much * level);
         var a = spin.Length();
         var turn = a < 1e-5f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(spin / a, a);
-        var (f, n) = (Vector3.Transform(p.Fingers, turn), Vector3.Transform(p.Palm, turn));
         if(kind == Kind.Glass) {
             // (the glass itself no further over than it was: what the arm did to it taken back at the wrist)
-            var was = HandPlace.Pose(q);
-            Vector3 up = grip.In(was.Wrist, was.Fingers, was.Palm).Up, up2 = grip.In(p.Wrist, f, n).Up;
+            var was = HandPlace.Guide.Pose(q);
+            Vector3 up = grip.In(was.Wrist, was.Fingers, was.Palm).Up, up2 = Vector3.Transform(grip.In(p.Wrist, p.Fingers, p.Palm).Up, turn);
             var axis = Vector3.Cross(up2, up);
             var tip = axis.Length();
             var most = (6 - 3.5f * fill) * D;
             var over = MathF.Asin(Math.Clamp(tip, 0, 1));
-            if(over > most) { var fix = Quaternion.CreateFromAxisAngle(axis / tip, over - most); (f, n) = (Vector3.Transform(f, fix), Vector3.Transform(n, fix)); }
+            if(over > most) turn = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(axis / tip, over - most) * turn);
         }
-        Span<float> row = stackalloc float[HandPlace.Columns];
-        row.Clear();
-        eased[..5].CopyTo(row);
-        var way = p.Elbow - p.Shoulder;
-        (row[5], row[6], row[7]) = (way.X, way.Y, way.Z);
         // (the held spot kept where the sway has it, whatever the turn did)
-        var spot = grip.In(p.Wrist, p.Fingers, p.Palm).Spot + by;
-        var wrist = spot - (grip.In(default, f, n).Spot);
-        HandPlace.Give(wrist + f * HandPlace.GripAlong + n * HandPlace.GripOut, row, f, n, 0, 0, 0, put, out _);
+        var fit = HandPlace.Guide.TurnHand(eased, grip.In(p.Wrist, p.Fingers, p.Palm).Spot, turn, by, put, out var goal);
+        if(!fit.Found) return;
         // (into the body with it, or past a joint's end: less of it, a little at a time)
-        var bad = HandPlace.Past(put) > MathF.Max(1, HandPlace.Past(q)) || HandPlace.Uneasy(put).Deep > MathF.Max(.006f, HandPlace.Uneasy(q).Deep + .002f);
+        var before = HandPlace.Guide.Score(q, goal);
+        var bad = fit.PastDegrees > MathF.Max(1, before.PastDegrees) || fit.Depth > MathF.Max(.006f, before.Depth + .002f);
         fits = Math.Clamp(fits + (bad ? -step / .15f : step / .8f), .1f, 1);
         put.CopyTo(q);
     }

@@ -3,7 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Numerics;
 using System.Text;
-using FFXIVClientStructs.Havok.Animation.Rig;
+using Dalamud.Game.ClientState.Objects.Types;
 
 namespace GrabbySlappy;
 
@@ -11,19 +11,19 @@ namespace GrabbySlappy;
 // (the same kind of pose the reactive faces are made of: a move, a turn on top of the rest turn, a size against the rest
 // size). Taken in the bone update, so it's the face as it's drawn; written to expressions/<name>.json in the plugin's
 // folder. Customize+ off for it: its sizes and moves would be taken as part of the expression.
-public sealed partial class Plugin {
-    private volatile string? expressionCaptureAsk;
-    internal string ExpressionFolder => Path.Combine(Interface.GetPluginConfigDirectory(), "expressions");
+internal sealed class ExpressionCapture(Func<IGameObject?> selfActor, Func<nint, bool> facePosed) {
+    private volatile string? pending;
+    private string Folder => Path.Combine(Interface.GetPluginConfigDirectory(), "expressions");
 
-    internal void ExpressionCapture(string name) => expressionCaptureAsk = string.IsNullOrWhiteSpace(name) ? "expression" : name.Trim();
+    internal void Ask(string name) => pending = string.IsNullOrWhiteSpace(name) ? "expression" : name.Trim();
 
     /// <summary>From the bone update: a capture asked for - taken now.</summary>
-    private unsafe void ExpressionCaptureNow() {
-        if(expressionCaptureAsk is not { } name) return;
-        expressionCaptureAsk = null;
-        if(SelfActor() is not { } self) { Say("[Slappy & Grabby] capture: no character."); return; }
-        if(faceMoods.ContainsKey(self.Address)) { Say("[Slappy & Grabby] capture: a DPS face is on you right now - stop the DPS first."); return; }
-        var pose = FacePose(self.Address);
+    internal unsafe void Capture() {
+        if(pending is not { } name) return;
+        pending = null;
+        if(selfActor() is not { } self) { Say("[Slappy & Grabby] capture: no character."); return; }
+        if(facePosed(self.Address)) { Say("[Slappy & Grabby] capture: a DPS face is on you right now - stop the DPS first."); return; }
+        var pose = FacePose(self.Address, reader: "ExpressionCaptureNow");
         if(pose == null || pose->Skeleton == null) { Say("[Slappy & Grabby] capture: no face found."); return; }
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), pose->Skeleton->ReferencePose.Length);
         if(count <= 0 || count > 1024) return;
@@ -39,9 +39,9 @@ public sealed partial class Plugin {
             if(boneName == null || boneName == "j_kao") continue;
             var (at, turn, size) = Relative(pose->ModelPose[p], pose->ModelPose[i]);
             var rest = pose->Skeleton->ReferencePose[i];
-            var restSize = V(rest.Scale);
-            var move = at - V(rest.Translation);
-            var delta = Quaternion.Normalize(Quaternion.Inverse(Q(rest.Rotation)) * turn);
+            var restSize = ToVector(rest.Scale);
+            var move = at - ToVector(rest.Translation);
+            var delta = Quaternion.Normalize(Quaternion.Inverse(TurnOf(rest)) * turn);
             var scale = new Vector3(restSize.X != 0 ? size.X / restSize.X : 1f, restSize.Y != 0 ? size.Y / restSize.Y : 1f, restSize.Z != 0 ? size.Z / restSize.Z : 1f);
             // (unchanged from rest: left out)
             if(move.Length() < 0.00005f && MathF.Abs(delta.W) > 0.99999f && Vector3.Distance(scale, Vector3.One) < 0.001f) continue;
@@ -53,10 +53,10 @@ public sealed partial class Plugin {
         }
         sb.Append("\n]}\n");
         try {
-            Directory.CreateDirectory(ExpressionFolder);
+            Directory.CreateDirectory(Folder);
             var safe = string.Concat(name.Split(Path.GetInvalidFileNameChars())).Trim();
             if(safe.Length == 0) safe = "expression";
-            var path = Path.Combine(ExpressionFolder, safe + ".json");
+            var path = Path.Combine(Folder, safe + ".json");
             File.WriteAllText(path, sb.ToString());
             Say($"[Slappy & Grabby] expression \"{safe}\" captured: {written} face bones.");
         } catch(Exception ex) { Say($"[Slappy & Grabby] capture failed: {ex.Message}"); }

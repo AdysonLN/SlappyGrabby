@@ -7,8 +7,10 @@ namespace SlappyProps;
 
 // The host owns AVFX playback. This file handles coordinates, scale and drink state.
 public readonly record struct Cue(string Path, Vector3 Position, Quaternion Turn, float Scale);
+/// <summary>Frame snapshot of bottle and glass fill levels, poured volume, bottle grip, and stream VFX cue.</summary>
 public readonly record struct PourState(float Bottle, float Glass, float DeliveredMl, Vector3 DesiredGrip, Cue Stream);
 
+/// <summary>Computes drink capacities, world socket positions, and AVFX cues for pouring, smoking, and vaping props.</summary>
 public static class EffectCues
 {
     const string Folder="vfx/slappy/rp/eff/";
@@ -60,14 +62,5 @@ public static class EffectCues
         flat=Vector3.Normalize(flat);
         var q=Quaternion.CreateFromAxisAngle(Vector3.UnitY,MathF.Atan2(-flat.Z,flat.X));
         return new(Folder+"vape.avfx",lips+.022f*size*flat,q,size);
-    }
-    public static Cue HighballFizz(PropRig glass,Vector3 grip,Quaternion turn,float size,float fill)
-    {
-        if(glass.Kind!="drink" || !(fill>0))return default;
-        float h=glass.Surface(fill).z-glass.Bands[0][0];
-        if(h<.018f)return default;
-        var floor=Socket(glass,grip,turn,size,new Vector3(0,0,glass.Bands[0][0]));
-        return new(Folder+"bubbles.avfx",floor,Quaternion.Normalize(turn*
-            Quaternion.CreateFromAxisAngle(Vector3.UnitX,MathF.PI/2)),size*h/.12f);
     }
 }

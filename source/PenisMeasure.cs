@@ -1,115 +1,146 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
 using System.Threading.Tasks;
-using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
-using FFXIVClientStructs.Havok.Animation.Rig;
-using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
 namespace GrabbySlappy;
 
 // How thick the penis really is: read from the character's own models (the body mod Penumbra gives them) - the
-// vertices weighted to the shaft bones, and how far they sit from the shaft's middle line. Done once per character
-// (in the background); the hand's tube uses it, grown live with the bones' scale (Customize+, height).
-public sealed partial class Plugin {
-    private readonly ConcurrentDictionary<nint, float> measuredRadius = new();   // by character: radius, model units
-    private readonly ConcurrentDictionary<nint, byte> measuring = new();
-    internal string measureNote = string.Empty;
+// vertices weighted to the shaft bones, and how far they sit from the shaft's middle line. Done once per outfit
+// (in the background), kept over a redraw in the same one; the hand's tube uses it, grown live with the bones' scale (Customize+, height).
+internal static class PenisMeasure {
+    // (Number: whose. Content: of what they wore, 0: not all of it could be read)
+    private static readonly Dictionary<nint, (WornLooks.Generation Draw, float Radius, bool Shown, uint Number, ulong Content)> measuredFrom =
+        ByAddress.Map<(WornLooks.Generation, float, bool, uint, ulong)>();
+    private static readonly Dictionary<nint, long> penisAskedAt = ByAddress.Map<long>();
+    internal static readonly Dictionary<nint, (uint Number, long Asked)> measuring = new(Presence.ListSize);
+    private static Reading? reading;
+    internal static string measureNote = string.Empty;
 
-    /// <summary>The measured radius for that character, if it has been measured (0 = not yet / nothing found). Its whole body
-    /// measured (MeasuredBody.cs): its shaft's from there.</summary>
-    private float MeasuredRadius(nint actor) {
-        if(MeasuredShaft(actor, true) is { Radius: >= 0.004f and <= 0.1f } shaft) return shaft.Radius;   // (a big body's is over 5 cm, and it's no guess)
-        return measuredRadius.TryGetValue(actor, out var r) ? r : 0;
+    private readonly record struct Size(float Radius, bool Shown, string Note) {
+        internal bool Incomplete { get; init; }   // (a model's file is there but couldn't be opened)
+    }
+    private sealed class Reading(SkinDraw draw, ModPaths.Source collection, Task<Size?> work) {
+        private bool checkedCollection;
+
+        internal void Check() {
+            if(checkedCollection || !work.IsCompleted) return;
+            if(draw.Collection() != collection) draw.Look.Invalidate();
+            checkedCollection = true;
+        }
+
+        // Only the frame can finish the request, never the old worker.
+        internal bool Publish() {
+            if(!draw.Current()) return true;
+            if(!checkedCollection) return false;
+            if(work.IsCompletedSuccessfully) {
+                if(work.Result is not { } size) { draw.Look.Invalidate(); return true; }
+                measuredFrom[draw.Actor] = (draw.Look, size.Radius, size.Shown, draw.Number, size.Incomplete ? 0 : draw.Look.Version.Content);
+                measureNote = size.Note;
+                if(size.Incomplete) draw.Look.Incomplete(Environment.TickCount64);
+            }
+            measuring.Remove(draw.Actor);
+            return true;
+        }
     }
 
-    internal void ForgetMeasurements() { measuredRadius.Clear(); penisShown.Clear(); penisAskedAt.Clear(); oralPenisWas.Clear(); measureNote = string.Empty; }
+    /// <summary>The measured radius for that character, if it has been measured (0 = not yet / nothing found). Its whole body
+    /// measured (MeasuredParts.cs): its shaft's from there.</summary>
+    internal static float MeasuredRadius(nint actor) {
+        if(MeasuredShaft(actor, true) is { Radius: >= 0.004f and <= 0.1f } shaft) return shaft.Radius;   // (a big body's is over 5 cm, and it's no guess)
+        return Measured(actor) is { } size ? size.Radius : 0;
+    }
 
-    // by character: whether a penis is drawn - a mesh on the shaft bones, shown (IVCS skeletons carry the bones always,
-    // a woman's body too)
-    private readonly ConcurrentDictionary<nint, bool> penisShown = new();
-    private readonly ConcurrentDictionary<nint, long> penisAskedAt = new();
+    /// <summary>What was measured of them. Drawn anew: the last until it's known what they wear, and after that if it's the same.</summary>
+    private static (float Radius, bool Shown)? Measured(nint actor) {
+        if(!measuredFrom.TryGetValue(actor, out var size)) return null;
+        var draw = Outfits.Known(actor);
+        var worn = draw?.Version.Content ?? 0;
+        return draw == size.Draw || size.Content != 0 && size.Number != 0 && size.Number == Presence.Number(actor) && (worn == 0 || worn == size.Content)
+            ? (size.Radius, size.Shown) : null;
+    }
+
+    internal static void ForgetMeasurements() {
+        reading = null;
+        measuring.Clear();
+        measuredFrom.Clear();
+        penisAskedAt.Clear();
+        measureNote = string.Empty;
+    }
 
     /// <summary>Whether this one has a penis drawn: false with no shaft bones (or scaled away), else as their models have
     /// it. Null: being measured still.</summary>
-    private bool? PenisShown(nint actor) {
+    internal static bool? PenisShown(nint actor) {
         if(actor == 0 || !DpsChain(actor, out _)) return false;
         // (asked often - a second apart is enough to see an outfit change: the signature goes over every model)
         var now = Environment.TickCount64;
         if(!penisAskedAt.TryGetValue(actor, out var at) || now - at >= 1000) { penisAskedAt[actor] = now; RequestMeasure(actor); }
         if(MeasuredShaft(actor, false) != null) return true;
-        return penisShown.TryGetValue(actor, out var shown) ? shown : null;
+        return Measured(actor)?.Shown;
     }
 
-    /// <summary>Starts measuring a character's penis (once). Collects what's needed here, reads the models in the background.</summary>
-    private readonly ConcurrentDictionary<nint, string> measuredFrom = new();   // what it was measured from (changes: again)
+    // Called in the bone update too. The UI frame takes the request with the others for this outfit.
+    internal static void RequestMeasure(nint actor) {
+        if(Presence.Has(actor)) measuring[actor] = (Presence.Number(actor), Environment.TickCount64);
+    }
 
-    private unsafe void RequestMeasure(nint actor) {
-        var signature = Signature(actor);
-        if(measuredRadius.ContainsKey(actor) && measuredFrom.TryGetValue(actor, out var was) && was != signature) {
-            measuredRadius.TryRemove(actor, out _);
-            penisShown.TryRemove(actor, out _);
-        }
-        if(measuredRadius.ContainsKey(actor) || !measuring.TryAdd(actor, 0)) return;
-        measuredFrom[actor] = signature;
-        try {
-            var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
-            if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) { measuring.TryRemove(actor, out _); return; }
-            // (each with its attributes and shape keys as drawn: a hidden part counts for nothing)
-            var masks = new Dictionary<string, (uint Attributes, uint Shapes)>();
-            var files = ModelFiles(actor, masks);
-            // the shaft bones' rest positions (the models are in the rest pose)
-            var pose = Pose(actor, out _);
-            var chains = new List<(string[] Names, Vector3[] Points)>();
-            if(pose != null) {
-                var zone = Array.Find(ZoneDef.All, z => z.Kind == ZoneKind.Penis);
-                foreach(var chain in zone?.Chains ?? Array.Empty<string[]>()) {
-                    var points = new List<Vector3>();
-                    var names = new List<string>();
-                    foreach(var bone in chain) {
-                        var index = FindBone(pose, bone);
-                        if(index < 0) break;
-                        points.Add(RestPosition(pose, index));
-                        names.Add(bone);
-                    }
-                    if(points.Count >= 2) chains.Add((names.ToArray(), points.ToArray()));
-                }
+    internal static void CheckShaftCollection() => reading?.Check();
+
+    internal static void UpdateShaftMeasures() {
+        if(Background.Stopping.IsCancellationRequested) { ForgetMeasurements(); return; }
+        if(reading != null && !reading.Publish()) return;
+        reading = null;
+        foreach(var (actor, asked) in measuring) {
+            if(!Presence.Has(actor) || Presence.Number(actor) != asked.Number || Environment.TickCount64 - asked.Asked >= 10_000) {
+                measuring.Remove(actor);
+                continue;
             }
-            if(files.Count == 0 || chains.Count == 0) { measuring.TryRemove(actor, out _); return; }
-            Task.Run(() => Measure(actor, files, masks, chains));
-        } catch(Exception ex) {
-            Log.Warning(ex, "Couldn't start measuring.");
-            measuring.TryRemove(actor, out _);
+            try {
+                if(Worn(actor) == null) continue;
+                if(Outfits.Known(actor) is { Version.Draw: not 0 } look && (!measuredFrom.TryGetValue(actor, out var old) || old.Draw != look)) {
+                    if(Outfits.ForShaft(actor, look) is not { } worn) continue;
+                    if(Measured(actor) != null) measuredFrom[actor] = old with { Draw = look };
+                    else if((reading = Begin(actor, look, worn.Input, worn.Outfit, worn.Collection, worn.Reader)) != null) return;
+                }
+            } catch(Exception ex) { Log.Warning(ex, "Couldn't start measuring."); }
+            measuring.Remove(actor);
         }
     }
 
-    private static unsafe int FindBone(hkaPose* pose, string name) {
-        var bones = pose->Skeleton->Bones;
-        for(var i = 0; i < bones.Length; i++) if(bones[i].Name.String == name) return i;
-        return -1;
-    }
-
-    /// <summary>A bone's position in the skeleton's rest pose (model space), from its parents' rest transforms.</summary>
-    private static unsafe Vector3 RestPosition(hkaPose* pose, int index) {
-        var parents = pose->Skeleton->ParentIndices;
-        var reference = pose->Skeleton->ReferencePose;
-        var chain = new List<int>();
-        for(var i = index; i >= 0; i = parents[i]) chain.Add(i);
-        var at = Vector3.Zero;
-        var turn = Quaternion.Identity;
-        var scale = Vector3.One;
-        for(var k = chain.Count - 1; k >= 0; k--) {
-            var local = reference[chain[k]];
-            at += Vector3.Transform(ToVector(local.Translation) * scale, turn);
-            turn = Quaternion.Normalize(turn * new Quaternion(local.Rotation.X, local.Rotation.Y, local.Rotation.Z, local.Rotation.W));
-            scale *= ToVector(local.Scale);
+    private static unsafe Reading? Begin(nint actor, WornLooks.Generation look, Ape.OutfitInput input, Ape.Outfit? outfit,
+        ModPaths.Source collection, Ape.BodyReader reader) {
+        var obj = ObjectAt(actor);
+        if(obj == null) return null;
+        var draw = new SkinDraw(actor, Presence.Number(actor), obj->ObjectIndex, (nint)obj->DrawObject, look);
+        if(!draw.Current()) return null;
+        // Keep the main skeleton's own rest axes, as before, even when the outfit is bound to another race.
+        var pose = Pose(actor, out _);
+        if(pose == null) return null;
+        var rig = Skeletons.Of(pose);
+        var chains = new List<(string[] Names, Vector3[] Points)>();
+        var zone = Array.Find(ZoneDef.All, z => z.Kind == ZoneKind.Penis);
+        foreach(var chain in zone?.Chains ?? Array.Empty<string[]>()) {
+            var points = new List<Vector3>();
+            var names = new List<string>();
+            foreach(var bone in chain) {
+                if(!rig.Names.TryGetValue(bone, out var index)) break;
+                points.Add(rig.Rest[index].Model.At);
+                names.Add(bone);
+            }
+            if(points.Count >= 2) chains.Add((names.ToArray(), points.ToArray()));
         }
-        return at;
+        if(chains.Count == 0) return null;
+        var revision = look.Version.Files;
+        return new(draw, collection, Background.Run<Size?>("measuring", _ => {
+            var files = FilesOf(input);
+            if(files.Revision != revision) return null;
+            var size = Measure(reader, input, outfit, chains);
+            return files.Still() ? size : null;
+        }));
     }
 
-    private void Measure(nint actor, List<string> files, Dictionary<string, (uint Attributes, uint Shapes)> masks, List<(string[] Names, Vector3[] Points)> chains) {
+    private static Size Measure(Ape.BodyReader reader, Ape.OutfitInput input, Ape.Outfit? outfit, List<(string[] Names, Vector3[] Points)> chains) {
         try {
             var distances = new List<float>();
             var groups = new Dictionary<string, List<Vector3>>();
@@ -123,44 +154,60 @@ public sealed partial class Plugin {
                     var to = i + 1 < points.Length ? points[i + 1] : points[i] + (points[i] - points[i - 1]);
                     shaft[names[i]] = (points[i], to);
                 }
-            foreach(var file in files) {
-                MdlReader mdl;
+            var files = 0;
+            var incomplete = false;
+            for(var s = 0; s < input.Slots.Length; s++) {
+                var worn = input.Slots[s].Model;
+                if(worn.Hidden) continue;
+                files++;
+                var file = worn.File;
+                var bound = outfit == null ? default : outfit.Slots.Span[s];
+                Ape.DecodedModel mdl;
                 try {
-                    var bytes = Path.IsPathRooted(file) ? File.ReadAllBytes(file) : Data.GetFile(file)?.Data;
-                    if(bytes == null) {
+                    if((outfit == null ? reader.OpenModel(file) : bound.Model) is not { } read) {
+                        incomplete |= OnDisk(file);
                         Log.Warning($"[measure] couldn't find {file}");
                         if(firstProblem.Length == 0) firstProblem = $"not found: {file}";
                         continue;
                     }
-                    mdl = MdlReader.Read(bytes, shown: masks.TryGetValue(file, out var mask) ? mask : null);
+                    mdl = read;
                 } catch(Exception ex) {
-                    Log.Warning($"[measure] couldn't read {file}: {ex.GetType().Name}: {ex.Message}");
+                    incomplete |= OnDisk(file);
+                    Log.Warning($"[measure] couldn't read {file}: {new OurText(ex.GetType().Name)}: {ex}");
                     if(firstProblem.Length == 0) firstProblem = $"{Path.GetFileName(file)}: {ex.GetType().Name}: {ex.Message}";
                     continue;
                 }
                 loaded++;
                 var hasShaft = false;
-                foreach(var boneName in mdl.AllBones) if(shaft.ContainsKey(boneName)) { hasShaft = true; seenShaftNames.Add(boneName); }
+                var bones = mdl.AllBones.Span;
+                foreach(var boneName in bones) if(shaft.ContainsKey(boneName)) { hasShaft = true; seenShaftNames.Add(boneName); }
                 if(hasShaft) withBones++;
-                Log.Information($"[measure] {file}: v{mdl.Version:X}, {mdl.AllBones.Length} bones, shaft bones: {hasShaft}, meshes {mdl.Meshes.Count}");
+                Log.Information($"[measure] {file}: v{mdl.Version:X}, {bones.Length} bones, shaft bones: {hasShaft}, meshes {mdl.Meshes.Length}");
                 if(!hasShaft) continue;
-                foreach(var mesh in mdl.Meshes) {
+                for(var m = 0; m < mdl.Meshes.Length; m++) {
+                    var mesh = mdl.Meshes.Span[m];
+                    if(mesh.Slots == 0) continue;
+                    var palette = mesh.Palette.Span;
                     var uses = false;
-                    foreach(var bone in mesh.Bones) if(shaft.ContainsKey(bone)) { uses = true; break; }
+                    foreach(var bone in palette) if(bone < bones.Length && shaft.ContainsKey(bones[bone])) { uses = true; break; }
                     if(!uses) continue;
+                    var shown = outfit == null ? mesh.View(new Ape.ModelMask(worn.Attributes, worn.Shapes)) : bound.Meshes.Span[m].Drawn;
+                    if(shown.Hidden) continue;
                     meshesUsing++;
-                    foreach(var (p, _, slots, weights) in mesh.Vertices) {
+                    // The view says which points. The file gives their positions and weights before binding.
+                    foreach(var index in shown.OriginalVertices.Span) {
                         vertexCount++;
-                        // the bone this vertex mostly follows
+                        var vertex = new SkinMesh.FileVertex(mesh, index);
+                        var weights = vertex.Shares;
                         var best = 0;
-                        var count = Math.Min(slots.Length, weights.Length);
-                        for(var k = 1; k < count; k++) if(weights[k] > weights[best]) best = k;
-                        if(weights[best] < 0.5f) continue;
-                        var boneSlot = slots[best];
-                        if(boneSlot >= mesh.Bones.Length || !shaft.TryGetValue(mesh.Bones[boneSlot], out var piece)) continue;
-                        var boneKey = mesh.Bones[boneSlot];
+                        for(var k = 1; k < weights.Length; k++) if(weights[k] > weights[best]) best = k;
+                        if(weights[best] < 128) continue;   // (half of 255)
+                        var boneSlot = vertex.Indices[best];
+                        if(boneSlot >= palette.Length || palette[boneSlot] >= bones.Length) continue;
+                        var boneKey = bones[palette[boneSlot]];
+                        if(!shaft.ContainsKey(boneKey)) continue;
                         if(!groups.TryGetValue(boneKey, out var group)) groups[boneKey] = group = new List<Vector3>();
-                        group.Add(p);
+                        group.Add(vertex.Position);
                     }
                 }
             }
@@ -180,41 +227,26 @@ public sealed partial class Plugin {
                     distances.Add((d - along * Vector3.Dot(d, along)).Length());
                 }
             }
-            // a penis drawn: enough shown vertices that follow the shaft bones (nothing read at all: taken as one, as before)
+            // A failed read still leaves the thickness setting in use. All slots hidden is a definite no.
             var onShaft = 0;
             foreach(var group in groups.Values) onShaft += group.Count;
-            penisShown[actor] = onShaft >= 20 || loaded == 0;
-            Log.Information($"[measure] files {files.Count}, loaded {loaded}, with shaft bones {withBones} ({string.Join(",", seenShaftNames)}), meshes using them {meshesUsing}, their vertices {vertexCount}, on the shaft bones {onShaft}, on the shaft {distances.Count} - penis shown: {penisShown[actor]}");
+            var visible = onShaft >= 20 || files > 0 && loaded == 0;
+            Log.Information($"[measure] files {files}, loaded {loaded}, with shaft bones {withBones} ({string.Join(",", seenShaftNames)}), meshes using them {meshesUsing}, their vertices {vertexCount}, on the shaft bones {onShaft}, on the shaft {distances.Count} - penis shown: {visible}");
             if(distances.Count < 20) {
-                measureNote = $"No penis found: {files.Count} models, {loaded} read, {withBones} with shaft bones, {meshesUsing} meshes on them, {distances.Count} points - using the thickness setting." + (firstProblem.Length > 0 ? $"\nFirst problem: {firstProblem}" : string.Empty);
-                measuredRadius[actor] = 0;
-                return;
+                return new(0, visible, $"No penis found: {files} models, {loaded} read, {withBones} with shaft bones, {meshesUsing} meshes on them, {distances.Count} points - using the thickness setting." + (firstProblem.Length > 0 ? $"\nFirst problem: {firstProblem}" : string.Empty)) { Incomplete = incomplete };
             }
             distances.Sort();
             // the shaft's surface: most of its points sit about this far out (the middle of them; the head flares wider)
             var radius = distances[distances.Count / 2];
             if(radius < 0.004f || radius > 0.05f) {
-                measureNote = $"Measured {radius * 200:0.0} cm thick, which can't be right - using the thickness setting.";
                 Log.Information($"[measure] unlikely radius {radius:0.000}");
-                measuredRadius[actor] = 0;
-                return;
+                return new(0, visible, $"Measured {radius * 200:0.0} cm thick, which can't be right - using the thickness setting.") { Incomplete = incomplete };
             }
-            measuredRadius[actor] = radius;
-            measureNote = $"Measured from the model: {radius * 200:0.0} cm thick ({distances.Count} points).";
-            Log.Information($"Penis measured for {actor:X}: radius {radius:0.000} from {distances.Count} vertices.");
+            Log.Information($"[measure] radius {radius:0.000} from {distances.Count} vertices.");
+            return new(radius, visible, $"Measured from the model: {radius * 200:0.0} cm thick ({distances.Count} points).") { Incomplete = incomplete };
         } catch(Exception ex) {
             Log.Warning(ex, "Measuring the penis failed.");
-            penisShown[actor] = true;
-            measuredRadius[actor] = 0;
-            measureNote = "Couldn't read the model - using the thickness setting.";
-        } finally {
-            measuring.TryRemove(actor, out _);
+            return new(0, true, "Couldn't read the model - using the thickness setting.");
         }
-    }
-
-    private static float DistanceToPiece(Vector3 point, Vector3 from, Vector3 to) {
-        var line = to - from;
-        var t = line.LengthSquared() > 1e-10f ? Math.Clamp(Vector3.Dot(point - from, line) / line.LengthSquared(), 0, 1) : 0;
-        return Vector3.Distance(point, from + line * t);
     }
 }

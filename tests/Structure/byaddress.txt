@@ -1,0 +1,161 @@
+# What's kept by an address and isn't made with ByAddress (source/ByAddress.cs), and why not.
+# Under each reason the fields it's for. A new field belongs here only when dropping the entry isn't enough, or comes too early.
+
+filled anew each frame, or each time it's worked out:
+  KeptDrawing.bodyNear
+  KeptDrawing.bodyLooks
+  KeptDrawing.held
+  KeptDrawing.perBody
+  Presence.copies
+  Scene.carryPosed
+  Scene.carryCarriers
+  CarryPoser.carryFirstKinds
+  CarryPoser.carryTwoArmed
+  CarryPoser.carryArmsUsed
+  CarryPoser.carryBothArms
+  CarryPoser.carryAfterKissSeen
+  Shots.shooterTips
+  Tipsiness.said
+  Shots.leftOutNow
+  Crouching.early
+  Unseen.offScreenNow
+  DrawnDeltas.deltaAlive
+  GposeSession.gposeOthersTaken
+  HandFrame.handsPosedNow
+  ArmsHeldBack.actors
+  Kissing.kissSeen
+  KissBones.kissDone
+  Stances.legMeasure
+  LeashArms.leashCancelled
+  LeashArms.leashFistPosed
+  CardTables.cardSeated
+  PoolTables.poolLow
+  HeldStandIns.held
+  MeasuredBodies.measuredUsed
+  Oral.oralPosedOn
+  PhonePoser.phonePlaced
+  PhonePoser.stickEnds
+  PhonePoser.phoneHolders
+  PhonePoser.handsWithPhone
+  PropSight.unseen
+  RemoteHands.pairHasPart
+  LooseModels.loosePosed
+  StandIns.wants
+  Climaxes.climaxMoved
+  StrokeFollow.strokeLifted
+  StrokeFollow.strokeAdjusted
+  BreastShape.titsBent
+  Tits.titsOthers
+  Wand.wandFelt
+  Leading.watchedNow
+  PairEmotes.duoSigns
+  Climaxes.soloPace
+  HandDps.moanStrokeRates
+  FirstTouch.touched
+  PropSight.were
+  RagAround.had
+
+another one takes its place each time, whole:
+  AutoPairs.autoHandledFound
+  Leading.tailLedNow
+  Voices.activity
+  Cold.who
+  TouchRules.shotRefused
+
+kept a little while after they've gone, on purpose: back from a redraw they're still the same. Forgets by itself, autoSeen knows them by their hash too:
+  AutoPairs.autoSeen
+  LineUps.wereOn
+  LineUps.draws
+  LineUps.redrawSyncAt
+
+a reading still going on in the background, which takes it out itself. Dropped before, a second one could be overtaken by the first:
+  PenisMeasure.measuring
+
+not an address, the number of a stand-in's place:
+  KeptDrawing.keptSlotSince
+
+by skeleton, looked at again each phase whether it's still that one, and the only one that is: the rest is kept on its Rig (source/Skeletons.cs):
+  Skeletons.known
+
+by pose: what was last written there, with the skeleton it was (source/Skeletons.cs), good only while that's still what's on the bone:
+  WrittenOn.kept
+
+by pose, only this frame's or what was written in the last:
+  PosedBones.writtenNow
+  HiddenHead.povWritten
+
+by what hangs on a leash, or its skeleton: only good in the frame it says:
+  Skeletons.hungMovedFrame
+  Skeletons.hungFollowed
+  MeasuredBodies.hungShifts
+
+by a weapon's model, and forgotten when it wasn't there in a frame:
+  WeaponFollow.weaponSeats
+
+by an animation's own control: whoever stopped it plays it on, those still there:
+  LineUps.frozen
+  TimelineRecorder.timelinePaused
+  Sequence.seqSpeeds
+  DpsSpeeds.ownSpeeds
+  DpsSpeeds.whose
+
+handed on by the one who had it, who's gone by then: out of GPose, or a copy that takes over (GposeStance.cs, Crouch.cs, Leans.cs, LeadWalk.cs). Sees itself that somebody isn't there:
+  Stances.kissStances
+  StandingBody.leanBodies
+  Oral.oralLegs
+  Oral.oralRuns
+  GposeSession.gposeStanceMoved
+  Crouching.gposeLevels
+  Leans.resting
+  LeashRopes.ropes
+  Balloons.balloons
+  Balloons.balloonAway
+
+more than what's kept ends with them: the hold let go, the walk stopped, the copy, the model or the things in their hands taken away:
+  HeldPlayers.held
+  Leading.led
+  Holds.handDps
+  StandIns.ours
+  LooseModels.loose
+  PropHands.rpArms
+  PropHeads.backs
+
+ours for good: a body is another's after, and that's said when it's let go of (Presence.LetGo):
+  LooseModels.looseBodies
+
+asked again each frame whether it's still them, drawn by the same model:
+  MeasuredBodies.measured
+
+kept on for a while by who they are, not by where: the skins' keeper has the say over how long, and tells whoever made something from one (source/SkinKeeper.cs, told of who's gone in Plugin.cs):
+  SkinKeeper.there
+  SkinKeeper.upgrades
+  SkinKeeper.waiting
+
+what they shot is still on its way, or lies there, once they've gone:
+  KeptFluid.foreignShooters
+
+forgets by itself: left out for a while, no more:
+  ToysOnBodies.remoteToyRests
+  Props.rests
+
+who's there itself:
+  Presence.places
+  Presence.looked
+  Presence.idents
+  Occupants.there
+  Occupants.Gone
+  PresenceNotes.before
+  PresenceNotes.names
+
+by model: those let go of, till they aren't in the world any more:
+  RetiredModels.there
+
+by model, not by whose it is. The plain ones are to go as their model does (nobody makes any yet, source/RpBaking.cs), the drawn ones once nobody counts:
+  PlainModels.rpBakedModels
+  PropBench.rpDrawn
+
+only compared, never read: whoever's gone isn't shown to it any more, and what they did is over 0.3 s later:
+  ActionWatch.going
+
+only how many lately, in one voice that goes with whoever has it:
+  MoanVoice.partners

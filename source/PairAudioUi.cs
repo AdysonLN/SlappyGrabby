@@ -6,116 +6,34 @@ using Dalamud.Interface;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
-    private static bool Speaker(string id, bool muted) =>
-        PairButton(id, muted ? FontAwesomeIcon.VolumeMute : FontAwesomeIcon.VolumeUp,
+/// <summary>Draws per-pair mute speaker buttons, recent sound activity indicators, and custom permission tooltips.</summary>
+internal sealed class PairAudioUi(Settings config, Consents consents, PairList pairList, PairSounds pairSounds) {
+    internal static bool Speaker(string id, bool muted) =>
+        Look.PairButton(id, muted ? FontAwesomeIcon.VolumeMute : FontAwesomeIcon.VolumeUp,
             muted ? new Vector4(1f, 0.35f, 0.35f, 1f) : null);
 
-    private sealed class PairSections {
-        public bool Visible = true, Direct, Configured;
-    }
-
-    private readonly PairSections pairSections = new();
-    private readonly PairSections searchSections = new();
-
-    private static float PairLabelInset => ImGui.GetFrameHeight() + 7 * UiScale;
-
-    private static void EmptyPairList(string text) {
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + PairLabelInset);
-        ImGui.TextDisabled(text);
-    }
-
-    private bool VisibleMuted(PairAudioSettings prefs) {
+    internal bool VisibleMuted(List<PairRow> visiblePairs) {
         foreach(var row in visiblePairs)
-            if(!prefs.Muted(row.AudioKey,row.Direct != null,row.CustomPermissions)) return false;
+            if(!pairSounds.Muted(row.AudioKey,row.Direct != null,row.CustomPermissions)) return false;
         return visiblePairs.Count > 0;
     }
 
     // Apply to the displayed snapshot only. Do not change inheritance for absent or future pairs.
-    private void SetVisibleMuted(PairAudioSettings prefs, bool muted) {
+    internal void SetVisibleMuted(List<PairRow> visiblePairs, bool muted) {
         foreach(var row in visiblePairs) {
             var direct = row.Direct != null;
-            if(prefs.Muted(row.AudioKey,direct,row.CustomPermissions) == muted) continue;
-            bool? value = prefs.Inherited(direct,row.CustomPermissions) == muted ? null : muted;
-            prefs.Set(row.AudioKey,value,direct ? null : row.Name);
-            if(muted) StopPairAudio(row.AudioKey);
+            if(pairSounds.Muted(row.AudioKey,direct,row.CustomPermissions) == muted) continue;
+            bool? value = pairSounds.Inherited(direct,row.CustomPermissions) == muted ? null : muted;
+            pairSounds.SetOverride(row.AudioKey,value,direct ? null : row.Name);
+            if(muted) pairSounds.Stop(row.AudioKey);
         }
     }
 
-    private bool PairHeader(string label, FontAwesomeIcon icon, int online, int total, ref bool open, bool? direct, ref bool changed) {
-        var at = ImGui.GetCursorScreenPos();
-        var width = ImGui.GetContentRegionAvail().X;
-        var height = ImGui.GetFrameHeight() + 4 * UiScale;
-        var button = PairButtonWidth();
-        var size = new Vector2(width, height);
-        var draw = ImGui.GetWindowDrawList();
-        var over = ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(at, at + size);
-        var bg = over ? new Vector4(0.23f, 0.24f, 0.26f, 0.95f) : new Vector4(0.075f, 0.08f, 0.09f, 0.77f);
-        draw.AddRectFilled(at, at + size, ImGui.GetColorU32(bg), 5 * UiScale);
-        var center = at + new Vector2(height / 2);
-        SettingsWindow.IconText(draw, center, icon, SettingsWindow.Sky, 0.9f);
-        var text = at + new Vector2(PairLabelInset, (height - ImGui.GetTextLineHeight()) / 2);
-        draw.AddText(text, ImGui.GetColorU32(ImGuiCol.Text), label);
-        text.X += ImGui.CalcTextSize(label).X + 10 * UiScale;
-        SettingsWindow.BigText(draw, text + new Vector2(0, ImGui.GetTextLineHeight() * 0.06f),
-            $"{online}/{total}", new Vector4(0.72f, 0.73f, 0.76f, 1f), 0.88f);
-
-        ImGui.PushID(label);
-        var body = width - (direct.HasValue ? 2 : 1) * button;
-        if(ImGui.InvisibleButton("##group", new Vector2(body, height))) open = !open;
-        if(direct is bool isDirect) {
-            var prefs = AudioPrefs;
-            var muted = isDirect ? prefs.DirectMuted : VisibleMuted(prefs);
-            ImGui.SetCursorScreenPos(at + new Vector2(body, (height - ImGui.GetFrameHeight()) / 2));
-            ImGui.BeginDisabled(!isDirect && total == 0);
-            if(Speaker(isDirect ? "directSound" : "visibleSound", muted)) {
-                if(isDirect) {
-                    prefs.DirectMuted = !muted;
-                    RefreshPairAudio();
-                } else SetVisibleMuted(prefs,!muted);
-                changed = true;
-            }
-            ImGui.EndDisabled();
-            if(ImGui.IsItemHovered())
-                PluginTip.Show(isDirect ? "Direct pairs" : "Visible pairs", isDirect ? "Personal sound settings take priority." :
-                    "Changes individual sound settings for the players in this list only. Search filters apply.",
-                    (muted ? "Unmute group" : "Mute group", "LMB"));
-        }
-        ImGui.SetCursorScreenPos(at + new Vector2(width - button, 0));
-        if(ImGui.InvisibleButton("##fold", new Vector2(button, height))) open = !open;
-        SettingsWindow.IconText(draw, at + new Vector2(width - button / 2, height / 2),
-            open ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronRight, over ? SettingsWindow.White : SettingsWindow.Muted, 0.75f);
-        ImGui.PopID();
-        return open;
-    }
-
-    // Reserve room for both indicators so intermittent sounds never shift the controls.
-    private static float PairStatusWidth() => 3 * ImGui.GetFrameHeight();
-
-    private static void PairStatus(bool paused, bool online) {
-        var at = ImGui.GetCursorScreenPos();
-        var height = ImGui.GetFrameHeight();
-        var x = at.X + PairStatusWidth() + ImGui.GetStyle().CellPadding.X * 0.5f;
-        ImGui.GetWindowDrawList().AddLine(new Vector2(x, at.Y + height * 0.15f), new Vector2(x, at.Y + height * 0.85f),
-            ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.2f)), UiScale);
-        ImGui.AlignTextToFramePadding();
-        var icon = paused ? FontAwesomeIcon.Pause : FontAwesomeIcon.User;
-        var color = paused ? SettingsWindow.Amber : online ? SettingsWindow.Good : new Vector4(0.58f, 0.58f, 0.58f, 1f);
-        PairGlyph(icon, color);
-        if(ImGui.IsItemHovered()) PluginTip.Text(paused ? "Paused" : online ? "Online" : "Offline");
-    }
-
-    private static void PairGlyph(FontAwesomeIcon icon, Vector4 color) {
-        SharpFonts.PushIcon();
-        ImGui.TextColored(color, icon.ToIconString());
-        ImGui.PopFont();
-    }
-
-    private bool PairIndicators(string key, SyncPair? direct, ref bool changed, string? autoName = null) {
-        var choices = ReadChoices(direct, direct == null ? AutoPrefShown(key) : null);
-        var customized = (choices with { Paused = false }) != ReadChoices(null, null);
-        var muted = AudioPrefs.Muted(key, direct != null, customized);
-        if(!muted && pairChannels.TryGetValue(key, out var channel) && channel.Until is > 0 and var until) {
+    internal bool PairIndicators(string key, SyncPair? direct, ref bool changed, string? autoName = null) {
+        var choices = consents.ReadChoices(direct, direct == null ? pairList.AutoPrefShown(key) : null);
+        var customized = (choices with { Paused = false }) != consents.ReadChoices(null, null);
+        var muted = pairSounds.Muted(key, direct != null, customized);
+        if(!muted && pairSounds.HeardUntil(key) is > 0 and var until) {
             var age = Environment.TickCount64 - until;
             if(age < 30000) {
                 ImGui.SameLine();
@@ -123,12 +41,12 @@ public sealed partial class Plugin {
                 var size = new Vector2(ImGui.GetFrameHeight());
                 var center = ImGui.GetCursorScreenPos() + size / 2;
                 if(ImGui.InvisibleButton("##muteActiveSound", size)) {
-                    SetPairMute(key, true, autoName);
+                    pairSounds.Mute(key, true, autoName);
                     changed = true;
                     muted = true;
                 } else {
                     var hovered = ImGui.IsItemHovered();
-                    SettingsWindow.IconText(ImGui.GetWindowDrawList(), center, FontAwesomeIcon.VolumeUp,
+                    Look.IconText(ImGui.GetWindowDrawList(), center, FontAwesomeIcon.VolumeUp,
                         hovered ? new Vector4(0.75f, 1f, 0.75f, 1f) : new Vector4(0.5f, 1f, 0.5f, 1f), 1f);
                     if(hovered) {
                         ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
@@ -141,12 +59,10 @@ public sealed partial class Plugin {
         if(customized) {
             ImGui.SameLine();
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - ImGui.GetFrameHeight());
-            PairGlyph(FontAwesomeIcon.InfoCircle, new Vector4(1f, 0.88f, 0.46f, 1f));
+            Look.PairGlyph(FontAwesomeIcon.InfoCircle, new Vector4(1f, 0.88f, 0.46f, 1f));
             if(ImGui.IsItemHovered()) {
                 PluginTip.Begin();
-                SharpFonts.PushIcon();
-                ImGui.TextUnformatted(FontAwesomeIcon.UserShield.ToIconString());
-                ImGui.PopFont();
+                using(SharpFonts.Icon()) ImGui.TextUnformatted(FontAwesomeIcon.UserShield.ToIconString());
                 ImGui.SameLine();
                 ImGui.TextUnformatted("Pair permissions");
                 PermissionSummary(choices);
@@ -156,19 +72,14 @@ public sealed partial class Plugin {
         return muted;
     }
 
-    private bool PairSpeaker(string key, bool muted, string? autoName = null) {
+    internal bool PairSpeaker(string key, bool muted, string? autoName = null) {
         ImGui.SameLine();
         var toggle = Speaker("pairSound", muted);
         var reset = ImGui.IsItemClicked(ImGuiMouseButton.Right);
         if(ImGui.IsItemHovered()) PluginTip.Action(muted ? "Unmute" : "Mute");
         if(!toggle && !reset) return false;
-        SetPairMute(key, reset ? null : !muted, autoName);
+        pairSounds.Mute(key, reset ? null : !muted, autoName);
         return true;
-    }
-
-    private void SetPairMute(string key, bool? muted, string? autoName) {
-        AudioPrefs.Set(key, muted, autoName);
-        if(AudioPrefs.Muted(key, autoName == null, autoName != null && AutoConfigured(key))) StopPairAudio(key);
     }
 
     private void PermissionSummary(PairChoices p) {
@@ -180,14 +91,17 @@ public sealed partial class Plugin {
         Add("Hands", p.Hands, config.AutoDenyHands && !config.DefHandsOk);
         Add("Leash", p.Leash, config.AutoDenyLeash && !config.DefLeashOk);
         Add("Carry", p.Carry, config.AutoDenyCarry && !config.DefCarryOk);
+        Add(p.Dps && !p.Lewd ? "18+ carry and leashes (via DPS)" : "18+ carry and leashes", p.Lewd || p.Dps, consents.DeclinesDps);
         Add("Kiss", p.Kiss, config.AutoDenyKiss && !config.DefKissOk);
-        Add("Undress", p.Undress, config.AutoDenyUndress && !config.DefUndressOk);
-        Add("DPS", p.Dps, config.AutoDenyDps && !config.DefDpsOk);
+        Add("Undress", p.Undress, consents.DeclinesUndress);
+        Add("DPS", p.Dps, consents.DeclinesDps);
         var emotes = p.PairEmotes ?? config.PairEmotes;
         Add("Pair Emotes", emotes == Settings.EmotePolicy.Allow, emotes == Settings.EmotePolicy.Deny);
         var animations = p.AnimSync ?? config.AnimSync;
         Add("Animation Sync", animations == Settings.EmotePolicy.Allow, animations == Settings.EmotePolicy.Deny);
         Add("Touch", p.Touch, true);
+        Add("Thrown items", p.Throws, true);
+        Add("18+ fluids", p.Fluids, true);
         Section("Allowed", allowed, FontAwesomeIcon.Check, new Vector4(0.58f, 0.88f, 0.62f, 1f));
         Section("Ask first", ask, FontAwesomeIcon.QuestionCircle, new Vector4(1f, 0.88f, 0.46f, 1f));
         Section("Disabled", blocked, FontAwesomeIcon.Times, new Vector4(1f, 0.55f, 0.52f, 1f));
@@ -196,7 +110,7 @@ public sealed partial class Plugin {
             ImGui.Separator();
             ImGui.TextDisabled(title);
             foreach(var entry in entries) {
-                PairGlyph(icon, color);
+                Look.PairGlyph(icon, color);
                 ImGui.SameLine();
                 ImGui.TextUnformatted(entry);
             }

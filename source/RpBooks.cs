@@ -1,4 +1,5 @@
 #nullable disable
+using Ape.Posing;
 using GrabbySlappy;
 using System;
 using System.Collections.Generic;
@@ -8,16 +9,16 @@ using System.Numerics;
 namespace SlappyProps;
 
 // Books: shut, open, read, leaf by leaf - the paper bends as it's turned. A bottle of bubbles: its wand out of it, up to the lips, blown through, dipped
-// again. (The hand's side of both: RpBookHold.cs. The bubbles themselves: SoapBubbles.cs, RpBubbles.cs.)
+// again. (The hand's side of both: RpBookHold.cs. The bubbles themselves: SoapBubbles.cs, PropSoap.cs.)
 public sealed partial class PropScene
 {
     // ---- how each is held (looked for, as the others are)
-    static readonly ArmAt BookSide=ArmAt.Of(new(.25f,-.965f,-.04f),new(-.09f,-.985f,.16f),new(.02f,-.99f,.13f),new(-.99f,-.03f,.12f)),
-        BookChest=ArmAt.Of(new(.553f,-.814f,.176f),new(-.849f,.079f,.522f),new(-.985f,0,.174f),new(-.174f,0,-.985f)),
-        BookOpen=ArmAt.Of(new(.310f,-.865f,.393f),new(-.421f,.292f,.859f),new(-.242f,.557f,.795f),new(0,.819f,-.574f)),
-        SoapHand=ArmAt.Of(new(.396f,-.882f,.254f),new(-.426f,-.166f,.889f),new(-.341f,-.087f,.936f),new(-.940f,0,-.342f)),
-        SoapSide=ArmAt.Of(new(.16f,-.985f,.02f),new(.02f,-.93f,.36f),new(-.06f,-.75f,.66f),new(-.99f,-.03f,-.12f));
-    ArmAt ShelfPose(Prop p,int pose)=>p.Rig.Kind=="bubbles"?pose==1?SoapSide:SoapHand:pose switch{1=>BookChest,2=>BookOpen,_=>BookSide};
+    static readonly ArmSample BookSide=ArmSample.Of(new(.25f,-.965f,-.04f),new(-.09f,-.985f,.16f),new(.02f,-.99f,.13f),new(-.99f,-.03f,.12f)),
+        BookChest=ArmSample.Of(new(.553f,-.814f,.176f),new(-.849f,.079f,.522f),new(-.985f,0,.174f),new(-.174f,0,-.985f)),
+        BookOpen=ArmSample.Of(new(.310f,-.865f,.393f),new(-.421f,.292f,.859f),new(-.242f,.557f,.795f),new(0,.819f,-.574f)),
+        SoapHand=ArmSample.Of(new(.396f,-.882f,.254f),new(-.426f,-.166f,.889f),new(-.341f,-.087f,.936f),new(-.940f,0,-.342f)),
+        SoapSide=ArmSample.Of(new(.16f,-.985f,.02f),new(.02f,-.93f,.36f),new(-.06f,-.75f,.66f),new(-.99f,-.03f,-.12f));
+    ArmSample ShelfPose(Prop p,int pose)=>p.Rig.Kind=="bubbles"?pose==1?SoapSide:SoapHand:pose switch{1=>BookChest,2=>BookOpen,_=>BookSide};
     internal static int ShelfPoses(string kind)=>kind=="book"?3:2;
 
     // ---- a book

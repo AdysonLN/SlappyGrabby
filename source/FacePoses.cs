@@ -1,14 +1,16 @@
+using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 namespace GrabbySlappy;
 
 // The reactive faces' poses (made from the game's own face animations, recorded): each face bone's change from its
 // rest pose - its move, its turn (on top of the rest turn) and its size against the rest size.
-public sealed partial class Plugin {
-    private readonly record struct FaceDelta(string Bone, Vector3 Move, Quaternion Turn, Vector3 Size);
+internal static class FacePoses {
+    internal readonly record struct FaceDelta(string Bone, Vector3 Move, Quaternion Turn, Vector3 Size);
 
     // (Calm)
-    private static readonly FaceDelta[] FaceCalm = {
+    internal static readonly FaceDelta[] FaceCalm = {
         new("j_ago", new(-0.00049f, -0.00047f, 0.00000f), new(0.00000f, 0.00000f, 0.01727f, 0.99985f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_ago", new(0.00008f, -0.00002f, 0.00000f), new(0.00000f, 0.00000f, -0.01727f, 0.99985f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_dhoho_l", new(-0.00016f, -0.00027f, -0.00008f), new(-0.00263f, -0.00981f, 0.00245f, 0.99995f), new(0.98099f, 1.01901f, 0.98099f)),
@@ -68,7 +70,7 @@ public sealed partial class Plugin {
         new("j_f_mabup_03in_l", new(0.00000f, -0.00001f, 0.00000f), new(0.00276f, 0.00000f, 0.00276f, 0.99999f), new(1.00000f, 1.00000f, 1.00000f)),
     };
     // (Worried)
-    private static readonly FaceDelta[] FaceWorried = {
+    internal static readonly FaceDelta[] FaceWorried = {
         new("j_ago", new(-0.00031f, -0.00029f, 0.00000f), new(0.00000f, 0.00000f, 0.01035f, 0.99995f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_ago", new(0.00003f, -0.00001f, 0.00000f), new(0.00000f, 0.00000f, -0.01036f, 0.99995f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_dhoho_l", new(-0.00010f, -0.00015f, -0.00001f), new(-0.00128f, -0.00575f, 0.00145f, 0.99998f), new(0.98855f, 1.01145f, 0.98855f)),
@@ -134,7 +136,7 @@ public sealed partial class Plugin {
         new("j_f_mabup_03in_r", new(0.00000f, -0.00006f, 0.00000f), new(-0.01382f, -0.00035f, 0.04594f, 0.99885f), new(1.00000f, 1.03084f, 0.96916f)),
     };
     // (Wince)
-    private static readonly FaceDelta[] FaceWince = {
+    internal static readonly FaceDelta[] FaceWince = {
         new("j_ago", new(-0.00061f, -0.00058f, 0.00000f), new(0.00000f, 0.00000f, 0.02093f, 0.99978f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_ago", new(0.00008f, -0.00001f, 0.00000f), new(0.00000f, 0.00000f, -0.02094f, 0.99978f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_dhoho_l", new(-0.00018f, -0.00031f, -0.00004f), new(-0.00289f, -0.01176f, 0.00295f, 0.99992f), new(0.97705f, 1.02321f, 0.97705f)),
@@ -202,7 +204,7 @@ public sealed partial class Plugin {
         new("j_f_mabup_03in_r", new(0.00000f, -0.00006f, 0.00000f), new(-0.01382f, -0.00035f, 0.04594f, 0.99885f), new(1.00000f, 1.03084f, 0.96916f)),
     };
     // (Gasp)
-    private static readonly FaceDelta[] FaceGasp = {
+    internal static readonly FaceDelta[] FaceGasp = {
         new("j_ago", new(0.00031f, -0.00366f, 0.00000f), new(0.00000f, 0.00000f, 0.15190f, 0.98840f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_ago", new(0.00460f, -0.00128f, 0.00000f), new(0.00000f, 0.00000f, -0.15191f, 0.98840f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_dhoho_l", new(-0.00211f, -0.00098f, 0.00007f), new(-0.05060f, -0.06862f, 0.02799f, 0.99597f), new(0.83336f, 1.16712f, 0.83336f)),
@@ -266,7 +268,7 @@ public sealed partial class Plugin {
         new("j_f_mabup_03in_r", new(-0.00023f, 0.00000f, -0.00023f), new(-0.02747f, -0.00106f, 0.04543f, 0.99859f), new(1.00000f, 1.01689f, 0.98310f)),
     };
     // (Moan)
-    private static readonly FaceDelta[] FaceMoan = {
+    internal static readonly FaceDelta[] FaceMoan = {
         new("j_ago", new(-0.00055f, -0.00296f, 0.00000f), new(0.00000f, 0.00000f, 0.11987f, 0.99279f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_ago", new(0.00298f, -0.00081f, 0.00000f), new(0.00000f, 0.00000f, -0.11987f, 0.99279f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_dhoho_l", new(-0.00164f, -0.00082f, -0.00005f), new(-0.04018f, -0.05451f, 0.02252f, 0.99745f), new(0.86870f, 1.13130f, 0.86870f)),
@@ -326,7 +328,7 @@ public sealed partial class Plugin {
         new("j_f_dmlip_02_r", new(0.00010f, -0.00027f, 0.00030f), new(-0.01140f, 0.00000f, -0.02798f, 0.99954f), new(1.02703f, 0.97634f, 1.05879f)),
     };
     // (Smile)
-    private static readonly FaceDelta[] FaceSmile = {
+    internal static readonly FaceDelta[] FaceSmile = {
         new("j_f_dhoho_l", new(0.00018f, 0.00083f, -0.00034f), new(0.00349f, -0.00081f, 0.00601f, 0.99998f), new(1.00000f, 1.04251f, 1.00000f)),
         new("j_f_dhoho_r", new(0.00018f, 0.00083f, 0.00034f), new(-0.00349f, 0.00081f, 0.00601f, 0.99998f), new(1.00000f, 1.04251f, 1.00000f)),
         new("j_f_dmemoto_l", new(0.00041f, 0.00036f, -0.00020f), new(0.00242f, -0.00676f, -0.00969f, 0.99993f), new(1.01999f, 1.02221f, 1.01179f)),
@@ -391,7 +393,7 @@ public sealed partial class Plugin {
         new("j_f_mabup_03in_r", new(-0.00047f, 0.00000f, -0.00047f), new(-0.05285f, -0.00380f, 0.07220f, 0.99598f), new(1.00000f, 1.01851f, 0.98149f)),
     };
     // (Smirk)
-    private static readonly FaceDelta[] FaceSmirk = {
+    internal static readonly FaceDelta[] FaceSmirk = {
         new("j_f_dhoho_l", new(0.00001f, 0.00030f, -0.00013f), new(-0.00012f, 0.00017f, 0.00123f, 1.00000f), new(1.00000f, 1.01836f, 1.00000f)),
         new("j_f_dhoho_r", new(0.00026f, 0.00068f, 0.00027f), new(-0.00013f, -0.00016f, 0.00310f, 1.00000f), new(1.00000f, 1.04036f, 1.00000f)),
         new("j_f_dmemoto_l", new(0.00032f, 0.00038f, -0.00040f), new(0.01140f, -0.00798f, -0.01287f, 0.99982f), new(1.00347f, 1.00542f, 1.00000f)),
@@ -456,7 +458,7 @@ public sealed partial class Plugin {
         new("j_f_mabup_03in_r", new(-0.00051f, 0.00000f, -0.00051f), new(-0.05216f, -0.00242f, 0.05216f, 0.99727f), new(1.00000f, 1.00000f, 1.00000f)),
     };
     // (Relaxed)
-    private static readonly FaceDelta[] FaceRelaxed = {
+    internal static readonly FaceDelta[] FaceRelaxed = {
         new("j_f_dmemoto_l", new(-0.00005f, -0.00004f, 0.00003f), new(-0.00069f, -0.00315f, 0.00087f, 0.99999f), new(1.00000f, 1.00138f, 1.00000f)),
         new("j_f_dmemoto_r", new(-0.00005f, -0.00005f, -0.00003f), new(0.00069f, 0.00315f, 0.00087f, 0.99999f), new(1.00000f, 1.00138f, 1.00000f)),
         new("j_f_dmiken_l", new(0.00050f, 0.00245f, 0.00007f), new(0.00069f, -0.00138f, 0.00207f, 1.00000f), new(0.98180f, 1.01820f, 0.98180f)),
@@ -510,7 +512,7 @@ public sealed partial class Plugin {
         new("j_f_mabup_03in_r", new(0.00000f, -0.00004f, 0.00000f), new(-0.00967f, 0.00000f, 0.00967f, 0.99991f), new(1.00000f, 1.00000f, 1.00000f)),
     };
     // (GiverSmile)
-    private static readonly FaceDelta[] FaceGiverSmile = {
+    internal static readonly FaceDelta[] FaceGiverSmile = {
         new("j_ago", new(-0.00034f, -0.00031f, 0.00000f), new(0.00000f, 0.00000f, 0.01105f, 0.99994f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_ago", new(0.00003f, 0.00000f, 0.00000f), new(0.00000f, 0.00000f, -0.01105f, 0.99994f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_dhoho_l", new(0.00006f, 0.00039f, -0.00021f), new(-0.00306f, -0.00648f, 0.00379f, 0.99997f), new(0.98761f, 1.03899f, 0.98761f)),
@@ -574,7 +576,7 @@ public sealed partial class Plugin {
         new("j_f_mabup_03in_r", new(-0.00017f, -0.00009f, -0.00017f), new(-0.02245f, -0.00069f, 0.04318f, 0.99881f), new(1.00000f, 1.01984f, 0.98016f)),
     };
     // (GiverLidded)
-    private static readonly FaceDelta[] FaceGiverLidded = {
+    internal static readonly FaceDelta[] FaceGiverLidded = {
         new("j_f_dhoho_l", new(-0.00016f, 0.00022f, -0.00014f), new(-0.00768f, 0.01507f, 0.00773f, 0.99983f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_dhoho_r", new(-0.00016f, 0.00022f, 0.00014f), new(0.00768f, -0.01507f, 0.00773f, 0.99983f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_dmemoto_l", new(0.00179f, 0.00119f, -0.00051f), new(0.00648f, 0.00092f, -0.03528f, 0.99936f), new(1.02374f, 1.02381f, 1.01443f)),
@@ -633,7 +635,7 @@ public sealed partial class Plugin {
         new("j_f_dmlip_02_r", new(-0.00033f, -0.00029f, 0.00029f), new(-0.00185f, 0.00000f, -0.00965f, 0.99995f), new(0.92388f, 0.92411f, 1.05621f)),
     };
     // (GiverFocus)
-    private static readonly FaceDelta[] FaceGiverFocus = {
+    internal static readonly FaceDelta[] FaceGiverFocus = {
         new("j_f_dhoho_l", new(-0.00010f, 0.00010f, -0.00016f), new(-0.00478f, 0.00942f, 0.00463f, 0.99993f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_dhoho_r", new(-0.00010f, 0.00010f, 0.00016f), new(0.00478f, -0.00942f, 0.00463f, 0.99993f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_dmemoto_l", new(0.00139f, 0.00110f, -0.00097f), new(0.03252f, -0.00570f, -0.02936f, 0.99902f), new(1.04902f, 1.04902f, 1.00000f)),
@@ -690,7 +692,7 @@ public sealed partial class Plugin {
         new("j_f_dmlip_02_r", new(0.00022f, -0.00029f, 0.00017f), new(-0.01340f, 0.00000f, -0.01077f, 0.99985f), new(0.94219f, 0.95910f, 1.03197f)),
     };
     // (GiverOpen)
-    private static readonly FaceDelta[] FaceGiverOpen = {
+    internal static readonly FaceDelta[] FaceGiverOpen = {
         new("j_ago", new(0.00013f, -0.00133f, 0.00000f), new(0.00000f, 0.00000f, 0.05585f, 0.99844f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_ago", new(0.00172f, -0.00047f, 0.00000f), new(0.00000f, 0.00000f, -0.05585f, 0.99844f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_dhoho_l", new(-0.00088f, -0.00029f, -0.00013f), new(-0.02347f, -0.01609f, 0.01497f, 0.99948f), new(0.93887f, 1.06113f, 0.93887f)),
@@ -749,7 +751,7 @@ public sealed partial class Plugin {
         new("j_f_dmlip_02_r", new(-0.00010f, -0.00034f, 0.00033f), new(-0.00470f, -0.00013f, -0.02460f, 0.99969f), new(0.92563f, 0.92056f, 1.06492f)),
     };
     // (GiverMoan)
-    private static readonly FaceDelta[] FaceGiverMoan = {
+    internal static readonly FaceDelta[] FaceGiverMoan = {
         new("j_ago", new(-0.00055f, -0.00296f, 0.00000f), new(0.00000f, 0.00000f, 0.11987f, 0.99279f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_ago", new(0.00298f, -0.00081f, 0.00000f), new(0.00000f, 0.00000f, -0.11987f, 0.99279f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_dhoho_l", new(-0.00164f, -0.00082f, -0.00005f), new(-0.04018f, -0.05451f, 0.02252f, 0.99745f), new(0.86870f, 1.13130f, 0.86870f)),
@@ -809,7 +811,7 @@ public sealed partial class Plugin {
         new("j_f_dmlip_02_r", new(0.00010f, -0.00027f, 0.00030f), new(-0.01140f, 0.00000f, -0.02798f, 0.99954f), new(1.02703f, 0.97634f, 1.05879f)),
     };
     // (GiverStrain)
-    private static readonly FaceDelta[] FaceGiverStrain = {
+    internal static readonly FaceDelta[] FaceGiverStrain = {
         new("j_ago", new(0.00071f, 0.00014f, 0.00000f), new(0.00000f, 0.00000f, -0.00070f, 1.00000f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_ago", new(0.00070f, -0.00012f, 0.00000f), new(0.00000f, 0.00000f, 0.00069f, 1.00000f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_dmemoto_l", new(0.00036f, 0.00118f, -0.00002f), new(0.00071f, -0.01172f, -0.00064f, 0.99993f), new(1.03872f, 1.03956f, 1.03871f)),
@@ -872,7 +874,7 @@ public sealed partial class Plugin {
         new("j_f_mabup_03in_r", new(-0.00020f, 0.00000f, -0.00020f), new(-0.03114f, -0.00207f, 0.07249f, 0.99688f), new(1.00000f, 1.03969f, 0.96031f)),
     };
     // (Blink)
-    private static readonly FaceDelta[] FaceBlink = {
+    internal static readonly FaceDelta[] FaceBlink = {
         new("j_f_eyeprm_01_l", new(0.01556f, 0.00032f, 0.00111f), new(0.00000f, 0.00000f, 0.00000f, 1.00000f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_eyeprm_01_r", new(0.01556f, 0.00032f, -0.00111f), new(0.00000f, 0.00000f, 0.00000f, 1.00000f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_eyeprmroll_l", new(0.00003f, 0.00002f, -0.00001f), new(0.01187f, 0.00074f, 0.08156f, 0.99660f), new(1.00000f, 1.00000f, 1.00000f)),
@@ -894,4 +896,97 @@ public sealed partial class Plugin {
         new("j_f_mabup_03in_l", new(-0.00018f, -0.00002f, 0.00018f), new(0.05769f, -0.00007f, 0.00542f, 0.99832f), new(1.00000f, 1.00519f, 0.99481f)),
         new("j_f_mabup_03in_r", new(-0.00018f, -0.00002f, -0.00018f), new(-0.05769f, 0.00007f, 0.00542f, 0.99832f), new(1.00000f, 1.00519f, 0.99481f)),
     };
+    // (Ahegao: eyes rolled up, brows raised, jaw dropped, tongue out)
+    internal static readonly FaceDelta[] FaceAhegao = {
+        new("j_f_ago", new(-0.00000f, -0.00000f, -0.00000f), new(-0.00000f, -0.00000f, -0.14656f, 0.98920f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_dhoho_l", new(-0.00034f, 0.00015f, -0.00041f), new(-0.01014f, 0.02025f, 0.01036f, 0.99969f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_dhoho_r", new(-0.00037f, -0.00002f, 0.00041f), new(0.01014f, -0.02025f, 0.01036f, 0.99969f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_dmemoto_l", new(0.00029f, 0.00123f, -0.00040f), new(0.01934f, -0.01375f, -0.02805f, 0.99932f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_dmemoto_r", new(0.00024f, 0.00098f, 0.00086f), new(-0.01934f, 0.01375f, -0.02805f, 0.99932f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_dmiken_l", new(0.00166f, -0.00097f, -0.00037f), new(0.00760f, 0.02384f, -0.03765f, 0.99898f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_dmiken_r", new(0.00164f, -0.00106f, 0.00010f), new(-0.00760f, -0.02384f, -0.03765f, 0.99898f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_dslip_l", new(-0.00472f, -0.00393f, -0.00104f), new(0.14327f, 0.00221f, 0.16057f, 0.97657f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_dslip_r", new(-0.00500f, -0.00436f, -0.00100f), new(-0.14327f, -0.00221f, 0.16057f, 0.97657f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_eye_l", new(0.00003f, -0.00003f, 0.00001f), new(-0.00369f, -0.05984f, 0.06142f, 0.99631f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_eye_r", new(-0.00000f, -0.00002f, -0.00002f), new(0.00587f, 0.02938f, 0.08826f, 0.99565f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_hana_l", new(-0.00053f, 0.00026f, -0.00050f), new(0.00898f, -0.00311f, -0.00311f, 0.99995f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_hana_r", new(-0.00057f, 0.00006f, 0.00052f), new(-0.00898f, 0.00311f, -0.00311f, 0.99995f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_hoho_l", new(-0.00062f, 0.00269f, 0.00080f), new(0.01857f, -0.01459f, 0.04040f, 0.99890f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_hoho_r", new(-0.00061f, 0.00280f, 0.00023f), new(-0.01857f, 0.01459f, 0.04040f, 0.99890f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mab_l", new(0.00001f, -0.00002f, 0.00001f), new(0.03856f, 0.00155f, 0.06749f, 0.99697f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mab_r", new(0.00001f, -0.00002f, -0.00002f), new(-0.03856f, -0.00156f, 0.06749f, 0.99697f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mayu_l", new(-0.00161f, 0.00013f, -0.00059f), new(0.20042f, -0.02901f, -0.00404f, 0.97927f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mayu_r", new(-0.00165f, -0.00008f, 0.00047f), new(-0.20042f, 0.02901f, -0.00404f, 0.97927f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_miken_01_l", new(0.00582f, -0.00932f, 0.00056f), new(0.03662f, 0.00725f, -0.03593f, 0.99866f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_miken_01_r", new(0.00599f, -0.00849f, -0.00362f), new(-0.03662f, -0.00726f, -0.03593f, 0.99866f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mmayu_l", new(0.00026f, -0.00249f, 0.00099f), new(0.00262f, -0.03489f, -0.02279f, 0.99913f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mmayu_r", new(0.00038f, -0.00193f, -0.00184f), new(-0.00262f, 0.03489f, -0.02279f, 0.99913f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_shoho_l", new(-0.00171f, -0.00043f, -0.00187f), new(0.00614f, -0.01622f, -0.01138f, 0.99978f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_shoho_r", new(-0.00185f, -0.00108f, 0.00142f), new(-0.00614f, 0.01622f, -0.01138f, 0.99978f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_uhana", new(0.00056f, -0.00016f, -0.00001f), new(-0.00000f, 0.00000f, -0.00484f, 0.99999f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_ulip_01_l", new(-0.00237f, 0.00163f, 0.00013f), new(-0.00140f, 0.00993f, -0.00725f, 0.99992f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_ulip_01_r", new(-0.00236f, 0.00157f, 0.00030f), new(0.00384f, -0.00985f, -0.00725f, 0.99992f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_umlip_01_l", new(-0.00239f, -0.00037f, -0.00435f), new(0.01685f, 0.00826f, -0.00700f, 0.99980f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_umlip_01_r", new(-0.00272f, -0.00197f, 0.00372f), new(-0.01685f, -0.00826f, -0.00700f, 0.99980f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_uslip_l", new(-0.00958f, 0.00098f, -0.00047f), new(-0.06335f, -0.00761f, -0.45562f, 0.88788f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_uslip_r", new(-0.00984f, 0.00053f, -0.00019f), new(0.06335f, 0.00761f, -0.45562f, 0.88788f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_bero_01", new(0.04023f, 0.01215f, 0.00149f), new(-0.03663f, 0.07849f, -0.16072f, 0.98319f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_dlip_01_l", new(0.00091f, -0.00119f, -0.00039f), new(0.01150f, 0.01212f, -0.16305f, 0.98648f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_dlip_01_r", new(0.00092f, -0.00124f, -0.00014f), new(-0.01150f, -0.01212f, -0.16305f, 0.98648f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_dmlip_01_l", new(-0.00191f, -0.00070f, -0.00362f), new(0.01546f, 0.01502f, -0.02936f, 0.99934f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_dmlip_01_r", new(-0.00178f, -0.00207f, 0.00313f), new(-0.01546f, -0.01503f, -0.02936f, 0.99934f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mabdn_01_l", new(-0.00000f, -0.00013f, 0.00001f), new(0.02435f, 0.00455f, -0.03013f, 0.99924f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mabdn_01_r", new(-0.00001f, -0.00012f, -0.00006f), new(-0.02456f, -0.00323f, 0.02375f, 0.99941f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mabup_01_l", new(0.00002f, 0.00002f, 0.00000f), new(0.00000f, 0.00000f, -0.09173f, 0.99578f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mabup_01_r", new(0.00002f, 0.00002f, 0.00001f), new(0.00000f, 0.00000f, -0.07983f, 0.99681f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_miken_02_l", new(-0.01928f, 0.01945f, 0.00101f), new(-0.25419f, 0.21939f, 0.63794f, 0.69303f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_miken_02_r", new(-0.01920f, 0.01884f, 0.00522f), new(0.33577f, 0.00138f, 0.02625f, 0.94158f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_ulip_02_l", new(-0.00032f, 0.00121f, -0.00008f), new(0.05803f, 0.02003f, 0.00829f, 0.99808f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_ulip_02_r", new(-0.00031f, 0.00108f, 0.00054f), new(-0.05803f, -0.02003f, 0.00829f, 0.99808f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_umlip_02_l", new(0.00013f, 0.00063f, -0.00038f), new(0.00933f, 0.00276f, 0.00138f, 0.99995f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_umlip_02_r", new(0.00023f, 0.00042f, 0.00056f), new(-0.00933f, -0.00276f, 0.00138f, 0.99995f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_bero_02", new(-0.00791f, -0.00274f, -0.00105f), new(0.00076f, 0.00150f, -0.07731f, 0.99701f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_dlip_02_l", new(0.00036f, 0.00079f, 0.00002f), new(-0.00898f, -0.00864f, -0.02798f, 0.99953f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_dlip_02_r", new(0.00037f, 0.00079f, 0.00005f), new(0.00898f, 0.00864f, -0.02798f, 0.99953f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_dmlip_02_l", new(0.00077f, 0.00040f, -0.00043f), new(-0.00898f, 0.00035f, -0.05528f, 0.99843f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_dmlip_02_r", new(0.00090f, 0.00015f, 0.00032f), new(0.00898f, -0.00035f, -0.05528f, 0.99843f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mabdn_02out_l", new(-0.00002f, 0.00002f, 0.00000f), new(-0.01589f, 0.00000f, -0.00794f, 0.99984f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mabdn_02out_r", new(-0.00002f, 0.00002f, 0.00001f), new(0.01589f, -0.00000f, -0.00794f, 0.99984f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mabdn_03in_l", new(0.00002f, -0.00002f, -0.00000f), new(0.00587f, -0.00000f, -0.00276f, 0.99998f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mabdn_03in_r", new(0.00001f, -0.00002f, -0.00001f), new(-0.00587f, 0.00000f, -0.00276f, 0.99998f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mabup_02out_l", new(-0.00002f, 0.00003f, -0.00000f), new(-0.01589f, -0.00000f, -0.00794f, 0.99984f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mabup_02out_r", new(-0.00002f, 0.00003f, 0.00001f), new(0.01589f, -0.00000f, -0.00794f, 0.99984f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mabup_03in_l", new(0.00001f, -0.00002f, 0.00000f), new(0.00587f, -0.00000f, -0.00276f, 0.99998f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_mabup_03in_r", new(0.00001f, -0.00002f, -0.00001f), new(-0.00587f, -0.00000f, -0.00276f, 0.99998f), new(1.00000f, 1.00000f, 1.00000f)),
+        new("j_f_bero_03", new(0.00000f, 0.00000f, 0.00000f), new(-0.00041f, -0.01351f, -0.03015f, 0.99945f), new(1.00000f, 1.00000f, 1.00000f)),
+    };
+
+    // (parts of a face, by its bones: for turning one up or down in a mix)
+    internal static string FacePart(string bone) =>
+        bone.StartsWith("j_f_bero") ? "tongue" : bone is "j_f_ago" or "j_ago" or "j_f_dago" ? "jaw" : bone.StartsWith("j_f_eye") ? "eyes" :
+        bone.Contains("mab") ? "lids" : bone.Contains("ulip") || bone.Contains("uslip") || bone.Contains("umlip") ? "upperlip" :
+        bone.Contains("dlip") || bone.Contains("dslip") || bone.Contains("dmlip") ? "lowerlip" :
+        bone.Contains("mayu") || bone.Contains("miken") ? "brows" : "cheeks";
+
+    /// <summary>Poses mixed into one: each's change taken that far (its parts turned up or down - "jaw=0.5,eyes=0").</summary>
+    internal static FaceDelta[] MixFace(params (FaceDelta[] Pose, float Weight, string Parts)[] mix) {
+        var order = new List<string>();
+        var moves = new Dictionary<string, (Vector3 Move, Quaternion Turn, Vector3 Size)>();
+        foreach(var (pose, weight, parts) in mix) {
+            var by = new Dictionary<string, float>();
+            foreach(var one in parts.Split(',', StringSplitOptions.RemoveEmptyEntries)) {
+                var kv = one.Split('=');
+                if(kv.Length == 2 && float.TryParse(kv[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var f)) by[kv[0].Trim()] = f;
+            }
+            foreach(var d in pose) {
+                var w = weight * (by.TryGetValue(FacePart(d.Bone), out var part) ? part : 1f);
+                if(w == 0f) continue;
+                if(!moves.TryGetValue(d.Bone, out var was)) { order.Add(d.Bone); was = (Vector3.Zero, Quaternion.Identity, Vector3.One); }
+                moves[d.Bone] = (was.Move + d.Move * w, Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, d.Turn, w) * was.Turn), was.Size + (d.Size - Vector3.One) * w);
+            }
+        }
+        var result = new FaceDelta[order.Count];
+        for(var i = 0; i < order.Count; i++) { var m = moves[order[i]]; result[i] = new FaceDelta(order[i], m.Move, m.Turn, m.Size); }
+        return result;
+    }
 }

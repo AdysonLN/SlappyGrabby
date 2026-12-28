@@ -9,7 +9,7 @@ namespace SlappyProps;
 // else wants lighting.
 public sealed partial class PropScene
 {
-    /// <summary>A torch's flame is drawn with the smoke (RpSmoke.cs): not the one that's part of its model.</summary>
+    /// <summary>A torch's flame is drawn with the smoke (PropSmoke.cs): not the one that's part of its model.</summary>
     internal static bool JetDrawn;
     /// <summary>A torch: which way its flame goes.</summary>
     static bool Jets(Prop t)=>t.Rig.Jet.Length==3;
@@ -20,7 +20,7 @@ public sealed partial class PropScene
         way=Unit(way,Z);var jet=new Vector3(r.Jet);
         // (its handle down, as near as that leaves)
         var up=Unit(Y-way*Vector3.Dot(Y,way),X);var turn=Framed(up,Vector3.Cross(-way,up));   // (its own -Y ahead)
-        turn=Quaternion.Normalize(Between(Vector3.Transform(jet,turn),way)*turn);
+        turn=Quaternion.Normalize(Ape.Posing.TwoBone.Between(Vector3.Transform(jet,turn),way)*turn);
         return new(on-way*(off*size)-Vector3.Transform((new Vector3(r.Tip)-r.Anchor)*size,turn),turn);
     }
     static void Burns(Prop t,float flame)
@@ -73,7 +73,7 @@ public sealed partial class PropScene
                 // (held over it on its side, so the flame licks down into it)
                 // (over whichever way that hand has it easiest)
                 var ways=new Pose[OverWays.Length];
-                for(int i=0;i<ways.Length;i++)ways[i]=AtSocket(t,TipOf(t),on+Y*(.012f*p.Size)+f.Way(X)*(.004f*p.Size),Quaternion.Normalize(Between(Z,f.Way(OverWays[i]))));
+                for(int i=0;i<ways.Length;i++)ways[i]=AtSocket(t,TipOf(t),on+Y*(.012f*p.Size)+f.Way(X)*(.004f*p.Size),Quaternion.Normalize(Ape.Posing.TwoBone.Between(Z,f.Way(OverWays[i]))));
                 // (asked once it's nearly up at the lips: where it came from, none of them was in reach)
                 Bring(t,Easy(j,t,ways,v>=.68f),null,near);
                 if(t.Rig.Kind!="match"){t.Open=Ease((u+.30f)/.10f)*(1-Ease((u-pulls+.36f)/.10f));t.Action=Ease((u+.02f)/.07f)*(1-Ease((u-pulls+.50f)/.12f));t.Flame=flame;Hear(j,0,u,"strike",t.Grip.At);Hear(j,1,u-pulls+.34f,"close",t.Grip.At);}

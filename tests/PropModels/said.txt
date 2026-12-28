@@ -1,0 +1,66 @@
+no pack beside the plugin: the props are missing from the plugin
+...not ready, and not tried again at once: False 'the props are missing from the plugin' False
+...no type's a prop, its files are none: False False none
+the pack: False True ''
+...its smoke's pictures: 1398016
+is 'rp_rocks' a prop, and one with many bones: True True
+is 'rp_cigarette' a prop, and one with many bones: True False
+is 'rp_flash' a prop, and one with many bones: True False
+is 'rp_can_cola' a prop, and one with many bones: True True
+is 'rp_purse_baguette' a prop, and one with many bones: False False
+is 'rp_smoke' a prop, and one with many bones: False False
+is 'rp_nothing' a prop, and one with many bones: False False
+is 'rocks' a prop, and one with many bones: False False
+is 'chain' a prop, and one with many bones: False False
+is 'phone' a prop, and one with many bones: False False
+is '' a prop, and one with many bones: False False
+the files of rp_rocks/silver: chara/monster/m8146/obj/body/b0001/material/v0001/mt_m8146b0001_a.mtrl = ~/rpprops/looks/#/skin_rp_rocks_silver_1.mtrl, chara/monster/m8146/obj/body/b0001/material/v0001/mt_m8146b0001_b.mtrl = ~/rpprops/looks/#/skin_rp_rocks_silver_1_b.mtrl, chara/monster/m8146/obj/body/b0001/model/m8146b0001.mdl = ~/rpprops/#/assets/rp_rocks/m8146b0001_rp_rocks.mdl, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_b_id.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_b_id.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_b_m.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_b_m.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_b_n.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_b_n.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_id.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_id.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_m.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_m.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_n.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_n.tex, chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_id.tex = ~/leash/v01_m8146b0001_id.tex, chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_m.tex = ~/leash/v01_m8146b0001_m.tex, chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_n.tex = ~/leash/v01_m8146b0001_n.tex, chara/monster/m8146/skeleton/base/b0001/skl_m8146b0001.sklb = ~/leash/skl_m8146b0001_cum.sklb
+the files of rp_rocks/silver|5a1020: chara/monster/m8146/obj/body/b0001/material/v0001/mt_m8146b0001_a.mtrl = ~/rpprops/looks/#/skin_rp_rocks_silver_5a1020_2.mtrl, chara/monster/m8146/obj/body/b0001/material/v0001/mt_m8146b0001_b.mtrl = ~/rpprops/looks/#/skin_rp_rocks_silver_5a1020_2_b.mtrl, chara/monster/m8146/obj/body/b0001/model/m8146b0001.mdl = ~/rpprops/#/assets/rp_rocks/m8146b0001_rp_rocks.mdl, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_b_id.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_b_id.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_b_m.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_b_m.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_b_n.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_b_n.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_id.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_id.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_m.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_m.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_n.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_n.tex, chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_id.tex = ~/leash/v01_m8146b0001_id.tex, chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_m.tex = ~/leash/v01_m8146b0001_m.tex, chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_n.tex = ~/leash/v01_m8146b0001_n.tex, chara/monster/m8146/skeleton/base/b0001/skl_m8146b0001.sklb = ~/leash/skl_m8146b0001_cum.sklb
+the files of rp_rocks/milky: chara/monster/m8146/obj/body/b0001/material/v0001/mt_m8146b0001_a.mtrl = ~/rpprops/looks/#/skin_rp_rocks_milky_3.mtrl, chara/monster/m8146/obj/body/b0001/material/v0001/mt_m8146b0001_b.mtrl = ~/rpprops/looks/#/skin_rp_rocks_milky_3_b.mtrl, chara/monster/m8146/obj/body/b0001/model/m8146b0001.mdl = ~/rpprops/#/assets/rp_rocks/m8146b0001_rp_rocks.mdl, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_b_id.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_b_id.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_b_m.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_b_m.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_b_n.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_b_n.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_id.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_id.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_k.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_c_n.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_m.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_m.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_n.tex = ~/rpprops/#/assets/rp_rocks/rp_rp_rocks_n.tex, chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_id.tex = ~/leash/v01_m8146b0001_id.tex, chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_m.tex = ~/leash/v01_m8146b0001_m.tex, chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_n.tex = ~/leash/v01_m8146b0001_n.tex, chara/monster/m8146/skeleton/base/b0001/skl_m8146b0001.sklb = ~/leash/skl_m8146b0001_cum.sklb
+the files of rp_cigarette/silver: chara/monster/m8146/obj/body/b0001/material/v0001/mt_m8146b0001_a.mtrl = ~/rpprops/looks/#/skin_rp_cigarette_silver_4.mtrl, chara/monster/m8146/obj/body/b0001/model/m8146b0001.mdl = ~/rpprops/#/assets/rp_cigarette/m8146b0001_rp_cigarette.mdl, chara/monster/m8146/obj/body/b0001/texture/rp_rp_cigarette_id.tex = ~/rpprops/#/assets/rp_cigarette/rp_rp_cigarette_id.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_cigarette_m.tex = ~/rpprops/#/assets/rp_cigarette/rp_rp_cigarette_m.tex, chara/monster/m8146/obj/body/b0001/texture/rp_rp_cigarette_n.tex = ~/rpprops/#/assets/rp_cigarette/rp_rp_cigarette_n.tex, chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_id.tex = ~/leash/v01_m8146b0001_id.tex, chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_m.tex = ~/leash/v01_m8146b0001_m.tex, chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_n.tex = ~/leash/v01_m8146b0001_n.tex, chara/monster/m8146/skeleton/base/b0001/skl_m8146b0001.sklb = ~/leash/skl_m8146b0001.sklb
+the files of chain/gold: none
+the files of gold: none
+the files of phone/silver: none
+every prop's pictures: 446, chara/monster/m8146/obj/body/b0001/texture/rp_rp_apple_id.tex=~/rpprops/#/assets/rp_apple/rp_rp_apple_id.tex chara/monster/m8146/obj/body/b0001/texture/rp_rp_can_dry_b_id.tex=~/rpprops/#/assets/rp_can_dry/rp_rp_can_dry_b_id.tex chara/monster/m8146/obj/body/b0001/texture/rp_rp_coupe_b_n.tex=~/rpprops/#/assets/rp_coupe/rp_rp_coupe_b_n.tex chara/monster/m8146/obj/body/b0001/texture/rp_rp_highball_k.tex=~/rpprops/#/assets/rp_highball/rp_rp_highball_c_n.tex chara/monster/m8146/obj/body/b0001/texture/rp_rp_matchbox_id.tex=~/rpprops/#/assets/rp_matchbox/rp_rp_matchbox_id.tex chara/monster/m8146/obj/body/b0001/texture/rp_rp_rocks_b_id.tex=~/rpprops/#/assets/rp_rocks/rp_rp_rocks_b_id.tex chara/monster/m8146/obj/body/b0001/texture/rp_rp_sparkler_n.tex=~/rpprops/#/assets/rp_sparkler/rp_rp_sparkler_n.tex chara/monster/m8146/obj/body/b0001/texture/rp_rp_volleyball_n.tex=~/rpprops/#/assets/rp_volleyball/rp_rp_volleyball_n.tex
+a look's files on a weapon: chara/weapon/w1951/obj/body/b0001/material/v0001/mt_m8146b0001_a.mtrl = ~/rpprops/looks/#/skin_rp_cigarette_silver_5.mtrl, chara/weapon/w1951/obj/body/b0001/model/w1951b0001.mdl = ~/rpprops/#/assets/rp_cigarette/m8146b0001_rp_cigarette.mdl, chara/weapon/w1951/skeleton/base/b0001/skl_w1951b0001.sklb = ~/leash/skl_m8146b0001.sklb
+a material's names here: a/slp_m8146b0001_n.tex b/slp_m8146b0001_id.tex c/v02_m8146b0001_m.tex
+where they can be: on, off, props as stand-ins: 129 0 0
+not known to work: to be tried: True
+tried: not in this frame, but then: False True, told +SlappyPropSkins
+...what everybody has now: SlappyPropSkins: chara/monster/m8146/obj/body/b0001/texture/slp_m8146b0001_id.tex = ~/leash/v01_m8146b0001_id.tex, chara/monster/m8146/obj/body/b0001/texture/slp_m8146b0001_m.tex = ~/leash/v01_m8146b0001_m.tex, chara/monster/m8146/obj/body/b0001/texture/slp_m8146b0001_n.tex = ~/leash/v01_m8146b0001_n.tex
+...known, not asked again: True True, told nothing
+a leash's look on a weapon: True, nothing wrong [1951 'gold' m8146b0001.mdl loose_fde1a2063b9e2d7a.mtrl lent True], told +SlappyProps1951
+...its files there: chara/weapon/w1951/obj/body/b0001/material/v0001/mt_m8146b0001_a.mtrl = ~/leash/loose/loose_fde1a2063b9e2d7a.mtrl, chara/weapon/w1951/obj/body/b0001/model/w1951b0001.mdl = ~/leash/m8146b0001.mdl, chara/weapon/w1951/skeleton/base/b0001/skl_w1951b0001.sklb = ~/leash/skl_m8146b0001.sklb
+...the same again: True, nothing wrong [1951 'gold' m8146b0001.mdl loose_fde1a2063b9e2d7a.mtrl lent True], told nothing
+a prop's on another: True, nothing wrong [1914 'rp_cigarette/silver' m8146b0001_rp_cigarette.mdl  lent True], told +SlappyProps +SlappyProps1914
+...its files there: chara/weapon/w1914/obj/body/b0001/material/v0001/mt_m8146b0001_a.mtrl = ~/rpprops/looks/#/skin_rp_cigarette_silver_1.mtrl, chara/weapon/w1914/obj/body/b0001/model/w1914b0001.mdl = ~/rpprops/#/assets/rp_cigarette/m8146b0001_rp_cigarette.mdl, chara/weapon/w1914/skeleton/base/b0001/skl_w1914b0001.sklb = ~/leash/skl_m8146b0001.sklb
+...every prop's pictures: 446
+another look on the first: True, nothing wrong [1951 'leather/black|5a1020' m8146b0001_leather.mdl loose_0a15c1c8bb8bfcdf.mtrl lent True], told +SlappyProps1951
+Penumbra doesn't take them: False, Penumbra didn't take its files (3) [1301 '' m8146b0001_rp_rocks.mdl  lent False], told +SlappyProps1301
+...takes them, but nobody gets them yet: False, nothing wrong [1301 'rp_rocks/silver' m8146b0001_rp_rocks.mdl  lent True, waited for], told +SlappyProps1301
+...nor a while later: False, Penumbra doesn't give its files [1301 '' m8146b0001_rp_rocks.mdl  lent True, waited for], told nothing
+...and then they do: True, nothing wrong [1301 'rp_rocks/silver' m8146b0001_rp_rocks.mdl  lent True], told +SlappyProps1301
+new looks at once for one holder: 8
+a weapon given back: told -SlappyProps1951, left SlappyPropSkins SlappyProps SlappyProps1301 SlappyProps1914
+a skin tuned: 'leather/black|5a1020' 'rp_cigarette/silver' '' 'rp_rocks/silver' '' '' '' 'leather/silver'
+doubted: not tried again for ten seconds: False False True True, told nothing
+Penumbra hasn't started again: False
+Penumbra has started again: said once, and all of it's given anew: True False True, told +SlappyPropSkins
+its default collection is none: False False False False True, told nothing
+what's wrong with one that isn't loaded: not loaded (1)
+asked for: weapon models (me 100) (me 1) (other 2000), stand-ins 
+...as stand-ins: never a test prop: weapon models (me 100) (me 1) (other 2000), stand-ins (me 101)
+...a plain Leviathan to look at: weapon models (me 100) (me 1) (other 2000), stand-ins (me 2)
+on its way: nothing 0 False, nothing 0 False
+there: a leash has a body, a prop has none: its body 1230 True, nothing 1230 True
+another colour wanted: what's there stays; another prop: nothing: its body 1230 True, nothing 0 True
+a stand-in there: True 0 False
+room for props: 400 350 60 40 40
+three there: shown shown shown
+...a stand-in on its way out, and the model put there in its place: hidden at 1 2 3, 3 times
+...at the end of the frame: the one nobody put anywhere: shown shown hidden
+...and a frame none of them is: hidden hidden hidden
+nothing there, nothing to pose: False
+unloading with nothing given: told nothing
+unloading: all of it taken back: told -SlappyProps1951 -SlappyProps1914 -SlappyProps -SlappyPropSkins, left 0
+...once: told nothing

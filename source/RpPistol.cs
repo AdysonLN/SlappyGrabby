@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Ape.Posing;
 using SlappyProps;
 
 namespace SlappyProps {
@@ -23,7 +24,8 @@ namespace SlappyProps {
 }
 
 namespace GrabbySlappy {
-    public sealed partial class Plugin {
+    // (the fingers: RpGrip.cs)
+    internal static partial class GripWork {
         /// <summary>A hand on it: three fingers round the grip, the thumb along the far side, the index straight beside it - never in at the trigger.</summary>
         private static RpGripped RpPistolHold(in RpHow how, RpHandForm hand, float metre) {
             const float rad = MathF.PI / 180, middle = -.0215f, height = -.0390f;   // (where on it, lying level, the middle of the hold is: ahead, up)
@@ -34,50 +36,25 @@ namespace GrabbySlappy {
             var ahead = Vector3.Normalize(Vector3.UnitX - axis * axis.X);
             var away = Vector3.Normalize(Vector3.UnitY - axis * axis.Y - ahead * Vector3.Dot(Vector3.UnitY, ahead));
             var at = new Vector3(.86f, RpHandForm.Skin * 1.15f + wide, .07f);
-            float Off(Vector3 v) {
-                var d = v - at;
-                float x = MathF.Abs(Vector3.Dot(d, ahead)) - deep + round, y = MathF.Abs(Vector3.Dot(d, away)) - wide + round;
-                return new Vector2(MathF.Max(x, 0), MathF.Max(y, 0)).Length() + MathF.Min(MathF.Max(x, y), 0) - round;
-            }
+            var grip = new RoundedBar(at, ahead, away, new(deep, wide), round);
             // (a spot on it, as it lies level: so far ahead and up of its grip's middle, so far off its middle to that side)
             Vector3 On(float f, float u, float side) => at + (ahead * ((f - middle) * .95630f - (u - height) * .29237f) + axis * ((f - middle) * .29237f + (u - height) * .95630f)) * metre + away * side;
             var shape = new float[84];
-            Span<float> bend = stackalloc float[3];
-            for(var f = 2; f < 5; f++) {
-                var swing = f == 4 ? -9f : -7f;
-                for(var part = 0; part < 3; part++) {
-                    var from = part == 0 ? -8f : bend[part - 1] + 3;
-                    var to = part == 0 ? 80f : bend[part - 1] + (part == 1 ? 104 : 66);
-                    var skin = RpHandForm.Skin * (part == 2 ? .84f : .94f);
-                    var angle = from;
-                    for(; angle < to; angle += 1.5f) {
-                        float a = part == 0 ? angle : bend[0], b = part == 0 ? angle + 6 : part == 1 ? angle : bend[1], c = part == 2 ? angle : b + 4;
-                        Vector3 near = RpFingerAt(hand, f, a, b, c, swing, part), far = RpFingerAt(hand, f, a, b, c, swing, part + 1);
-                        var least = float.MaxValue;
-                        for(var k = part == 2 ? 2 : 3; k <= 5; k++) least = MathF.Min(least, Off(Vector3.Lerp(near, far, k / 5f)));
-                        if(least <= skin) break;
-                    }
-                    bend[part] = MathF.Min(angle, to);
-                }
-                RpSetFinger(shape, hand, f, bend[0], bend[1], bend[2], swing);
-            }
+            const float skin = RpHandForm.Skin;
+            for(var f = 2; f < 5; f++) RpSetFinger(shape, hand, f, HandShapes.Wrap(hand[f], f == 4 ? -9f : -7f, new(-8, 3, 3), new(80, 104, 66), skin * new Vector3(.94f, .94f, .84f), Matrix4x4.Identity, grip));
             // (the index: straight on beside it, up at what's over the trigger's guard as far as one goes)
-            float Up(Vector3 v) { var d = (v - at) / metre; return height + Vector3.Dot(d, axis) * .95630f - Vector3.Dot(d, ahead) * .29237f; }
-            float Beside(Vector3 v) => -Vector3.Dot(v - at, away);
-            float side = .0127f * metre + RpHandForm.Skin * .90f, raised = 0, bent = -12;
-            for(; raised < 19 && Up(RpFingerAt(hand, 1, 1, 5, 8, raised, 3)) < -.0090f; raised += .5f) { }
-            for(; bent < 14; bent += .5f) if(MathF.Min(Beside(RpFingerAt(hand, 1, bent + .5f, bent + 4.5f, bent + 7.5f, raised, 2)), Beside(RpFingerAt(hand, 1, bent + .5f, bent + 4.5f, bent + 7.5f, raised, 3))) < side) break;
-            RpSetFinger(shape, hand, 1, bent, bent + 4, bent + 7, raised);
+            var up = axis * .95630f - ahead * .29237f;
+            RpSetFinger(shape, hand, 1, HandShapes.Beside(hand[1], new(0, 4, 7), new(up, (height + .0090f) * metre - Vector3.Dot(at, up)), 19, new(-away, Vector3.Dot(at, away) - .0127f * metre - skin * .90f), -12, 14));
             // (the thumb: over behind it, under its lip, on along its far side)
-            var over = On(-.0160f, -.0310f, .0142f * metre + RpHandForm.Skin * 1.02f);
-            var first = SafeNormal(over - hand.Root[0], hand.ThumbWay);
-            RpSetThumb(shape, hand, first, SafeNormal(On(.0120f, -.0240f, .0128f * metre + RpHandForm.Skin * .92f) - hand.Root[0] - first * hand.Part[0, 0], first), -away);
+            RpSetThumb(shape, HandShapes.ThumbThrough(hand[0], On(-.0160f, -.0310f, .0142f * metre + skin * 1.02f), On(.0120f, -.0240f, .0128f * metre + skin * .92f), -away));
             return new(how, shape, at, axis, away);
         }
+    }
 
+    internal sealed partial class HeldThings {
         // ---- what it's called, its colours as they go together
         internal static readonly string[] RpPistolPoses = { "Down", "Up", "At the chest", "Ahead" };
-        private static readonly string[] RpPistolPoseTips = { "By your side.", "By your shoulder, pointing up.", "Held in front of you, pointing up.", "Arm out in front of you." };
+        internal static readonly string[] RpPistolPoseTips = { "By your side.", "By your shoulder, pointing up.", "Held in front of you, pointing up.", "Arm out in front of you." };
         internal static readonly string[] RpPistolDyes = { "Top", "Bottom", "Small parts", "Glitter" };
         internal static readonly (string Name, string Dyes)[] RpPistolSets = {
             ("Pink top, black bottom", "f0559f1c1b20f0559fffd9ec"), ("Black top, pink bottom", "1f1e24f58ab9f0559f6a6974"), ("Black", "1f1e242624291514174a4954"), ("Baby pink", "f7b3cffbd3e2f3f0f2ffffff"),

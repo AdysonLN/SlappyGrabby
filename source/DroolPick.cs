@@ -5,13 +5,22 @@ using Dalamud.Game.ClientState.Keys;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
-    private const string TongueEnd = "j_f_bero_03";   // (the tongue's last bone)
+/// <summary>What the phone's lists ask of picking the spot a face drools from.</summary>
+internal sealed class DroolPicking {
+    /// <summary>One's being picked.</summary>
+    internal required Func<bool> On { get; init; }
+    /// <summary>On their face, the tongue's or the lip's - someone's in your shot, or yours. Being picked already: given up.</summary>
+    internal required Action<nint, bool, CrowdOne?> Pick { get; init; }
+    internal required Action Drop { get; init; }
+    /// <summary>The phone's bar is up: it goes on with its list shut.</summary>
+    internal required Action Keep { get; init; }
+}
 
+internal sealed partial class Drool {
     private Vector3 DroolRestOf(nint actor, bool tongue) {
-        if(CrowdOf(actor) is { } one && CrowdFace(one) != null) return tongue ? one.TongueRest : one.LipRest;   // (one in your shot: their own)
-        if(!MineFor(actor) && StyleFor(actor) is { } remote)
-            return tongue ? remote.FaceTongueRest : remote.FaceLipRest;
+        if(crowdOf(actor) is { Face: not null } one) return one.DripsFrom(tongue);   // (one in your shot: their own)
+        if(!whose.Mine(actor) && whose.StyleOf(actor) is { } remote)
+            return tongue ? remote.Expression.FaceTongueRest : remote.Expression.FaceLipRest;
         return tongue ? mainConfig.FaceTongueRest : mainConfig.FaceLipRest;
     }
 
@@ -21,13 +30,13 @@ public sealed partial class Plugin {
         if(pose == null || pose->Skeleton == null || !Root(actor, out var origin, out var turn, out var scale)) return false;
         var names = FaceBoneIndex(pose);
         // (the head as drawn - Customize+ may have moved it after we posed it: FaceWrite.DrawnShift)
-        var shift = faceWrites.TryGetValue(actor, out var written) ? written.DrawnShift : Matrix4x4.Identity;
+        var shift = faces.HeadShift(actor);
         Vector3 World(Vector3 point) => origin + Vector3.Transform(Vector3.Transform(point, shift) * scale, turn);
         var tongue = pick?.Tongue ?? extended;
         var rest = DroolRestOf(actor, tongue);
         if(pick != null || ValidDroolRest(rest)) {
             RequestSkin(actor);
-            if(skins.TryGetValue(actor, out var cloud) && cloud.Done) {
+            if(Skin(actor) is { } cloud) {
                 var surface = tongue ? cloud.Tongue : cloud.Lip;
                 Vector3 Vertex(int i) => World(DroolVertex(actor, pose, names, surface.Points[i]));
                 if(pick != null) {
@@ -51,7 +60,7 @@ public sealed partial class Plugin {
         bool Point(string name, out Vector3 point) {
             point = default;
             if(!names.TryGetValue(name, out var i) || !PeekModel(pose, i, out var bone)) return false;
-            point = V(bone.Translation);
+            point = ToVector(bone.Translation);
             return float.IsFinite(point.LengthSquared());
         }
         if(!Point("j_f_dlip_02_l", out var left) || !Point("j_f_dlip_02_r", out var right)) return false;
@@ -62,9 +71,9 @@ public sealed partial class Plugin {
         var forward = hasTip ? Vector3.Normalize(end - middle) : Vector3.UnitZ;
         var lip = Vector3.Lerp(Vector3.Lerp(left, outer, .42f), Vector3.Lerp(outer, corner, .48f), .44f) + .002f * forward;
         var tip = end + .8f * (end - middle);
-        // (measured: its very end, on that bone as it's posed now - MeasuredBody.cs. A spot picked, its skin still loading: as ever)
+        // (measured: its very end, on that bone as it's posed now - MeasuredBodies.cs. A spot picked, its skin still loading: as ever)
         if(tongue && hasTip && !ValidDroolRest(rest) && MeasuredAsk(actor)?.Rests?.Tongue is { } onEnd && PeekModel(pose, names[TongueEnd], out var last))
-            tip = V(last.Translation) + Vector3.Transform(onEnd * V(last.Scale), new Quaternion(last.Rotation.X, last.Rotation.Y, last.Rotation.Z, last.Rotation.W));
+            tip = ToVector(last.Translation) + Vector3.Transform(onEnd * ToVector(last.Scale), new Quaternion(last.Rotation.X, last.Rotation.Y, last.Rotation.Z, last.Rotation.W));
         var reach = tongue && hasTip ? Math.Clamp(Vector3.Dot(tip - (left + right) * .5f - .002f * forward, forward) / .008f, 0f, 1f) : 0f;
         at = World(Vector3.Lerp(lip, tip, reach));
         return float.IsFinite(at.LengthSquared());
@@ -75,6 +84,7 @@ public sealed partial class Plugin {
     private sealed class DroolPick {
         public required nint Actor;
         public required bool Tongue;
+        public bool Yours;   // (asked for where yours are shown, while an actor's are edited: on your own face)
         public bool Idle;   // (the idle face's drool - the Face window: a Lalafell's too)
         public bool OnPhone;   // (picked from the phone's faces - PhonePick.cs)
         public CrowdOne? One;  // (...someone else's in the shot)
@@ -82,48 +92,40 @@ public sealed partial class Plugin {
         public volatile DroolHover? Hover;
         public Vector3[] Screen = Array.Empty<Vector3>();
         public bool MouseWas = true;
+        public DroolRun? Run;   // (the preview has its own, even while the live face goes away)
         public readonly FaceMood Preview = new() { In = true, Show = 1, Strength = 1, DroolWanted = true, BlinkAt = -10 };
     }
     private volatile DroolPick? droolPick;
     private int droolPickShown = -100;
     private DroolPick? posedDroolPick;
 
-    // Keep the temporary pose off the actor's live mood. Undo only bones that
-    // still contain our last write, including when the game is paused in GPose.
-    private unsafe DroolPick? BeginDroolPickFrame() {
-        var pick = droolPick;
-        if(pick != null && (!mainConfig.Enabled || renderFrame - droolPickShown > 4 ||
-           !ObjectAlive(pick.Actor) || (!pick.Idle && LalaGuard(pick.Actor)))) pick = null;
-        if(posedDroolPick is { } old && old != pick && faceWrites.TryGetValue(old.Actor, out var w)) {
-            var pose = ObjectAlive(old.Actor) ? FacePose(old.Actor, alternateJaw: true) : null;
-            if(pose != null && faceShapes.TryGetValue(old.Actor, out var shape) && shape.Skeleton == (nint)pose->Skeleton &&
-               pose->ModelPose.Length >= w.Result.Length) {
-                for(var i = 0; i < w.Result.Length; i++)
-                    if(SameBone(pose->ModelPose[i], w.Result[i])) pose->ModelPose[i] = w.Base[i];
-            }
-            faceWrites.Remove(old.Actor);
-        }
-        posedDroolPick = pick;
-        if(pick != null) pick.Preview.FacePosed = false;
-        return pick;
+    internal bool Picking => droolPick != null;
+    internal bool PickingOn(nint who) => droolPick?.Actor == who;
+    internal bool PickingSpot(nint who, bool tongue) => droolPick is { } current && current.Tongue == tongue && current.Actor == who;
+    internal void PickSpot(nint who, bool tongue, bool yours) => droolPick = new DroolPick { Actor = who, Tongue = tongue, Yours = yours };
+    internal void StopPicking() => droolPick = null;
+    internal void Shown() => droolPickShown = renderFrame;
+    internal void PhonePickShown() { if(droolPick is { OnPhone: true }) Shown(); }
+
+    internal void PickIdleDrool(nint who, bool tongue, bool yours) {
+        droolPick = PickingOn(who) ? null : new DroolPick { Actor = who, Tongue = tongue, Yours = yours, Idle = true };
     }
 
-    private bool DrawDroolPick(bool tongue) {
-        var who = FluidPickWho();
-        var active = droolPick is { } current && current.Tongue == tongue && current.Actor == who;
-        var label = tongue ? "Pick tongue" : "Pick lip";
-        ImGui.PushID(label);
-        ImGui.BeginDisabled(who == 0 || !config.Enabled || LalaGuard(who));
-        if(OptionsWindow.ToolButton(active ? "Cancel" : label,active ? Dalamud.Interface.FontAwesomeIcon.Times : Dalamud.Interface.FontAwesomeIcon.Crosshairs,
-            ImGui.GetFontSize()*8.5f,PanelAccent,active:active)) {
-            droolPick = active ? null : new DroolPick { Actor = who, Tongue = tongue };
-        }
-        if(ImGui.IsItemHovered()) PluginTip.Show(label,"The point follows the skin as it moves.",(active ? "Cancel picking" : "Choose a point","LMB"));
-        var reset = ResetIcon(tongue ? "FaceTongueRest" : "FaceLipRest");
-        if(reset) droolPick = null;
-        ImGui.EndDisabled();
-        ImGui.PopID();
-        return reset;
+    internal void PickPhoneDrool(nint who, bool tongue, CrowdOne? one) {
+        droolPick = Picking || who == 0 ? null : new DroolPick { Actor = who, Tongue = tongue, Idle = true, One = one, OnPhone = true };
+        Shown();
+    }
+
+    // Keep the temporary pose off the actor's live mood. Undo only bones that
+    // still contain our last write, including when the game is paused in GPose.
+    internal (nint Actor, FaceMood Preview, bool Tongue)? BeginDroolPickFrame() {
+        var pick = droolPick;
+        if(pick != null && (!mainConfig.Enabled || renderFrame - droolPickShown > 4 ||
+           !Presence.Has(pick.Actor) || (!pick.Idle && LalaGuard(pick.Actor)))) pick = null;
+        if(posedDroolPick is { } old && old != pick) faces.TakeOff(old.Actor);
+        posedDroolPick = pick;
+        if(pick != null) pick.Preview.FacePosed = false;
+        return pick == null ? null : (pick.Actor, pick.Preview, pick.Tongue);
     }
 
     private DroolHover? PickDroolSurface(DroolPick pick, DroolFrame frame, Vector2 mouse) {
@@ -170,11 +172,12 @@ public sealed partial class Plugin {
         return hit;
     }
 
-    private bool UpdateDroolPick() {
+    internal bool UpdateDroolPick() {
         if(droolPick is not { } pick) return false;
-        var off = pick.One is { } theirs ? CrowdOf(pick.Actor) != theirs || CrowdFace(theirs) is not { Drool: true }
-            : FluidPickWho() != pick.Actor || (pick.Idle ? !mainConfig.IdleFaceDrool : !EditingSettings.FacesOn || !EditingSettings.FaceDrool);
-        if(!mainConfig.Enabled || off || renderFrame - droolPickShown > 4 || !ObjectAlive(pick.Actor) ||
+        var target = pick.Yours ? whose.Yours() : editingSettings();   // (yours - or the actor's being edited)
+        var off = pick.One is { } theirs ? crowdOf(pick.Actor) != theirs || theirs.Face is not { Drool: true }
+            : fluidPick.FluidPickWho(pick.Yours) != pick.Actor || (pick.Idle ? !mainConfig.IdleFaceDrool : !target.FacesOn || !target.FaceDrool);
+        if(!mainConfig.Enabled || off || renderFrame - droolPickShown > 4 || !Presence.Has(pick.Actor) ||
            (!pick.Idle && LalaGuard(pick.Actor)) || KeyDown(VirtualKey.ESCAPE)) {
             droolPick = null;
             return true;
@@ -189,10 +192,10 @@ public sealed partial class Plugin {
         var hint = "Bring the face into view";
         DroolHover? hover = null;
         if(frame != null && renderFrame - frame.Stamp <= 3 &&
-           skins.TryGetValue(pick.Actor, out var cloud) && cloud.Done && (pick.Tongue ? cloud.Tongue : cloud.Lip) == frame.Surface) {
+           Skin(pick.Actor) is { } cloud && (pick.Tongue ? cloud.Tongue : cloud.Lip) == frame.Surface) {
             hint = frame.World.Length == 0 ? $"No weighted {part} found" : $"Click the {part} to attach";
-            if(!ImGui.GetIO().WantCaptureMouse || grabOverlayUp) hover = PickDroolSurface(pick, frame, mouse);
-        } else if(skins.TryGetValue(pick.Actor, out var loading) && !loading.Done) hint = "Reading face mesh…";
+            if(!ImGui.GetIO().WantCaptureMouse || grabOverlayUp()) hover = PickDroolSurface(pick, frame, mouse);
+        } else if(SkinBeingRead(pick.Actor)) hint = "Reading face mesh…";
         hint += "   Esc to cancel";
         draw.AddText(mouse + new Vector2(17, 15), 0xE0000000, hint);
         draw.AddText(mouse + new Vector2(16, 14), 0xFFFFFFFF, hint);
@@ -203,17 +206,27 @@ public sealed partial class Plugin {
         if(clicked) {
             var rest = hover.Hit.Rest(hover.Surface);
             if(pick.One is { } one) {
-                if(pick.Tongue) one.TongueRest = rest; else one.LipRest = rest;
+                one.DripFrom(pick.Tongue, rest);
                 droolPick = null;
                 return true;
             }
-            var target = EditingSettings;
             if(pick.Tongue) target.FaceTongueRest = rest;
             else target.FaceLipRest = rest;
             droolPick = null;
-            if(EditingAnActor) RebuildStyle(pick.Actor);
-            else Save();
+            saveSpot(pick.Actor, pick.Yours);
         }
         return true;
+    }
+
+    internal DroolPicking ForPhone() => new() {
+        On = () => Picking,
+        Pick = PickDroolSpot,
+        Drop = StopPicking,
+        Keep = PhonePickShown,
+    };
+
+    private void PickDroolSpot(nint who, bool tongue, CrowdOne? one) {
+        PickPhoneDrool(who, tongue, one);
+        if(Picking) ImGui.CloseCurrentPopup();   // (the list out of the way: the click's the face's)
     }
 }

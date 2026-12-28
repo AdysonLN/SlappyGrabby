@@ -1,0 +1,112 @@
+# The settings file keeps its version, migrations and old defaults.
+Version Migrated IntroSeen JiggleStyle MouthDefaults2 CumDistance HasPenis PenisDefaults
+CumDefaults DpsDefaults3 DpsStartNudge DpsDefaults4
+
+# A preset stores the ids of enabled cages separately. The setups and saved presets stay in the file.
+Cages HolePresets DpsPresets
+
+# Points picked on a body and personal overrides stay with that body.
+LipsOffset LipsOffsetSet PenisTipSet PenisTipSetF PenisTip PenisTipF IHavePussy IHavePenis
+PenisSoftTransfer SquirtSpot MilkSpot SquirtSpotSet MilkSpotSet GrabTitsSpot GrabTitsSpotOff GrabTitsSpotSet
+
+# The listener sets the sound mix and how far sounds carry.
+SfxAll SfxReverb SfxRoom SfxDamp SfxWidth SfxPreDelayMs SfxFarReverb SfxMuffle
+SfxFarCutoff SfxPan SndFingerFar PlapFar MoanFar MouthFar SndStrokeFar SndTitsFar
+SndSquelchFar SndThrobFar Sounds RpSounds SoundLeash SoundSlaps SoundKiss
+SoundDps SoundChainMoving SoundLeashVolume SoundDpsOthers SoundVolume SoundDistance
+
+# The DPS switches, physics and test setup apply outside a preset too.
+DpsRestHands DangleNpcs DpsOn ClimaxSound CumOn CumSurfaceOffset DripSolid PenisBendMost
+PenisCollides HolesFit DpsPropOffsets DpsToyHole DpsShowSpots
+
+# Windows, shortcuts and notifications are shared across setups.
+Key GroupKey HandLockKey UndressKey LetGoKey HoldHandsKey UpDownMirrorKey ConsentNotifications
+ConsentSound KeybindJobs KeybindHuds KeybindNoWeapon OverrideGameKeybinds SlideKey LeftHandKey RightHandKey
+HideLockNote HideMirrorNote StatusNoteWays NotesLocked NoteX NoteY CarryKey LeashKey
+TailDragKey MilkKey ClimaxKey CumKey CumAimKey HeartHideWithUi HugKey CrouchKey
+LipKissKey KissKey DpsSectionOpen DpsSettingsOpen HeartAt DpsAutoOpen SectionOrder QuickBar
+SettingsPage HideSettingsOverview ClosedSettingsChapters FavoriteSettings CharacterCollapsed CompactBottom WindowZooms LastWindowZoom
+PairListRows ToyMotionKey FightBarAt PhoneAimKey ServerInfoBar ShowStatuses ShowAdultStatuses ShowNsfwOptions ToysStopKey
+
+# Statistics and titles belong to the player.
+StatsOn StatSlapsGiven StatSlapsTaken StatHandsHeld StatLeashesClipped StatTimesLeashed StatKissesGiven StatKissesTaken
+StatImpactsGiven StatImpactsTaken StatFilled StatCame StatClimaxes StatSucksGiven StatSucksTaken StatUndressed
+StatKills StatDeaths StatHugsGiven StatHugsTaken StatStrokesGiven StatStrokesTaken HonorificOn HonorificUnder
+HonorificColourOn HonorificSupporter HonorificStats HonorificLast HonorificAlways HonorificSeconds HonorificColour HonorificGlow
+HonorificGlow2 HonorificGlowKind HonorificGradient HonorificMotion CountsReset
+
+# Pairing, permissions and sync records stay private to the player.
+DevKey SyncKey RealPairs DefHandsOk DefLeashOk DefCarryOk DefKissOk DefUndressOk DefDpsOk DefTouchOk DefThrowOk DefFluidsOk
+PairEmotes AnimSync AutoDenyHands AutoDenyLeash AutoDenyCarry AutoDenyKiss AutoDenyUndress AutoDenyDps
+PairCopies SyncEnabled SyncServer AutoPair AutoPrefsHaveCodes AutoPairPrefs SyncPairs PairAudio
+SyncOwner CharacterSyncs CodePins
+
+# Props, signs, idle expressions and the camera have their own settings.
+RpEdits RpDyes RpPoses RpHead RpWears RpBreaks RpShards RpTumble
+RpKick RpPassOut RpSleepFor RpScreenOut RpTipsyBody RpTipsyWalk RpScreenDrunk
+RpScreenHigh RpScreen RpTab RpSections RpCaffeineBody RpScreenCaffeine RpCaffeineLooks RpScreenCalm
+RpEarsOn RpEarsAll RpEars RpMixes RpFed RpLetIn RpBurnsFor RpTossStays
+RpTossSpent RpRealSmokes RpShare RpBubble RpLoose RpBubbleScale RpBubbleOpacity RpBubbleAt
+RpIce RpLipAt RpLollyAt RpSmoke RpHolds RpPuffs RpLife PhoneEyesByGame
+PhoneMe PhoneSelfie PhoneBack PhoneRemote PhoneSeen SignPlaces SignEdits PreserveEmotion
+PreserveSign IdleFace IdleFaceStrength IdleFaceLinked IdleMouthStrength IdleFaceTongueSide IdleCheekStrength IdleFaceInEmotes
+IdleFaceCombine IdleFaceMouth IdleFaceFavorites IdleFaceTongue IdleFaceDrool FacePoseFolder IdleFaceTongueLift PhoneStick
+PhoneStickLength PhoneBarAt PhoneCamRace PhoneCamHeight PhoneSitDown PhoneShake PhoneLight PhoneLightBrightness
+PhoneLightRange PhoneLightOut PhoneLightColour SignFile PhoneGrid PhonePortrait PhoneSquare PhoneShape
+PhoneTextAt PhoneTextTall PhoneCrowdWithin PhoneCrowdNpc PhoneCrowdPc PhoneRightHand PhoneFovStart PhoneFovLeast
+PhoneFovMost PhoneCaseColor PhoneSize PhoneReach PhoneFingerOpen PhoneBackOut PhoneAlong PhonePalmOut
+PhoneAcross PhonePitch PhoneYaw PhoneRoll PhoneHandTilt PhoneHandRoll PhoneWristBack PhoneElbowOut
+PhoneElbowDown PhoneElbowBack PhoneFingerBend PhoneThumbBend PhoneThumbAcross PhoneMeX PhoneMeY PhoneMeZ
+PhoneDistance PhoneLook PhoneEyes PhoneHideUi PhoneGuideSquare PhoneGuideWide PhoneHideHand PhoneCamToward
+PhoneCamUp PhoneCamSide PhoneSelfieLeft PhoneSelfieRight PhoneSelfieUp PhoneSelfieDown PhoneSelfieLowFar PhoneArmDown PhoneArmForward
+PhoneArmSide PhoneArmStretch PhoneShoulderShare PhoneShoulderMost PhoneFlipCamera PhoneEyesMost PhoneEyesAimUp PhoneEyesAimSide
+PhoneHoldUp PhoneHoldForward PhoneChestShare PhoneNeckShare PhoneLookMost PhoneEyesUp PhoneEyesForward PovHead
+PovHeadSink PovHeadSize
+
+# Toy preferences and devices belong to the player.
+ToyMotionToggle ToySpeed ToyDepth ToyDepthMin ToyColors ToyAccents ToyVibe ToyFloppy
+ToySizes ToyLengths ToyWidths ToyClears ToyPattern ToyEdits ToysOn ToysUrl
+ToysMax ToysPlapsTaken ToysPlapsGiven ToysPlapsStrength ToysDepthTaken ToysDepthGiven ToysDepthStrength ToysDepthMouth
+ToysDepthTits ToysDepthHands ToysSlapsTaken ToysSlapsGiven ToysSlapsStrength ToysDevicesOff ToysRoutes ToysRemoteTaken
+ToysRemoteStrength ToysWandTaken ToysWandGiven ToysWandStrength RemoteToys RemoteToyPhone RemoteToyHands RemoteToyShake
+RemoteToyShakeStrength
+
+# Movement, carrying, kissing and leash settings apply outside DPS.
+LegacyWasOn LegacyWasOnOf LeadStrangersTest HoldHandsToggle LeadByHand ClickMoveTest VanillaFollow WalkWithPair
+LeadTrail LeadStart LeadSettle DelayedFollowDrawn KissToggle LipKissToggle KissCrouch KissSounds
+CarryNudges CarryTurns HoldNudges DelayedFollowSeconds DelayedFollowing LeashChainScale LeashClearance LeashClipForward
+LeashClipDown LeashSize LeashThickness LeashPull LeashSpotAngle LeashSpotDistance LeashFrontAngle LeashFrontDistance
+LeashScaleByBody LeashBodyHeight LeashYankOnClick LeashMode LeashRingSlides LeashClipBack LeashHandleThick LeashHandleTwist
+LeashHandleLength LeashHandleWidth LeashGripOut LeashGripAlong LeashGripSide LeashGripCurl LeashThumbCurl CarryUpperOut
+CarryUpperForward CarryForeIn CarryForeUp CarryPalmRoll CarryWristUp CarryWristIn LeashBend LeashBendAlways
+LeashBendMax LeashBendRange LeashBendHead LeashBendArmsHang LeashFrontArm LeashFrontForearm LeashYank LeashYankBend
+LeashYankStep LeashYankArm LeashYankAnimOn LeashYankAnim LeashDistanceScale LeashWindow LeashSkin LeashType
+LeashRetractMax LeashReelSize LeashPlugBack LeashPlugDown LeashPlugTilt LeashNippleOut LeashNippleDown LeashRingAlong
+LeashRingSize LeashCrotchOut LeashCrotchDown LeashNippleSkinOut LeashMinionOut LeashKneel LeashVanillaTest LeashKneelBelow
+LeashCuffBackOut LeashCuffBackUp LeashCuffFrontOut LeashCuffFrontUp LeashHandleColor LeashPicker LeashSkinLooks LeashHandleV2
+LeashGlowCleared LeashReach LeashKeepApart LeashShowSpots LeashPlaceNow LeadDrag WalkWhenHolding MatchFacing
+FollowWhenLed
+
+# General controls, clothes, grabbing and body fit are shared across setups.
+Enabled InGpose InDuty ChatMuted DebugLog PerfLog UndressAs UndressWith
+UnderwearOn UnderwearAs UnderwearWith PartialUndress ReachTo8 MaxDistance Strength PullLimit
+Bounce Butt Breasts Belly Thighs Penis Balls Ears
+Tail Hair Self Others RueBelly ThighJiggleBones ShowCircles ShowHandPreview
+ShowPosePreview DrawInPicture HandPreviewColor HandPreviewFarColor MeshPick SurfaceSkin ArmRebuild MeasuredSpots
+PickDistance UseHands GrabApproach GposePuppet GposeWindowOpens GrabObjects GrabTwist HairOff
+HandSlaps HandDistance FingerCurl ThumbCurl PalmTurn ElbowDrop ElbowOut ElbowDown
+ElbowBack ElbowTurn AvoidBody ElbowFlip FlipHeightButt FlipHeightBreasts FlipBlend LetGoPast
+FaceAwayAngle ThumbSpread ThumbLift ThumbTwist ThumbHinge ThumbBaseBend ThumbTipBend ArmClearance
+ElbowEase GrabSqueeze MoveCarriedBones ShoulderHelp PenisRadius TailRadius EarRadius PenisFit
+MoreArmExamples SteadyElbows PenisAdaptiveGrip PenisGripTilt PenisHandDistance SnapToSkin WrapFingers ThumbOpen
+BreastTune ButtTune FlipPalm HandDebug ClickTime CancelArmChanges NpcsThroughTeleports KeepNpcsInView
+GposeAutoOpen GrabCrouchOn
+
+# The games: how you like to sit, look and be shown them, what a table's opened with, who owes whom.
+RpPoolEye RpPoolHides RpPoolWalks RpPoolLeft RpPoolAt RpCardHosted RpWheelHosted RpCardEye RpCardWalks RpCardMin RpCardMost RpCardBig
+RpCardBank RpCardAt RpCardOwed RpBoardGame RpBoardRules RpBoardMinutes RpBoardPlus RpBoardStake RpBoardFlat RpBoardAbove RpCardAbove RpCardPlayers RpBoardEye RpBoardMustTake RpGameViews RpGameHelp RpKeysHidden RpJackSplit RpJackCharlie
+RpRaceLaps RpRacePace RpRaceKart RpRaceSeen RpRaceThings RpRaceHead RpRaceSize RpRaceLift RpRaceBests RpGameHidesHud
+RpFire RpFireLight RpFireSoft RpFireSets
+
+# Actor presets are looks for spawned actors, and the assignments to take back are Penumbra's state: neither is DPS settings.
+ActorPresets ActorAssignments

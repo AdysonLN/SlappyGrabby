@@ -1,87 +1,119 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
-using FFXIVClientStructs.Havok.Animation.Rig;
-using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
-// The DPS test prop: a pink toy of its own, on your screen only, to see how your spots take one while you set them up -
-// no second player needed. Its model is one of the plugin's own, like the leashes and the phone (LeashFiles/
-// m8146b0001_dpsprop.mdl - a body's own shaft, weighted as it was to its six bones, with a toy's flared base in place of
-// the rest - on the leash's skeleton: j_leash_00 the base, j_leash_01..06 the six joints). Shown, it goes in and out of the spot picked by itself - or each of your
-// spots in turn - bent exactly as a pair's would, and you react to it as to a pair's: jiggle, impacts, sounds, moans, face.
-public sealed partial class Plugin {
-    internal const string DpsPropType = "dpsprop";
-    private static readonly nint DpsPropSlot = 2;
-    private double dpsPropAutoAt;   // (kept with the leashes' stand-ins, as the phone's is)
-    internal bool dpsPropOn;
-    private double dpsPropAutoPhase;      // (how far through the sequence: in strokes)
-    private int dpsPropAutoHole = -1;     // (the spot it's in right now, cycling)
-    private const int DpsPropStrokesEach = 6;   // (strokes into each spot before the next, cycling)
-    internal int dpsPropHole { get => config.DpsToyHole; set => config.DpsToyHole = value; }   // (saved: Settings)
-    internal float DpsPropFar = -0.07f, DpsPropHigh = 0.406f, DpsPropSide, DpsPropTilt = -46f, DpsPropTurn = -180f, DpsPropSize = 1f;
-    // where it stands for each spot as it comes: in front / behind, height, left / right, tilt, turn, size
-    private static readonly float[][] DpsPropPlaces = {
-        new[] { 0.047f, 0.416f, 0f, -75f, 0f, 0.9f },      // pussy: under you, pointing up
-        new[] { -0.07f, 0.406f, 0f, -46f, -180f, 0.9f },   // butthole: behind you, pointing up and in
-        new[] { 0.105f, 0.982f, 0f, 0f, 0f, 0.8f },       // mouth: in front of your face
-    };
+/// <summary>The toy's shaft, for your hands to hold: the stand-in it's on, its joints and tip (world) and how thick.</summary>
+internal sealed class PropShaft {
+    public nint Actor { get; init; }
+    public Vector3[] Points { get; init; } = Array.Empty<Vector3>();
+    public Quaternion Turn { get; init; } = Quaternion.Identity;
+    public float Radius { get; init; } = 0.016f;
+}
 
-    /// <summary>A spot's own offset for the prop (right, up, forward - metres, in your body's directions).</summary>
-    internal Vector3 DpsPropOffset(int hole) {
-        var o = config.DpsPropOffsets;
-        return o != null && hole is >= 0 and <= 3 && o.Length >= hole * 6 + 6 ? new Vector3(o[hole * 6], o[hole * 6 + 1], o[hole * 6 + 2]) : Vector3.Zero;
-    }
+/// <summary>The DPS test prop: a pink toy of its own, on your screen only, to see how your spots take one while you set them up -
+/// no second player needed. Its model is one of the plugin's own, like the leashes and the phone (LeashFiles/
+/// m8146b0001_dpsprop.mdl - a body's own shaft, weighted as it was to its six bones, with a toy's flared base in place of
+/// the rest - on the leash's skeleton: j_leash_00 the base, j_leash_01..06 the six joints). Shown, it goes in and out of the spot picked by itself - or each of your
+/// spots in turn - bent exactly as a pair's would, and you react to it as to a pair's: jiggle, impacts, sounds, moans, face.</summary>
+internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, ShaftNotes notes, HoleFits fits, PropModels models, TestToy.Others others) {
+    /// <summary>What it asks others: whether it may be there, your spots.</summary>
+    internal sealed record Others(Func<bool> May, Func<int, DpsHole> Spot);
 
-    // (where it sits for each spot as it comes - what the sliders' 0 is: pussy, butthole, mouth; right, up, forward (m) and
-    // tilt, turn, roll (deg))
-    private static readonly Vector3[] DpsPropBaseAt = { new(0f, 0.007f, 0f), new(0f, 0.02f, 0f), new(0f, 0f, -0.05f), Vector3.Zero };
-    private static readonly Vector3[] DpsPropBaseAngles = { new(0f, 0f, -65f), new(0f, 0f, -65f), Vector3.Zero, Vector3.Zero };
-    private Vector3 DpsPropOffsetUsed(int hole) => DpsPropOffset(hole) + (hole is >= 0 and <= 3 ? DpsPropBaseAt[hole] : Vector3.Zero);
-    private Vector3 DpsPropAnglesUsed(int hole) => DpsPropAngles(hole) + (hole is >= 0 and <= 3 ? DpsPropBaseAngles[hole] : Vector3.Zero);
-
+    internal const string Type = "dpsprop";
+    internal const nint Slot = 2;
     // (in your hands: the toy held up in front of you - not going in anywhere - your own hands stroking it as a pair's;
     // 3 the left hand, 4 the right, 5 both. Your screen only: nothing of it is sent)
-    internal const int DpsPropLeftHand = 3, DpsPropRightHand = 4, DpsPropBothHands = 5;
-    internal bool DpsPropInHands => dpsPropOn && config.DpsToyHole is DpsPropLeftHand or DpsPropRightHand or DpsPropBothHands;
+    private const int LeftHand = 3, RightHand = 4, BothHands = 5;
+    private const float Deg = MathF.PI / 180;
 
-    /// <summary>The toy's shaft, for your hands to hold: the stand-in it's on, its joints and tip (world) and how thick.</summary>
-    private sealed class PropShaft {
-        public nint Actor;
-        public Vector3[] Points = Array.Empty<Vector3>();
-        public Quaternion Turn = Quaternion.Identity;
-        public float Radius = 0.016f;
-    }
-    private volatile PropShaft? propShaft;   // (set each bone update while it's in your hands - swapped whole, read from anywhere)
+    /// <summary>Shown.</summary>
+    internal bool On { get; private set; }
+    /// <summary>Which of your spots it goes into, or which hands hold it: 0 to 5. Under 0: each spot in turn. (Saved: Settings.)</summary>
+    internal int Hole { get => config().DpsToyHole; set => config().DpsToyHole = value; }
+    internal bool InHands => On && Hole is LeftHand or RightHand or BothHands;
+    /// <summary>Held in that hand of yours (0 the left one), while it's in your hands.</summary>
+    internal bool InHand(int side) => Hole != (side == 0 ? RightHand : LeftHand);
 
+    // (the prop in one of your spots this frame - and which: your own reactions to it, as to a pair's - moans, your face,
+    // the jiggle, the sounds, the opening; never counted in your stats)
+    private volatile int into = -1, shown = -1, spot = -1;
+    private volatile PropShaft? shaft;   // (set each bone update while it's in your hands - swapped whole, read from anywhere)
+    private double spotSeen = -10;
+
+    /// <summary>In this spot of yours right now. -1: none.</summary>
+    internal int Into => into;
+    /// <summary>The spot it's at, in or not - or the hands (3 to 5). -1: none.</summary>
+    internal int Shown => shown;
+    /// <summary>How deep it's in, m.</summary>
+    internal float Deep { get; private set; }
+    /// <summary>Its stand-in, while it's at a spot or in your hands. 0: not there.</summary>
+    internal nint Actor { get; private set; }
+    /// <summary>...while it's in your hands - kept, not cleared each bone update.</summary>
+    internal nint HandActor { get; private set; }
+    /// <summary>This is the toy in your hands.</summary>
+    internal bool Held(nint actor) => actor != 0 && actor == HandActor;
     /// <summary>The toy's shaft if this is the toy in your hands now.</summary>
-    private PropShaft? PropShaftOf(nint actor) => propShaft is { } p && p.Actor == actor && actor != 0 ? p : null;
+    internal PropShaft? ShaftOf(nint actor) => shaft is { } p && p.Actor == actor && actor != 0 ? p : null;
 
-    /// <summary>...and its turn: tilted (up / down), turned (left / right) and rolled round itself - degrees.</summary>
-    internal Vector3 DpsPropAngles(int hole) {
-        var o = config.DpsPropOffsets;
-        return o != null && hole is >= 0 and <= 3 && o.Length >= hole * 6 + 6 ? new Vector3(o[hole * 6 + 3], o[hole * 6 + 4], o[hole * 6 + 5]) : Vector3.Zero;
+    /// <summary>The spot it's going in and out of right now (0 to 2) - for the whole time, as a pair's DPS is,
+    /// not just while it's in; -1: none.</summary>
+    // (steady for the face and moans: the rest are cleared at the start of each frame's go, and the toy's all the way out between strokes)
+    internal int Working => On && clock.Elapsed.TotalSeconds - spotSeen < 0.5 ? spot : -1;
+
+    /// <summary>Shown, or put away.</summary>
+    internal void Toggle() => On = !On;
+    /// <summary>Put away.</summary>
+    internal void Drop() => On = false;
+    /// <summary>One of your hands (0 the left one) lets go of it: down to the other hand, or put away.</summary>
+    internal void Drop(int side) {
+        if(Hole == BothHands) Hole = side == 0 ? RightHand : LeftHand;
+        else Drop();
     }
 
-    internal void SetDpsPropOffset(int hole, Vector3 by, Vector3 angles) {
+    // (tugged by your hands: bent toward you and back as a body's shaft bobs with a stroking hand)
+    private volatile float tug;
+    private float bob, bobSpeed;
+    private double bobAt;
+    /// <summary>What your hands pull it by now, m - set with their strokes.</summary>
+    internal void Tug(float by) => tug = by;
+
+    // ---- where it sits for each spot
+
+    // (as it comes - what the sliders' 0 is: pussy, butthole, mouth, the hands; right, up, forward (m) and tilt, turn, roll (deg))
+    private static readonly Vector3[] BaseAt = { new(0f, 0.007f, 0f), new(0f, 0.02f, 0f), new(0f, 0f, -0.05f), Vector3.Zero };
+    private static readonly Vector3[] BaseAngles = { new(0f, 0f, -65f), new(0f, 0f, -65f), Vector3.Zero, Vector3.Zero };
+
+    /// <summary>A spot's own offset for the prop (right, up, forward - metres, in your body's directions).</summary>
+    internal Vector3 Offset(int hole) => Set(hole, 0);
+    /// <summary>...and its turn: tilted (up / down), turned (left / right) and rolled round itself - degrees.</summary>
+    internal Vector3 Angles(int hole) => Set(hole, 3);
+    private Vector3 Set(int hole, int from) {
+        var o = config().DpsPropOffsets;
+        return o != null && hole is >= 0 and <= 3 && o.Length >= hole * 6 + 6 ? new Vector3(o[hole * 6 + from], o[hole * 6 + from + 1], o[hole * 6 + from + 2]) : Vector3.Zero;
+    }
+
+    internal void SetOffset(int hole, Vector3 by, Vector3 angles) {
         if(hole is < 0 or > 3) return;
-        if(config.DpsPropOffsets is not { Length: 24 }) {
+        var settings = config();
+        if(settings.DpsPropOffsets is not { Length: 24 }) {
             var grown = new float[24];
-            if(config.DpsPropOffsets != null) Array.Copy(config.DpsPropOffsets, grown, Math.Min(config.DpsPropOffsets.Length, 24));
-            config.DpsPropOffsets = grown;
+            if(settings.DpsPropOffsets != null) Array.Copy(settings.DpsPropOffsets, grown, Math.Min(settings.DpsPropOffsets.Length, 24));
+            settings.DpsPropOffsets = grown;
         }
-        var o = config.DpsPropOffsets;
+        var o = settings.DpsPropOffsets;
         o[hole * 6] = by.X; o[hole * 6 + 1] = by.Y; o[hole * 6 + 2] = by.Z;
         o[hole * 6 + 3] = angles.X; o[hole * 6 + 4] = angles.Y; o[hole * 6 + 5] = angles.Z;
     }
 
     /// <summary>That offset in the world: your right, up and forward, as you're turned.</summary>
-    private static Vector3 DpsPropOffsetWorld(Vector3 by, Quaternion turn) =>
+    private static Vector3 OffsetWorld(Vector3 by, Quaternion turn) =>
         Vector3.Transform(new Vector3(-by.X, by.Y, by.Z), turn);   // (the game's x is left: right is -x)
 
     /// <summary>Your head's directions in the world: the body's, turned as the head's turned from how it rests (looking
     /// left, up, tilted) - the body's alone if the head can't be read.</summary>
-    private unsafe Quaternion DpsPropHeadFrame(nint actor, Quaternion bodyTurn) {
+    private static Quaternion HeadFrame(nint actor, Quaternion bodyTurn) {
         var pose = Pose(actor, out _);
         if(pose == null) return bodyTurn;
         var head = BoneIndex(HandBody(actor), pose, "j_kao");
@@ -92,7 +124,7 @@ public sealed partial class Plugin {
 
     /// <summary>Your hips in the world and their directions: the body's, turned as the hips are turned from how they rest
     /// (bent over, leaning, swaying in an animation) - false if they can't be read.</summary>
-    private unsafe bool DpsPropHipFrame(nint actor, Vector3 rootAt, Quaternion bodyTurn, Vector3 rootScale, out Vector3 hipAt, out Quaternion frame) {
+    private static bool HipFrame(nint actor, Vector3 rootAt, Quaternion bodyTurn, Vector3 rootScale, out Vector3 hipAt, out Quaternion frame) {
         hipAt = rootAt;
         frame = bodyTurn;
         var pose = Pose(actor, out _);
@@ -106,43 +138,29 @@ public sealed partial class Plugin {
         return true;
     }
 
-    // (the toy in your hands, tugged by them: bent toward you and back as a body's shaft bobs with a stroking hand)
-    internal volatile float dpsPropTug;          // (what the hands pull it by now - set with their strokes)
-    private float propBend, propBendSpeed;
-    private double propBendAt;
+    // ---- its strokes
 
-    /// <summary>The prop put where it stands, as it comes, for the spot picked.</summary>
-    internal void DpsPropPlaceFor(int hole) {
-        dpsPropHole = hole;
-        if(hole is < 0 or > 2) return;
-        var p = DpsPropPlaces[hole];
-        DpsPropFar = p[0]; DpsPropHigh = p[1]; DpsPropSide = p[2]; DpsPropTilt = p[3]; DpsPropTurn = p[4]; DpsPropSize = p[5];
-    }
-
-    // (where the shaft's fifteen joints rest in the model - x left, y up, z forward: evenly along the line to the tip,
-    // from just behind its base - and the tip, where the model's skin ends. j_leash_01..15 sit on them, j_leash_00 with the first)
-    private static readonly Vector3[] DpsPropJoints = {
-        new(0f, 0f, 0f), new(0f, 0.00689f, 0.02991f), new(0f, 0.01378f, 0.05983f), new(0f, 0.02485f, 0.08987f), new(0f, 0.03593f, 0.11991f), new(0f, 0.04573f, 0.14294f),
-    };
-    private static readonly Vector3 DpsPropTip = new(0f, 0.06707f, 0.19309f);
-    private const int DpsPropJointCount = 6;
-    private string DpsPropLook => LookKey(DpsPropType, "silver", new Vector3(1f, 0.22f, 0.62f));   // (bright pink)
+    private double phaseAt;
+    private double phase;                    // (how far through the sequence: in strokes)
+    private const int StrokesEach = 6;       // (strokes into each spot before the next, cycling)
 
     /// <summary>The in / out sequence's depth now (metres past the spot's opening: under 0 still outside) and the spot it's
     /// in - none (-1) when there's no spot set up to go into.</summary>
-    private float DpsPropAutoDepth(double dt, float size, out int hole) {
-        dpsPropAutoPhase += dt * Math.Clamp(config.DpsToySpeed, 5f, 150f) / 60.0;
+    private float Stroke(float size, out int hole) {
+        var now = clock.Elapsed.TotalSeconds;
+        var dt = phaseAt > 0 ? Math.Clamp(now - phaseAt, 0, 0.1) : 0;
+        phaseAt = now;
+        phase += dt * Math.Clamp(config().DpsToySpeed, 5f, 150f) / 60.0;
         // (the spot: the one picked - or each of yours set up, in turn, a few strokes each)
         hole = -1;
-        if(dpsPropHole is >= 0 and <= 2) hole = MyHole(dpsPropHole) is { Set: true } ? dpsPropHole : -1;
+        if(Hole is >= 0 and <= 2) hole = others.Spot(Hole) is { Set: true } ? Hole : -1;
         else {
-            var set = new System.Collections.Generic.List<int>();
-            foreach(var h in new[] { 0, 1, 2 }) if(MyHole(h) is { Set: true }) set.Add(h);
-            if(set.Count > 0) hole = set[(int)(dpsPropAutoPhase / DpsPropStrokesEach) % set.Count];
+            using var lent = Spare.List(out List<int> set);
+            for(var h = 0; h < 3; h++) if(others.Spot(h) is { Set: true }) set.Add(h);
+            if(set.Count > 0) hole = set[(int)(phase / StrokesEach) % set.Count];
         }
-        dpsPropAutoHole = hole;
         // (one stroke: in, a moment deep, out, a moment out - eased)
-        var t = (float)(dpsPropAutoPhase - Math.Floor(dpsPropAutoPhase));
+        var t = (float)(phase - Math.Floor(phase));
         float x;
         if(t < 0.4f) x = SmoothStep(t / 0.4f);
         else if(t < 0.5f) x = 1f;
@@ -153,251 +171,218 @@ public sealed partial class Plugin {
         return -0.04f * size + (deep + 0.04f * size) * x;
     }
 
-    /// <summary>A bone of the prop's skeleton as it rests, in the model's space (its parents' rests on top of its own).</summary>
-    private static unsafe (Vector3 At, Quaternion Turn) DpsPropRest(hkaPose* pose, int index) {
-        var skeleton = pose->Skeleton;
-        var at = Vector3.Zero;
-        var turn = Quaternion.Identity;
-        var chain = new System.Collections.Generic.List<int>();
-        for(var i = index; i >= 0 && chain.Count < 64; i = skeleton->ParentIndices[i]) chain.Add(i);
-        for(var c = chain.Count - 1; c >= 0; c--) {
-            var local = skeleton->ReferencePose[chain[c]];
-            var t = new Vector3(local.Translation.X, local.Translation.Y, local.Translation.Z);
-            var q = new Quaternion(local.Rotation.X, local.Rotation.Y, local.Rotation.Z, local.Rotation.W);
-            at += Vector3.Transform(t, turn);
-            turn = Quaternion.Normalize(turn * q);
-        }
-        return (at, turn);
-    }
+    // ---- where it stands, and how it's bent
+
+    // (where the shaft's joints rest in the model - x left, y up, z forward: evenly along the line to the tip,
+    // from just behind its base - and the tip, where the model's skin ends. j_leash_01..06 sit on them, j_leash_00 with the first)
+    private static readonly Vector3[] Joints = {
+        new(0f, 0f, 0f), new(0f, 0.00689f, 0.02991f), new(0f, 0.01378f, 0.05983f), new(0f, 0.02485f, 0.08987f), new(0f, 0.03593f, 0.11991f), new(0f, 0.04573f, 0.14294f),
+    };
+    private static readonly Vector3 Tip = new(0f, 0.06707f, 0.19309f);
+    private const int J = 6;
+    // (the model's skin round that line, where a hand holds it: 2.3 to 2.9 cm, measured off the .mdl - its base flares wider)
+    private const float ShaftRadius = 0.027f;
+    private const float UsualRadius = 0.0175f;   // (the shaft the holes' shapes were made round: girth 1)
+    private static string Look => LookKey(Type, "silver", new Vector3(1f, 0.22f, 0.62f));   // (bright pink)
+
+    // (this frame's, world: its base, its joints and tip, and how much of each joint's own skin is left - smaller when pushed in past the point)
+    private Vector3 baseAt, tipAt;
+    private Quaternion baseTurn;
+    private readonly Vector3[] points = new Vector3[J];
+    private readonly Quaternion[] turns = new Quaternion[J];
+    private readonly float[] along = new float[J], shrunk = new float[J];
 
     /// <summary>Every frame (render): the prop where the sliders have it, bent into the spot picked.</summary>
-    // (the prop in one of your spots this frame - and which: your own reactions to it, as to a pair's - moans, your face,
-    // the jiggle, the sounds, the opening; never counted in your stats)
-    internal volatile int dpsPropInto = -1;
-    private nint dpsPropActor;
-
-    internal volatile int dpsPropShown = -1;
-    private nint dpsPropHandActor;   // (the toy's stand-in while it's in your hands - kept, not cleared each bone update)   // (the spot it's at - in or not: the main window's Right now)
-    internal float dpsPropDeep;
-    // (the spot it's working, in or out, and when last seen there - steady for the face and moans: the rest are cleared
-    // at the start of each frame's go, and the toy's all the way out between strokes)
-    private volatile int dpsPropSpot = -1;
-    private double dpsPropSpotSeen = -10;
-
-    /// <summary>The spot the test toy is going in and out of right now (0 to 2) - for the whole time, as a pair's DPS is,
-    /// not just while it's in; -1: none.</summary>
-    private int DpsPropWorking() => dpsPropOn && clock.Elapsed.TotalSeconds - dpsPropSpotSeen < 0.5 ? dpsPropSpot : -1;
-
-    private unsafe void ApplyDpsProp() {
-        dpsPropActor = 0;
-        dpsPropInto = -1;
-        dpsPropShown = -1;
-        dpsPropDeep = 0f;
-        if(!dpsPropOn || !config.DpsOn || SelfLalafell || SelfActor() is not { } self) { propShaft = null; dpsPropHandActor = 0; return; }
-        var rest = DpsPropJoints;
-        if(!Root(self.Address, out var at, out var turn, out var selfScale)) return;
-        WantLeashActor(self.Address, DpsPropSlot, DpsPropLook);
-        var prop = LeashActorOf(self.Address, DpsPropSlot);
-        if(prop == 0) return;
-        var pose = MinionPose(prop, out var skeleton);
-        if(pose == null || skeleton == null) return;
-        const float deg = MathF.PI / 180;
+    internal void Apply() {
+        Actor = 0;
+        into = -1;
+        shown = -1;
+        Deep = 0f;
+        // (not there this frame, whyever: nothing for the hands to hold either - kept, they went on holding a toy that was gone)
+        if(!Ready(out var self, out var at, out var turn, out var scale, out var stand)) { NoneInHands(); return; }
+        var prop = stand.Actor;
         // (as big as a body's own: the model's one - grown with your own size, as a character's is)
-        var size = Math.Clamp(MathF.Max(selfScale.Y, 0.3f) * Math.Clamp(config.DpsToySize, 0.3f, 3f), 0.2f, 4f);   // (and the size slider on top)
-        const int J = DpsPropJointCount;
-        // where it stands: in front of you, pointing back at you - as the sliders have it
-        var baseAt = at + Vector3.Transform(Vector3.UnitZ, turn) * DpsPropFar + Vector3.UnitY * DpsPropHigh + Vector3.Transform(Vector3.UnitX, turn) * DpsPropSide;
-        var baseTurn = Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI + DpsPropTurn * deg) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, DpsPropTilt * deg));
-        var into = dpsPropHole;
-        var inHands = DpsPropInHands;
-        if(!inHands) { propShaft = null; dpsPropHandActor = 0; }
+        var tall = MathF.Max(scale.Y, 0.3f);
+        var size = Math.Clamp(tall * Math.Clamp(config().DpsToySize, 0.3f, 3f), 0.2f, 4f);   // (and the size slider on top)
+        var inHands = InHands;
         if(inHands) {
-            // (in your hands: held up in front of your hips, standing up and leaning a little away - moved and turned as set;
-            // going with your hips as you're animated, so the hands stay on it)
-            var tall = MathF.Max(selfScale.Y, 0.3f);
-            var hipsRead = DpsPropHipFrame(self.Address, at, turn, selfScale, out var hipAt, out var hipFrame);
-            var frame = hipsRead ? hipFrame : turn;
-            var bodyUp = Vector3.Transform(Vector3.UnitY, frame);
-            var bodyFront = Vector3.Transform(Vector3.UnitZ, frame);
-            var bodyLeft = Vector3.Transform(Vector3.UnitX, frame);
-            var spotAt = (hipsRead ? hipAt + bodyFront * (0.30f * tall) : at + bodyUp * (0.92f * tall) + bodyFront * (0.32f * tall))
-                + DpsPropOffsetWorld(DpsPropOffsetUsed(3), frame);
-            var angles = DpsPropAnglesUsed(3) * deg;
-            var way = SafeNormal(bodyUp * MathF.Cos(25f * deg) + bodyFront * MathF.Sin(25f * deg), bodyUp);
-            way = SafeNormal(Vector3.Transform(way, Quaternion.CreateFromAxisAngle(bodyUp, angles.Y) * Quaternion.CreateFromAxisAngle(bodyLeft, angles.X)), way);
-            var axis = Vector3.Normalize(DpsPropTip);
-            var lie = FromTo(axis, way);
-            var wantUp = -bodyFront - way * Vector3.Dot(-bodyFront, way);
-            var modelUp = Vector3.Transform(Vector3.Normalize(Vector3.UnitY - axis * Vector3.Dot(Vector3.UnitY, axis)), lie);
-            if(wantUp.LengthSquared() > 1e-8f) {
-                wantUp = Vector3.Normalize(wantUp);
-                var spin = MathF.Atan2(Vector3.Dot(way, Vector3.Cross(modelUp, wantUp)), Vector3.Dot(modelUp, wantUp));
-                lie = Quaternion.CreateFromAxisAngle(way, spin) * lie;
-            }
-            lie = Quaternion.CreateFromAxisAngle(way, angles.Z) * lie;
-            baseTurn = Quaternion.Normalize(lie);
-            // (its middle where it's held: the base half its length below)
-            baseAt = spotAt - Vector3.Transform(DpsPropTip * size * 0.5f, baseTurn);
-            into = config.DpsToyHole;
-            dpsPropShown = into;
-            dpsPropActor = prop;
-            dpsPropHandActor = prop;
-        } else
-        // (the in / out sequence: lined up on the spot's way in, its tip as deep as the stroke has it)
-        {
-            var now = clock.Elapsed.TotalSeconds;
-            var dt = dpsPropAutoAt > 0 ? Math.Clamp(now - dpsPropAutoAt, 0, 0.1) : 0;
-            dpsPropAutoAt = now;
-            var depth = DpsPropAutoDepth(dt, size, out into);
-            if(into >= 0 && MyHole(into) is { Set: true } h && DpsHoleWorld(self.Address, into, h, out var opening, out var way)) {
-                // (the mouth: everything in the head's own directions - turned with the head, not just the body)
-                var frame = into == 2 ? DpsPropHeadFrame(self.Address, turn) : turn;
-                opening += DpsPropOffsetWorld(DpsPropOffsetUsed(into), frame);   // (this spot's own offset for the prop)
-                // (the way it comes: straight on along the way in - the mouth: from in front of the face, as someone's would)
-                way = into == 2 ? SafeNormal(-Vector3.Transform(Vector3.UnitZ, frame), Vector3.UnitZ) : SafeNormal(way, Vector3.UnitZ);
-                // (tilted and turned as set for this spot - in your body's own directions)
-                var angles = DpsPropAnglesUsed(into) * deg;
-                var bodyUp = Vector3.Transform(Vector3.UnitY, frame);
-                var bodyFront = Vector3.Transform(Vector3.UnitZ, frame);
-                var bodyLeft = Vector3.Transform(Vector3.UnitX, frame);
-                way = SafeNormal(Vector3.Transform(way, Quaternion.CreateFromAxisAngle(bodyUp, angles.Y) * Quaternion.CreateFromAxisAngle(bodyLeft, angles.X)), way);
-                // (laid along it the same way round every time, whichever way you face: its top toward your head - coming
-                // up from below, toward your front (the pussy) or your back (the butthole) - then rolled as set)
-                var axis = Vector3.Normalize(DpsPropTip);
-                var lie = FromTo(axis, way);
-                var wantUp = MathF.Abs(Vector3.Dot(way, bodyUp)) > 0.7f ? (into == 1 ? -bodyFront : bodyFront) : bodyUp;
-                wantUp = wantUp - way * Vector3.Dot(wantUp, way);
-                var modelUp = Vector3.Transform(Vector3.Normalize(Vector3.UnitY - axis * Vector3.Dot(Vector3.UnitY, axis)), lie);
-                if(wantUp.LengthSquared() > 1e-8f) {
-                    wantUp = Vector3.Normalize(wantUp);
-                    var spin = MathF.Atan2(Vector3.Dot(way, Vector3.Cross(modelUp, wantUp)), Vector3.Dot(modelUp, wantUp));
-                    lie = Quaternion.CreateFromAxisAngle(way, spin) * lie;
-                }
-                lie = Quaternion.CreateFromAxisAngle(way, angles.Z) * lie;
-                baseTurn = Quaternion.Normalize(lie);
-                var tipWant = opening + way * depth;
-                baseAt = tipWant - Vector3.Transform(DpsPropTip * size, baseTurn);
-            }
-        }
-        var points = new Vector3[J];
-        var turns = new Quaternion[J];
-        var shrink = new float[J];   // (each joint's own skin: smaller when pushed in past the point)
-        for(var i = 0; i < J; i++) { points[i] = baseAt + Vector3.Transform(rest[i] * size, baseTurn); turns[i] = baseTurn; shrink[i] = 1; }
-        var tipAt = baseAt + Vector3.Transform(DpsPropTip * size, baseTurn);
-        // the bend: the same as a body's shaft (Dps.cs), on these points
-        if(into is >= 0 and <= 2 && MyHole(into) is { Set: true } hole && DpsHoleWorld(self.Address, into, hole, out var entry, out _, out var midAt, out var insideAt)) {
+            StandInHands(self, at, turn, scale, tall, size);
+            shown = Hole;
+            Actor = HandActor = prop;
+        } else {
+            NoneInHands();
+            var hole = StandAtSpot(self, at, turn, size);
+            Straight(size);
             // (the spot itself where it is: the offsets move only where the prop comes from - whether it reaches, how deep,
             // and everything you feel of it, measured from the real spot, as a pair's is)
-            var along = new float[J];
-            for(var i = 1; i < J; i++) along[i] = along[i - 1] + Vector3.Distance(points[i], points[i - 1]);
-            var tip = Vector3.Distance(tipAt, points[J - 1]);
-            var length = along[J - 1] + tip;
-            var toEntry = entry - points[0];
-            var far = toEntry.Length();
-            if(length > 0.01f && far > 1e-4f && float.IsFinite(far)) {
-                var weight = SmoothStep(Math.Clamp((2.2f * length - far) / (0.95f * length), 0f, 1f));
-                // (your reactions to it, as to a pair's shaft: the jiggle, impacts and their sounds, moans, the opening / mouth)
-                dpsPropActor = prop;
-                if(weight > 0.5f && length - far > 0f) dpsPropInto = into;
-                dpsPropShown = into;
-                dpsPropSpot = into;
-                dpsPropSpotSeen = clock.Elapsed.TotalSeconds;
-                dpsPropDeep = MathF.Max(0f, (length - far) * weight);
-                JiggleNote(prop, self.Address, into, far, length, weight, toEntry, entry, Vector3.Distance(entry, midAt) + Vector3.Distance(midAt, insideAt));
-                if(into == 2) MouthNote(self.Address, length - far, weight);
-                else HoleNote(self.Address, into, length - far, weight, 1f);
-                var from = points[0];
-                var line = new[] { from, entry, midAt, insideAt };
-                Vector3 Path(float s) => DpsPath(line, length * 0.22f, s);
-                // (what's past the point between: pushed into itself there and shrunk away, as a body's is)
-                var room = far + Vector3.Distance(midAt, entry);
-                float Pushed(float s) => s <= room ? s : s + (room + (s - room) * DpsPastStop - s) * weight;
-                for(var i = 0; i < J && weight > 0.001f; i++) {
-                    var end = i < J - 1 ? along[i + 1] : along[i] + tip;
-                    var now = (i < J - 1 ? points[i + 1] : tipAt) - points[i];
-                    var want = Path(Pushed(end)) - points[i];
-                    if(now.LengthSquared() < 1e-10f || want.LengthSquared() < 1e-10f) continue;
-                    var bend = Quaternion.Slerp(Quaternion.Identity, FromTo(now, want), weight);
-                    for(var j = i + 1; j < J; j++) points[j] = points[i] + Vector3.Transform(points[j] - points[i], bend);
-                    tipAt = points[i] + Vector3.Transform(tipAt - points[i], bend);
-                    for(var j = i; j < J; j++) turns[j] = Quaternion.Normalize(bend * turns[j]);
-                    var span = end - along[i];
-                    if(span < 1e-5f || end <= room) continue;
-                    var kept = Math.Clamp((Pushed(end) - Pushed(along[i])) / span, 0.02f, 1f);
-                    var slide = ((i < J - 1 ? points[i + 1] : tipAt) - points[i]) * (kept - 1);
-                    for(var j = i + 1; j < J; j++) points[j] += slide;
-                    tipAt += slide;
-                    shrink[i] = MathF.Max(kept, DpsSmallest);
-                }
-            }
+            if(hole is >= 0 and <= 2 && others.Spot(hole) is { Set: true } h && spots.World(self, hole, h, out var entry, out _, out var midAt, out var insideAt)) GoInto(self, prop, hole, entry, midAt, insideAt);
         }
-        // (in your hands: tugged by the strokes - a spring bending it toward you and back, as a body's shaft bobs)
         if(inHands) {
-            var now = clock.Elapsed.TotalSeconds;
-            var bendDt = (float)Math.Clamp(propBendAt > 0 ? now - propBendAt : 0, 0, 0.05);
-            propBendAt = now;
-            var want = Math.Clamp(dpsPropTug, -0.06f, 0.06f) * 9f;   // (radians: about 15 degrees at a hard pull)
-            var w = 2f * MathF.PI * 3f;
-            const int steps = 2;
-            for(var n = 0; n < steps && bendDt > 0; n++) {
-                var h = bendDt / steps;
-                propBendSpeed += (-w * w * (propBend - want) - 2f * 0.35f * w * propBendSpeed) * h;
-                propBend += propBendSpeed * h;
-            }
-            if(!float.IsFinite(propBend + propBendSpeed)) propBend = propBendSpeed = 0;
-            var shaftDir = SafeNormal(tipAt - points[0], Vector3.UnitY);
-            var bodyUpNow = Vector3.Transform(Vector3.UnitY, turn);
-            var toward = bodyUpNow - shaftDir * Vector3.Dot(bodyUpNow, shaftDir);
-            if(toward.LengthSquared() < 1e-4f) toward = -Vector3.Transform(Vector3.UnitZ, turn) - shaftDir * Vector3.Dot(-Vector3.Transform(Vector3.UnitZ, turn), shaftDir);
-            var bendAxis = SafeNormal(Vector3.Cross(shaftDir, toward), Vector3.UnitX);
-            // (pulled a little along with the hand too)
-            var slideBy = shaftDir * Math.Clamp(dpsPropTug, -0.06f, 0.06f) * 0.25f;
-            for(var i = 0; i < J; i++) points[i] += slideBy;
-            tipAt += slideBy;
-            baseAt += slideBy;
-            // (the bend spread along it, joint by joint)
-            if(MathF.Abs(propBend) > 1e-4f)
-                for(var i = 0; i < J; i++) {
-                    var q = Quaternion.CreateFromAxisAngle(bendAxis, propBend / J);
-                    for(var j = i + 1; j < J; j++) points[j] = points[i] + Vector3.Transform(points[j] - points[i], q);
-                    tipAt = points[i] + Vector3.Transform(tipAt - points[i], q);
-                    for(var j = i; j < J; j++) turns[j] = Quaternion.Normalize(q * turns[j]);
-                }
+            Straight(size);
+            Bob(turn);
+            // (the shaft as it stands, for the hands to hold - joints and tip)
+            var held = new Vector3[J + 1];
+            points.CopyTo(held, 0);
+            held[J] = tipAt;
+            shaft = new PropShaft { Actor = prop, Points = held, Turn = turn, Radius = ShaftRadius * size };
         }
-        // (in your hands: the shaft as it stands, for the hands to hold - joints and tip)
-        if(inHands) {
-            var shaft = new Vector3[J + 1];
-            for(var i = 0; i < J; i++) shaft[i] = points[i];
-            shaft[J] = tipAt;
-            propShaft = new PropShaft { Actor = prop, Points = shaft, Turn = turn, Radius = 0.017f * size };
+        models.Show(prop, self, Slot);
+        stand.Place(baseAt, 2f);
+        Write(stand, size);
+    }
+
+    private void NoneInHands() { shaft = null; HandActor = 0; }
+
+    private bool Ready(out nint self, out Vector3 at, out Quaternion turn, out Vector3 scale, out StandInFrame stand) {
+        (self, at, turn, scale, stand) = (0, default, default, default, default);
+        if(!On || !others.May() || SelfActor() is not { } me || !Root(me.Address, out at, out turn, out scale)) return false;
+        self = me.Address;
+        models.Want(self, Slot, Look);
+        return StandInFrame.Find(models.Of(self, Slot), out stand);
+    }
+
+    /// <summary>Laid along a way, its top that way up, then rolled.</summary>
+    private void Lay(Vector3 way, Vector3 up, float roll) {
+        var axis = Vector3.Normalize(Tip);
+        var lie = FromTo(axis, way);
+        var wantUp = up - way * Vector3.Dot(up, way);
+        var modelUp = Vector3.Transform(Vector3.Normalize(Vector3.UnitY - axis * Vector3.Dot(Vector3.UnitY, axis)), lie);
+        if(wantUp.LengthSquared() > 1e-8f) {
+            wantUp = Vector3.Normalize(wantUp);
+            var spin = MathF.Atan2(Vector3.Dot(way, Vector3.Cross(modelUp, wantUp)), Vector3.Dot(modelUp, wantUp));
+            lie = Quaternion.CreateFromAxisAngle(way, spin) * lie;
         }
-        // onto the stand-in's bones: j_leash_00 the base, 01..15 the shaft
-        if(((GameObjectStruct*)prop)->DrawObject is var shown && shown != null && !shown->IsVisible) shown->IsVisible = true;
-        PlaceStandIn(prop, skeleton, baseAt, 2f);
-        var root = skeleton->Transform;
-        var rootAt = (Vector3)root.Position;
-        Quaternion rootTurn = root.Rotation;
-        var rootScale = MathF.Max(root.Scale.Y, 0.01f);
-        var toModel = Quaternion.Inverse(rootTurn);
+        baseTurn = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(way, roll) * lie);
+    }
+
+    /// <summary>In your hands: held up in front of your hips, standing up and leaning a little away - moved and turned as set;
+    /// going with your hips as you're animated, so the hands stay on it.</summary>
+    private void StandInHands(nint self, Vector3 at, Quaternion turn, Vector3 scale, float tall, float size) {
+        var hipsRead = HipFrame(self, at, turn, scale, out var hipAt, out var hipFrame);
+        var frame = hipsRead ? hipFrame : turn;
+        var bodyUp = Vector3.Transform(Vector3.UnitY, frame);
+        var bodyFront = Vector3.Transform(Vector3.UnitZ, frame);
+        var bodyLeft = Vector3.Transform(Vector3.UnitX, frame);
+        var middle = (hipsRead ? hipAt + bodyFront * (0.30f * tall) : at + bodyUp * (0.92f * tall) + bodyFront * (0.32f * tall))
+            + OffsetWorld(Offset(3) + BaseAt[3], frame);
+        var angles = (Angles(3) + BaseAngles[3]) * Deg;
+        var way = SafeNormal(bodyUp * MathF.Cos(25f * Deg) + bodyFront * MathF.Sin(25f * Deg), bodyUp);
+        way = SafeNormal(Vector3.Transform(way, Quaternion.CreateFromAxisAngle(bodyUp, angles.Y) * Quaternion.CreateFromAxisAngle(bodyLeft, angles.X)), way);
+        Lay(way, -bodyFront, angles.Z);
+        // (its middle where it's held: the base half its length below)
+        baseAt = middle - Vector3.Transform(Tip * size * 0.5f, baseTurn);
+    }
+
+    /// <summary>The in / out sequence: lined up on the spot's way in, its tip as deep as the stroke has it. With no spot to go into, it stands in
+    /// front of you, pointing back at you. Given back: the spot.</summary>
+    private int StandAtSpot(nint self, Vector3 at, Quaternion turn, float size) {
+        baseAt = at + Vector3.Transform(Vector3.UnitZ, turn) * -0.07f + Vector3.UnitY * 0.406f;
+        baseTurn = Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI - 180f * Deg) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -46f * Deg));
+        var depth = Stroke(size, out var hole);
+        if(hole < 0 || others.Spot(hole) is not { Set: true } h || !spots.World(self, hole, h, out var opening, out var way)) return hole;
+        // (the mouth: everything in the head's own directions - turned with the head, not just the body)
+        var frame = hole == 2 ? HeadFrame(self, turn) : turn;
+        opening += OffsetWorld(Offset(hole) + BaseAt[hole], frame);   // (this spot's own offset for the prop)
+        // (the way it comes: straight on along the way in - the mouth: from in front of the face, as someone's would)
+        way = hole == 2 ? SafeNormal(-Vector3.Transform(Vector3.UnitZ, frame), Vector3.UnitZ) : SafeNormal(way, Vector3.UnitZ);
+        // (tilted and turned as set for this spot - in your body's own directions)
+        var angles = (Angles(hole) + BaseAngles[hole]) * Deg;
+        var bodyUp = Vector3.Transform(Vector3.UnitY, frame);
+        var bodyFront = Vector3.Transform(Vector3.UnitZ, frame);
+        var bodyLeft = Vector3.Transform(Vector3.UnitX, frame);
+        way = SafeNormal(Vector3.Transform(way, Quaternion.CreateFromAxisAngle(bodyUp, angles.Y) * Quaternion.CreateFromAxisAngle(bodyLeft, angles.X)), way);
+        // (laid along it the same way round every time, whichever way you face: its top toward your head - coming
+        // up from below, toward your front (the pussy) or your back (the butthole) - then rolled as set)
+        Lay(way, MathF.Abs(Vector3.Dot(way, bodyUp)) > 0.7f ? hole == 1 ? -bodyFront : bodyFront : bodyUp, angles.Z);
+        baseAt = opening + way * depth - Vector3.Transform(Tip * size, baseTurn);
+        return hole;
+    }
+
+    /// <summary>As it is, where it stands.</summary>
+    private void Straight(float size) {
+        for(var i = 0; i < J; i++) { points[i] = baseAt + Vector3.Transform(Joints[i] * size, baseTurn); turns[i] = baseTurn; shrunk[i] = 1; }
+        tipAt = baseAt + Vector3.Transform(Tip * size, baseTurn);
+    }
+
+    /// <summary>The bend: a body's own (ShaftPath.Follow) - and you're told of it as of a pair's.</summary>
+    private void GoInto(nint self, nint prop, int hole, Vector3 entry, Vector3 midAt, Vector3 insideAt) {
+        for(var i = 1; i < J; i++) along[i] = along[i - 1] + Vector3.Distance(points[i], points[i - 1]);
+        var tip = Vector3.Distance(tipAt, points[J - 1]);
+        var length = along[J - 1] + tip;
+        var toEntry = entry - points[0];
+        var far = toEntry.Length();
+        if(!(length > 0.01f) || !(far > 1e-4f) || !float.IsFinite(far)) return;
+        var weight = SmoothStep(Math.Clamp((2.2f * length - far) / (0.95f * length), 0f, 1f));
+        // (your reactions to it, as to a pair's shaft: the jiggle, impacts and their sounds, moans, the opening / mouth)
+        Actor = prop;
+        if(weight > 0.5f && length - far > 0f) into = hole;
+        shown = hole;
+        spot = hole;
+        spotSeen = clock.Elapsed.TotalSeconds;
+        Deep = MathF.Max(0f, (length - far) * weight);
+        notes.Jiggles.Note(prop, self, hole, far, length, weight, toEntry, entry);
+        // (as thick as its model is at this size: the mouth and the opening go by it, as for a body's shaft)
+        var radius = length / (Vector3.Distance(Vector3.Zero, Tip)) * ShaftRadius;
+        var girth = radius / UsualRadius;
+        if(hole == 2) notes.Mouths.Note(self, length - far, weight, girth);
+        else {
+            notes.Holes.Note(self, hole, length - far, weight, girth);
+            if(weight > 0.5f && length - far > 0f) fits.Note(self, hole, radius);   // (HoleFit.cs)
+        }
+        if(weight <= 0.001f) return;
+        using var lent = Spare.Array(4, out Vector3[] line);
+        (line[0], line[1], line[2], line[3]) = (points[0], entry, midAt, insideAt);
+        ShaftPath.Follow(new ShaftRoute(line, length * 0.22f, far, far + Vector3.Distance(midAt, entry), weight), points, turns, ref tipAt, along, tip, shrunk);
+    }
+
+    /// <summary>In your hands: tugged by the strokes - a spring bending it toward you and back, as a body's shaft bobs.</summary>
+    private void Bob(Quaternion turn) {
+        var now = clock.Elapsed.TotalSeconds;
+        var dt = (float)Math.Clamp(bobAt > 0 ? now - bobAt : 0, 0, 0.05);
+        bobAt = now;
+        var pull = Math.Clamp(tug, -0.06f, 0.06f);
+        var want = pull * 9f;   // (radians: about 15 degrees at a hard pull)
+        var w = 2f * MathF.PI * 3f;
+        const int steps = 2;
+        for(var n = 0; n < steps && dt > 0; n++) {
+            var h = dt / steps;
+            bobSpeed += (-w * w * (bob - want) - 2f * 0.35f * w * bobSpeed) * h;
+            bob += bobSpeed * h;
+        }
+        if(!float.IsFinite(bob + bobSpeed)) bob = bobSpeed = 0;
+        var way = SafeNormal(tipAt - points[0], Vector3.UnitY);
+        var up = Vector3.Transform(Vector3.UnitY, turn);
+        var toward = up - way * Vector3.Dot(up, way);
+        var back = -Vector3.Transform(Vector3.UnitZ, turn);
+        if(toward.LengthSquared() < 1e-4f) toward = back - way * Vector3.Dot(back, way);
+        var axis = SafeNormal(Vector3.Cross(way, toward), Vector3.UnitX);
+        // (pulled a little along with the hand too)
+        var slide = way * pull * 0.25f;
+        for(var i = 0; i < J; i++) points[i] += slide;
+        tipAt += slide;
+        baseAt += slide;
+        if(MathF.Abs(bob) <= 1e-4f) return;
+        // (the bend spread along it, joint by joint)
+        var each = Quaternion.CreateFromAxisAngle(axis, bob / J);
+        for(var i = 0; i < J; i++) {
+            for(var j = i + 1; j < J; j++) points[j] = points[i] + Vector3.Transform(points[j] - points[i], each);
+            tipAt = points[i] + Vector3.Transform(tipAt - points[i], each);
+            for(var j = i; j < J; j++) turns[j] = Quaternion.Normalize(each * turns[j]);
+        }
+    }
+
+    /// <summary>Onto the stand-in's bones: j_leash_00 the base, 01..06 the shaft.</summary>
+    private void Write(in StandInFrame stand, float size) {
         for(var k = 0; k <= J; k++) {
-            var index = LeashBone(pose, $"j_leash_{k:00}");
-            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+            var bone = BoneOf(stand.Pose, k, out var boneRest, out var boneRestTurn);
             if(bone == null) return;
             var i = Math.Max(k - 1, 0);
             // (j_leash_00: the base - as a body's hip is to its shaft: where it stands, never bent; the shaft's joints on it)
-            var jointAt = points[i];
             var jointTurn = k == 0 ? baseTurn : turns[i];
-            var jointRest = rest[i];
             // (the mesh sits round the shaft's own joints; the stand-in's bones rest elsewhere in its skeleton - the difference carried here)
-            var (boneRest, boneRestTurn) = DpsPropRest(pose, index);
-            var grow = size * (k == 0 ? 1f : shrink[i]);
-            var world = jointAt + Vector3.Transform((boneRest - jointRest) * grow, jointTurn);
-            var t = Vector3.Transform(world - rootAt, toModel) / rootScale;
-            var q = Quaternion.Normalize(toModel * jointTurn * boneRestTurn);
-            if(!float.IsFinite(t.X) || !float.IsFinite(t.Y) || !float.IsFinite(t.Z) || !float.IsFinite(q.W)) return;
-            bone->Translation.X = t.X; bone->Translation.Y = t.Y; bone->Translation.Z = t.Z; bone->Translation.W = 1;
-            bone->Rotation.X = q.X; bone->Rotation.Y = q.Y; bone->Rotation.Z = q.Z; bone->Rotation.W = q.W;
-            bone->Scale.X = bone->Scale.Y = bone->Scale.Z = grow / rootScale; bone->Scale.W = 1;
+            var grow = size * (k == 0 ? 1f : shrunk[i]);
+            var world = points[i] + Vector3.Transform((boneRest - Joints[i]) * grow, jointTurn);
+            if(!PutBone(stand, bone, world, stand.ToModel * jointTurn * boneRestTurn, new(grow))) return;
         }
     }
 }

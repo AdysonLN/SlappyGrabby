@@ -9,7 +9,8 @@ namespace GrabbySlappy;
 
 // The code each character's known by (CodePins, Sync.cs), in a file of their own: some thousands of them, most of what the settings
 // file was, written out again with every switch clicked. Here only when there's a new one, the last file kept beside it.
-public sealed partial class Plugin {
+internal sealed partial class KnownCodes(Settings mainConfig, FilesAhead filesAhead, Pairs pairs,
+    PairRoster roster, Action Save) {
     private bool codesNew;
     private DateTime codesSavedAt = DateTime.UtcNow;
     private Task codesWriting = Task.CompletedTask;
@@ -19,7 +20,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Loading, before anything's saved.) Those in the file and any still in the settings: together, in the file from now on.
     /// It can't be read or written: they stay in the settings, as they were, and the file's left alone.</summary>
-    private void LoadKnownCodes() {
+    internal void LoadKnownCodes() {
         Settings.CodesApart = false;
         var path = KnownCodesFile;
         var pins = mainConfig.CodePins ??= new();
@@ -37,24 +38,24 @@ public sealed partial class Plugin {
         }
         if(had < 0 || fresh) {
             try { WriteKnownCodes(path, JsonSerializer.Serialize(kept, SyncFileJson)); }
-            catch(Exception ex) { mainConfig.CodePins = kept; Log.Warning($"[sync] the known codes stay in the settings: {ex.Message}"); return; }
+            catch(Exception ex) { mainConfig.CodePins = kept; Log.Warning($"[sync] the known codes stay in the settings: {ex}"); return; }
         }
         mainConfig.CodePins = kept;
         Settings.CodesApart = true;
     }
 
-    private static Dictionary<string, CodePin>? ReadKnownCodes(string path) {
+    internal static Dictionary<string, CodePin>? ReadKnownCodes(string path) {
         try {
             if(!File.Exists(path)) return null;
             var read = JsonSerializer.Deserialize<Dictionary<string, CodePin>>(File.ReadAllText(path), SyncFileJson);
             if(read == null) return null;
             foreach(var ident in read.Where(p => p.Key.Length == 0 || p.Value is not { Uid.Length: > 0 }).Select(p => p.Key).ToList()) read.Remove(ident);
             return read;
-        } catch(Exception ex) { Log.Warning($"[sync] {Path.GetFileName(path)} can't be read: {ex.Message}"); return null; }
+        } catch(Exception ex) { Log.Warning($"[sync] {Path.GetFileName(path)} can't be read: {ex}"); return null; }
     }
 
     // (whole on the disk before it takes the last one's place: the power going meanwhile costs nothing)
-    private static void WriteKnownCodes(string path, string text) {
+    internal static void WriteKnownCodes(string path, string text) {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + ".tmp";
         using(var file = new FileStream(temp, FileMode.Create, FileAccess.Write)) {
@@ -66,21 +67,20 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A new one, or one seen again: written within a minute (at once when you said so, or unloading).</summary>
-    private void SaveKnownCodes(bool now = false, bool wait = false) {
+    internal void SaveKnownCodes(bool now = false, bool last = false) {
         if(codesFailed) (codesFailed, codesNew) = (false, true);
-        if(codesNew && (now || (DateTime.UtcNow - codesSavedAt).TotalSeconds >= 60) && (wait || codesWriting.IsCompleted)) {
+        if(codesNew && (now || (DateTime.UtcNow - codesSavedAt).TotalSeconds >= 60) && (last || codesWriting.IsCompleted)) {
             codesNew = false;
             codesSavedAt = DateTime.UtcNow;
             if(!Settings.CodesApart) Save();
             else {
                 // (as they are now: they go on changing meanwhile. Each is only ever put another in place of, never changed itself)
                 var (path, codes) = (KnownCodesFile, new Dictionary<string, CodePin>(mainConfig.CodePins));
-                codesWriting = codesWriting.ContinueWith(_ => {
+                codesWriting = filesAhead.Surely(() => {
                     try { WriteKnownCodes(path, JsonSerializer.Serialize(codes, SyncFileJson)); }
-                    catch(Exception ex) { codesFailed = true; Log.Warning($"[sync] the known codes couldn't be written, tried again: {ex.Message}"); }
-                }, TaskScheduler.Default);
+                    catch(Exception ex) { codesFailed = true; Log.Warning($"[sync] the known codes couldn't be written, tried again: {ex}"); }
+                });
             }
         }
-        if(wait) codesWriting.Wait(TimeSpan.FromSeconds(5));
     }
 }

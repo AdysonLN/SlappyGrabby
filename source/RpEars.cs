@@ -1,63 +1,116 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using FFXIVClientStructs.SQEX.Sd.Driver;
 using FFXIVClientStructs.SQEX.Sd.Driver.Core;
 using NAudio.Wave;
 
 namespace GrabbySlappy;
 
-// Your own ears after a few drinks, or a joint: how it all sounds (RpHearing.cs), the plugin's sounds and, if you want, the game's
-// (RpGameSound.cs). As the drunk screen: only yours, off by itself where that is, nothing's sent to anyone.
-public sealed partial class Plugin {
-    private RpHearing? earsOwn;
-    private RpGameSound? earsGame;
-    private float earsDrunk, earsHigh, earsOut;
-    private bool earsBroken, earsSaid;
+// Your own ears after a few drinks, or a joint: how it all sounds (RpHearing.cs). As the drunk screen: only yours, off by itself where that
+// is, nothing's sent to anyone.
+/// <summary>SlappyEars.dll is loaded once there's something to hear. The plugin's own sounds go through Behind,
+/// the game's through its equalizers on versions we've checked.</summary>
+/// <param name="library">Where SlappyEars.dll is.</param>
+internal sealed class Ears(Func<string> library) : IDisposable {
+    private readonly Lock lifetime = new();                                   // (the UI and unloading, never a sound thread)
+    private readonly object gate = new();                                     // (the plugin's own sounds have a thread too)
+    private RpHearing? own;
+    private RpGameSound? game;
+    private readonly Retry gameRest = new();
+    private bool uncheckedVersion, said;
+    private float drunk, high;
+    private double told;
+    private Task? loading;
+    private readonly Retry rest = new();                                      // (it couldn't be loaded: tried again after a while)
+    private bool over;
 
-    /// <summary>(The UI, every frame, after UpdateMood)</summary>
-    private void UpdateEars(float dt) {
+    /// <summary>(The UI, every frame, after TipsyScreen)</summary>
+    internal void Update(float dt, Settings config, Tipsiness tipsiness, PassedOut passedOut, TipsyScreen tipsyScreen) {
         // (through the phone's camera too: that has eyes of its own, but no ears)
-        var off = !config.Enabled || tipsyOffNow || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] || !config.RpEarsOn || config.RpEars <= 0;
+        var off = !config.Enabled || tipsiness.Off || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] || !config.RpEarsOn || config.RpEars <= 0;
         var much = off ? 0 : Math.Clamp(config.RpEars, 0, 1);
-        var k = 1 - MathF.Exp(-MathF.Min(dt, .1f) / (off ? .25f : 1.4f));
-        earsDrunk = Go(earsDrunk, MathF.Min(tipsy.Drunk, 1) * much);
-        earsHigh = Go(earsHigh, tipsy.High * much);
         // (passed out: with how dark it gets)
-        earsOut = MathF.Max(sleepy.Shown.Dark, sleepy.Shown.Shut) * Math.Clamp(config.RpScreenOut, 0, 1) * much;
+        var faint = MathF.Max(passedOut.Screen.Dark, passedOut.Screen.Shut) * Math.Clamp(config.RpScreenOut, 0, 1) * much;
+        var now = clock.Elapsed.TotalSeconds;
+        Step(dt, off, MathF.Min(tipsiness.Drunk, 1) * much, tipsiness.High * much, faint, config.RpScreenCalm, config.RpEarsAll, now - tipsyScreen.From, now);      // (the second: the picture's)
+    }
+
+    /// <summary>Every frame (the UI): how much there is to hear, 0 to 1 each, by the setting already.</summary>
+    private void Step(float dt, bool off, float toDrunk, float toHigh, float faint, bool calm, bool all, double time, double now) {
+        using var held = lifetime.EnterScope();
+        if(over || GameHooks.Closed) return;
+        var k = 1 - MathF.Exp(-MathF.Min(dt, .1f) / (off ? .25f : 1.4f));
+        drunk = Go(drunk, toDrunk);
+        high = Go(high, toHigh);
         // (what's hardly there isn't worth anything: then nothing's touched. Off: faded out in a third of a second, not slid back)
-        var on = !off && !earsBroken && earsDrunk + earsHigh + earsOut > .02f;
+        var on = !off && drunk + high + faint > .02f;
         if(on && !RpHearing.Loaded) {
-            var why = RpHearing.Load(System.IO.Path.Combine(Interface.AssemblyLocation.DirectoryName ?? ".", "SlappyEars.dll"));
-            if(why != null) { earsBroken = true; Log.Warning($"[sound] drunk and high sound is off: {why}"); return; }
+            if(loading is { IsCompleted: true } done) {
+                loading = null;
+                if(!done.IsCompletedSuccessfully) rest.Failed(now);           // (why: Background has said it)
+            }
+            if(loading == null && !rest.Rests(now)) loading = Background.Run("drunk sound loaded", _ => RpHearing.Load(library()));
         }
         if(!RpHearing.Loaded) return;
-        double now = clock.Elapsed.TotalSeconds, time = now - moodFrom;      // (the second: the picture's)
-        (earsOwn ??= new RpHearing(SoundRate)).Want(on, earsDrunk, earsHigh, earsOut, config.RpScreenCalm, time, now);
-        var game = on && config.RpEarsAll;
-        if(game) earsGame ??= new RpGameSound(GameMixes);
-        earsGame?.Step(game, earsDrunk, earsHigh, earsOut, config.RpScreenCalm, time, now);
-        if(!earsSaid && (earsGame?.Why ?? (earsGame?.Missed == true ? "its last mix isn't where it's looked for" : null)) is { } what) { earsSaid = true; Log.Warning($"[sound] the game's own sound is left as it is: {what}"); }
+        (own ??= new RpHearing(SoundRate)).Want(on, drunk, high, faint, calm, time, told = now);
+        GameStep(on && all, faint, calm, time, now);
         float Go(float x, float to) { x += (to - x) * k; return to <= 0 && x < .004f ? 0 : x; }
     }
 
-    /// <summary>(Unloading, after the plugin's own sounds have stopped) the game's sound as it was, and its thread not in ours any more.</summary>
-    private void EarsDispose() {
-        earsBroken = true;
-        var out_ = earsGame?.Dispose() != false;
-        earsGame = null;
-        lock(earsGate) { earsOwn?.Free(); earsOwn = null; }
-        if(out_) RpHearing.Unload();
+    private unsafe void GameStep(bool on, float faint, bool calm, double time, double now) {
+        if(uncheckedVersion || gameRest.Rests(now)) return;
+        try {
+            if(game == null) {
+                if(!on) return;
+                game = RpGameSound.ForGame(() => Data.GameData.Repositories["ffxiv"].Version, () => Scanner.Module, GameMixes, ReadCarefully);
+                if(game == null) {
+                    uncheckedVersion = true;
+                    Log.Warning("[sound] the game's sound is left alone until its equalizer has been checked on this game version");
+                    return;
+                }
+            }
+            // (also when switched off: let it fade before giving the equalizers back)
+            game.Step(on, drunk, high, faint, calm, time, now);
+            if(!said && (game.Why ?? (game.Missed ? "its last mix isn't where it's looked for" : null)) is { } why) {
+                said = true;
+                Log.Warning($"[sound] the game's own sound is left as it is: {new OurText(why)}");
+            }
+        } catch(Exception ex) {
+            gameRest.Failed(now);
+            game?.Leave();
+            Log.Warning(ex, "[sound] the game's own sound is left alone for a while");
+        }
     }
-    private readonly object earsGate = new();                                 // (the plugin's own sounds have a thread too)
 
-    /// <summary>The last thing the plugin's own sounds go through.</summary>
-    private sealed class SoundEars : ISampleProvider {
-        private readonly ISampleProvider from; private readonly Plugin plugin;
+    /// <summary>(Turned off, logged out, unloading) the game's sound given back at once: there may be no next frame.</summary>
+    internal void GiveBack() {
+        using var held = lifetime.EnterScope();
+        if(over) return;
+        game?.Leave();
+        drunk = high = 0;
+        own?.Want(false, 0, 0, 0, true, 0, told);
+    }
+
+    /// <summary>(Unloading, after the plugin's own sounds have stopped)</summary>
+    public void Dispose() {
+        using var held = lifetime.EnterScope();
+        if(over) return;
+        over = true;
+        lock(gate) { own?.Free(); own = null; }
+        if(game?.Dispose() != false) RpHearing.Unload();
+        else Log.Warning("[sound] SlappyEars.dll left loaded: the game's sound thread may still need it");
+    }
+
+    /// <summary>The last thing the plugin's own sounds go through (SoundEngine.Last).</summary>
+    internal ISampleProvider Behind(ISampleProvider mixed) => new Heard(mixed, this);
+
+    private sealed class Heard(ISampleProvider from, Ears ears) : ISampleProvider {
         public WaveFormat WaveFormat => from.WaveFormat;
-        public SoundEars(ISampleProvider from, Plugin plugin) { this.from = from; this.plugin = plugin; }
         public unsafe int Read(float[] buffer, int offset, int count) {
             var n = from.Read(buffer, offset, count);
-            if(plugin.earsOwn == null || n < 2) return n;
-            lock(plugin.earsGate) if(plugin.earsOwn is { Rests: false } ears) fixed(float* sound = &buffer[offset]) ears.Process(sound, n / 2, 2);
+            if(ears.own == null || n < 2) return n;
+            lock(ears.gate) if(ears.own is { Rests: false } own) fixed(float* sound = &buffer[offset]) own.Process(sound, n / 2, 2);
             return n;
         }
     }

@@ -1,7 +1,5 @@
 using System;
-using System.Collections.Generic;
 using System.Numerics;
-using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
@@ -9,9 +7,10 @@ namespace GrabbySlappy;
 // another hugging her from behind). Each one: the fingers' way in the body's frame (X its left, Y up, Z forward) for
 // the area on the body's LEFT side (mirrored for the right), and every finger joint's turn against the hand - for the
 // left hand and the right one - set exactly as posed (then each finger curls onto the skin from there).
-public sealed partial class Plugin {
-    private sealed record TouchPreset(string Name, Vector3 Dir, (string Joint, Quaternion K)[] Left, (string Joint, Quaternion K)[] Right);
+internal sealed record TouchPreset(string Name, Vector3 Dir, (string Joint, Quaternion K)[] Left, (string Joint, Quaternion K)[] Right);
 
+/// <summary>Selects pre-fitted finger and palm hand shapes by body area and approach angle when resting a hand on skin.</summary>
+internal static class TouchPresets {
     private static readonly TouchPreset CheekPreset = new("self face cheek grab", new(0.200f, 0.644f, -0.738f),
         new (string, Quaternion)[] { ("j_hito_a", new(-0.0289f, -0.0289f, -0.0555f, 0.9976f)), ("j_hito_b", new(-0.0282f, -0.0296f, -0.1344f, 0.9901f)), ("iv_hito_c", new(-0.0282f, -0.0296f, -0.1344f, 0.9901f)), ("j_naka_a", new(-0.0222f, -0.0222f, -0.0401f, 0.9987f)), ("j_naka_b", new(-0.0225f, -0.0219f, -0.0675f, 0.9972f)), ("iv_naka_c", new(-0.0225f, -0.0219f, -0.0675f, 0.9972f)), ("j_kusu_a", new(0.0005f, 0.0005f, -0.0247f, 0.9997f)), ("j_kusu_b", new(-0.0004f, 0.0013f, -0.0904f, 0.9959f)), ("iv_kusu_c", new(-0.0004f, 0.0013f, -0.0904f, 0.9959f)), ("j_ko_a", new(-0.0000f, -0.0000f, -0.0453f, 0.9990f)), ("j_ko_b", new(-0.0000f, -0.0000f, -0.1376f, 0.9905f)), ("iv_ko_c", new(-0.0000f, -0.0000f, -0.1376f, 0.9905f)), ("j_oya_a", new(-0.0279f, 0.1688f, 0.2863f, 0.9427f)), ("j_oya_b", new(0.0056f, 0.4283f, 0.1967f, 0.8820f)) },
         new (string, Quaternion)[] { ("j_hito_a", new(-0.0289f, 0.0289f, 0.0555f, 0.9976f)), ("j_hito_b", new(-0.0282f, 0.0296f, 0.1344f, 0.9901f)), ("iv_hito_c", new(-0.0282f, 0.0296f, 0.1344f, 0.9901f)), ("j_naka_a", new(-0.0222f, 0.0222f, 0.0401f, 0.9987f)), ("j_naka_b", new(-0.0225f, 0.0219f, 0.0675f, 0.9972f)), ("iv_naka_c", new(-0.0225f, 0.0219f, 0.0675f, 0.9972f)), ("j_kusu_a", new(0.0005f, -0.0005f, 0.0247f, 0.9997f)), ("j_kusu_b", new(-0.0004f, -0.0013f, 0.0904f, 0.9959f)), ("iv_kusu_c", new(-0.0004f, -0.0013f, 0.0904f, 0.9959f)), ("j_ko_a", new(0.0000f, -0.0000f, 0.0453f, 0.9990f)), ("j_ko_b", new(-0.0000f, 0.0000f, 0.1376f, 0.9905f)), ("iv_ko_c", new(0.0000f, -0.0000f, 0.1376f, 0.9905f)), ("j_oya_a", new(-0.0136f, -0.1728f, -0.2865f, 0.9423f)), ("j_oya_b", new(0.0300f, -0.4872f, -0.1288f, 0.8632f)) });
@@ -93,7 +92,7 @@ public sealed partial class Plugin {
     /// your hands on someone from behind them (a hug). Its side of the body (0 left, 1 right).</summary>
     /// <summary>The hand on breasts / butt - someone else's (from in front / behind), or across yourself to your other
     /// side: the fitted shape; null - the part's own grip as before.</summary>
-    private static TouchPreset? PartShapeFor(ZoneKind kind, bool other, int approach, bool crossing) => kind switch {
+    internal static TouchPreset? PartShapeFor(ZoneKind kind, bool other, int approach, bool crossing) => kind switch {
         ZoneKind.Breasts when other => approach == 1 ? BreastsBehindShape : BreastsFrontShape,
         ZoneKind.Breasts when crossing => SelfCrossBreastsShape,
         ZoneKind.Butt when other => ButtOtherShape,
@@ -102,8 +101,8 @@ public sealed partial class Plugin {
     };
 
     /// <summary>Where you are against someone: 0 in front of them, 1 behind, 2 beside.</summary>
-    private unsafe int ApproachOf(nint self, nint other) {
-        if(other == self || !Root(self, out var myAt, out _, out _) || !Root(other, out var theirAt, out var theirTurn, out _)) return 0;
+    internal static unsafe int ApproachOf(nint self, nint other, Stance? stance = null) {
+        if(other == self || !Root(self, stance, out var myAt, out _, out _) || !Root(other, out var theirAt, out var theirTurn, out _)) return 0;
         var forward = Vector3.Transform(Vector3.UnitZ, theirTurn);
         var toMe = myAt - theirAt;
         var f = new Vector2(forward.X, forward.Z);
@@ -115,7 +114,7 @@ public sealed partial class Plugin {
 
     /// <summary><paramref name="approach"/> (someone else): 0 from in front of them, 1 from behind, 2 from beside.
     /// <paramref name="handSide"/>: the hand (0 left, 1 right) - on yourself, reaching across to the other side has its own shapes.</summary>
-    private static TouchPreset? PresetFor(SkinCloud cloud, SkinVertex v, int approach, out int areaSide, bool other = false, int handSide = -1) {
+    internal static TouchPreset? PresetFor(SkinCloud cloud, SkinVertex v, int approach, out int areaSide, bool other = false, int handSide = -1) {
         var behind = approach == 1;
         areaSide = 0;
         var rest = cloud.Rest;
@@ -142,9 +141,6 @@ public sealed partial class Plugin {
         // the neck; the shoulders
         TouchPreset Shoulder() => other ? (approach == 1 ? ShoulderBehindPreset : approach == 2 ? ShoulderSidePreset : ShoulderFrontPreset)
             : crossing ? SelfCrossShoulderPreset : ShoulderPreset;
-        // (your own: its fingers lie across the throat, away from the hand's own side - mirrored by which half of the neck it's on,
-        // a hand on the other half had them pointing back at its own arm. The same low on the other cheek)
-        if(!other && handSide >= 0 && (bone.StartsWith("j_kubi", StringComparison.Ordinal) || (sakoY > -0.05f && across < 0.12f))) { areaSide = handSide; return NeckPreset; }
         if(bone.StartsWith("j_kubi", StringComparison.Ordinal)) return NeckPreset;
         if(bone.StartsWith("j_sako", StringComparison.Ordinal)) return Shoulder();
         if(sakoY > -0.05f && Height(kosi.At) < 1.2f) return across < 0.12f ? NeckPreset : Shoulder();
@@ -153,7 +149,7 @@ public sealed partial class Plugin {
         if(bone.StartsWith("j_asi_b", StringComparison.Ordinal) ||
            (rest.TryGetValue($"j_asi_b_{s}", out var knee) && Vector3.Distance(p, knee.At) < spine * 0.15f)) return KneePreset;
         if(rest.TryGetValue($"j_asi_a_{s}", out var hipJoint) && Height(hipJoint.At) < 0.05f) {
-            if(Forward(hipJoint.At) < 0 && Height(hipJoint.At) > -0.45f) { if(crossing) areaSide = handSide; return ButtLowPreset; }
+            if(Forward(hipJoint.At) < 0 && Height(hipJoint.At) > -0.45f) return ButtLowPreset;
             // (someone else, from behind: low on the front of their hips - the hug's hands slid down)
             if(other && behind && Height(hipJoint.At) > -0.45f) return LowWaistBehindPreset;
             // (yourself, the lower belly - below the hips' joints, not yet a leg: the tummy's hand carried on down. With no
@@ -177,45 +173,11 @@ public sealed partial class Plugin {
         }
         return null;
     }
+}
 
-    /// <summary>The fingers' way at a skin point (the body's left / up / forward), mixed from the areas' own over the skin
-    /// round it (about 8 cm on an adult, nearer counting more) - so it turns bit by bit across a border. The share: how
-    /// much of that skin has a hand shape at all.</summary>
-    private static bool PresetWayAround(SkinCloud cloud, int vertex, int approach, bool other, int handSide, out Vector3 way, out float share) {
-        way = default; share = 0;
-        var rest = cloud.Rest;
-        if(!rest.TryGetValue("j_kosi", out var kosi) || !rest.TryGetValue("j_kubi", out var kubi)) return false;
-        var radius = Vector3.Distance(kosi.At, kubi.At) * 0.2f;
-        if(radius < 1e-3f) return false;
-        var row = RowOf(cloud);
-        var rests = row.Points.Rest;
-        // (a point's own shape is always the same one: worked out the first time a hand comes by it)
-        var kind = (approach, other, handSide);
-        if(!row.Shapes.TryGetValue(kind, out var shapes)) row.Shapes[kind] = shapes = new (TouchPreset?, sbyte, bool)[rests.Length];
-        var at = rests[vertex];
-        var sum = Vector3.Zero;
-        float shaped = 0, all = 0;
-        for(var i = 0; i < rests.Length; i++) {
-            var d = Vector3.Distance(rests[i], at);
-            if(d >= radius) continue;
-            var w = 1 - d / radius;
-            all += w;
-            ref var shape = ref shapes[i];
-            if(!shape.Known) shape = (PresetFor(cloud, cloud.Vertices[i], approach, out var its, other, handSide), (sbyte)its, true);
-            var s = shape.Side;
-            if(shape.Shape is not { } p) continue;
-            shaped += w;
-            sum += (s == 0 ? p.Dir : new Vector3(-p.Dir.X, p.Dir.Y, p.Dir.Z)) * w;
-        }
-        // (ways that cancel each other: no mix - the spot's own)
-        if(all <= 0 || shaped <= 0 || sum.Length() < shaped * 0.25f) return false;
-        way = Vector3.Normalize(sum);
-        share = shaped / all;
-        return true;
-    }
-
+internal static unsafe partial class Skeletons {
     /// <summary>The body's frame now (its left, up, forward; model space).</summary>
-    private unsafe bool BodyFrameNow(nint actor, out Vector3 left, out Vector3 up, out Vector3 forward) {
+    internal static bool BodyFrameNow(nint actor, out Vector3 left, out Vector3 up, out Vector3 forward) {
         left = up = forward = default;
         var pose = Pose(actor, out _);
         if(pose == null) return false;
@@ -226,19 +188,5 @@ public sealed partial class Plugin {
         up = SafeNormal(kubi - kosi - left * Vector3.Dot(kubi - kosi, left), Vector3.UnitY);
         forward = Vector3.Cross(left, up);
         return true;
-    }
-
-    /// <summary>Sets every finger joint exactly as in an example pose (relative to the hand as it is now).</summary>
-    private unsafe void ExactHand(Body body, hkaPose* pose, int side, (string Joint, Quaternion K)[] joints, HashSet<int> touched) {
-        var s = SideName[side];
-        var hand = BoneIndex(body, pose, $"j_te_{s}");
-        if(!Read(pose, hand, out _, out var handNow)) return;
-        var carry = handNow * Quaternion.Inverse(RestTurn(pose, hand));
-        foreach(var (joint, k) in joints) {
-            var bone = BoneIndex(body, pose, $"{joint}_{s}");
-            if(!Read(pose, bone, out var at, out var now)) continue;
-            var wanted = Quaternion.Normalize(carry * k * RestTurn(pose, bone));
-            RotateSubtree(body, pose, bone, at, Quaternion.Normalize(wanted * Quaternion.Inverse(now)), touched);
-        }
     }
 }

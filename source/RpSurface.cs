@@ -1,27 +1,27 @@
 using System;
-using System.Collections.Generic;
 using System.Numerics;
-using System.Threading;
 using Aftertouch.Render;
 using Dalamud.Game.ClientState.Objects.Enums;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using SlappyProps;
+using static GrabbySlappy.SurfaceSpots;
 
 namespace GrabbySlappy;
 
-// Where a prop can be put down: on whatever's seen under the mouse, walked into or not. From the scene's own depth (Aftertouch's
-// DepthProbe), a small patch of it round the mouse; the game's collision only where that says nothing.
-public sealed partial class Plugin {
-    /// <summary>What to look at. At: on the screen, 0 to 1 each way. Radius: how far round, as a share of the screen's height. Near: the world near there.</summary>
-    private sealed record SurfaceWish(Vector2 At, float Radius, Vector3 Near, long Asked) { public (Vector2 At, float Radius)? Wide { get; init; } }
-    private sealed record SurfaceSeen(DepthPatch Patch, long At);
-    private SurfaceWish? surfaceWish;
-    private SurfaceSeen? surfaceSeen;
-    private SurfaceWish? SurfaceWanted => Volatile.Read(ref surfaceWish);
-    private (DepthPatch? Patch, long For, Spot How, Vector3 At) surfaceDone;
-    private volatile bool surfaceBroken;
-    private float surfaceFar = 3;                                // (metres to what was seen last: how much of the screen a prop's foot is)
+/// <summary>What to look at. At: on the screen, 0 to 1 each way. Radius: how far round, as a share of the screen's height. Near: the world near there.
+/// Through: what's seen is turned back into the world with it.</summary>
+internal sealed record SurfaceWish(Vector2 At, float Radius, Vector3 Near, long Asked, Matrix4x4? Through) : IOverlayFrame {
+    public (Vector2 At, float Radius)? Wide { get; init; }
+    /// <summary>(ms) One look does for that long. None: one each frame.</summary>
+    public int Every { get; init; }
+    long IOverlayFrame.At => Asked;
+    IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through };
+}
+/// <summary>Timestamped depth-buffer patch returned from the GPU for inspecting real-world surfaces when placing RP props.</summary>
+internal sealed record SurfaceSeen(DepthPatch Patch, long At);
 
+/// <summary>A prop's spot by the places that were seen: is it flat, is there room, does it go on far enough. No game in it.</summary>
+internal static class SurfaceSpots {
     internal enum Spot { Good, NotFlat, Edge, Crowded, Nothing }
 
     private static readonly Vector2[] Eighths = { new(1, 0), new(.70711f, .70711f), new(0, 1), new(-.70711f, .70711f), new(-1, 0), new(-.70711f, -.70711f), new(0, -1), new(.70711f, -.70711f) };
@@ -68,7 +68,7 @@ public sealed partial class Plugin {
         return first;
     }
 
-    private static float? Height(Vector3?[] places, Vector3 at, float within, Func<Vector3, bool>? own) {
+    internal static float? Height(Vector3?[] places, Vector3 at, float within, Func<Vector3, bool>? own) {
         float? level = null;
         var least = within * within;
         foreach(var place in places) {
@@ -80,7 +80,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Which of them face up, by those round them: a cupboard's front isn't part of its top.</summary>
-    private static bool[] Level(Vector3?[] places, int side) {
+    internal static bool[] Level(Vector3?[] places, int side) {
         const int by = 3;
         var level = new bool[places.Length];
         for(var y = 0; y < side; y++) for(var x = 0; x < side; x++) {
@@ -92,7 +92,7 @@ public sealed partial class Plugin {
         return level;
     }
 
-    private static Spot Foot(Vector3?[] places, bool[] up, Vector3 at, float foot, Func<Vector3, bool>? own, Vector3 eye, out Vector3 on) {
+    internal static Spot Foot(Vector3?[] places, bool[] up, Vector3 at, float foot, Func<Vector3, bool>? own, Vector3 eye, out Vector3 on) {
         on = at;
         // the plane under it: least squares, of what's under its foot and near its height
         double n = 0, sx = 0, sz = 0, sy = 0, xx = 0, xz = 0, zz = 0, xy = 0, zy = 0;
@@ -148,108 +148,123 @@ public sealed partial class Plugin {
         return uneven > n * .12 ? Spot.NotFlat : Spot.Good;
     }
 
-    private static bool Behind(Vector3 place, Vector3 eye, Func<Vector3, bool> own) {
+    internal static bool Behind(Vector3 place, Vector3 eye, Func<Vector3, bool> own) {
         var way = SafeNormal(eye - place, Vector3.UnitY);
         for(var i = 1; i < 90; i++) if(own(place + way * (i * .006f))) return true;
         return false;
     }
 
     /// <summary>How far out from its middle a prop stands on something.</summary>
-    private static float RpFoot(PropRig rig, float size) {
+    internal static float RpFoot(PropRig rig, float size) {
         if(rig.Box.Length != 6) return .03f;
         var wide = MathF.Min(rig.Box[3] - rig.Box[0], rig.Lies ? rig.Box[5] - rig.Box[2] : rig.Box[4] - rig.Box[1]) / 2;
         return Math.Clamp(wide * size * .8f, .012f, .04f);
     }
 
+    internal static float RpWide(Prop p) => p.Rig.Box.Length == 6 ? MathF.Max(p.Rig.Box[3] - p.Rig.Box[0], p.Rig.Lies ? p.Rig.Box[5] - p.Rig.Box[2] : p.Rig.Box[4] - p.Rig.Box[1]) / 2 * p.Size : .05f;
+    internal static float RpTall(Prop p) => p.Rig.Box.Length == 6 ? (p.Rig.Lies ? p.Rig.Box[4] - p.Rig.Box[1] : p.Rig.Box[5] - p.Rig.Box[2]) * p.Size : .2f;
+}
+
+// Where a prop can be put down: on whatever's seen under the mouse, walked into or not. From the scene's own depth (Aftertouch's
+// DepthProbe), a small patch of it round the mouse; the game's collision only where that says nothing.
+/// <param name="overlay">Who looks.</param>
+/// <param name="picture">Whether looking has just failed.</param>
+/// <param name="GhostHostReady">May it be looked now. (ms; the gate's name, tests/OverlayGate goes by it)</param>
+/// <param name="RpSpotUnder">By the game's collision.</param>
+internal sealed class SurfaceLook(Overlay overlay, OverlayGate picture, Func<long, PictureFor, bool> GhostHostReady, SurfaceLook.Under RpSpotUnder, StandIns standIns) {
+    internal delegate bool Under(Vector2 mouse, out Vector3 spot);
+    private (DepthPatch? Patch, long For, Spot How, Vector3 At) done;
+    internal bool Rests => picture.Looks.On(Environment.TickCount64);   // (looking failed a moment ago: by the game's collision for a while)
+    /// <summary>(metres to what was seen last: how much of the screen a prop's foot is)</summary>
+    internal float HowFar { get; private set; } = 3;
+    /// <summary>That was seen in the middle of a look, from there.</summary>
+    internal void Saw(Vector3 camera, Vector3 m) => HowFar = Math.Clamp(Vector3.Distance(camera, m), .4f, 12);
+
     /// <summary>The spot under the mouse for a prop. Why not, if it can't: what to say. slid: one that's down already, along what it's on.</summary>
-    private bool RpSpotFor(Vector2 mouse, Vector3 rootAt, Prop p, bool slid, out Vector3 spot, out string why) {
+    internal bool SpotFor(Vector2 mouse, Vector3 rootAt, Prop p, bool slid, out Vector3 spot, out string why) {
         why = string.Empty;
         var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
         var foot = RpFoot(p.Rig, p.Size);
         var now = Environment.TickCount64;
         // (Shift: by the game's collision, as for a glass table - what's seen there is what's behind it)
-        if(!surfaceBroken && !Dalamud.Bindings.ImGui.ImGui.GetIO().KeyShift && GhostHostReady(now) && view.Size.Y > 1 && RpViewNow() is { } through) {
+        if(!Rests && !Dalamud.Bindings.ImGui.ImGui.GetIO().KeyShift && GhostHostReady(now, PictureFor.Look) && view.Size.Y > 1 && RpViewNow() is { } through) {
             // (a prop's foot and twice that round it)
             var tall = new Vector3(through.M12, through.M22, through.M32).Length() / 2;
-            Volatile.Write(ref surfaceWish, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(foot * 2.6f * tall / MathF.Max(surfaceFar, .4f), .012f, .12f), rootAt, now));
-            if(Volatile.Read(ref surfaceSeen) is { } seen && now - seen.At < 300 && CameraPosition(out var camera)) {
-                const int side = DepthProbe.Side;
-                var places = new Vector3?[side * side];
-                for(var y = 0; y < side; y++) for(var x = 0; x < side; x++) places[y * side + x] = seen.Patch[x, y];
-                var middle = places[side / 2 * side + side / 2];
-                if(middle is { } m) surfaceFar = Math.Clamp(Vector3.Distance(camera, m), .4f, 12);
-                Func<Vector3, bool>? own = null;
-                Vector3? at = null;
-                if(slid) {
-                    // (itself, seen there: not what it stands on. It goes along at its own height)
-                    var (put, wide, high) = (p.PutAt, MathF.Max(foot * 1.3f, RpWide(p) + .01f), RpTall(p) + .02f);
-                    own = q => q.Y > put.Y + .004f && q.Y < put.Y + high && new Vector2(q.X - put.X, q.Z - put.Z).Length() < wide;
-                    if(middle is { } on && on - camera is var way && way.Y < -.02f * way.Length()) at = camera + way * ((put.Y - camera.Y) / way.Y);
-                }
-                // (worked out once for each look, not each frame)
-                if(!ReferenceEquals(surfaceDone.Patch, seen.Patch) || surfaceDone.For != p.Id) surfaceDone = (seen.Patch, p.Id, SurfaceAt(places, side, foot, out spot, own, at, camera), spot);
-                (var how, spot) = (surfaceDone.How, surfaceDone.At);
-                if(how != Spot.Nothing) {
-                    why = how switch { Spot.NotFlat => "That isn't flat enough.", Spot.Edge => "Too close to the edge.", Spot.Crowded => "Something's in the way.", _ => string.Empty };
-                    if(how == Spot.Good && RpOnSomeone(spot)) why = "Not on someone.";
-                    return why.Length == 0;
-                }
-            }
+            overlay.Show(OverlayLayer.Surface, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(foot * 2.6f * tall / MathF.Max(HowFar, .4f), .012f, .12f), rootAt, now, OverlayView()));
+            if(overlay.Seen is { } seen && now - seen.At < 300 && CameraPosition(out var camera) && SaidOf(seen.Patch, camera, p, slid, now, out spot, out why) is { } can) return can;
         }
         var flat = RpSpotUnder(mouse, out spot);
         if(!flat) why = "That isn't flat enough.";
         return flat;
     }
 
-    private static float RpWide(Prop p) => p.Rig.Box.Length == 6 ? MathF.Max(p.Rig.Box[3] - p.Rig.Box[0], p.Rig.Lies ? p.Rig.Box[5] - p.Rig.Box[2] : p.Rig.Box[4] - p.Rig.Box[1]) / 2 * p.Size : .05f;
-    private static float RpTall(Prop p) => p.Rig.Box.Length == 6 ? (p.Rig.Lies ? p.Rig.Box[4] - p.Rig.Box[1] : p.Rig.Box[5] - p.Rig.Box[2]) * p.Size : .2f;
+    /// <summary>What a look says of a prop there. Null: nothing was seen to go by.</summary>
+    internal bool? SaidOf(DepthPatch patch, Vector3 camera, Prop p, bool slid, long now, out Vector3 spot, out string why) {
+        const int middle = DepthProbe.Side / 2;
+        // (from where the camera is now, that look gone through already or not)
+        if(patch[middle, middle] is { } m) Saw(camera, m);
+        // (worked out once for each look, not each frame)
+        if(!ReferenceEquals(done.Patch, patch) || done.For != p.Id) done = (patch, p.Id, SpotIn(patch, camera, p, slid, out spot), spot);
+        (var how, spot) = (done.How, done.At);
+        why = how switch { Spot.NotFlat => "That isn't flat enough.", Spot.Edge => "Too close to the edge.", Spot.Crowded => "Something's in the way.", _ => string.Empty };
+        if(how == Spot.Nothing) return null;
+        if(how == Spot.Good && OnSomeoneNow(spot, now)) why = "Not on someone.";
+        return why.Length == 0;
+    }
+
+    private readonly Vector3?[] places = new Vector3?[DepthProbe.Side * DepthProbe.Side];   // (a look's, while it's gone through)
+
+    private Spot SpotIn(DepthPatch patch, Vector3 camera, Prop p, bool slid, out Vector3 spot) {
+        const int side = DepthProbe.Side;
+        for(var y = 0; y < side; y++) for(var x = 0; x < side; x++) places[y * side + x] = patch[x, y];
+        var foot = RpFoot(p.Rig, p.Size);
+        Func<Vector3, bool>? own = null;
+        Vector3? at = null;
+        if(slid) {
+            // (itself, seen there: not what it stands on. It goes along at its own height)
+            var (put, wide, high) = (p.PutAt, MathF.Max(foot * 1.3f, RpWide(p) + .01f), RpTall(p) + .02f);
+            own = q => q.Y > put.Y + .004f && q.Y < put.Y + high && new Vector2(q.X - put.X, q.Z - put.Z).Length() < wide;
+            if(places[side / 2 * side + side / 2] is { } on && on - camera is var way && way.Y < -.02f * way.Length()) at = camera + way * ((put.Y - camera.Y) / way.Y);
+        }
+        return SurfaceAt(places, side, foot, out spot, own, at, camera);
+    }
+
+    private const long SomeoneFor = 100;                         // (ms: people walk)
+    private const float SomeoneNear = .01f;                      // (m: a look wavers by less, the mouse at rest)
+    private (Vector3 At, long Asked, bool Is) someone;
+    /// <summary>...as asked for a spot right there, a moment ago at most.</summary>
+    private bool OnSomeoneNow(Vector3 spot, long now) {
+        if(now - someone.Asked >= SomeoneFor || Vector3.DistanceSquared(spot, someone.At) > SomeoneNear * SomeoneNear) someone = (spot, now, OnSomeone(spot));
+        return someone.Is;
+    }
 
     /// <summary>On a player, an NPC, a pet: it'd hang in the air once they've gone.</summary>
-    private bool RpOnSomeone(Vector3 spot) {
+    private bool OnSomeone(Vector3 spot) {
         foreach(var who in Objects) {
             if(who.ObjectKind is not (ObjectKind.Pc or ObjectKind.BattleNpc or ObjectKind.EventNpc or ObjectKind.Companion or ObjectKind.Mount) || Vector3.DistanceSquared(who.Position, spot) > 16) continue;
-            if(!IsStandIn(who.Address) && NearBones(who.Address, spot, .09f)) return true;
+            if(!standIns.IsOne(who.Address) && NearBones(who.Address, spot, .09f)) return true;
         }
         return false;
     }
 
-    /// <summary>That near a bone of theirs.</summary>
-    private static bool NearBones(nint who, Vector3 spot, float within) => NearBones(BonesOf(who), spot, within);
-    private static bool NearBones((Vector3 A, Vector3 B)[] bones, Vector3 spot, float within) {
-        foreach(var (a, b) in bones) {
-            if(a.Y > spot.Y + within && b.Y > spot.Y + within || a.Y < spot.Y - within && b.Y < spot.Y - within) continue;
-            if(SegmentTo(spot, a, b) <= within) return true;
-        }
-        return false;
-    }
-    /// <summary>Their bones where they are now, from each to the next.</summary>
-    private static unsafe (Vector3 A, Vector3 B)[] BonesOf(nint who) {
+    /// <summary>That near a bone of theirs, as they are now.</summary>
+    internal static unsafe bool NearBones(nint who, Vector3 spot, float within) {
         var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->DrawObject;
-        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase || ModelPose((nint)draw, out var skeleton) is var pose && pose == null) return Array.Empty<(Vector3, Vector3)>();
+        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase || ModelPose((nint)draw, out var skeleton) is var pose && pose == null) return false;
         var root = skeleton->Transform;
         var (at, turn, scale) = ((Vector3)root.Position, (Quaternion)root.Rotation, (Vector3)root.Scale);
         var bones = Math.Min(pose->Skeleton->ParentIndices.Length, pose->ModelPose.Length);
         Vector3 Bone(int i) { var b = pose->ModelPose[i].Translation; return at + Vector3.Transform(new Vector3(b.X, b.Y, b.Z) * scale, turn); }
-        var all = new List<(Vector3, Vector3)>(bones);
         for(var i = 1; i < bones; i++) {
             var parent = pose->Skeleton->ParentIndices[i];
             if(parent < 0) continue;
             Vector3 a = Bone(parent), b = Bone(i);
-            if(Vector3.DistanceSquared(a, b) <= .6f) all.Add((a, b));
+            if(a.Y > spot.Y + within && b.Y > spot.Y + within || a.Y < spot.Y - within && b.Y < spot.Y - within) continue;
+            if(Vector3.DistanceSquared(a, b) <= .6f && SegmentTo(spot, a, b) <= within) return true;
         }
-        return all.ToArray();
-    }
-
-    private static float SegmentTo(Vector3 p, Vector3 a, Vector3 b) {
-        var way = b - a;
-        var t = way.LengthSquared() < 1e-10f ? 0 : Math.Clamp(Vector3.Dot(p - a, way) / way.LengthSquared(), 0, 1);
-        return Vector3.Distance(p, a + way * t);
+        return false;
     }
 
     /// <summary>(Placing's over) nothing more asked.</summary>
-    private void DropSurface() {
-        if(surfaceWish != null) Volatile.Write(ref surfaceWish, null);
-        if(surfaceSeen != null) Volatile.Write(ref surfaceSeen, null);
-        if(surfaceWide != null) Volatile.Write(ref surfaceWide, null);
-    }
+    internal void Drop() => overlay.StopLooking();
 }

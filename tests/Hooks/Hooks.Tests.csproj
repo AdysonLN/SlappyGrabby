@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!-- Offline checks of our hooks: the game's own function behind one that's still being made (source/HookOriginal.cs), one made, failed and given back
+	     (GameHooks.cs), our place on the bone update (RenderOrder.cs), and who's held in place by the two on set position and set rotation
+	     (HeldPlayers.cs): dotnet run. No game: Game.cs stands in for it and for Dalamud. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0-windows</TargetFramework>
+		<Platforms>x64</Platforms>
+		<PlatformTarget>x64</PlatformTarget>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+		<RootNamespace>GrabbySlappy.Tests</RootNamespace>
+		<AssemblyName>Hooks.Tests</AssemblyName>
+		<DalamudLibPath>$(appdata)\XIVLauncher\addon\Hooks\dev\</DalamudLibPath>
+		<DalamudLibPath Condition="$(DALAMUD_HOME) != ''">$(DALAMUD_HOME)/</DalamudLibPath>
+	</PropertyGroup>
+	<ItemGroup>
+		<Compile Include="..\..\source\Background.cs" Link="Background.cs"/>
+		<Compile Include="..\..\source\HookOriginal.cs" Link="HookOriginal.cs"/>
+		<Compile Include="..\..\source\GameHooks.cs" Link="GameHooks.cs"/>
+		<Compile Include="..\..\source\RenderOrder.cs" Link="RenderOrder.cs"/>
+		<Compile Include="..\..\source\OrderLooks.cs" Link="OrderLooks.cs"/>
+		<Compile Include="..\..\source\Retry.cs" Link="Retry.cs"/>
+		<Compile Include="..\..\source\LogLine.cs" Link="LogLine.cs"/>
+		<Compile Include="..\..\source\HeldPlayers.cs" Link="HeldPlayers.cs"/>
+		<Compile Include="..\..\source\Presence.cs" Link="Presence.cs"/>
+		<Compile Include="..\..\source\ByAddress.cs" Link="ByAddress.cs"/>
+		<!-- (what somebody in the game looks like, no more: their place, their turn. Beside the test, as Dalamud isn't there to load it) -->
+		<Reference Include="FFXIVClientStructs"><HintPath>$(DalamudLibPath)FFXIVClientStructs.dll</HintPath></Reference>
+		<Reference Include="InteropGenerator.Runtime"><HintPath>$(DalamudLibPath)InteropGenerator.Runtime.dll</HintPath></Reference>
+	</ItemGroup>
+</Project>

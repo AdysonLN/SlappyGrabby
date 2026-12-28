@@ -1,6 +1,7 @@
 #nullable disable
 using System;
 using System.Numerics;
+using static SlappyProps.PropTurns;
 
 namespace SlappyProps;
 
@@ -10,15 +11,8 @@ public sealed partial class PropScene
     /// <summary>How often it's been bitten into, going by how much there is of it.</summary>
     internal static int Bitten(Prop p)=>p.Rig.Bites.Length-(int)MathF.Round(p.Fill*p.Rig.Bites.Length);
 
-    // From one pair of directions to another: that one exactly there, the other as near as it goes.
-    static Quaternion Onto(Vector3 way,Vector3 up,Vector3 toWay,Vector3 toUp)
-    {
-        static Quaternion Axes(Vector3 z,Vector3 y){z=Unit(z,Z);y=Unit(y-z*Vector3.Dot(y,z),MathF.Abs(z.Y)<.9f?Y:X);var x=Vector3.Cross(y,z);return Quaternion.CreateFromRotationMatrix(new(x.X,x.Y,x.Z,0,y.X,y.Y,y.Z,0,z.X,z.Y,z.Z,0,0,0,0,1));}
-        return Quaternion.Normalize(Axes(toWay,toUp)*Quaternion.Inverse(Axes(way,up)));
-    }
-
     internal static Quaternion OntoIt2(Vector3 top,Vector3 back)=>Aimed(top,back);
-    internal static Quaternion BetweenIt(Vector3 way)=>Between(Z,way);
+    internal static Quaternion BetweenIt(Vector3 way)=>Ape.Posing.TwoBone.Between(Z,way);
     /// <summary>Lying flat, its top up, its far end that way.</summary>
     internal static Quaternion OntoIt(Vector3 way)=>Onto(Z,-Y,way,Y);
 

@@ -5,9 +5,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static SlappyProps.PropTurns;
 
 namespace SlappyProps;
 
+/// <summary>Single-threaded simulation authority managing RP prop instances, actor poses, actions, effects, and face cues.</summary>
 public sealed partial class PropScene
 {
     sealed class Job
@@ -67,28 +69,28 @@ public sealed partial class PropScene
             case "sweet":
                 if(!p.Mouth)yield return Use.Taste;
                 if(p.Lipping)yield return p.Mouth?Use.TakeOut:Use.ToLips;
-                if(!p.Mouth)yield return Use.Present;
                 break;
-            case "food":if(p.Fill>.001f){yield return Use.Bite;if(p.Rig.Bites.Length>1)yield return Use.Eat;}yield return Use.Present;break;
-            case "console":yield return Use.Play;yield return Use.Present;break;
+            case "food":if(p.Fill>.001f){yield return Use.Bite;if(p.Rig.Bites.Length>1)yield return Use.Eat;}break;
+            case "console":yield return Use.Play;break;
             case "match":if(p.Lit){yield return Use.ShakeOut;}else if(p.Fill>.9f)yield return Use.Strike;else yield return Use.StubOut;break;
-            case "bag":if(p.Count>0){yield return Use.TakeFrom;yield return Use.Eat;}yield return Use.Present;break;
-            case "box":case "crate":case "matchbox":if(p.Count>0)yield return Use.TakeFrom;yield return Use.Present;break;
+            case "bag":if(p.Count>0){yield return Use.TakeFrom;yield return Use.Eat;}break;
+            case "box":case "crate":case "matchbox":if(p.Count>0)yield return Use.TakeFrom;break;
             case "bong":yield return Use.Puff;break;
-            case "purse":if(p.Pose==0)yield return Use.Present;if(Slings(p.Rig))yield return Use.Sling;break;
+            case "purse":if(Slings(p.Rig))yield return Use.Sling;break;
             case "ball":yield return Use.Dribble;yield return Use.Juggle;break;
             case "pistol":break;                            // (only stood there with)
             case "book":yield return Use.Read;yield return Use.Leaf;yield return Use.LeafBack;break;
             case "bubbles":yield return Use.Blow;break;
             case "dumbbell":yield return Use.Curl;yield return Use.Press;break;
             case "fan":yield return Use.Fan;break;
+            case "sparkler":if(p.Lit){yield return Use.Wave;yield return Use.Draw;}else if(p.Fill>SparkWhole)yield return Use.LightUp;else yield return Use.Renew;break;
             case "towel":yield return Use.Wipe;yield return Use.Sling;yield return Use.Scarf;break;
             case "hose":yield return Use.Puff;yield return Use.HangUp;break;
             case "spoon":yield return Use.Stir;break;
             case "vape":yield return Use.Puff;break;
             case "lighter":yield return Use.Flick;break;
             case "pack":yield return Use.TakeOne;break;
-            case "gift":yield return Use.Reveal;yield return Use.Present;break;
+            case "gift":yield return Use.Reveal;break;
             case "rope":yield return Use.Tug;break;
             case "camera":yield return Use.Film;yield return Use.Photo;break;
             case "lipstick":yield return Use.Apply;break;
@@ -127,8 +129,9 @@ public sealed partial class PropScene
         Reason="";
         // (a pair's: they got there. But not from the other end of the room)
         if(r.Sure&&r.Target!=0&&items.TryGetValue(r.Target,out var far)&&far.Side==null&&actors.TryGetValue(r.Actor,out var whose)&&Vector3.Distance(far.Grip.At,whose.Shoulder(Hand.Right))>SureReach)return Reject("Too far away");
-        if(!items.TryGetValue(r.Item,out var p)||p.Owner!=r.Actor||!Actions(p).Contains(r.Action)&&!(r.Action==Use.Dress&&p.Placed&&!p.Busy&&Open(p.Rig))||
+        if(!items.TryGetValue(r.Item,out var p)||p.Owner!=r.Actor||!Actions(p).Contains(r.Action)&&!(r.Sure&&r.Action==Use.Present&&p.Side!=null)&&!(r.Action==Use.Kindle&&p.Side!=null&&!p.Busy&&p.Rig.Kind is "lighter" or "match" or "sparkler")&&!(r.Action==Use.Dress&&p.Placed&&!p.Busy&&Open(p.Rig))||
             !float.IsFinite(r.Ml)||r.Ml<0)return Reject("Unavailable action");
+        // (Present, held out for show: only older versions still do it. Given is given: HandOver)
         // (a lighter open and burning: one's lit with that very flame)
         var open=r.Action==Use.LightUp?BurningJob(r.Target):null;
         LeafDone(p);
@@ -150,7 +153,7 @@ public sealed partial class PropScene
         }
         else if(r.Action==Use.LightUp)
         {
-            if(!items.TryGetValue(r.Target,out t)||t.Owner!=r.Actor||t.Busy&&open==null||!(t.Rig.Kind=="lighter"||t.Rig.Kind=="match"&&t.Lit&&t.Fill>.18f)||t.Side==null)return Reject("Hold a lighter in the other hand");
+            if(!items.TryGetValue(r.Target,out t)||t.Owner!=r.Actor||t.Busy&&open==null||!(t.Rig.Kind=="lighter"||t.Rig.Kind=="match"&&t.Lit&&t.Fill>.18f||p.Rig.Kind=="sparkler"&&t.Rig.Kind=="sparkler"&&t.Lit)||t.Side==null)return Reject("Hold a lighter in the other hand");
         }
         else if(r.Action==Use.TakeOne)
         {
@@ -180,7 +183,9 @@ public sealed partial class PropScene
         }
         else if(r.Action==Use.Kindle)
         {
-            if(!items.TryGetValue(r.Target,out t)||t.Rig.Kind!="hookah"||t.Lit||!r.Sure&&!Near(actors[r.Actor],p.Side.Value,t.World(new(t.Rig.Coals))))return Reject("No hookah in reach");
+            if(!items.TryGetValue(r.Target,out t)||!Fused(t)||t.Lit&&!r.Sure&&!Spent(t)||!r.Sure&&!Near(actors[r.Actor],p.Side.Value,t.World(new(t.Rig.Coals)))&&(t.Rig.Kind!="firework"||Vector3.Distance(t.World(new(t.Rig.Coals)),actors[r.Actor].Shoulder(p.Side.Value))>FuseReach*actors[r.Actor].Reach))return Reject(t?.Rig.Kind=="firework"?"Too far away. Step closer.":"No hookah in reach");
+            // (somebody else's: if they let you)
+            if(t.Rig.Kind=="firework"&&t.Owner!=r.Actor&&!Allowed(r.Actor,t.Owner,t.Id,Access.Light))return Reject("They light their own");
         }
         else if(r.Action==Use.HangUp)
         {
@@ -218,7 +223,7 @@ public sealed partial class PropScene
         if(r.Action==Use.Interview && (r.Interviewee==r.Actor || !actors.ContainsKey(r.Interviewee)||
             !Allowed(r.Actor,r.Interviewee,p.Id,Access.Interview)))return Reject("Interview unavailable");
         float hold=r.Action switch {
-            Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow or Use.Dribble or Use.Juggle=>float.PositiveInfinity,Use.Bite or Use.Eat or Use.Play or Use.TakeFrom or Use.Pour or Use.Uncap or Use.Recap or Use.Sip or Use.Finish or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.TakeOne=>float.PositiveInfinity,
+            Use.Wave or Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow or Use.Dribble or Use.Juggle=>float.PositiveInfinity,Use.Bite or Use.Eat or Use.Play or Use.TakeFrom or Use.Pour or Use.Uncap or Use.Recap or Use.Sip or Use.Finish or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.TakeOne=>float.PositiveInfinity,
             Use.Photo=>.48f,Use.Apply=>1.85f,Use.Shake=>3.0f,Use.Brush=>2.2f,_=>1.55f};
         var job=new Job{P=p,T=t,R=r,Serial=++serial,Start=clock,Initial=p.Fill,Other=t?.Fill??0,
             Hold=hold,LastTarget=t?.Grip.At??default,Flow=r.Action==Use.Pour?new():null};
@@ -288,6 +293,9 @@ public sealed partial class PropScene
     public readonly record struct Heard(long Actor,string What,Vector3 At,string Of="");     // (Of: which kind of prop it is)
     readonly List<Heard> heard=new();
     public IReadOnlyList<Heard> Sounds=>heard;
+    readonly List<Heard> soon=new();                            // (done between two of them: heard with the next)
+    /// <summary>Ice put into it, once it's there to be seen.</summary>
+    void Iced(Prop p,bool on){if(on&&!p.IceOn&&p.Show>.9f&&(GlassTops.Can(p.Rig)&Top.Ice)!=0)soon.Add(new(p.Owner,"ice",p.Grip.At,p.Type));}
     void Hear(Job j,int which,float since,string what,Vector3 at)
     {
         if(since<0||(j.Heard&1<<which)!=0)return;
@@ -307,7 +315,7 @@ public sealed partial class PropScene
         if(job.Flow!=null&&clock-job.Start>PourThere){job.Held=false;if(job.Flow.Sent>0)job.Flow.Want=MathF.Min(job.Flow.Want,job.Flow.Sent);return true;}
         // (a mouthful finished, a game put away)
         if(job.R.Action is Use.Leaf or Use.LeafBack)return true;   // (in the hand already: over with it)
-        if(job.R.Action is Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Flick or Use.Bite or Use.Eat or Use.Play){if(float.IsPositiveInfinity(job.Hold))job.Hold=(float)(clock-job.Start);return true;}
+        if(job.R.Action is Use.Wave or Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Flick or Use.Bite or Use.Eat or Use.Play){if(float.IsPositiveInfinity(job.Hold))job.Hold=(float)(clock-job.Start);return true;}
         // (one out of a pack: let go of before it's out, the pack taken away with it; after that it's soon done)
         if(job.R.Action==Use.TakeOne){float at=(float)(clock-job.Start);if(at<TakenAt&&float.IsPositiveInfinity(job.Hold))job.Hold=at;return true;}
         // (nothing's let go of half way out: back in it goes; a glass isn't left with a hand in it)
@@ -370,7 +378,7 @@ public sealed partial class PropScene
             if(!p.Uncapped&&(p.Rig.Tab.Length>0||Crowned(p)))Hear(j,6,age-.25f,p.Rig.Tab.Length>0?"can":"pop",p.Grip.At);
             if(!p.Uncapped&&age>.5f&&(p.Rig.Tab.Length>0||Crowned(p))){p.Uncapped=true;if(Crowned(p))p.Open=1;}p.Tilt=j.Sips.Tilt;
             // (a head that's down already comes up as much further)
-            head=Math.Clamp(j.Sips.Head-(MathF.Asin(Math.Clamp(forward.Y,-.9f,.9f))-p.Leant),0,42*MathF.PI/180);
+            head=Ape.Posing.HeadSolver.PitchNeeded(j.Sips.Head,forward,p.Leant,42*MathF.PI/180);
             if(j.Sips.Done){j.Left=true;j.LeftAt=age;}
         }
         else{p.AtLips=false;p.Away=1-Ease((age-j.LeftAt)/DrinkBack);p.Open=p.Uncapped?1:1-Ease((age-j.LeftAt-.35f)/.22f);}
@@ -419,6 +427,7 @@ public sealed partial class PropScene
             case Use.Puff when p.Rig.Kind=="hose":return RunDraw(j,a,age);case Use.Puff when p.Rig.Kind=="bong":return RunHit(j,a,age);
             case Use.Uncap:case Use.Recap:return RunCap(j,a,age);
             case Use.Sip when carried:case Use.Finish when carried:return Drinks(j,age,forward);
+            case Use.LightUp when p.Rig.Kind=="sparkler":return RunSparkLit(j,a,age);case Use.Wave:return RunWave(j,a,age);case Use.Draw:return RunDrawHeart(j,a,age);
             case Use.LightUp:case Use.ToLips:case Use.TakeOut:case Use.Flick:case Use.TakeOne:return RunSmoking(j,a,age);
             case Use.Read:return RunRead(j,a,age);case Use.Leaf:return RunLeaf(j,a,age,1);case Use.LeafBack:return RunLeaf(j,a,age,-1);case Use.Blow:return RunBlow(j,a,age);
             case Use.Curl:case Use.Press:return RunLift(j,a,age);case Use.Fan:return RunFan(j,a,age);case Use.Wipe:return RunWipe(j,a,age);case Use.Sling:case Use.Scarf:return RunSling(j,a,age);case Use.TakeOff:return RunTakeOff(j,a,age);
@@ -439,8 +448,7 @@ public sealed partial class PropScene
                     to=Resting(p.Rig,p.Size,p.PutAt,p.PutYaw+Math.Clamp(round,-most,most)-round);
                 }
                 else if(!bag&&p.Rig.Lies)to=LetGoAt(p,from);
-                var off=to.At-from;
-                var near=off.Length()>.96f*a.Reach?to with {At=from+Unit(off,Z)*(.96f*a.Reach)}:to;
+                var near=to with {At=Ape.Posing.ArmPlacer.Within(from,to.At,.96f*a.Reach)};
                 float on=Smooth(age/down);p.Placing=true;p.Away=on;
                 // (the arm over to that joint by joint. After it as it was turned, bit by bit, its hand was folded back on the way)
                 if(p.Rig.Kind is not("drink" or "gift" or "box" or "ashtray"))p.ToBe=near;   // (what stands on an open hand stays level, straight there)
@@ -540,7 +548,7 @@ public sealed partial class PropScene
         awake.Clear();foreach(var p in items.Values)if(!p.Still||p.Busy||p.Making||p.Fly!=null||!p.Placed||p.Lit)awake.Add(p);
         foreach(var p in awake){p.Cools((float)Math.Clamp(seconds-clock,0,5));if(p.Lipping)SettleLips(p,(float)(seconds-clock));Lives(p,(float)(seconds-clock));if(p.Flung>=0){p.Flung+=(float)Math.Clamp(seconds-clock,0,.25);if(p.Flung>1.2f)p.Flung=-1;}}
         Raise((float)Math.Clamp(seconds-clock,0,.1));
-        clock=seconds;Pipes();reaches.Clear();faces.Clear();effects.Clear();assists.Clear();takings.Clear();heard.Clear();throats.Clear();running.Clear();caps.Clear();
+        clock=seconds;Pipes();reaches.Clear();faces.Clear();effects.Clear();assists.Clear();takings.Clear();heard.Clear();heard.AddRange(soon);soon.Clear();throats.Clear();running.Clear();caps.Clear();
         // (one just hanging there: the lips round it)
         facesOf.Clear();
         foreach(var p in awake)if(p.Pack==null&&(p.On==null||!p.Placed))Rest(p);

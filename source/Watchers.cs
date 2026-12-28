@@ -8,18 +8,18 @@ namespace GrabbySlappy;
 // Watching two others walk hand in hand: a pair of yours who leads someone by the hand sends where they are and where
 // they want them (the same as they tell the one they lead) - so on your screen both are copies too, placed by that,
 // walking together smoothly (the real ones hidden underneath, as for the two of them).
-public sealed partial class Plugin {
+internal sealed partial class Leading {
     private readonly HashSet<nint> watchedNow = new();
 
-    private unsafe void UpdateWatchers() {
+    internal unsafe void UpdateWatchers() {
         watchedNow.Clear();
         if((config.PairCopies || config.RealPairs) && Objects.LocalPlayer is { } self && !Client.IsGPosing) {
             var now = DateTime.UtcNow;
             // every two walking hand in hand (or on a leash) that pairs tell you of: who leads, who's led, how
-            var links = new List<(RemotePlayer Remote, nint Leader, nint Follower, LeadInfo W)>();
+            using var lent1 = Spare.List(out List<(RemotePlayer Remote, nint Leader, nint Follower, LeadInfo W)> links);
             foreach(var remote in remotes.Values) {
-                if(remote.Owner == 0 || remote.Watching is not { } watching) continue;
-                var leaderReal = PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
+                if(remote.Owner == 0 || remote.Walk.Watching is not { } watching) continue;
+                var leaderReal = companions.PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
                 foreach(var w in watching) {
                     if((now - w.At).TotalSeconds > 1.5 || float.IsNaN(w.Leader.X)) continue;
                     if(!byIdent.TryGetValue(w.To, out var follower) || follower == 0 || follower == self.Address) continue;
@@ -32,12 +32,12 @@ public sealed partial class Plugin {
             // a chain (three or more hand in hand / on leashes): placed link by link from whoever's placed already - one
             // walking with you on your screen first, then each placed here in turn - so the whole line moves together
             // however long it is (each placed once a frame, by one link only)
-            var placed = new Dictionary<nint, Vector3>();
+            using var lent2 = Spare.Map(out Dictionary<nint, Vector3> placed);
             foreach(var (_, leader, follower, _) in links) {
                 if(PlacedByYou(leader, out var la)) placed[leader] = la;
                 if(PlacedByYou(follower, out var fa)) placed[follower] = fa;
             }
-            var done = new bool[links.Count];
+            using var lentDone = Spare.Array(links.Count, out bool[] done);
             while(true) {
                 var progress = false;
                 for(var i = 0; i < links.Count; i++) {
@@ -59,7 +59,7 @@ public sealed partial class Plugin {
                     var (remote, leader, follower, w) = links[i];
                     // (hands with you, not placed yet: about to walk with you - left be)
                     if(IHoldHandOf(leader) || HoldsMyHand(remote, self.Address) || IHoldHandOf(follower) ||
-                       (RemoteFor(follower) is { } theirs && HoldsMyHand(theirs, self.Address))) continue;
+                       (people.Pairs.For(follower) is { } theirs && HoldsMyHand(theirs, self.Address))) continue;
                     // (what's sent is a moment old: carried on by how they move)
                     var ahead = (float)Math.Min((now - w.At).TotalSeconds, 0.3);
                     var going = new Vector3(w.Velocity.X, 0, w.Velocity.Y) * ahead;
@@ -73,7 +73,7 @@ public sealed partial class Plugin {
         // (no longer walking together, or out of sight: let go of - they go back to the real ones)
         foreach(var (key, l) in led) {
             if(!l.Watch || l.Releasing) continue;
-            var real = PairOfCopy(key) is var r and not 0 ? r : key;
+            var real = companions.PairOfCopy(key) is var r and not 0 ? r : key;
             if(watchedNow.Contains(real)) continue;
             l.Releasing = true;
             l.Watch = false;
@@ -103,20 +103,19 @@ public sealed partial class Plugin {
                 StartRotation = obj->Rotation, Facing = obj->Rotation, UsePosition = false,
             };
             led[key] = l;
-            if((IsHumanizedPet(real) || config.RealPairs) && HoldReal(real)) { l.UsePosition = true; CloneSay($"watching object {obj->ObjectIndex} walk hand in hand - their real character"); }
+            if((IsHumanizedPet(real) || config.RealPairs) && heldPlayers.HoldReal(real)) { l.UsePosition = true; companions.CloneSay($"watching object {obj->ObjectIndex} walk hand in hand - their real character"); }
             else if(IsPetKind(real)) { }   // (a pet: never a copy)
-            else { CloneSay($"watching object {obj->ObjectIndex} walk hand in hand - a copy of them"); StartClone(real, true); }
+            else { companions.CloneSay($"watching object {obj->ObjectIndex} walk hand in hand - a copy of them"); companions.StartClone(real, true); }
         }
         watchedNow.Add(real);
         l.Watch = true;
         l.External = true;
         l.Releasing = false;
-        var hasCopy = held.ContainsKey(real);
-        foreach(var c in npcClones) if(c.Original == real) { hasCopy = true; break; }
+        var hasCopy = heldPlayers.Holds(real) || companions.HasCopy(real);
         if(!hasCopy && DateTime.UtcNow > l.WatchRetryAt) {
             l.WatchRetryAt = DateTime.UtcNow.AddSeconds(1);
-            cloneTried.Remove(real);
-            if((IsHumanizedPet(real) || config.RealPairs) && HoldReal(real)) l.UsePosition = true; else if(!IsPetKind(real)) StartClone(real, true);
+            companions.RetryCopy(real);
+            if((IsHumanizedPet(real) || config.RealPairs) && heldPlayers.HoldReal(real)) l.UsePosition = true; else if(!IsPetKind(real)) companions.StartClone(real, true);
         }
         var dt = Math.Clamp(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0.001f, 0.1f);
         // (it comes ~10 times a second: eased there every frame, not jumped)
@@ -129,53 +128,11 @@ public sealed partial class Plugin {
         // both walk as the leader does (the one led is given the leader's walk on their screen too)
         l.MimicAnim = w.FaceToFace ? (ushort)0 : w.Anim;
         var face = l.MimicAnim != 0 && !float.IsNaN(w.DrawnFacing) ? w.DrawnFacing : w.Facing;
-        if(w.FaceToFace && !isLeader && !float.IsNaN(face)) face = WrapAngle(face + MathF.PI);
+        if(w.FaceToFace && !isLeader && !float.IsNaN(face)) face = WrapPi(face + MathF.PI);
         if(!float.IsNaN(face)) {
-            var turn = WrapAngle(face - l.Facing);
-            l.Facing = MathF.Abs(turn) > 2.5f ? face : WrapAngle(l.Facing + turn * (1 - MathF.Exp(-dt * 12)));
+            var turn = WrapPi(face - l.Facing);
+            l.Facing = MathF.Abs(turn) > 2.5f ? face : WrapPi(l.Facing + turn * (1 - MathF.Exp(-dt * 12)));
         }
         return l.At;
-    }
-
-    // ------------------------------------------------------------------ let go of everything
-
-    private int letGoCount;
-    private DateTime letGoUntil;
-    private bool letGoWas;
-
-    /// <summary>The let go key: every hand lets go, nobody led, no walking with anyone - and pairs holding yours let go too.</summary>
-    private void UpdateLetGoKey() {
-        var down = config.LetGoKey != 0 && CapturingKey == 0 && ComboDown(config.LetGoKey);
-        var pressed = down && !letGoWas;
-        letGoWas = down;
-        if(pressed) LetGoOfEverything("let go key");
-    }
-
-    /// <summary>Every hand lets go, nobody led, no walking with anyone - and pairs are told (their hands on you let go,
-    /// and their hold hands key, if it's on, goes off).</summary>
-    private void LetGoOfEverything(string why) {
-        LeansLetGo();
-        if(handLock) Unlock();
-        AnimStop();        // (a partner animation - and the DPS it brought - AnimSync.cs)
-        EndKissFromUi();   // (a kiss kept on - the hand lock, a kiss key set to toggle - ends too)
-        DpsStopAll();
-        CancelLineUp(false);
-        CarryStopAll();
-        TailDragStop(string.Empty);   // (dragging someone by the tail: over - TailDrag.cs)
-        foreach(var h in hands) if(h != null) h.Releasing = true;
-        parkedHands[0] = parkedHands[1] = null;
-        handLock = false;
-        foreach(var l in led.Values) if(!l.Watch) l.Releasing = true;
-        holdHandsMode.On = false;
-        holdHandsCommand = false;
-        holdHandsWith = 0;
-        // the leash: clipped on someone - unclipped, back in your hands; only carried - put away
-        if(leashLines.Count > 0) { leashCarrySkin = leashLines[0].Skin; leashLines.Clear(); leashCarry = true; }
-        else if(leashCarry) { HideMyLeashNow(); leashCarry = false; }
-        leashReachTo = 0;
-        SlipLeashes();                                  // (off pairs' leashes on your side at once - whatever theirs does)
-        letGoCount++;                                   // (sent: pairs' hands on you let go)
-        letGoUntil = DateTime.UtcNow.AddSeconds(2);     // (not walking with anyone meanwhile)
-        Log.Warning($"[let go] let go of everything ({why})");
     }
 }

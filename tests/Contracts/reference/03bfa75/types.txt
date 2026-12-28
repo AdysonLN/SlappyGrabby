@@ -1,0 +1,937 @@
+GrabbySlappy.AutoPairPref = class
+GrabbySlappy.AutoPairPref.AnimSync = GrabbySlappy.Settings+EmotePolicy? = null
+GrabbySlappy.AutoPairPref.CarryOk = System.Boolean = false
+GrabbySlappy.AutoPairPref.DpsOk = System.Boolean = false
+GrabbySlappy.AutoPairPref.HandsOk = System.Boolean = false
+GrabbySlappy.AutoPairPref.Ident = System.String = ""
+GrabbySlappy.AutoPairPref.KissOk = System.Boolean = false
+GrabbySlappy.AutoPairPref.LeashOk = System.Boolean = false
+GrabbySlappy.AutoPairPref.Name = System.String = ""
+GrabbySlappy.AutoPairPref.PairEmotes = GrabbySlappy.Settings+EmotePolicy? = null
+GrabbySlappy.AutoPairPref.Paused = System.Boolean = false
+GrabbySlappy.AutoPairPref.TouchOk = System.Boolean = true
+GrabbySlappy.AutoPairPref.Uid = System.String = ""
+GrabbySlappy.AutoPairPref.UndressOk = System.Boolean = false
+GrabbySlappy.CageSetup = class
+GrabbySlappy.CageSetup.Drip = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.CageSetup.Hole = System.Numerics.Vector3 = (X=0, Y=-9, Z=8)
+GrabbySlappy.CageSetup.Id = System.String = another each time
+GrabbySlappy.CageSetup.Item = System.UInt32 = 0
+GrabbySlappy.CageSetup.Model = System.UInt16 = 0
+GrabbySlappy.CageSetup.Name = System.String = ""
+GrabbySlappy.CageSetup.On = System.Boolean = true
+GrabbySlappy.CageSetup.Pitch = System.Single = 40
+GrabbySlappy.CageSetup.Slot = System.Int32 = 7
+GrabbySlappy.CageSetup.Variant = System.Byte = 0
+GrabbySlappy.CageSetup.Yaw = System.Single = 0
+GrabbySlappy.CharacterSync = class
+GrabbySlappy.CharacterSync.Key = System.String = ""
+GrabbySlappy.CharacterSync.Pairs = System.Collections.Generic.List<GrabbySlappy.SyncPair> = []
+GrabbySlappy.CodePin = class
+GrabbySlappy.CodePin.Seen = System.DateTime = never
+GrabbySlappy.CodePin.Uid = System.String = ""
+GrabbySlappy.CountsFile+Kept = class
+GrabbySlappy.CountsFile+Kept.Counts = System.Collections.Generic.Dictionary<System.String, System.Int32> (property) = 
+GrabbySlappy.CountsFile+Kept.Resets = System.Int32 (property) = 
+GrabbySlappy.DpsHole = class
+GrabbySlappy.DpsHole.At = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.DpsHole.InOut = System.Single = 0
+GrabbySlappy.DpsHole.Inside = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.DpsHole.Mid = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.DpsHole.MidAlong = System.Single = 0.5
+GrabbySlappy.DpsHole.Set = System.Boolean = false
+GrabbySlappy.DpsHole.StartBy = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.DpsHole.Tilt = System.Single = 0
+GrabbySlappy.DpsHole.Turn = System.Single = 0
+GrabbySlappy.DpsHole.Way = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.DpsPreset = class
+GrabbySlappy.DpsPreset.Name = System.String = ""
+GrabbySlappy.DpsPreset.Pairs = System.Collections.Generic.List<GrabbySlappy.DpsPresetPair> = []
+GrabbySlappy.DpsPreset.Settings = System.String = "{}"
+GrabbySlappy.DpsPresetPair = class
+GrabbySlappy.DpsPresetPair.Giver = System.String = ""
+GrabbySlappy.DpsPresetPair.Kind = System.Int32 = 0
+GrabbySlappy.DpsPresetPair.Receiver = System.String = ""
+GrabbySlappy.DpsPresetPair.Spot = System.Int32 = 0
+GrabbySlappy.HandStroke = class
+GrabbySlappy.HandStroke.Amount = System.Single = 0.6
+GrabbySlappy.HandStroke.ElbowFinger = System.Single = 0
+GrabbySlappy.HandStroke.ElbowPat = System.Single = 0
+GrabbySlappy.HandStroke.ElbowStroke = System.Single = 0
+GrabbySlappy.HandStroke.FingerForward = System.Single = 0
+GrabbySlappy.HandStroke.FingerHigh = System.Single = 0
+GrabbySlappy.HandStroke.FingerLeft = System.Single = 0
+GrabbySlappy.HandStroke.From = System.Int32 = 0
+GrabbySlappy.HandStroke.Left = System.Single = 0
+GrabbySlappy.HandStroke.Motion = System.Int32 = 0
+GrabbySlappy.HandStroke.PatForward = System.Single = 0
+GrabbySlappy.HandStroke.PatLeft = System.Single = 0
+GrabbySlappy.HandStroke.PatRoll = System.Single = 0
+GrabbySlappy.HandStroke.PatSpeed = System.Single = 60
+GrabbySlappy.HandStroke.PatStrength = System.Single = 0.5
+GrabbySlappy.HandStroke.PatTilt = System.Single = 0
+GrabbySlappy.HandStroke.PatTurn = System.Single = 0
+GrabbySlappy.HandStroke.PatUp = System.Single = 0
+GrabbySlappy.HandStroke.Speed = System.Single = 80
+GrabbySlappy.HandStroke.Thick = System.Single = 0
+GrabbySlappy.HandStroke.Thumb = System.Int32 = 0
+GrabbySlappy.HandStroke.Up = System.Single = 0
+GrabbySlappy.HolePreset = class
+GrabbySlappy.HolePreset.Holes = GrabbySlappy.DpsHole[] = [null, null, null]
+GrabbySlappy.HolePreset.Name = System.String = ""
+GrabbySlappy.IdleFacePreset = class
+GrabbySlappy.IdleFacePreset.CheekStrength = System.Single = 0.8
+GrabbySlappy.IdleFacePreset.Combine = System.Boolean = false
+GrabbySlappy.IdleFacePreset.Drool = System.Boolean = false
+GrabbySlappy.IdleFacePreset.Face = System.Int32 = 0
+GrabbySlappy.IdleFacePreset.Linked = System.Boolean = false
+GrabbySlappy.IdleFacePreset.Mouth = System.Int32 = 0
+GrabbySlappy.IdleFacePreset.MouthStrength = System.Single = 0.8
+GrabbySlappy.IdleFacePreset.Name = System.String = ""
+GrabbySlappy.IdleFacePreset.Strength = System.Single = 0.8
+GrabbySlappy.IdleFacePreset.Tongue = System.Boolean = false
+GrabbySlappy.IdleFacePreset.TongueLift = System.Single = 0
+GrabbySlappy.IdleFacePreset.TongueSide = System.Single = 0
+GrabbySlappy.MainSection = enum
+GrabbySlappy.MainSection.Dps = 4
+GrabbySlappy.MainSection.Fun = 3
+GrabbySlappy.MainSection.RightNow = 1
+GrabbySlappy.MainSection.Sync = 5
+GrabbySlappy.MainSection.Together = 2
+GrabbySlappy.MainSection.Toolbar = 0
+GrabbySlappy.PairAudioSettings = class
+GrabbySlappy.PairAudioSettings.AllMuted = System.Boolean = false
+GrabbySlappy.PairAudioSettings.AutoMuted = System.Boolean = false
+GrabbySlappy.PairAudioSettings.AutoNames = System.Collections.Generic.Dictionary<System.String, System.String> = {}
+GrabbySlappy.PairAudioSettings.DirectMuted = System.Boolean = false
+GrabbySlappy.PairAudioSettings.Overrides = System.Collections.Generic.Dictionary<System.String, System.Boolean> = {}
+GrabbySlappy.PhonePose = class
+GrabbySlappy.PhonePose.Across = System.Single = 0.015
+GrabbySlappy.PhonePose.Along = System.Single = 0.026
+GrabbySlappy.PhonePose.ArmStretch = System.Single = 0.89
+GrabbySlappy.PhonePose.BackOut = System.Single = 0.35
+GrabbySlappy.PhonePose.ChestShare = System.Single = 0.12
+GrabbySlappy.PhonePose.Distance = System.Single = 0.82
+GrabbySlappy.PhonePose.ElbowBack = System.Single = 2
+GrabbySlappy.PhonePose.ElbowDown = System.Single = 2
+GrabbySlappy.PhonePose.ElbowOut = System.Single = 2
+GrabbySlappy.PhonePose.Eyes = System.Boolean = true
+GrabbySlappy.PhonePose.EyesForward = System.Single = -0.05
+GrabbySlappy.PhonePose.EyesMost = System.Single = 28
+GrabbySlappy.PhonePose.EyesUp = System.Single = -0.05
+GrabbySlappy.PhonePose.FingerBend = System.Single = 3
+GrabbySlappy.PhonePose.ForeTwist = System.Single = 0
+GrabbySlappy.PhonePose.HandRoll = System.Single = -102
+GrabbySlappy.PhonePose.HandTilt = System.Single = 33
+GrabbySlappy.PhonePose.HoldForward = System.Single = 0
+GrabbySlappy.PhonePose.HoldUp = System.Single = 0
+GrabbySlappy.PhonePose.Look = System.Boolean = true
+GrabbySlappy.PhonePose.LookMost = System.Single = 93
+GrabbySlappy.PhonePose.MeX = System.Single = 0.133
+GrabbySlappy.PhonePose.MeY = System.Single = 0.157
+GrabbySlappy.PhonePose.MeZ = System.Single = 0.301
+GrabbySlappy.PhonePose.NeckShare = System.Single = 0.5
+GrabbySlappy.PhonePose.PalmOut = System.Single = 0.069
+GrabbySlappy.PhonePose.Pitch = System.Single = 5
+GrabbySlappy.PhonePose.Reach = System.Single = 0.29
+GrabbySlappy.PhonePose.Roll = System.Single = 68
+GrabbySlappy.PhonePose.ShiftX = System.Single = 0
+GrabbySlappy.PhonePose.ShiftY = System.Single = 0
+GrabbySlappy.PhonePose.ShiftZ = System.Single = 0
+GrabbySlappy.PhonePose.ShoulderMost = System.Single = 31
+GrabbySlappy.PhonePose.ShoulderShare = System.Single = 0.3
+GrabbySlappy.PhonePose.ThumbAcross = System.Single = -1
+GrabbySlappy.PhonePose.ThumbBend = System.Single = 1.1
+GrabbySlappy.PhonePose.UpperTwist = System.Single = 0
+GrabbySlappy.PhonePose.WristBack = System.Single = -0.1
+GrabbySlappy.PhonePose.WristBend = System.Single = 0
+GrabbySlappy.PhonePose.WristSide = System.Single = 0
+GrabbySlappy.PhonePose.WristTwist = System.Single = 0
+GrabbySlappy.PhonePose.Yaw = System.Single = 18
+GrabbySlappy.Plugin+LeashSkinLook = class
+GrabbySlappy.Plugin+LeashSkinLook.Glow = System.Single = 0
+GrabbySlappy.Plugin+LeashSkinLook.Leather = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.Plugin+LeashSkinLook.LeatherGlow = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.Plugin+LeashSkinLook.LeatherRough = System.Single = 0.65
+GrabbySlappy.Plugin+LeashSkinLook.LeatherRow = System.Single[] (not saved) = null
+GrabbySlappy.Plugin+LeashSkinLook.LiningRow = System.Single[] (not saved) = null
+GrabbySlappy.Plugin+LeashSkinLook.Metal = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.Plugin+LeashSkinLook.MetalRough = System.Single = 0
+GrabbySlappy.Plugin+LeashSkinLook.MetalRow = System.Single[] (not saved) = null
+GrabbySlappy.Plugin+LeashSkinLook.Metalness = System.Single = 1
+GrabbySlappy.Plugin+LeashSkinLook.PlasticRow = System.Single[] (not saved) = null
+GrabbySlappy.Plugin+LeashSkinLook.Shine = System.Single = 1
+GrabbySlappy.Plugin+RpKeptMix = class
+GrabbySlappy.Plugin+RpKeptMix.Colour = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.Plugin+RpKeptMix.Name = System.String = ""
+GrabbySlappy.Plugin+RpKeptMix.Strength = System.Single = 0
+GrabbySlappy.QuickBarSettings = class
+GrabbySlappy.QuickBarSettings.Fade = System.Single = 0.55
+GrabbySlappy.QuickBarSettings.Locked = System.Boolean = false
+GrabbySlappy.QuickBarSettings.On = System.Boolean = false
+GrabbySlappy.QuickBarSettings.Rows = System.Int32 = 1
+GrabbySlappy.QuickBarSettings.ShowInCombat = System.Boolean = false
+GrabbySlappy.QuickBarSettings.Size = System.Single = 1
+GrabbySlappy.QuickBarSettings.Slots = System.String[] = ["main:kiss", "main:hug", "main:hold", "prop:rp_cigarette", "main:phone", null, null, null, null, null]
+GrabbySlappy.QuickBarSettings.Vertical = System.Boolean = false
+GrabbySlappy.QuickBarSettings.WheelSize = System.Boolean = true
+GrabbySlappy.QuickBarSettings.X = System.Single = 0.5
+GrabbySlappy.QuickBarSettings.Y = System.Single = 0.78
+GrabbySlappy.RemoteToyGear = class
+GrabbySlappy.RemoteToyGear.Color = System.Numerics.Vector3 = (X=1, Y=0.22, Z=0.62)
+GrabbySlappy.RemoteToyGear.Depth = System.Single = 0.5
+GrabbySlappy.RemoteToyGear.Offset = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.RemoteToyGear.On = System.Boolean = false
+GrabbySlappy.RemoteToyGear.Own = System.Boolean = false
+GrabbySlappy.RemoteToyGear.Size = System.Single = 1
+GrabbySlappy.RemoteToyGear.Slot = System.Int32 = 5
+GrabbySlappy.RemoteToyGear.Spin = System.Single = 0
+GrabbySlappy.RemoteToyGear.Spot = System.Int32 = 0
+GrabbySlappy.Settings = class
+GrabbySlappy.Settings+ConsentDisplay = enum
+GrabbySlappy.Settings+ConsentDisplay.CenteredWindow = 1
+GrabbySlappy.Settings+ConsentDisplay.DalamudToast = 0
+GrabbySlappy.Settings+EmotePolicy = enum
+GrabbySlappy.Settings+EmotePolicy.Allow = 0
+GrabbySlappy.Settings+EmotePolicy.Ask = 1
+GrabbySlappy.Settings+EmotePolicy.Deny = 2
+GrabbySlappy.Settings+NoteWays = enum
+GrabbySlappy.Settings+NoteWays.InfoBar = 4
+GrabbySlappy.Settings+NoteWays.None = 0
+GrabbySlappy.Settings+NoteWays.OnScreen = 1
+GrabbySlappy.Settings+NoteWays.Toast = 2
+GrabbySlappy.Settings.AnimSync = GrabbySlappy.Settings+EmotePolicy = Ask(1)
+GrabbySlappy.Settings.ArmClearance = System.Single = 1
+GrabbySlappy.Settings.ArmRebuild = System.Boolean = true
+GrabbySlappy.Settings.AutoAlign = System.Boolean = true
+GrabbySlappy.Settings.AutoDenyCarry = System.Boolean = false
+GrabbySlappy.Settings.AutoDenyDps = System.Boolean = false
+GrabbySlappy.Settings.AutoDenyHands = System.Boolean = false
+GrabbySlappy.Settings.AutoDenyKiss = System.Boolean = false
+GrabbySlappy.Settings.AutoDenyLeash = System.Boolean = false
+GrabbySlappy.Settings.AutoDenyUndress = System.Boolean = false
+GrabbySlappy.Settings.AutoPair = System.Boolean = true
+GrabbySlappy.Settings.AutoPairPrefs = System.Collections.Generic.List<GrabbySlappy.AutoPairPref> = []
+GrabbySlappy.Settings.AutoPrefsHaveCodes = System.Boolean = false
+GrabbySlappy.Settings.AvoidBody = System.Boolean = false
+GrabbySlappy.Settings.BallDroop = System.Single = 85
+GrabbySlappy.Settings.BallDroopMost = System.Single = 80
+GrabbySlappy.Settings.BallLower = System.Single = 0.6
+GrabbySlappy.Settings.BallPhysics = System.Boolean = true
+GrabbySlappy.Settings.Balls = System.Boolean = true
+GrabbySlappy.Settings.BallsShrink = System.Boolean = true
+GrabbySlappy.Settings.Belly = System.Boolean = true
+GrabbySlappy.Settings.BellyDepthFrom = System.Single = 0.02
+GrabbySlappy.Settings.BellyDepthTo = System.Single = 0.15
+GrabbySlappy.Settings.BellyFills = System.Boolean = true
+GrabbySlappy.Settings.BjGagSound = System.Int32 = 0
+GrabbySlappy.Settings.BjGagVolume = System.Single = 1
+GrabbySlappy.Settings.BjGags = System.Boolean = true
+GrabbySlappy.Settings.BjSuckSound = System.Int32 = 0
+GrabbySlappy.Settings.BjSucks = System.Boolean = true
+GrabbySlappy.Settings.BjVolume = System.Single = 1
+GrabbySlappy.Settings.Bounce = System.Single = 1
+GrabbySlappy.Settings.BreastTune = System.Single[] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+GrabbySlappy.Settings.Breasts = System.Boolean = true
+GrabbySlappy.Settings.Butt = System.Boolean = true
+GrabbySlappy.Settings.ButtTune = System.Single[] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+GrabbySlappy.Settings.ButtholeGapes = System.Boolean = true
+GrabbySlappy.Settings.ButtholeOpens = System.Boolean = true
+GrabbySlappy.Settings.ButtholeStrength = System.Single = 1
+GrabbySlappy.Settings.CageSquirt = System.Boolean = false
+GrabbySlappy.Settings.CageSquirtStyle = System.Int32 = 0
+GrabbySlappy.Settings.Cages = System.Collections.Generic.List<GrabbySlappy.CageSetup> = []
+GrabbySlappy.Settings.CancelArmChanges = System.Boolean = true
+GrabbySlappy.Settings.CarryForeIn = System.Single = 8.4
+GrabbySlappy.Settings.CarryForeUp = System.Single = 6.2
+GrabbySlappy.Settings.CarryKey = System.Int32 = 0
+GrabbySlappy.Settings.CarryNudges = System.Single[] = []
+GrabbySlappy.Settings.CarryPalmRoll = System.Single[] = [77, -16]
+GrabbySlappy.Settings.CarryTurns = System.Single[] = []
+GrabbySlappy.Settings.CarryUpperForward = System.Single = 15.6
+GrabbySlappy.Settings.CarryUpperOut = System.Single = 21.2
+GrabbySlappy.Settings.CarryWristIn = System.Single[] = [-29, -22]
+GrabbySlappy.Settings.CarryWristUp = System.Single[] = [-53, 0]
+GrabbySlappy.Settings.CharacterCollapsed = System.Boolean = false
+GrabbySlappy.Settings.CharacterSyncs = System.Collections.Generic.Dictionary<System.String, GrabbySlappy.CharacterSync> = {}
+GrabbySlappy.Settings.ChatMuted = System.Boolean = false
+GrabbySlappy.Settings.ClickMoveTest = System.Boolean = false
+GrabbySlappy.Settings.ClickTime = System.Single = 0.18
+GrabbySlappy.Settings.ClimaxKey = System.Int32 = 0
+GrabbySlappy.Settings.ClimaxSound = System.Int32 = 1
+GrabbySlappy.Settings.ClimaxUi = System.Boolean = true
+GrabbySlappy.Settings.ClosedSettingsChapters = System.Collections.Generic.HashSet<System.String> = []
+GrabbySlappy.Settings.CodePins = System.Collections.Generic.Dictionary<System.String, GrabbySlappy.CodePin> (saved at times) = {}
+GrabbySlappy.Settings.CompactBottom = System.Boolean = false
+GrabbySlappy.Settings.ConsentNotifications = GrabbySlappy.Settings+ConsentDisplay = DalamudToast(0)
+GrabbySlappy.Settings.ConsentSound = System.Int32 = 5
+GrabbySlappy.Settings.CountsReset = System.Int32 = 0
+GrabbySlappy.Settings.CrouchKey = System.Int32 = 0
+GrabbySlappy.Settings.CumAimKey = System.Int32 = 0
+GrabbySlappy.Settings.CumAmount = System.Single = 2
+GrabbySlappy.Settings.CumColor = System.Numerics.Vector3 = (X=0.81960785, Y=0.81960785, Z=0.81960785)
+GrabbySlappy.Settings.CumDefaults = System.Int32 = 0
+GrabbySlappy.Settings.CumDistance = System.Single = 0.6
+GrabbySlappy.Settings.CumDistanceMax = System.Single = 1
+GrabbySlappy.Settings.CumDistanceMin = System.Single = 0.3
+GrabbySlappy.Settings.CumDroplets = System.Boolean = true
+GrabbySlappy.Settings.CumEyeClose = System.Boolean = true
+GrabbySlappy.Settings.CumGlow = System.Single = 0
+GrabbySlappy.Settings.CumKey = System.Int32 = 0
+GrabbySlappy.Settings.CumOn = System.Boolean = true
+GrabbySlappy.Settings.CumRopeThickMax = System.Single = 1
+GrabbySlappy.Settings.CumRopeThickMin = System.Single = 0.8
+GrabbySlappy.Settings.CumShowTip = System.Boolean = true
+GrabbySlappy.Settings.CumSplats = System.Boolean = true
+GrabbySlappy.Settings.CumSpread = System.Single = 0.75
+GrabbySlappy.Settings.CumSurfaceOffset = System.Single = -2
+GrabbySlappy.Settings.CumThickness = System.Single = 1
+GrabbySlappy.Settings.CumTipAlong = System.Single = 0
+GrabbySlappy.Settings.CumTipAlongF = System.Single = 0
+GrabbySlappy.Settings.CumTipPitch = System.Single = 0
+GrabbySlappy.Settings.CumTipPitchF = System.Single = 0
+GrabbySlappy.Settings.CumTipSide = System.Single = 0
+GrabbySlappy.Settings.CumTipSideF = System.Single = 0
+GrabbySlappy.Settings.CumTipUp = System.Single = 0.5
+GrabbySlappy.Settings.CumTipUpF = System.Single = 0
+GrabbySlappy.Settings.CumTipYaw = System.Single = 0
+GrabbySlappy.Settings.CumTipYawF = System.Single = 0
+GrabbySlappy.Settings.DangleNoLeft = System.Int32 = 0
+GrabbySlappy.Settings.DangleNoRight = System.Int32 = 0
+GrabbySlappy.Settings.DangleNpcs = System.Boolean = false
+GrabbySlappy.Settings.DangleParts = System.Int32 = 0
+GrabbySlappy.Settings.DangleStrength = System.Single[] = [0.5, 0.6, 1, 1, 1, 0.7, 0.7, 0.6, 0.6, 0.5, 0.8]
+GrabbySlappy.Settings.DangleStyle = System.Int32 = 0
+GrabbySlappy.Settings.DebugLog = System.Boolean = false
+GrabbySlappy.Settings.DefCarryOk = System.Boolean = false
+GrabbySlappy.Settings.DefDpsOk = System.Boolean = false
+GrabbySlappy.Settings.DefHandsOk = System.Boolean = false
+GrabbySlappy.Settings.DefKissOk = System.Boolean = false
+GrabbySlappy.Settings.DefLeashOk = System.Boolean = false
+GrabbySlappy.Settings.DefTouchOk = System.Boolean = true
+GrabbySlappy.Settings.DefUndressOk = System.Boolean = false
+GrabbySlappy.Settings.DelayedFollowDrawn = System.Boolean = false
+GrabbySlappy.Settings.DelayedFollowSeconds = System.Single = 1
+GrabbySlappy.Settings.DelayedFollowing = System.Boolean = false
+GrabbySlappy.Settings.DevKey = System.String = ""
+GrabbySlappy.Settings.DpsAutoOpen = System.Boolean = true
+GrabbySlappy.Settings.DpsDefaults3 = System.Boolean = false
+GrabbySlappy.Settings.DpsDefaults4 = System.Boolean = false
+GrabbySlappy.Settings.DpsHoles = GrabbySlappy.DpsHole[] = null
+GrabbySlappy.Settings.DpsOn = System.Boolean = true
+GrabbySlappy.Settings.DpsPresets = System.Collections.Generic.List<GrabbySlappy.DpsPreset> = []
+GrabbySlappy.Settings.DpsPropOffsets = System.Single[] = null
+GrabbySlappy.Settings.DpsRestHands = System.Int32 = 0
+GrabbySlappy.Settings.DpsSectionOpen = System.Boolean = true
+GrabbySlappy.Settings.DpsSettingsOpen = System.Boolean = true
+GrabbySlappy.Settings.DpsShowSpots = System.Boolean = true
+GrabbySlappy.Settings.DpsSpeed = System.Single = 1
+GrabbySlappy.Settings.DpsStartNudge = System.Boolean = false
+GrabbySlappy.Settings.DpsToyHole = System.Int32 = -1
+GrabbySlappy.Settings.DpsToySize = System.Single = 1
+GrabbySlappy.Settings.DpsToySpeed = System.Single = 80
+GrabbySlappy.Settings.DripSolid = System.Single = 0.5
+GrabbySlappy.Settings.DripTipAlong = System.Single = 1.5
+GrabbySlappy.Settings.DripTipSide = System.Single = -0.2
+GrabbySlappy.Settings.DripTipUp = System.Single = -0.8
+GrabbySlappy.Settings.EarRadius = System.Single = 0.01
+GrabbySlappy.Settings.Ears = System.Boolean = true
+GrabbySlappy.Settings.ElbowBack = System.Single = 0.35
+GrabbySlappy.Settings.ElbowDown = System.Single = 0.5
+GrabbySlappy.Settings.ElbowDrop = System.Single = 0.3
+GrabbySlappy.Settings.ElbowEase = System.Single = 6
+GrabbySlappy.Settings.ElbowFlip = System.Boolean = false
+GrabbySlappy.Settings.ElbowOut = System.Single = 1
+GrabbySlappy.Settings.ElbowTurn = System.Single = 0
+GrabbySlappy.Settings.Enabled = System.Boolean = true
+GrabbySlappy.Settings.FaceAwayAngle = System.Single = 100
+GrabbySlappy.Settings.FaceDrool = System.Boolean = false
+GrabbySlappy.Settings.FaceGiverStyle = System.Int32 = 0
+GrabbySlappy.Settings.FaceGiverTongue = System.Boolean = false
+GrabbySlappy.Settings.FaceLipRest = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.Settings.FacePoseFolder = System.String = null
+GrabbySlappy.Settings.FaceStrength = System.Single = 1
+GrabbySlappy.Settings.FaceStyle = System.Int32 = 0
+GrabbySlappy.Settings.FaceTongue = System.Boolean = false
+GrabbySlappy.Settings.FaceTongueLift = System.Single = 0
+GrabbySlappy.Settings.FaceTongueRest = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.Settings.FaceTongueSide = System.Single = 0
+GrabbySlappy.Settings.FacesOn = System.Boolean = true
+GrabbySlappy.Settings.FavoriteSettings = System.Collections.Generic.HashSet<System.String> = []
+GrabbySlappy.Settings.FightBarAt = System.Numerics.Vector2? = null
+GrabbySlappy.Settings.FingerCurl = System.Single = 35
+GrabbySlappy.Settings.FlipBlend = System.Single = 15
+GrabbySlappy.Settings.FlipHeightBreasts = System.Single = -12
+GrabbySlappy.Settings.FlipHeightButt = System.Single = -40
+GrabbySlappy.Settings.FlipPalm = System.Boolean = false
+GrabbySlappy.Settings.FollowWhenLed = System.Boolean = true
+GrabbySlappy.Settings.GposeAutoOpen = System.Boolean = true
+GrabbySlappy.Settings.GposePuppet = System.Boolean = true
+GrabbySlappy.Settings.GposeWindowOpens = System.Boolean = true
+GrabbySlappy.Settings.GrabApproach = System.Boolean = false
+GrabbySlappy.Settings.GrabCrouchOn = System.Boolean = false
+GrabbySlappy.Settings.GrabObjects = System.Boolean = true
+GrabbySlappy.Settings.GrabSqueeze = System.Single = 1
+GrabbySlappy.Settings.GrabTitsMode = System.Int32 = 0
+GrabbySlappy.Settings.GrabTitsSpeed = System.Single = 1
+GrabbySlappy.Settings.GrabTitsSpot = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.Settings.GrabTitsSpotOff = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.Settings.GrabTitsSpotSet = System.Boolean = false
+GrabbySlappy.Settings.GrabTwist = System.Boolean = true
+GrabbySlappy.Settings.GroupKey = System.Int32 = 17
+GrabbySlappy.Settings.Hair = System.Boolean = true
+GrabbySlappy.Settings.HairOff = System.Boolean = false
+GrabbySlappy.Settings.HandDebug = System.Boolean = false
+GrabbySlappy.Settings.HandDistance = System.Single = 0.001
+GrabbySlappy.Settings.HandLockKey = System.Int32 = 76
+GrabbySlappy.Settings.HandPreviewColor = System.Numerics.Vector3 = (X=0.28, Y=0.65, Z=0.88)
+GrabbySlappy.Settings.HandPreviewFarColor = System.Numerics.Vector3 = (X=0.95, Y=0.24, Z=0.2)
+GrabbySlappy.Settings.HandSlaps = System.Boolean = true
+GrabbySlappy.Settings.HandStrokes = GrabbySlappy.HandStroke[] = [(Speed=80, Amount=0.6, From=0, Left=0, Up=0, FingerLeft=0, FingerHigh=0, FingerForward=0, Thick=0, Thumb=0, Motion=0, PatSpeed=60, PatStrength=0.5, PatTurn=0, PatTilt=0, PatRoll=0, PatLeft=0, PatUp=0, PatForward=0, ElbowStroke=0, ElbowFinger=0, ElbowPat=0), (Speed=80, Amount=0.6, From=0, Left=0, Up=0, FingerLeft=0, FingerHigh=0, FingerForward=0, Thick=0, Thumb=0, Motion=0, PatSpeed=60, PatStrength=0.5, PatTurn=0, PatTilt=0, PatRoll=0, PatLeft=0, PatUp=0, PatForward=0, ElbowStroke=0, ElbowFinger=0, ElbowPat=0)]
+GrabbySlappy.Settings.HasPenis = System.Boolean = false
+GrabbySlappy.Settings.HeartAt = System.Numerics.Vector2 = (X=-1, Y=-1)
+GrabbySlappy.Settings.HeartHideWithUi = System.Boolean = true
+GrabbySlappy.Settings.HeartOpacity = System.Single = 0.8
+GrabbySlappy.Settings.HeartScale = System.Single = 1.2
+GrabbySlappy.Settings.HideLockNote = System.Boolean = false
+GrabbySlappy.Settings.HideMirrorNote = System.Boolean = false
+GrabbySlappy.Settings.HideSettingsOverview = System.Boolean = true
+GrabbySlappy.Settings.HoldHandsKey = System.Int32 = 0
+GrabbySlappy.Settings.HoldHandsToggle = System.Boolean = false
+GrabbySlappy.Settings.HoldNudges = System.Single[] = []
+GrabbySlappy.Settings.HolePresets = System.Collections.Generic.List<GrabbySlappy.HolePreset> = []
+GrabbySlappy.Settings.HolesFit = System.Boolean = true
+GrabbySlappy.Settings.HugKey = System.Int32 = 0
+GrabbySlappy.Settings.IHavePenis = System.Boolean = false
+GrabbySlappy.Settings.IHavePussy = System.Boolean = false
+GrabbySlappy.Settings.IdleCheekStrength = System.Single = 0.8
+GrabbySlappy.Settings.IdleFace = System.Int32 = 0
+GrabbySlappy.Settings.IdleFaceCombine = System.Boolean = false
+GrabbySlappy.Settings.IdleFaceDrool = System.Boolean = false
+GrabbySlappy.Settings.IdleFaceFavorites = System.Collections.Generic.List<GrabbySlappy.IdleFacePreset> = []
+GrabbySlappy.Settings.IdleFaceInEmotes = System.Boolean = false
+GrabbySlappy.Settings.IdleFaceLinked = System.Boolean = false
+GrabbySlappy.Settings.IdleFaceMouth = System.Int32 = 0
+GrabbySlappy.Settings.IdleFaceStrength = System.Single = 0.8
+GrabbySlappy.Settings.IdleFaceTongue = System.Boolean = false
+GrabbySlappy.Settings.IdleFaceTongueLift = System.Single = 0
+GrabbySlappy.Settings.IdleFaceTongueSide = System.Single = 0
+GrabbySlappy.Settings.IdleMouthStrength = System.Single = 0.8
+GrabbySlappy.Settings.InDuty = System.Boolean = false
+GrabbySlappy.Settings.InGpose = System.Boolean = true
+GrabbySlappy.Settings.IntroSeen = System.Boolean = false
+GrabbySlappy.Settings.JiggleOn = System.Boolean[] = [true, true, true, false]
+GrabbySlappy.Settings.JigglePartStyle = System.Int32[] = null
+GrabbySlappy.Settings.JiggleStrength = System.Single[] = [1, 1, 1, 3]
+GrabbySlappy.Settings.JiggleStyle = System.Int32 = 0
+GrabbySlappy.Settings.KeepNpcsInView = System.Boolean = true
+GrabbySlappy.Settings.Key = System.Int32 = 18
+GrabbySlappy.Settings.KeybindHuds = System.Int32 = 0
+GrabbySlappy.Settings.KeybindJobs = System.Collections.Generic.List<System.UInt32> = []
+GrabbySlappy.Settings.KeybindNoWeapon = System.Boolean = false
+GrabbySlappy.Settings.KissCrouch = System.Boolean = true
+GrabbySlappy.Settings.KissKey = System.Int32 = 0
+GrabbySlappy.Settings.KissSounds = System.Int32 = 1
+GrabbySlappy.Settings.KissToggle = System.Boolean = false
+GrabbySlappy.Settings.KnotAtCm = System.Single = 4
+GrabbySlappy.Settings.KnotGiveCm = System.Single = 2.5
+GrabbySlappy.Settings.KnotOn = System.Boolean = false
+GrabbySlappy.Settings.LactateOnClimax = System.Boolean = false
+GrabbySlappy.Settings.LastWindowZoom = System.Single = 1
+GrabbySlappy.Settings.LeadByHand = System.Boolean = true
+GrabbySlappy.Settings.LeadDrag = System.Single = 0.08
+GrabbySlappy.Settings.LeadSettle = System.Single = 1
+GrabbySlappy.Settings.LeadStart = System.Single = 0.4
+GrabbySlappy.Settings.LeadStrangersTest = System.Boolean = false
+GrabbySlappy.Settings.LeadTrail = System.Single = 0.05
+GrabbySlappy.Settings.LeashBend = System.Boolean = true
+GrabbySlappy.Settings.LeashBendAlways = System.Boolean = false
+GrabbySlappy.Settings.LeashBendArmsHang = System.Single = 0.5
+GrabbySlappy.Settings.LeashBendHead = System.Single = 0
+GrabbySlappy.Settings.LeashBendMax = System.Single = 80
+GrabbySlappy.Settings.LeashBendRange = System.Single = 0.05
+GrabbySlappy.Settings.LeashBodyHeight = System.Single = 1.45
+GrabbySlappy.Settings.LeashChainScale = System.Single = 1
+GrabbySlappy.Settings.LeashClearance = System.Single = 0.19
+GrabbySlappy.Settings.LeashClipBack = System.Single = 0.07
+GrabbySlappy.Settings.LeashClipDown = System.Single = -0.004
+GrabbySlappy.Settings.LeashClipForward = System.Single = 0.044
+GrabbySlappy.Settings.LeashCrotchDown = System.Single = 0
+GrabbySlappy.Settings.LeashCrotchOut = System.Single = 0.03
+GrabbySlappy.Settings.LeashCuffBackOut = System.Single = 0.14
+GrabbySlappy.Settings.LeashCuffBackUp = System.Single = 0.02
+GrabbySlappy.Settings.LeashCuffFrontOut = System.Single = 0.22
+GrabbySlappy.Settings.LeashCuffFrontUp = System.Single = 0.06
+GrabbySlappy.Settings.LeashDistanceScale = System.Single = 1
+GrabbySlappy.Settings.LeashFrontAngle = System.Single[] = [20, 46, 70, 20, 46, 70]
+GrabbySlappy.Settings.LeashFrontArm = System.Single = 25
+GrabbySlappy.Settings.LeashFrontDistance = System.Single[] = [1.45, 1.2, 1.58, 1.45, 1.2, 1.58]
+GrabbySlappy.Settings.LeashFrontForearm = System.Single = 20
+GrabbySlappy.Settings.LeashGlowCleared = System.Boolean = false
+GrabbySlappy.Settings.LeashGripAlong = System.Single = 0.011
+GrabbySlappy.Settings.LeashGripCurl = System.Single = 55
+GrabbySlappy.Settings.LeashGripOut = System.Single = 0.029
+GrabbySlappy.Settings.LeashGripSide = System.Single = -0.009
+GrabbySlappy.Settings.LeashHandleColor = System.Numerics.Vector3? = null
+GrabbySlappy.Settings.LeashHandleLength = System.Single = 1
+GrabbySlappy.Settings.LeashHandleThick = System.Single = 1
+GrabbySlappy.Settings.LeashHandleTwist = System.Single = 0
+GrabbySlappy.Settings.LeashHandleV2 = System.Boolean = false
+GrabbySlappy.Settings.LeashHandleWidth = System.Single = 1
+GrabbySlappy.Settings.LeashKeepApart = System.Single = 0.55
+GrabbySlappy.Settings.LeashKey = System.Int32 = 0
+GrabbySlappy.Settings.LeashKneel = System.Boolean = true
+GrabbySlappy.Settings.LeashKneelBelow = System.Single = 0.35
+GrabbySlappy.Settings.LeashMinionOut = System.Single = 0.003
+GrabbySlappy.Settings.LeashMode = System.Int32 = 0
+GrabbySlappy.Settings.LeashNippleDown = System.Single = 0
+GrabbySlappy.Settings.LeashNippleOut = System.Single = 0.02
+GrabbySlappy.Settings.LeashNippleSkinOut = System.Single = 0.006
+GrabbySlappy.Settings.LeashPicker = System.Boolean = true
+GrabbySlappy.Settings.LeashPlaceNow = System.Boolean = false
+GrabbySlappy.Settings.LeashPlugBack = System.Single = 0.07
+GrabbySlappy.Settings.LeashPlugDown = System.Single = 0.04
+GrabbySlappy.Settings.LeashPlugTilt = System.Single = 0.4
+GrabbySlappy.Settings.LeashPull = System.Single = 1.15
+GrabbySlappy.Settings.LeashReach = System.Single = 1.5
+GrabbySlappy.Settings.LeashReelSize = System.Single = 1
+GrabbySlappy.Settings.LeashRetractMax = System.Single = 3
+GrabbySlappy.Settings.LeashRingAlong = System.Single = 0.12
+GrabbySlappy.Settings.LeashRingSize = System.Single = 1
+GrabbySlappy.Settings.LeashRingSlides = System.Boolean = true
+GrabbySlappy.Settings.LeashScaleByBody = System.Boolean = true
+GrabbySlappy.Settings.LeashShowSpots = System.Boolean = false
+GrabbySlappy.Settings.LeashSize = System.Single = 1.5
+GrabbySlappy.Settings.LeashSkin = System.String = "steel"
+GrabbySlappy.Settings.LeashSkinLooks = System.Collections.Generic.Dictionary<System.String, GrabbySlappy.Plugin+LeashSkinLook> = null
+GrabbySlappy.Settings.LeashSpotAngle = System.Single[] = [28, 76, 109, 38, 75, 110]
+GrabbySlappy.Settings.LeashSpotDistance = System.Single[] = [1.15, 1.36, 1.72, 1.44, 1.65, 1.74]
+GrabbySlappy.Settings.LeashThickness = System.Single = 1
+GrabbySlappy.Settings.LeashThumbCurl = System.Single = -16
+GrabbySlappy.Settings.LeashType = System.String = "chain"
+GrabbySlappy.Settings.LeashVanillaTest = System.Boolean = false
+GrabbySlappy.Settings.LeashWindow = System.Boolean = true
+GrabbySlappy.Settings.LeashYank = System.Boolean = true
+GrabbySlappy.Settings.LeashYankAnim = System.String = "normal/damage"
+GrabbySlappy.Settings.LeashYankAnimOn = System.Boolean = true
+GrabbySlappy.Settings.LeashYankArm = System.Single = 45
+GrabbySlappy.Settings.LeashYankBend = System.Single = 40
+GrabbySlappy.Settings.LeashYankOnClick = System.Boolean = true
+GrabbySlappy.Settings.LeashYankStep = System.Single = 0
+GrabbySlappy.Settings.LeftHandKey = System.Int32 = 1
+GrabbySlappy.Settings.LegacyWasOn = System.Boolean = false
+GrabbySlappy.Settings.LetGoKey = System.Int32 = 0
+GrabbySlappy.Settings.LetGoPast = System.Single = 50
+GrabbySlappy.Settings.LipKissKey = System.Int32 = 0
+GrabbySlappy.Settings.LipKissToggle = System.Boolean = false
+GrabbySlappy.Settings.LipsOffset = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.Settings.LipsOffsetSet = System.Boolean = false
+GrabbySlappy.Settings.MatchFacing = System.Boolean = true
+GrabbySlappy.Settings.MaxDistance = System.Single = 8
+GrabbySlappy.Settings.MeasuredSpots = System.Boolean = true
+GrabbySlappy.Settings.MeshPick = System.Boolean = true
+GrabbySlappy.Settings.MilkAim = System.Single = 0
+GrabbySlappy.Settings.MilkAimSide = System.Single = 0
+GrabbySlappy.Settings.MilkDrips = System.Boolean = false
+GrabbySlappy.Settings.MilkDripsDps = System.Boolean = false
+GrabbySlappy.Settings.MilkKey = System.Int32 = 0
+GrabbySlappy.Settings.MilkPower = System.Single = 1
+GrabbySlappy.Settings.MilkSpot = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.Settings.MilkSpotSet = System.Boolean = false
+GrabbySlappy.Settings.MilkThickness = System.Single = 1
+GrabbySlappy.Settings.MoanFar = System.Single = 13
+GrabbySlappy.Settings.MoanGender = System.Int32 = 0
+GrabbySlappy.Settings.MoanOn = System.Boolean = false
+GrabbySlappy.Settings.MoanRate = System.Single = 0.5
+GrabbySlappy.Settings.MoanVoice = System.Int32 = 0
+GrabbySlappy.Settings.MoanVoiceMale = System.Int32 = 0
+GrabbySlappy.Settings.MoanVolume = System.Single = 1
+GrabbySlappy.Settings.MoreArmExamples = System.Boolean = true
+GrabbySlappy.Settings.MouthDefaults2 = System.Boolean = false
+GrabbySlappy.Settings.MouthFar = System.Single = 10
+GrabbySlappy.Settings.MouthJaw = System.Single = 18
+GrabbySlappy.Settings.MouthOpens = System.Boolean = true
+GrabbySlappy.Settings.MoveCarriedBones = System.Boolean = true
+GrabbySlappy.Settings.NoteX = System.Single = 0.5
+GrabbySlappy.Settings.NoteY = System.Single = 0.2
+GrabbySlappy.Settings.NotesLocked = System.Boolean = false
+GrabbySlappy.Settings.NpcsThroughTeleports = System.Boolean = true
+GrabbySlappy.Settings.OralBob = System.Boolean = true
+GrabbySlappy.Settings.OralBobFrom = System.Single = 0.15
+GrabbySlappy.Settings.OralBobSpeed = System.Single = 40
+GrabbySlappy.Settings.OralBobTo = System.Single = 0.6
+GrabbySlappy.Settings.OralLick = System.Boolean = true
+GrabbySlappy.Settings.OralLickGap = System.Single = 0
+GrabbySlappy.Settings.OralLickLength = System.Single = 0.04
+GrabbySlappy.Settings.OralLickSpeed = System.Single = 50
+GrabbySlappy.Settings.OralLickVolume = System.Single = 1
+GrabbySlappy.Settings.OralRimGap = System.Single = 0
+GrabbySlappy.Settings.OralTongue = System.Boolean = true
+GrabbySlappy.Settings.Others = System.Boolean = true
+GrabbySlappy.Settings.OverrideGameKeybinds = System.Boolean = false
+GrabbySlappy.Settings.PairAudio = System.Collections.Generic.Dictionary<System.UInt64, GrabbySlappy.PairAudioSettings> = {}
+GrabbySlappy.Settings.PairCopies = System.Boolean = true
+GrabbySlappy.Settings.PairEmotes = GrabbySlappy.Settings+EmotePolicy = Ask(1)
+GrabbySlappy.Settings.PairListRows = System.Single = 0
+GrabbySlappy.Settings.PalmTurn = System.Single = 0
+GrabbySlappy.Settings.PartialUndress = System.Boolean = false
+GrabbySlappy.Settings.Penis = System.Boolean = true
+GrabbySlappy.Settings.PenisAdaptiveGrip = System.Boolean = true
+GrabbySlappy.Settings.PenisBendMost = System.Single = 60
+GrabbySlappy.Settings.PenisCollides = System.Boolean = true
+GrabbySlappy.Settings.PenisDefaults = System.Int32 = 0
+GrabbySlappy.Settings.PenisFit = System.Single = 1
+GrabbySlappy.Settings.PenisGripTilt = System.Single = 15
+GrabbySlappy.Settings.PenisHandDistance = System.Single = 0
+GrabbySlappy.Settings.PenisPermaSoft = System.Boolean = false
+GrabbySlappy.Settings.PenisPhysicsOn = System.Boolean = false
+GrabbySlappy.Settings.PenisRadius = System.Single = 0.018
+GrabbySlappy.Settings.PenisRests = System.Boolean = false
+GrabbySlappy.Settings.PenisSoftAfterCums = System.Int32 = 1
+GrabbySlappy.Settings.PenisSoftOut = System.Single = 0
+GrabbySlappy.Settings.PenisSoftUp = System.Single = 0
+GrabbySlappy.Settings.PenisSoftens = System.Boolean = true
+GrabbySlappy.Settings.PenisStaysHard = System.Single = 5
+GrabbySlappy.Settings.PenisSwingDown = System.Single = 120
+GrabbySlappy.Settings.PenisSwingSides = System.Single = 35
+GrabbySlappy.Settings.PenisSwingUp = System.Single = 40
+GrabbySlappy.Settings.PenisTip = System.Numerics.Vector3 = (X=0.048520677, Y=-0.009503146, Z=0.00013727626)
+GrabbySlappy.Settings.PenisTipF = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.Settings.PenisTipSet = System.Boolean = true
+GrabbySlappy.Settings.PenisTipSetF = System.Boolean = false
+GrabbySlappy.Settings.PerfLog = System.Boolean = false
+GrabbySlappy.Settings.PermaDangle = System.Boolean = false
+GrabbySlappy.Settings.PhoneAcross = System.Single = 0.015
+GrabbySlappy.Settings.PhoneAimKey = System.Int32 = 16
+GrabbySlappy.Settings.PhoneAlong = System.Single = 0.026
+GrabbySlappy.Settings.PhoneArmDown = System.Single = 0
+GrabbySlappy.Settings.PhoneArmForward = System.Single = 0
+GrabbySlappy.Settings.PhoneArmSide = System.Single = 0
+GrabbySlappy.Settings.PhoneArmStretch = System.Single = 0.89
+GrabbySlappy.Settings.PhoneBack = GrabbySlappy.PhonePose = (MeX=0.18, MeY=-0.11, MeZ=0.37, Distance=1, HoldUp=0, HoldForward=0.078, Reach=0.29, ArmStretch=0.88, BackOut=0.37, ShiftX=0, ShiftY=0, ShiftZ=0, PalmOut=0.016, Along=0.034, Across=0.005, Pitch=0, Yaw=0, Roll=38, HandTilt=0, HandRoll=-38, WristBack=0, ElbowOut=0.58, ElbowDown=1, ElbowBack=0.15, FingerBend=1, ThumbBend=1, ThumbAcross=0, ShoulderShare=0.38, ShoulderMost=34, WristBend=0, WristSide=0, WristTwist=0, UpperTwist=0, ForeTwist=0, Look=false, Eyes=false, ChestShare=0.07, NeckShare=0.32, LookMost=48, EyesUp=0.055, EyesForward=0.078, EyesMost=26)
+GrabbySlappy.Settings.PhoneBackOut = System.Single = 0.03
+GrabbySlappy.Settings.PhoneBarAt = System.Numerics.Vector2? = null
+GrabbySlappy.Settings.PhoneCamHeight = System.Single = 0
+GrabbySlappy.Settings.PhoneCamRace = System.Collections.Generic.Dictionary<System.String, System.Numerics.Vector2> = {"Lalafell F": (X=-0.011, Y=0.167), "Lalafell M": (X=-0.011, Y=0.167)}
+GrabbySlappy.Settings.PhoneCamSide = System.Single = 0
+GrabbySlappy.Settings.PhoneCamToward = System.Single = -0.072
+GrabbySlappy.Settings.PhoneCamUp = System.Single = 0
+GrabbySlappy.Settings.PhoneCaseColor = System.Numerics.Vector3? = (X=1, Y=0.74545455, Z=0.9884299)
+GrabbySlappy.Settings.PhoneChestShare = System.Single = 0.12
+GrabbySlappy.Settings.PhoneCrowdNpc = System.Boolean = true
+GrabbySlappy.Settings.PhoneCrowdPc = System.Boolean = true
+GrabbySlappy.Settings.PhoneCrowdWithin = System.Single = 8
+GrabbySlappy.Settings.PhoneDistance = System.Single = 0.82
+GrabbySlappy.Settings.PhoneElbowBack = System.Single = 2
+GrabbySlappy.Settings.PhoneElbowDown = System.Single = 2
+GrabbySlappy.Settings.PhoneElbowOut = System.Single = 2
+GrabbySlappy.Settings.PhoneEyes = System.Boolean = true
+GrabbySlappy.Settings.PhoneEyesAimSide = System.Single = 11
+GrabbySlappy.Settings.PhoneEyesAimUp = System.Single = -13
+GrabbySlappy.Settings.PhoneEyesByGame = System.Boolean = false
+GrabbySlappy.Settings.PhoneEyesForward = System.Single = -0.05
+GrabbySlappy.Settings.PhoneEyesMost = System.Single = 28
+GrabbySlappy.Settings.PhoneEyesUp = System.Single = -0.05
+GrabbySlappy.Settings.PhoneFingerBend = System.Single = 3
+GrabbySlappy.Settings.PhoneFingerOpen = System.Single = 0.45
+GrabbySlappy.Settings.PhoneFlipCamera = System.Boolean = false
+GrabbySlappy.Settings.PhoneFovLeast = System.Single = 0.4
+GrabbySlappy.Settings.PhoneFovMost = System.Single = 1.35
+GrabbySlappy.Settings.PhoneFovStart = System.Single = 0.92
+GrabbySlappy.Settings.PhoneGrid = System.Boolean = true
+GrabbySlappy.Settings.PhoneGuideSquare = System.Boolean = false
+GrabbySlappy.Settings.PhoneGuideWide = System.Boolean = false
+GrabbySlappy.Settings.PhoneHandRoll = System.Single = -102
+GrabbySlappy.Settings.PhoneHandTilt = System.Single = 33
+GrabbySlappy.Settings.PhoneHideHand = System.Boolean = true
+GrabbySlappy.Settings.PhoneHideUi = System.Boolean = true
+GrabbySlappy.Settings.PhoneHoldForward = System.Single = 0
+GrabbySlappy.Settings.PhoneHoldUp = System.Single = 0
+GrabbySlappy.Settings.PhoneLight = System.Boolean = true
+GrabbySlappy.Settings.PhoneLightBrightness = System.Single = 0.1
+GrabbySlappy.Settings.PhoneLightColour = System.Numerics.Vector3 = (X=1, Y=0.95, Z=0.88)
+GrabbySlappy.Settings.PhoneLightOut = System.Single = 0
+GrabbySlappy.Settings.PhoneLightRange = System.Single = 3
+GrabbySlappy.Settings.PhoneLook = System.Boolean = true
+GrabbySlappy.Settings.PhoneLookMost = System.Single = 93
+GrabbySlappy.Settings.PhoneMe = GrabbySlappy.PhonePose = (MeX=0.18, MeY=-0.11, MeZ=0.37, Distance=1, HoldUp=0, HoldForward=0.078, Reach=0.29, ArmStretch=0.88, BackOut=0.37, ShiftX=0, ShiftY=0, ShiftZ=0, PalmOut=0.016, Along=0.034, Across=0.005, Pitch=0, Yaw=0, Roll=38, HandTilt=0, HandRoll=-38, WristBack=0, ElbowOut=0.58, ElbowDown=1, ElbowBack=0.15, FingerBend=1, ThumbBend=1, ThumbAcross=0, ShoulderShare=0.38, ShoulderMost=34, WristBend=0, WristSide=0, WristTwist=0, UpperTwist=0, ForeTwist=0, Look=false, Eyes=false, ChestShare=0.07, NeckShare=0.32, LookMost=48, EyesUp=0.055, EyesForward=0.078, EyesMost=26)
+GrabbySlappy.Settings.PhoneMeX = System.Single = 0.133
+GrabbySlappy.Settings.PhoneMeY = System.Single = 0.157
+GrabbySlappy.Settings.PhoneMeZ = System.Single = 0.301
+GrabbySlappy.Settings.PhoneNeckShare = System.Single = 0.5
+GrabbySlappy.Settings.PhonePalmOut = System.Single = 0.069
+GrabbySlappy.Settings.PhonePitch = System.Single = 5
+GrabbySlappy.Settings.PhonePortrait = System.Boolean = false
+GrabbySlappy.Settings.PhoneReach = System.Single = 0.29
+GrabbySlappy.Settings.PhoneRemote = GrabbySlappy.PhonePose = (MeX=0.1, MeY=-0.36, MeZ=0.3, Distance=1, HoldUp=0, HoldForward=0.05, Reach=0.29, ArmStretch=0.89, BackOut=0.03, ShiftX=0, ShiftY=0, ShiftZ=0, PalmOut=0.033, Along=0.037, Across=0.017, Pitch=-20, Yaw=1, Roll=72, HandTilt=12, HandRoll=-80, WristBack=0.05, ElbowOut=1, ElbowDown=3, ElbowBack=1, FingerBend=3, ThumbBend=1.1, ThumbAcross=-1, ShoulderShare=0.1, ShoulderMost=20, WristBend=0, WristSide=0, WristTwist=0, UpperTwist=0, ForeTwist=0, Look=true, Eyes=true, ChestShare=0.12, NeckShare=0.6, LookMost=93, EyesUp=-0.05, EyesForward=-0.05, EyesMost=28)
+GrabbySlappy.Settings.PhoneRightHand = System.Boolean = false
+GrabbySlappy.Settings.PhoneRoll = System.Single = 68
+GrabbySlappy.Settings.PhoneSeen = GrabbySlappy.PhonePose = (MeX=0.18, MeY=-0.11, MeZ=0.37, Distance=1, HoldUp=0.054, HoldForward=0.078, Reach=0.29, ArmStretch=0.88, BackOut=0.37, ShiftX=0, ShiftY=0, ShiftZ=0, PalmOut=0.016, Along=0.034, Across=0.005, Pitch=0, Yaw=0, Roll=38, HandTilt=0, HandRoll=-38, WristBack=0, ElbowOut=0.58, ElbowDown=1, ElbowBack=0.15, FingerBend=1, ThumbBend=1, ThumbAcross=0, ShoulderShare=0.34, ShoulderMost=22, WristBend=0, WristSide=0, WristTwist=0, UpperTwist=0, ForeTwist=0, Look=true, Eyes=true, ChestShare=0.16, NeckShare=0.49, LookMost=58, EyesUp=0.055, EyesForward=0.078, EyesMost=48)
+GrabbySlappy.Settings.PhoneSelfie = GrabbySlappy.PhonePose = (MeX=0.18, MeY=-0.11, MeZ=0.37, Distance=1, HoldUp=0.054, HoldForward=0.078, Reach=0.29, ArmStretch=0.88, BackOut=0.37, ShiftX=0, ShiftY=0, ShiftZ=0, PalmOut=0.016, Along=0.034, Across=0.005, Pitch=0, Yaw=0, Roll=38, HandTilt=0, HandRoll=-38, WristBack=0, ElbowOut=0.58, ElbowDown=1, ElbowBack=0.15, FingerBend=1, ThumbBend=1, ThumbAcross=0, ShoulderShare=0.34, ShoulderMost=22, WristBend=0, WristSide=0, WristTwist=0, UpperTwist=0, ForeTwist=0, Look=true, Eyes=true, ChestShare=0.16, NeckShare=0.49, LookMost=58, EyesUp=0.055, EyesForward=0.078, EyesMost=48)
+GrabbySlappy.Settings.PhoneSelfieDown = System.Single = 82
+GrabbySlappy.Settings.PhoneSelfieLeft = System.Single = 190
+GrabbySlappy.Settings.PhoneSelfieLowFar = System.Single = 1
+GrabbySlappy.Settings.PhoneSelfieRight = System.Single = 170
+GrabbySlappy.Settings.PhoneSelfieUp = System.Single = 84
+GrabbySlappy.Settings.PhoneShake = System.Single = 1
+GrabbySlappy.Settings.PhoneShape = System.String = "16:9"
+GrabbySlappy.Settings.PhoneShoulderMost = System.Single = 31
+GrabbySlappy.Settings.PhoneShoulderShare = System.Single = 0.3
+GrabbySlappy.Settings.PhoneSitDown = System.Single = 0
+GrabbySlappy.Settings.PhoneSize = System.Single = 1
+GrabbySlappy.Settings.PhoneSquare = System.Boolean = false
+GrabbySlappy.Settings.PhoneStick = System.Boolean = false
+GrabbySlappy.Settings.PhoneStickLength = System.Single = 0.55
+GrabbySlappy.Settings.PhoneTextAt = System.Single = 0.62
+GrabbySlappy.Settings.PhoneTextTall = System.Single = 1
+GrabbySlappy.Settings.PhoneThumbAcross = System.Single = -1
+GrabbySlappy.Settings.PhoneThumbBend = System.Single = 1.1
+GrabbySlappy.Settings.PhoneWristBack = System.Single = -0.1
+GrabbySlappy.Settings.PhoneYaw = System.Single = 18
+GrabbySlappy.Settings.PickDistance = System.Single = 48
+GrabbySlappy.Settings.PlapBoost = System.Single = 1
+GrabbySlappy.Settings.PlapFar = System.Single = 16
+GrabbySlappy.Settings.PlapOn = System.Boolean = true
+GrabbySlappy.Settings.PlapSound = System.Int32 = 0
+GrabbySlappy.Settings.PovHead = System.Boolean = false
+GrabbySlappy.Settings.PovHeadSink = System.Single = 15
+GrabbySlappy.Settings.PovHeadSize = System.Single = 1
+GrabbySlappy.Settings.PreserveEmotion = System.Boolean = false
+GrabbySlappy.Settings.PreserveSign = System.Boolean = false
+GrabbySlappy.Settings.PullLimit = System.Single = 1
+GrabbySlappy.Settings.PussyDrips = System.Boolean = true
+GrabbySlappy.Settings.PussyGapes = System.Boolean = true
+GrabbySlappy.Settings.PussyOpens = System.Boolean = true
+GrabbySlappy.Settings.PussyStrength = System.Single = 1
+GrabbySlappy.Settings.QuickBar = GrabbySlappy.QuickBarSettings = (On=false, Rows=1, Vertical=false, Locked=false, ShowInCombat=false, Size=1, WheelSize=true, Fade=0.55, X=0.5, Y=0.78, Slots=["main:kiss", "main:hug", "main:hold", "prop:rp_cigarette", "main:phone", null, null, null, null, null])
+GrabbySlappy.Settings.ReachTo8 = System.Boolean = false
+GrabbySlappy.Settings.ReactOn = System.Boolean = true
+GrabbySlappy.Settings.ReactStrength = System.Single = 1.5
+GrabbySlappy.Settings.RealPairs = System.Boolean = true
+GrabbySlappy.Settings.RemoteToyHands = System.Boolean = true
+GrabbySlappy.Settings.RemoteToyPhone = System.Boolean = true
+GrabbySlappy.Settings.RemoteToyShake = System.Boolean = true
+GrabbySlappy.Settings.RemoteToyShakeStrength = System.Single = 1
+GrabbySlappy.Settings.RemoteToys = GrabbySlappy.RemoteToyGear[] = [(On=true, Own=false, Slot=5, Spot=0, Size=1, Color=(X=1, Y=0.22, Z=0.62), Depth=0.5, Offset=(X=0, Y=0, Z=0), Spin=0), (On=false, Own=false, Slot=5, Spot=0, Size=1, Color=(X=1, Y=0.22, Z=0.62), Depth=0.5, Offset=(X=0, Y=0, Z=0), Spin=0), (On=false, Own=false, Slot=5, Spot=0, Size=1, Color=(X=0.12, Y=0.12, Z=0.13), Depth=0.5, Offset=(X=0, Y=0, Z=0), Spin=0), (On=false, Own=false, Slot=5, Spot=0, Size=1, Color=(X=0.85, Y=0.85, Z=0.9), Depth=0.5, Offset=(X=0, Y=0, Z=0), Spin=0)]
+GrabbySlappy.Settings.RightHandKey = System.Int32 = 2
+GrabbySlappy.Settings.RoomEcho = System.Boolean = false
+GrabbySlappy.Settings.RpBubble = System.Boolean = true
+GrabbySlappy.Settings.RpBubbleAt = System.Numerics.Vector2 = (X=-1, Y=-1)
+GrabbySlappy.Settings.RpBubbleOpacity = System.Single = 1
+GrabbySlappy.Settings.RpBubbleScale = System.Single = 1
+GrabbySlappy.Settings.RpEdits = System.Collections.Generic.Dictionary<System.String, System.Single[]> = null
+GrabbySlappy.Settings.RpHead = System.Single = 1
+GrabbySlappy.Settings.RpHolds = System.Int32 = 0
+GrabbySlappy.Settings.RpIce = System.Boolean = true
+GrabbySlappy.Settings.RpLife = System.Single = 1
+GrabbySlappy.Settings.RpLipAt = System.Single = 0
+GrabbySlappy.Settings.RpLoose = System.Boolean = true
+GrabbySlappy.Settings.RpMixes = System.Collections.Generic.List<GrabbySlappy.Plugin+RpKeptMix> = []
+GrabbySlappy.Settings.RpPoses = System.Collections.Generic.Dictionary<System.String, System.Int32> = null
+GrabbySlappy.Settings.RpScreen = System.Boolean = true
+GrabbySlappy.Settings.RpScreenCalm = System.Boolean = false
+GrabbySlappy.Settings.RpScreenDrunk = System.Single = 1
+GrabbySlappy.Settings.RpScreenHigh = System.Single = 1
+GrabbySlappy.Settings.RpSections = System.Collections.Generic.Dictionary<System.String, System.Boolean> = {}
+GrabbySlappy.Settings.RpShare = System.Boolean = true
+GrabbySlappy.Settings.RpSmoke = System.Boolean = true
+GrabbySlappy.Settings.RpSounds = System.Boolean = true
+GrabbySlappy.Settings.RpTab = System.Int32 = 0
+GrabbySlappy.Settings.RpTipsyBody = System.Boolean = true
+GrabbySlappy.Settings.RpTipsyWalk = System.Boolean = true
+GrabbySlappy.Settings.RpWears = System.Single = 1
+GrabbySlappy.Settings.RueBelly = System.Boolean = false
+GrabbySlappy.Settings.SectionOrder = GrabbySlappy.MainSection[] = [Toolbar(0), RightNow(1), Together(2), Fun(3), Dps(4), Sync(5)]
+GrabbySlappy.Settings.Self = System.Boolean = true
+GrabbySlappy.Settings.ServerInfoBar = System.Boolean = false
+GrabbySlappy.Settings.SettingsPage = System.String = "General"
+GrabbySlappy.Settings.SfxAll = System.Boolean = false
+GrabbySlappy.Settings.SfxDamp = System.Single = 0.6
+GrabbySlappy.Settings.SfxFarCutoff = System.Single = 3500
+GrabbySlappy.Settings.SfxFarReverb = System.Single = 3
+GrabbySlappy.Settings.SfxMuffle = System.Single = 0.61
+GrabbySlappy.Settings.SfxPan = System.Single = 0.7
+GrabbySlappy.Settings.SfxPreDelayMs = System.Single = 12
+GrabbySlappy.Settings.SfxReverb = System.Single = 0.08
+GrabbySlappy.Settings.SfxRoom = System.Single = 0.2
+GrabbySlappy.Settings.SfxWidth = System.Single = 0.5
+GrabbySlappy.Settings.ShoulderHelp = System.Single = 0.12
+GrabbySlappy.Settings.ShowCircles = System.Boolean = false
+GrabbySlappy.Settings.ShowHandPreview = System.Boolean = true
+GrabbySlappy.Settings.ShowPosePreview = System.Boolean = true
+GrabbySlappy.Settings.SignEdits = System.Collections.Generic.Dictionary<System.String, System.Single[]> = {}
+GrabbySlappy.Settings.SignFile = System.String = ""
+GrabbySlappy.Settings.SignPlaces = System.Collections.Generic.Dictionary<System.String, GrabbySlappy.SignPlace> = {}
+GrabbySlappy.Settings.SlideKey = System.Int32 = 4
+GrabbySlappy.Settings.SnapToSkin = System.Boolean = true
+GrabbySlappy.Settings.SndFingerFar = System.Single = 5
+GrabbySlappy.Settings.SndFingerOn = System.Boolean = true
+GrabbySlappy.Settings.SndFingerVolume = System.Single = 0.1
+GrabbySlappy.Settings.SndHeartOn = System.Boolean = true
+GrabbySlappy.Settings.SndHeartVolume = System.Single = 1
+GrabbySlappy.Settings.SndSquelchFar = System.Single = 3
+GrabbySlappy.Settings.SndSquelchOn = System.Boolean = true
+GrabbySlappy.Settings.SndSquelchVolume = System.Single = 0.3
+GrabbySlappy.Settings.SndStrokeFar = System.Single = 8
+GrabbySlappy.Settings.SndStrokeOn = System.Boolean = true
+GrabbySlappy.Settings.SndStrokeVolume = System.Single = 0.1
+GrabbySlappy.Settings.SndThrobFar = System.Single = 10
+GrabbySlappy.Settings.SndThrobOn = System.Boolean = true
+GrabbySlappy.Settings.SndThrobVolume = System.Single = 0.8
+GrabbySlappy.Settings.SndTitsFar = System.Single = 5
+GrabbySlappy.Settings.SndTitsOn = System.Boolean = true
+GrabbySlappy.Settings.SndTitsVolume = System.Single = 0.1
+GrabbySlappy.Settings.SoundChainMoving = System.Boolean = true
+GrabbySlappy.Settings.SoundDistance = System.Single = 15
+GrabbySlappy.Settings.SoundDps = System.Boolean = true
+GrabbySlappy.Settings.SoundDpsOthers = System.Boolean = true
+GrabbySlappy.Settings.SoundKiss = System.Boolean = true
+GrabbySlappy.Settings.SoundLeash = System.Boolean = true
+GrabbySlappy.Settings.SoundLeashVolume = System.Single = 1
+GrabbySlappy.Settings.SoundSlaps = System.Boolean = true
+GrabbySlappy.Settings.SoundVolume = System.Single = 0.75
+GrabbySlappy.Settings.Sounds = System.Boolean = true
+GrabbySlappy.Settings.SquirtAim = System.Single = 0
+GrabbySlappy.Settings.SquirtAimSide = System.Single = 0
+GrabbySlappy.Settings.SquirtOnClimax = System.Boolean = true
+GrabbySlappy.Settings.SquirtPower = System.Single = 1
+GrabbySlappy.Settings.SquirtSpot = System.Numerics.Vector3 = (X=0, Y=0, Z=0)
+GrabbySlappy.Settings.SquirtSpotSet = System.Boolean = false
+GrabbySlappy.Settings.SquirtThickness = System.Single = 1
+GrabbySlappy.Settings.StatCame = System.Int32 = 0
+GrabbySlappy.Settings.StatClimaxes = System.Int32 = 0
+GrabbySlappy.Settings.StatDeaths = System.Int32 = 0
+GrabbySlappy.Settings.StatFilled = System.Int32 = 0
+GrabbySlappy.Settings.StatHandsHeld = System.Int32 = 0
+GrabbySlappy.Settings.StatHugsGiven = System.Int32 = 0
+GrabbySlappy.Settings.StatHugsTaken = System.Int32 = 0
+GrabbySlappy.Settings.StatImpactsGiven = System.Int32 = 0
+GrabbySlappy.Settings.StatImpactsTaken = System.Int32 = 0
+GrabbySlappy.Settings.StatKills = System.Int32 = 0
+GrabbySlappy.Settings.StatKissesGiven = System.Int32 = 0
+GrabbySlappy.Settings.StatKissesTaken = System.Int32 = 0
+GrabbySlappy.Settings.StatLeashesClipped = System.Int32 = 0
+GrabbySlappy.Settings.StatSlapsGiven = System.Int32 = 0
+GrabbySlappy.Settings.StatSlapsTaken = System.Int32 = 0
+GrabbySlappy.Settings.StatStrokesGiven = System.Int32 = 0
+GrabbySlappy.Settings.StatStrokesTaken = System.Int32 = 0
+GrabbySlappy.Settings.StatSucksGiven = System.Int32 = 0
+GrabbySlappy.Settings.StatSucksTaken = System.Int32 = 0
+GrabbySlappy.Settings.StatTimesLeashed = System.Int32 = 0
+GrabbySlappy.Settings.StatUndressed = System.Int32 = 0
+GrabbySlappy.Settings.StatsOn = System.Boolean = true
+GrabbySlappy.Settings.StatusNoteWays = GrabbySlappy.Settings+NoteWays = OnScreen(1)
+GrabbySlappy.Settings.SteadyElbows = System.Boolean = false
+GrabbySlappy.Settings.Strength = System.Single = 1
+GrabbySlappy.Settings.SurfaceSkin = System.Boolean = true
+GrabbySlappy.Settings.SyncEnabled = System.Boolean = true
+GrabbySlappy.Settings.SyncKey = System.String = ""
+GrabbySlappy.Settings.SyncOwner = System.UInt64 = 0
+GrabbySlappy.Settings.SyncPairs = System.Collections.Generic.List<GrabbySlappy.SyncPair> = []
+GrabbySlappy.Settings.SyncServer = System.String = ""
+GrabbySlappy.Settings.Tail = System.Boolean = true
+GrabbySlappy.Settings.TailDragKey = System.Int32 = 0
+GrabbySlappy.Settings.TailRadius = System.Single = 0.025
+GrabbySlappy.Settings.ThighJiggleBones = System.Boolean = false
+GrabbySlappy.Settings.Thighs = System.Boolean = true
+GrabbySlappy.Settings.ThroatDepthFrom = System.Single = 0.07
+GrabbySlappy.Settings.ThroatDepthTo = System.Single = 0.13
+GrabbySlappy.Settings.ThroatOn = System.Boolean = true
+GrabbySlappy.Settings.ThroatStrength = System.Single = 1
+GrabbySlappy.Settings.ThumbBaseBend = System.Single = 20
+GrabbySlappy.Settings.ThumbCurl = System.Single = 20
+GrabbySlappy.Settings.ThumbHinge = System.Single = 0
+GrabbySlappy.Settings.ThumbLift = System.Single = 0
+GrabbySlappy.Settings.ThumbOpen = System.Single = 1
+GrabbySlappy.Settings.ThumbSpread = System.Single = 0
+GrabbySlappy.Settings.ThumbTipBend = System.Single = 40
+GrabbySlappy.Settings.ThumbTwist = System.Single = 0
+GrabbySlappy.Settings.TitsBob = System.Single = 0.25
+GrabbySlappy.Settings.TitsCrouch = System.Boolean = true
+GrabbySlappy.Settings.TitsDepth = System.Single = 0
+GrabbySlappy.Settings.TitsMirror = System.Boolean = false
+GrabbySlappy.Settings.TitsMove = System.Single = 0.5
+GrabbySlappy.Settings.ToyAccents = System.Numerics.Vector3[] = null
+GrabbySlappy.Settings.ToyClears = System.Single[] = null
+GrabbySlappy.Settings.ToyColors = System.Numerics.Vector3[] = null
+GrabbySlappy.Settings.ToyDepth = System.Single = 0.75
+GrabbySlappy.Settings.ToyDepthMin = System.Single = 0.15
+GrabbySlappy.Settings.ToyEdits = System.Collections.Generic.Dictionary<System.String, System.Single[]> = null
+GrabbySlappy.Settings.ToyFloppy = System.Single = 1
+GrabbySlappy.Settings.ToyLengths = System.Single[] = null
+GrabbySlappy.Settings.ToyMotionKey = System.Int32 = 0
+GrabbySlappy.Settings.ToyMotionToggle = System.Boolean = true
+GrabbySlappy.Settings.ToyPattern = System.Int32 = 0
+GrabbySlappy.Settings.ToySizes = System.Single[] = null
+GrabbySlappy.Settings.ToySpeed = System.Single = 45
+GrabbySlappy.Settings.ToyVibe = System.Single = 1
+GrabbySlappy.Settings.ToyWidths = System.Single[] = null
+GrabbySlappy.Settings.ToysDepthGiven = System.Boolean = false
+GrabbySlappy.Settings.ToysDepthHands = System.Boolean = true
+GrabbySlappy.Settings.ToysDepthMouth = System.Boolean = true
+GrabbySlappy.Settings.ToysDepthStrength = System.Single = 0.5
+GrabbySlappy.Settings.ToysDepthTaken = System.Boolean = true
+GrabbySlappy.Settings.ToysDepthTits = System.Boolean = true
+GrabbySlappy.Settings.ToysDevicesOff = System.Collections.Generic.HashSet<System.String> = []
+GrabbySlappy.Settings.ToysMax = System.Single = 0.6
+GrabbySlappy.Settings.ToysOn = System.Boolean = false
+GrabbySlappy.Settings.ToysPlapsGiven = System.Boolean = false
+GrabbySlappy.Settings.ToysPlapsStrength = System.Single = 1
+GrabbySlappy.Settings.ToysPlapsTaken = System.Boolean = true
+GrabbySlappy.Settings.ToysRemoteStrength = System.Single = 1
+GrabbySlappy.Settings.ToysRemoteTaken = System.Boolean = true
+GrabbySlappy.Settings.ToysRoutes = System.Collections.Generic.Dictionary<System.String, GrabbySlappy.ToyRoute> = {}
+GrabbySlappy.Settings.ToysSlapsGiven = System.Boolean = false
+GrabbySlappy.Settings.ToysSlapsStrength = System.Single = 0.8
+GrabbySlappy.Settings.ToysSlapsTaken = System.Boolean = true
+GrabbySlappy.Settings.ToysStopKey = System.Int32 = 0
+GrabbySlappy.Settings.ToysUrl = System.String = "ws://127.0.0.1:12345"
+GrabbySlappy.Settings.ToysWandGiven = System.Boolean = false
+GrabbySlappy.Settings.ToysWandStrength = System.Single = 1
+GrabbySlappy.Settings.ToysWandTaken = System.Boolean = true
+GrabbySlappy.Settings.UnderwearAs = System.Collections.Generic.Dictionary<System.Int32, GrabbySlappy.UndressPiece> = {}
+GrabbySlappy.Settings.UnderwearOn = System.Boolean = false
+GrabbySlappy.Settings.UnderwearWith = System.Collections.Generic.Dictionary<System.Int32, System.Int32> = {}
+GrabbySlappy.Settings.UndressAs = System.Collections.Generic.Dictionary<System.Int32, GrabbySlappy.UndressPiece> = {}
+GrabbySlappy.Settings.UndressKey = System.Int32 = 0
+GrabbySlappy.Settings.UndressWith = System.Collections.Generic.Dictionary<System.Int32, System.Int32> = {}
+GrabbySlappy.Settings.UpDownMirrorKey = System.Int32 = 190
+GrabbySlappy.Settings.UseHands = System.Boolean = true
+GrabbySlappy.Settings.VanillaFollow = System.Boolean = false
+GrabbySlappy.Settings.Version = System.Int32 (property) = 51
+GrabbySlappy.Settings.WalkWhenHolding = System.Boolean = true
+GrabbySlappy.Settings.WalkWithPair = System.Boolean = true
+GrabbySlappy.Settings.WindowZooms = System.Collections.Generic.Dictionary<System.String, System.Single> = {}
+GrabbySlappy.Settings.WrapFingers = System.Boolean = true
+GrabbySlappy.SignPlace = class
+GrabbySlappy.SignPlace.Bulge = System.Single = 0
+GrabbySlappy.SignPlace.Dist = System.Single = 0
+GrabbySlappy.SignPlace.ForeTwist = System.Single = 0
+GrabbySlappy.SignPlace.Side = System.Single = 0
+GrabbySlappy.SignPlace.Tilt = System.Single = 0
+GrabbySlappy.SignPlace.Turn = System.Single = 0
+GrabbySlappy.SignPlace.Up = System.Single = 0
+GrabbySlappy.SignPlace.UpperTwist = System.Single = 0
+GrabbySlappy.SyncPair = class
+GrabbySlappy.SyncPair.AnimSync = GrabbySlappy.Settings+EmotePolicy? = null
+GrabbySlappy.SyncPair.CarryOk = System.Boolean = false
+GrabbySlappy.SyncPair.DpsOk = System.Boolean = false
+GrabbySlappy.SyncPair.HandsOk = System.Boolean = false
+GrabbySlappy.SyncPair.KissOk = System.Boolean = false
+GrabbySlappy.SyncPair.LeashOk = System.Boolean = false
+GrabbySlappy.SyncPair.Note = System.String = ""
+GrabbySlappy.SyncPair.PairEmotes = GrabbySlappy.Settings+EmotePolicy? = null
+GrabbySlappy.SyncPair.Paused = System.Boolean = false
+GrabbySlappy.SyncPair.TouchOk = System.Boolean = true
+GrabbySlappy.SyncPair.Uid = System.String = ""
+GrabbySlappy.SyncPair.UndressOk = System.Boolean = false
+GrabbySlappy.ToyRoute = class
+GrabbySlappy.ToyRoute.Depth = System.Boolean = true
+GrabbySlappy.ToyRoute.Impacts = System.Boolean = true
+GrabbySlappy.ToyRoute.Remote = System.Boolean = true
+GrabbySlappy.ToyRoute.Slaps = System.Boolean = true
+GrabbySlappy.ToyRoute.Strokes = System.Boolean = true
+GrabbySlappy.UndressPiece = class
+GrabbySlappy.UndressPiece.Dye1 = System.Byte = 0
+GrabbySlappy.UndressPiece.Dye2 = System.Byte = 0
+GrabbySlappy.UndressPiece.Item = System.UInt32 = 0

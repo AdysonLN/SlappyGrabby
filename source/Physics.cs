@@ -1,8 +1,10 @@
 using System;
 using System.Numerics;
+using Ape.Posing;
 
 namespace GrabbySlappy;
 
+/// <summary>Body part and skin surface categories for grabs, slaps, springs, and hand holds.</summary>
 public enum ZoneKind { Butt, Breasts, Belly, Thighs, Penis, Balls, Body, Skin, Hand, Ears, Tail, Hair }
 // Body: the torso's skin (for the arm not to go through it; touchable too). Skin: the rest of the body's skin (arms, legs,
 // neck...) - a hand can rest anywhere on it, it just doesn't pull anything.
@@ -94,8 +96,8 @@ public sealed record ZoneDef(
     /// <summary>Skin a hand can rest on (without pulling): the torso, the thighs, the rest of the body.</summary>
     public static bool Touchable(ZoneKind kind) => kind is ZoneKind.Body or ZoneKind.Skin or ZoneKind.Thighs or ZoneKind.Belly;
 
-    /// <summary>A part a hand already resting on the skin slides on over, as over the rest of it (up a thigh onto the butt). Clicked, it's
-    /// taken hold of. (Not a Lalafell's: LalaGuard)</summary>
+    /// <summary>A part that's grabbed when clicked, but that a hand already resting on the skin slides on over (Plugin.GlidesOn:
+    /// which hand, on whom).</summary>
     public static bool GlidesOver(ZoneKind kind) => kind is ZoneKind.Butt or ZoneKind.Breasts;
 
     /// <summary>"Rue belly": the belly's own soft bones (iv_fukubu_phys, with its left and right ones carried along)
@@ -112,75 +114,29 @@ public sealed record ZoneDef(
     };
 }
 
-/// <summary>
-/// The spring on one bone: a location offset, a rotation offset (axis * angle) and a scale (bulge), each pulled back
-/// to its target (nothing, or where a grab holds it) and slowed by damping - so a let-go or a slap wobbles and settles.
-/// Everything is in the character's model space.
-/// </summary>
-public sealed class BoneSpring {
-    public readonly ZoneDef Zone;
-    public Vector3 Offset, Velocity;          // location (model space, metres)
-    public Vector3 Turn, Spin;                 // rotation as axis * angle (radians), and its speed
-    public float Bulge, BulgeSpeed;            // scale: 0 = normal, 0.1 = 10% bigger
-    public Vector3 OffsetTarget, TurnTarget;
-    public float BulgeTarget;
-    public bool Held;
-    public Vector3 BendDir, BendUp;           // chains: which way it points and the body's up, for its up / down / side limits
-
-    public BoneSpring(ZoneDef zone) => Zone = zone;
-
-    public bool Resting =>
-        !Held && Offset.LengthSquared() < 1e-8f && Velocity.LengthSquared() < 1e-6f &&
-        Turn.LengthSquared() < 1e-7f && Spin.LengthSquared() < 1e-5f && MathF.Abs(Bulge) < 1e-4f && MathF.Abs(BulgeSpeed) < 1e-3f;
-
-    /// <summary>Moves the spring on by <paramref name="dt"/> seconds (in small steps, so it stays steady at low frame rates).</summary>
-    public void Step(float dt, float softness) {
-        var w = 2 * MathF.PI * Zone.Frequency * softness;
-        var c = 2 * Zone.Damping * w;
-        // (the squeeze / swell: its own quicker spring, near enough not bouncing - on the part's own, a breast let go of
-        // took seconds to come back to size, wobbling bigger and smaller on the way)
-        var bw = w * 2.5f;
-        var bc = 2 * MathF.Max(Zone.Damping, 0.8f) * bw;
-        var steps = Math.Clamp((int)MathF.Ceiling(dt / (1f / 240)), 1, 16);
-        var h = dt / steps;
-        // (a chain's bend has its own up / down / side limits instead)
-        var maxTurn = (Zone.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair ? Zone.MaxAngle / 1.6f : Zone.Chains != null ? 179f / 1.6f : Zone.MaxAngle) * MathF.PI / 180;
-        for(var i = 0; i < steps; i++) {
-            Velocity += (-w * w * (Offset - OffsetTarget) - c * Velocity) * h;
-            Offset += Velocity * h;
-            Spin += (-w * w * (Turn - TurnTarget) - c * Spin) * h;
-            Turn += Spin * h;
-            BulgeSpeed += (-bw * bw * (Bulge - BulgeTarget) - bc * BulgeSpeed) * h;
-            Bulge += BulgeSpeed * h;
-        }
-        // hard stops well past the soft limit, so nothing can ever fly off
-        Offset = Limit(Offset, Zone.MaxPull * 1.6f);
-        Turn = Limit(Turn, maxTurn * 1.6f);
-        Bulge = Math.Clamp(Bulge, -0.25f, 0.35f);
-        if(!Held && Resting) { Offset = Velocity = Turn = Spin = Vector3.Zero; Bulge = BulgeSpeed = 0; }
-    }
-
-    public static Vector3 Limit(Vector3 v, float max) {
-        var length = v.Length();
-        return length > max && length > 0 ? v * (max / length) : v;
-    }
-
-    /// <summary>Soft limit: grows normally at first, then eases off and never passes <paramref name="max"/>.</summary>
-    public static Vector3 SoftLimit(Vector3 v, float max) {
-        var length = v.Length();
-        if(length < 1e-6f || max <= 0) return Vector3.Zero;
-        return v * (max * MathF.Tanh(length / max) / length);
-    }
-
-    public Quaternion Rotation => RotationOf(Turn);
-
-    /// <summary>A turn given as axis * angle (radians) as a rotation.</summary>
-    public static Quaternion RotationOf(Vector3 turn) {
-        var angle = turn.Length();
-        return angle < 1e-6f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(turn / angle, angle);
-    }
+/// <summary>One of a part's numbers, for the tuning window: what it's called, how far it goes, and the part with another one.</summary>
+/// <param name="Shown">it's shown this much bigger (100: in cm, in percent)</param>
+public sealed record ZoneNumber(string Group, string Label, float Least, float Most, string Format, string Tip,
+    Func<ZoneDef, float> Get, Func<ZoneDef, float, ZoneDef> With, float Shown = 1f) {
+    public static readonly ZoneNumber[] All = {
+        new("Feel", "Bounce speed (Hz)", 0.3f, 8f, "%.2f", "How fast it wobbles (before the Bounce speed setting).", z => z.Frequency, (z, to) => z with { Frequency = to }),
+        new("Feel", "Damping", 0.02f, 1f, "%.2f", "0 = wobbles forever, 1 = no wobble at all.", z => z.Damping, (z, to) => z with { Damping = to }),
+        new("Grab", "Pull limit (%)", 5f, 300f, "%.0f", "This part's share of the Pull limit setting.", z => z.PullLimit, (z, to) => z with { PullLimit = to }, 100f),
+        new("Grab", "Max slide (cm)", 0f, 20f, "%.1f", "How far the bone itself can be moved.", z => z.MaxPull, (z, to) => z with { MaxPull = to }, 100f),
+        new("Grab", "Max angle (deg)", 0f, 120f, "%.0f", "How far it can tilt / twist / bend.", z => z.MaxAngle, (z, to) => z with { MaxAngle = to }),
+        new("Grab", "Slide share", 0f, 2f, "%.2f", "How much of a drag moves it.", z => z.MoveShare, (z, to) => z with { MoveShare = to }),
+        new("Grab", "Tilt share", 0f, 3f, "%.2f", "How much of a drag tilts / twists / bends it.", z => z.TiltShare, (z, to) => z with { TiltShare = to }),
+        new("Grab", "Squeeze (%)", 0f, 20f, "%.1f", "How much it squashes while held.", z => z.Squeeze, (z, to) => z with { Squeeze = to }, 100f),
+        new("Slap", "Push (m/s)", 0f, 5f, "%.2f", "How hard a slap pushes it.", z => z.SlapKick, (z, to) => z with { SlapKick = to }),
+        new("Slap", "Swing (deg)", 0f, 60f, "%.0f", "How much a slap swings / twists it.", z => z.SlapSpin, (z, to) => z with { SlapSpin = to }),
+        new("Slap", "Bulge (%)", 0f, 30f, "%.1f", "How much a slap squashes it (it springs back out).", z => z.SlapBulge, (z, to) => z with { SlapBulge = to }, 100f),
+        new("Hand grab", "Finger direction (deg)", -180f, 180f, "%.0f", "Where the fingers point when a hand grabs this part: 0 = up the body, 90 = toward the middle, 180 = down.",
+            z => z.FingerAngle, (z, to) => z with { FingerAngle = to }),
+        new("Circle", "Circle size (m)", 0.02f, 0.3f, "%.3f", "The circle's radius on a normal-sized character.", z => z.Radius, (z, to) => z with { Radius = to }),
+    };
 }
 
+/// <summary>Computes spring drag offsets, tilt and twist targets, slap impulses, and shaft bend clamps for body zones.</summary>
 public static class GrabRules {
     /// <summary>
     /// Where a grab dragged to (model space, from where it was grabbed) becomes the bone's targets: a location
@@ -214,48 +170,50 @@ public static class GrabRules {
         if(into.LengthSquared() < 1e-8f) into = -outward;
         into = Vector3.Normalize(into);
         var kick = zone.SlapKick * size * strength * (0.85f + 0.3f * random.NextSingle());
-        spring.Velocity += into * kick;
+        var push = into * kick;
         var spin = zone.SlapSpin * MathF.PI / 180 * strength * 2 * MathF.PI * zone.Frequency * (0.8f + 0.4f * random.NextSingle());
+        var squash = zone.SlapBulge * strength * 2 * MathF.PI * zone.Frequency;
         if(zone.Twist && spinAxis.LengthSquared() > 1e-6f) {
             // a thigh (or the belly) only twists round itself, the way the slap pushes its surface
             var axis = Vector3.Normalize(spinAxis);
             var across = Vector3.Cross(axis, outward);
             var way = across.LengthSquared() > 1e-6f ? MathF.Sign(Vector3.Dot(into, across)) : 0;
             if(way == 0) way = random.Next(2) == 0 ? 1 : -1;
-            spring.Spin += axis * spin * way;
-            spring.BulgeSpeed -= zone.SlapBulge * strength * 2 * MathF.PI * zone.Frequency;
+            spring.Slap(push, default, axis * spin * way, squash);
             return;
         }
         var lean = Vector3.Cross(outward, into);
         if(zone.Chains != null) {
             // a chain only swings away from the slap (its links whip after it)
-            if(lean.LengthSquared() > 1e-6f) spring.Spin += Vector3.Normalize(lean) * spin;
+            spring.Slap(push, lean.LengthSquared() > 1e-6f ? Vector3.Normalize(lean) * spin : default, default, 0);
             return;
         }
-        if(lean.LengthSquared() > 1e-6f) spring.Spin += Vector3.Normalize(lean) * spin * 0.6f;
-        if(spinAxis.LengthSquared() > 1e-6f) spring.Spin += Vector3.Normalize(spinAxis) * spin * (random.Next(2) == 0 ? 1 : -1);
-        spring.BulgeSpeed -= zone.SlapBulge * strength * 2 * MathF.PI * zone.Frequency;
+        var swing = lean.LengthSquared() > 1e-6f ? Vector3.Normalize(lean) * spin * 0.6f : default;
+        var twist = spinAxis.LengthSquared() > 1e-6f ? Vector3.Normalize(spinAxis) * spin * (random.Next(2) == 0 ? 1 : -1) : default;
+        spring.Slap(push, swing, twist, squash);
     }
 
     /// <summary>How far a chain (the penis) may bend each way, degrees: barely up (it would go into the belly),
     /// a long way down, and well to the sides.</summary>
     public static float BendUp = 70f, BendDown = 150f, BendSide = 100f;   // (the tuning window can change them)
 
-    /// <summary>A chain's bend (axis * angle) kept inside its limits: split into up / down and side to side
-    /// (relative to the body's up), each clamped. True if anything had to be cut.</summary>
+    /// <summary>A chain's bend (model axis times radians) kept inside its limits relative to the body's up.
+    /// Twist is free. True if the spring hit a limit.</summary>
     public static bool ClampBend(ref Vector3 turn, Vector3 dir, Vector3 up) {
         if(dir.LengthSquared() < 1e-8f || up.LengthSquared() < 1e-8f) return false;
         dir = Vector3.Normalize(dir);
-        var pitchAxis = Vector3.Cross(dir, up);              // turning round this lifts the tip toward the body's up
-        if(pitchAxis.LengthSquared() < 1e-6f) return false;
-        pitchAxis = Vector3.Normalize(pitchAxis);
-        var sideAxis = Vector3.Normalize(Vector3.Cross(pitchAxis, dir));
-        float pitch = Vector3.Dot(turn, pitchAxis), side = Vector3.Dot(turn, sideAxis), twist = Vector3.Dot(turn, dir);
-        var rad = MathF.PI / 180;
-        var newPitch = Math.Clamp(pitch, -BendDown * rad, BendUp * rad);
-        var newSide = Math.Clamp(side, -BendSide * rad, BendSide * rad);
-        if(newPitch == pitch && newSide == side) return false;
-        turn = pitchAxis * newPitch + sideAxis * newSide + dir * twist;
+        if(Vector3.Cross(dir, up).LengthSquared() < 1e-6f) return false;
+        var (across, top) = ArmPlacer.GripFrame(dir, up, dir);
+        const float rad = MathF.PI / 180;
+        var pitch = Vector3.Dot(turn, -across);
+        var side = Vector3.Dot(turn, top);
+        var swing = new Vector3(0, pitch, side) / rad;
+        var range = new JointLimit(default, new(-BendDown, BendUp), new(-BendSide, BendSide));
+        var kept = JointLimits.Clamp(range, swing, default);
+        if(kept == swing) return false;
+        if(kept.Y != swing.Y) pitch = kept.Y * rad;
+        if(kept.Z != swing.Z) side = kept.Z * rad;
+        turn = -across * pitch + top * side + dir * Vector3.Dot(turn, dir);
         return true;
     }
 

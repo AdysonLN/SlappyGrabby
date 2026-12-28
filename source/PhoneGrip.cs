@@ -6,13 +6,13 @@ namespace GrabbySlappy;
 // How a phone's held: fitted offline to the hand's own skeleton and the phone's size, so the fingers lie along its back
 // and round the far edge, the thumb's on the near bezel, and nothing goes through it. The phone's tipped off the palm (it
 // rests on the fingers, not flat in the hand), which leaves the wrist near straight with the arm held out.
-public sealed partial class Plugin {
+internal static partial class PhoneModel {
     /// <summary>One fit. Ratio: the phone's size to the hand's. At (from the wrist), Screen, Top: along the fingers / out
-    /// of the palm / toward the thumb, a hand of the usual size. Fingers: as <see cref="PoseSignFingers"/> takes them -
+    /// of the palm / toward the thumb, a hand of the usual size. Fingers: as <see cref="HandPoser.PoseSignFingers"/> takes them -
     /// with three joints to a finger, and with two.</summary>
-    private sealed record PhoneFit(float Ratio, Vector3 At, Vector3 Screen, Vector3 Top, float[] Fingers, float[] FingersTwo);
+    internal readonly record struct PhoneFit(float Ratio, Vector3 At, Vector3 Screen, Vector3 Top, float[] Fingers, float[] FingersTwo);
 
-    private const float PhoneFitHand = .0754f;   // (wrist to the middle knuckle, the hand they're fitted to)
+    internal const float PhoneFitHand = .0754f;   // (wrist to the middle knuckle, the hand they're fitted to)
 
     private static readonly PhoneFit[] PhoneFits = {
         new(0.7f, new(0.0673f, 0.0344f, -0.0108f), new(-0.2744f, 0.9616f, 0f), new(0.6999f, 0.1998f, 0.6857f),
@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     };
 
     /// <summary>The fit for a phone this big in a hand this long: between the two nearest.</summary>
-    private static PhoneFit PhoneFitFor(float size, float handLong) {
+    internal static PhoneFit PhoneFitFor(float size, float handLong, float[] fingers, float[] fingersTwo) {
         var ratio = size * PhoneFitHand / MathF.Max(handLong, .01f);
         var last = PhoneFits.Length - 1;
         if(!(ratio > PhoneFits[0].Ratio)) return PhoneFits[0];
@@ -42,19 +42,19 @@ public sealed partial class Plugin {
         while(ratio > PhoneFits[i + 1].Ratio) i++;
         var (a, b) = (PhoneFits[i], PhoneFits[i + 1]);
         var t = (ratio - a.Ratio) / (b.Ratio - a.Ratio);
-        float[] Mix(float[] x, float[] y) {
-            var mixed = new float[x.Length];
+        void Mix(float[] x, float[] y, float[] mixed) {
             for(var k = 0; k < mixed.Length; k++) mixed[k] = x[k] + (y[k] - x[k]) * t;
-            return mixed;
         }
+        Mix(a.Fingers, b.Fingers, fingers);
+        Mix(a.FingersTwo, b.FingersTwo, fingersTwo);
         var screen = SafeNormal(Vector3.Lerp(a.Screen, b.Screen, t), Vector3.UnitY);
         var top = Vector3.Lerp(a.Top, b.Top, t);
         return new(ratio, Vector3.Lerp(a.At, b.At, t), screen, SafeNormal(top - screen * Vector3.Dot(top, screen), Vector3.UnitZ),
-            Mix(a.Fingers, b.Fingers), Mix(a.FingersTwo, b.FingersTwo));
+            fingers, fingersTwo);
     }
 
     /// <summary>Held as it comes (the hand and phone not moved or turned by hand in the settings): the fitted grip.</summary>
-    private static bool PhoneHeldFitted(PhonePose p) {
+    internal static bool PhoneHeldFitted(PhonePose p) {
         static bool Is(float v, float was) => MathF.Abs(v - was) < .0015f;
         return Is(p.PalmOut, .016f) && Is(p.Along, .034f) && Is(p.Across, .005f) && Is(p.Pitch, 0) && Is(p.Yaw, 0) && Is(p.Roll, 38)
             && Is(p.HandTilt, 0) && Is(p.HandRoll, -38) && Is(p.WristBack, 0) && Is(p.FingerBend, 1) && Is(p.ThumbBend, 1) && Is(p.ThumbAcross, 0);

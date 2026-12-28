@@ -7,32 +7,7 @@ namespace GrabbySlappy;
 
 // When the keys work at all: only on the jobs picked (none picked: all of them), only in the HUD layouts ticked (none
 // ticked: any), and - if asked - never with your weapon drawn. Not met: no key of ours does anything (KeyCombos.cs).
-public sealed partial class Plugin {
-    private List<(uint Id, string Short, string Name)>? keyJobs;
-
-    private List<(uint Id, string Short, string Name)> KeyJobs() {
-        if(keyJobs != null) return keyJobs;
-        var list = new List<(uint, string, string)>();
-        try {
-            foreach(var job in Data.GetExcelSheet<Lumina.Excel.Sheets.ClassJob>()) {
-                var abbreviation = job.Abbreviation.ExtractText();
-                if(job.RowId == 0 || abbreviation.Length == 0) continue;
-                var name = job.NameEnglish.ExtractText();
-                list.Add((job.RowId, abbreviation, name.Length > 0 ? name : abbreviation));
-            }
-        } catch(Exception e) { Log.Warning($"[keys] couldn't read the jobs: {e.Message}"); }
-        return keyJobs = list;
-    }
-
-    private string KeyJobsLabel() {
-        var picked = config.KeybindJobs;
-        if(picked.Count == 0) return "All";
-        var names = new List<string>();
-        foreach(var job in KeyJobs()) if(picked.Contains(job.Id)) names.Add(job.Short);
-        if(names.Count == 0) return "All";
-        return names.Count <= 5 ? string.Join(", ", names) : string.Join(", ", names.GetRange(0, 5)) + $" +{names.Count - 5}";
-    }
-
+internal sealed partial class Keys {
     /// <summary>Every frame: whether the keys work now.</summary>
     private unsafe bool KeysAllowedNow() {
         if(Objects.LocalPlayer is not { } self) return true;
@@ -49,16 +24,46 @@ public sealed partial class Plugin {
         }
         return true;
     }
+}
+
+/// <summary>Draws job, HUD layout, sheathed-weapon, and game-override filters controlling when plugin keybinds fire.</summary>
+internal sealed class KeyConditions(Settings config) {
+    private List<(uint Id, string Short, string Name)>? keyJobs;
+
+    internal void Warm() => KeyJobs();
+
+    private List<(uint Id, string Short, string Name)> KeyJobs() {
+        if(keyJobs != null) return keyJobs;
+        var list = new List<(uint, string, string)>();
+        try {
+            foreach(var job in Data.GetExcelSheet<Lumina.Excel.Sheets.ClassJob>()) {
+                var abbreviation = job.Abbreviation.ExtractText();
+                if(job.RowId == 0 || abbreviation.Length == 0) continue;
+                var name = job.NameEnglish.ExtractText();
+                list.Add((job.RowId, abbreviation, name.Length > 0 ? name : abbreviation));
+            }
+        } catch(Exception e) { Log.Warning($"[keys] couldn't read the jobs: {e}"); }
+        return keyJobs = list;
+    }
+
+    private string KeyJobsLabel() {
+        var picked = config.KeybindJobs;
+        if(picked.Count == 0) return "All";
+        var names = new List<string>();
+        foreach(var job in KeyJobs()) if(picked.Contains(job.Id)) names.Add(job.Short);
+        if(names.Count == 0) return "All";
+        return names.Count <= 5 ? string.Join(", ", names) : string.Join(", ", names.GetRange(0, 5)) + $" +{names.Count - 5}";
+    }
 
     private string keyJobFind = string.Empty;
 
-    private const string OverrideGameKeybindsTip =
-        "Slappy's keys no longer do what the game has them bound to.\n" +
-        "Example: Hand lock on L locks your hands, and Linkshells doesn't open.\n" +
-        "Only where Slappy's keys work, never while typing. Mouse buttons, Ctrl, Alt and Shift are never changed.";
+    internal const string OverrideGameKeybindsTip =
+        "Blocks the game's own actions for keys bound in Slappy.\n" +
+        "Example: binding Hand lock to L locks your hands without opening Linkshells.\n" +
+        "Applies only where Slappy's keys are active, never while typing. Mouse buttons, Ctrl, Alt, and Shift are unaffected.";
 
     /// <summary>Above the keys: the jobs they work on, and the other conditions.</summary>
-    private bool DrawKeyConditions(float scale) {
+    internal bool DrawKeyConditions(float scale) {
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Jobs");
         ImGui.SameLine();
@@ -68,12 +73,12 @@ public sealed partial class Plugin {
         ImGui.SameLine();
         changed |= HudPicker(MathF.Min(ImGui.GetContentRegionAvail().X,230 * scale));
         changed |= UiToggle("Require a sheathed weapon", ref config.KeybindNoWeapon);
-        changed |= PermissionCheck("Override game keybinds", FontAwesomeIcon.Keyboard, ref config.OverrideGameKeybinds);
+        changed |= Look.PermissionCheck("Override game keybinds", FontAwesomeIcon.Keyboard, ref config.OverrideGameKeybinds);
         if(ImGui.IsItemHovered()) PluginTip.Show("Override game keybinds", OverrideGameKeybindsTip, (config.OverrideGameKeybinds ? "Disable" : "Enable", "LMB"));
         return changed;
     }
 
-    private bool JobPicker(float width) {
+    internal bool JobPicker(float width) {
         var changed = false;
         ImGui.SetNextItemWidth(width);
         if(ImGui.BeginCombo("##keyjobs", KeyJobsLabel(), ImGuiComboFlags.HeightLarge)) {
@@ -93,7 +98,7 @@ public sealed partial class Plugin {
     }
 
     private static readonly string[] HudNames = { "1", "2", "3", "4" };
-    private bool HudPicker(float width) {
+    internal bool HudPicker(float width) {
         var changed = false;
         var gap = ImGui.GetStyle().ItemInnerSpacing.X;
         var size = new System.Numerics.Vector2((width - gap*3)/4, ImGui.GetFrameHeight());

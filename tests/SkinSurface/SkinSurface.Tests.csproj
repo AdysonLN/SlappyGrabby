@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!-- The parallel runner needs a project per suite. APE owns the checks and reports their failures. -->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<ApeTests>$(MSBuildThisFileDirectory)..\..\Ape\Ape.Tests\Ape.Tests.csproj</ApeTests>
+		<RunCommand>dotnet</RunCommand>
+		<RunArguments>run --no-build --configuration $(Configuration) --project "$(ApeTests)" -- skintests</RunArguments>
+	</PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="$(ApeTests)" ReferenceOutputAssembly="false"/>
+	</ItemGroup>
+</Project>

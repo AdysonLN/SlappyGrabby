@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static SlappyProps.PropTurns;
 
 namespace SlappyProps;
 
@@ -32,7 +33,7 @@ public sealed partial class PropScene
             case "hookah":
             {
                 var h=r.Hooks[Math.Clamp(p.Slot,0,1)];var way=new Vector3(h[3],h[4],h[5]);
-                own=Between(Z,-way);spot=new Vector3(h[0],h[1],h[2])+way*p.Rig.Chain[1];break;
+                own=Ape.Posing.TwoBone.Between(Z,-way);spot=new Vector3(h[0],h[1],h[2])+way*p.Rig.Chain[1];break;
             }
             // (a slice of a round: turned as it lies there)
             case "box":{var s=r.Slots[p.Slot];own=Rot(X,-MathF.PI/2);if(s.Length>3)own=Quaternion.Normalize(Rot(Z,s[3])*own);spot=new(s[0],s[1],s[2]);break;}
@@ -212,12 +213,13 @@ public sealed partial class PropScene
     string RunKindle(Job j,ActorPose a,float age)
     {
         var p=j.P;var t=j.T;if(t==null||!items.ContainsKey(t.Id))return "gone";
+        if(t.Rig.Kind=="firework")return RunFuse(j,a,age);
         const float come=.85f,leaves=3.10f,go=.85f;float near=There(age,come,leaves,go);
         var spot=t.World(new Vector3(t.Rig.Coals)+Z*.004f);var from=a.Shoulder(p.Side.Value);var ahead=Unit(Flat(spot-from),Z);
         bool match=p.Rig.Kind=="match";float round=(age-come)*1.6f;
         var on=spot-ahead*(.014f*t.Size)+new Vector3(MathF.Cos(round),0,MathF.Sin(round))*(.009f*t.Size)+Y*(match?.003f:.006f);
         // (its flame to them from their own side, leant over)
-        var goal=AtSocket(p,TipOf(p),on,match?Quaternion.Normalize(Between(Z,Unit(ahead*.80f+Y*.12f,Z))):Quaternion.Normalize(Between(Z,Unit(ahead*.62f+Y*.78f,Y))));
+        var goal=AtSocket(p,TipOf(p),on,match?Quaternion.Normalize(Ape.Posing.TwoBone.Between(Z,Unit(ahead*.80f+Y*.12f,Z))):Quaternion.Normalize(Ape.Posing.TwoBone.Between(Z,Unit(ahead*.62f+Y*.78f,Y))));
         Bring(p,goal,null,near);
         if(!match)
         {
@@ -281,7 +283,7 @@ public sealed partial class PropScene
                 if(over.Length()>room)over*=room/over.Length();lean=Unit(new((over.X-foot.X)/up,(over.Y-foot.Y)/up,1),Z);
             }
             var way=g.Grip.Axis(lean);
-            var goal=AtSocket(p,new(0,0,.004f),g.World(foot)+way*(.115f*g.Size*(1-inIt)),Quaternion.Normalize(Between(Z,way)));
+            var goal=AtSocket(p,new(0,0,.004f),g.World(foot)+way*(.115f*g.Size*(1-inIt)),Quaternion.Normalize(Ape.Posing.TwoBone.Between(Z,way)));
             Bring(p,goal,g.Side!=null?f.Way(m.TwoSide):null,near);
         }
         else

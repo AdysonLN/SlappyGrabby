@@ -1,5 +1,6 @@
-using System;
+using System.Linq;
 using System.Numerics;
+using Ape.Posing;
 
 namespace GrabbySlappy;
 
@@ -7,12 +8,11 @@ namespace GrabbySlappy;
 // and from behind - round the upper back, round the waist, low on the waist, hands on the breasts / the butt - and
 // reaching across yourself to the other side (breast, waist, cheek). Each: the way from the shoulder to the wrist and the
 // elbow's way round that line (model space: X your left, Y up, Z forward; the left arm - the right one mirrored).
-// The nearest examples to where the hand is going give the elbow - round the other body, not through it; then the
-// arm's kept out of both bodies (SkinTrack.cs: ClearPole).
-public sealed partial class Plugin {
-    private sealed record ArmExample(string Name, bool Self, Vector3 Reach, Vector3 Pole);
+// The nearest examples to where the hand is going give the elbow - round the other body, not through it.
+internal sealed partial class Arms {
+    private sealed record PosedExample(string Name, bool Self, Vector3 Reach, Vector3 Pole);
 
-    private static readonly ArmExample[] ArmExamples = {
+    private static readonly PosedExample[] ArmExamples = {
         new("from behind, hands on the breasts", false, new(0.038f, -0.261f, 0.755f), new(0.821f, -0.525f, -0.224f)),
         new("hug from behind, round the waist", false, new(-0.032f, -0.571f, 0.667f), new(0.635f, -0.601f, -0.485f)),
         new("from behind, hands low on the waist", false, new(0.034f, -0.735f, 0.641f), new(0.630f, -0.494f, -0.600f)),
@@ -42,7 +42,7 @@ public sealed partial class Plugin {
     // More of them, worked out (a solver over both bodies: wrist, forearm twist, elbow and shoulder kept comfortable,
     // the arm out of both bodies) - only for reaches none of the posed ones above is near (26 degrees or more away),
     // one per direction, standing. The posed ones stay what's used wherever they are.
-    private static readonly ArmExample[] ArmExamplesSolved = {
+    private static readonly PosedExample[] ArmExamplesSolved = {
         new("breast from the side", false, new(0.304f, -0.294f, 0.468f), new(0.086f, -0.817f, -0.570f)),
         new("from above (they kneel), cheek from in front", false, new(0.439f, -0.119f, 0.301f), new(-0.179f, -0.976f, -0.123f)),
         new("head top from behind", false, new(-0.273f, -0.211f, 0.306f), new(0.775f, -0.547f, 0.315f)),
@@ -60,43 +60,21 @@ public sealed partial class Plugin {
         new("yourself, underboob", true, new(0.030f, -0.358f, 0.348f), new(0.446f, -0.605f, -0.659f)),
     };
 
-    private static readonly ArmExample[] ArmExamplesAll = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(ArmExamples, ArmExamplesSolved));
+    // (as APE takes them, each kind of reach by itself: 1 the right arm, 2 on yourself, 4 with the worked-out ones)
+    private static readonly ArmExample[][] ArmExamplesFor = [.. Enumerable.Range(0, 8).Select(ExamplesFor)];
+    private static ArmExample[] ExamplesFor(int kind) {
+        var mirror = new Vector3((kind & 1) == 0 ? 1 : -1, 1, 1);
+        return [.. ((kind & 4) == 0 ? ArmExamples : ArmExamples.Concat(ArmExamplesSolved)).Where(arm => arm.Self == ((kind & 2) != 0))
+            .Select(arm => new ArmExample(arm.Reach * mirror, arm.Pole * mirror))];
+    }
+
     /// <summary>The worked-out examples used too (the settings' "More elbow examples") - off: only the posed ones.</summary>
-    internal static bool MoreArmExamples = true;
+    internal static void UseMoreArmExamples(bool on) => moreArmExamples = on;
+    private static bool moreArmExamples = true;
 
     /// <summary>The elbow's way (round the shoulder-to-wrist line, model space) the examples give for a reach this way
     /// (<paramref name="reach"/>: shoulder to wrist) - the nearest few, blended; and how sure (0: no example near).
     /// <paramref name="self"/>: on yourself (else someone else).</summary>
-    private static Vector3 ArmExamplePole(Vector3 reach, int side, bool self, out float sure) {
-        sure = 0;
-        if(reach.LengthSquared() < 1e-8f) return Vector3.Zero;
-        var examples = MoreArmExamples ? ArmExamplesAll : ArmExamples;
-        var mirror = side == 0 ? new Vector3(1, 1, 1) : new Vector3(-1, 1, 1);
-        var way = Vector3.Normalize(reach * mirror);
-        // (the three nearest by angle)
-        Span<float> near = stackalloc float[3];
-        Span<int> which = stackalloc int[3];
-        for(var k = 0; k < 3; k++) { near[k] = -2; which[k] = -1; }
-        for(var i = 0; i < examples.Length; i++) {
-            if(examples[i].Self != self) continue;
-            var c = Vector3.Dot(way, Vector3.Normalize(examples[i].Reach));
-            for(var k = 0; k < 3; k++) {
-                if(c <= near[k]) continue;
-                for(var m = 2; m > k; m--) { near[m] = near[m - 1]; which[m] = which[m - 1]; }
-                near[k] = c; which[k] = i;
-                break;
-            }
-        }
-        if(which[0] < 0) return Vector3.Zero;
-        var pole = Vector3.Zero;
-        for(var k = 0; k < 3; k++) {
-            if(which[k] < 0) continue;
-            var w = MathF.Pow(MathF.Max(1e-3f, near[k] - 0.5f), 4);
-            pole += examples[which[k]].Pole * w;
-        }
-        if(pole.LengthSquared() < 1e-8f) return Vector3.Zero;
-        // (sure when one's within about 20 degrees; none past about 40)
-        sure = Math.Clamp((near[0] - 0.75f) / 0.2f, 0, 1);
-        return Vector3.Normalize(pole) * mirror;
-    }
+    internal static Vector3 ArmExamplePole(Vector3 reach, int side, bool self, out float sure) =>
+        ArmPlacer.ExamplePole(reach, ArmExamplesFor[side | (self ? 2 : 0) | (moreArmExamples ? 4 : 0)], out sure);
 }
