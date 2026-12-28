@@ -198,7 +198,6 @@ public sealed partial class Plugin {
                 new("legacy movement back", walker.LegacyMovementOff)),   // (turned off between areas: put back once you're there)
             UiOn: List(CrashNote.Phase.Ui, false,
                 new("sync", serverLink.UpdateSync),
-                new("code trust", () => { if(knownCodes.UpdateTrust() is { } here) serverLink.TakeSync(here); }),
                 new("hand consent", handAsking.Update),
                 new("pair emotes", pairEmotes.UpdateDuo),
                 new("animation sync", animationSync.UpdateAnimSync),

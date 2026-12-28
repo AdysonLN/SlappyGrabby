@@ -39,7 +39,7 @@ People are named by an ident, a hash of the character's name and home world (`Sy
 
 `AutoPairs` asks the other sync plugins who they sync near you, in the step "ask sync plugins". It has to be there, in the game's own update, because some of them answer only then. A person who is redrawn vanishes from their answer for a moment, so somebody found is kept a little longer. Permissions, though, always ask the latest answer (`IsLocalAutoPair`).
 
-`KnownCodes` remembers which code belongs to which character. A code that claims to be a character known under another code is not believed while the known one is around. Otherwise you are asked (`UpdateTrust`). Without this, anyone could take a friend's place, with all that friend's permissions. What was refused stays refused for a new code. What was allowed does not carry over (`PairList.AutoPrefAs`).
+`KnownCodes` remembers which code belongs to which character. A code that claims to be a character known under another code is not believed while the known one is around. Once that one is quiet (a reinstall, another PC) the new code is them, and nobody is asked (`KnownCodes.TakesOver`): at most three characters a code. Without this, anyone could take a friend's place while they are there. What was refused stays refused for a new code. What was allowed does not carry over (`PairList.AutoPrefAs`).
 
 `PairList` owns your list and permissions, one file for each of your characters.
 

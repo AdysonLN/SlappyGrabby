@@ -147,7 +147,6 @@ UiOff | sync while off | () => { if(frames.OffFor < 1.5) serverLink.UpdateSync()
 UiOff | gpose settings over | () => { if(! Client.IsGPosing) gposeSession.UpdateGposeProfiles(); }
 UiOff | legacy movement back | walker.LegacyMovementOff
 UiOn | sync | serverLink.UpdateSync
-UiOn | code trust | () => { if(knownCodes.UpdateTrust() is { } here) serverLink.TakeSync(here); }
 UiOn | hand consent | handAsking.Update
 UiOn | pair emotes | pairEmotes.UpdateDuo
 UiOn | animation sync | animationSync.UpdateAnimSync

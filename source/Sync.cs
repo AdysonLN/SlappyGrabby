@@ -309,15 +309,15 @@ internal sealed partial class KnownCodes {
         }
         var now = DateTime.UtcNow;
         if(mainConfig.CodePins.TryGetValue(ident, out var pin) && pin.Uid != uid && (now - pin.Seen).TotalDays < PinDays) {
-            // (never by itself - one of your own pairs could show up as someone else you'd met: two codes on the one
-            // character at once, one of them's pretending; the known one quiet - reinstalled, another PC - you're asked:
-            // CodeTrust.cs)
-            if(!KnownCodeActive(ident, pin.Uid)) AskTrust(uid, ident, pin.Uid);
-            else if(pinSaid.Add(uid + ident)) {
+            // (two codes on the one character at once: one of them's pretending, and the known one stays. The known one
+            // quiet - reinstalled, another PC: it's them, with what's allowed to anybody - CodeTrust.cs)
+            var active = KnownCodeActive(ident, pin.Uid);
+            if(!active && !TakesOver(uid, ident, pin.Uid)) return string.Empty;
+            if(active && pinSaid.Add(uid + ident)) {
                 Log.Warning($"[sync] {APair(uid)} says they're a character first seen with another code ({pin.Uid}) - not taken");
                 Say("[Slappy & Grabby] Someone claimed to be a character that has a different sync code - ignored.");
             }
-            return string.Empty;
+            if(active) return string.Empty;
         }
         // (only one around you, or known as theirs: made-up ones don't fill this)
         if(pairs.ByIdent.ContainsKey(ident) || pin?.Uid == uid) {
@@ -606,7 +606,6 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         if(!valid || (access == PairAccess.Auto && (!pairs.ByIdent.TryGetValue(ident, out var actor) || !autoPairs.IsLocalAutoPair(ident, actor))) ||
            knownCodes.PinnedIdent(uid, ident).Length == 0) {
             ForgetPeer(uid);
-            knownCodes.TrustHeard(uid, ident, text);
             if(valid) AutoHold(uid, text, false);
             return;
         }
