@@ -12,6 +12,8 @@ namespace GrabbySlappy;
 /// Through: what's seen is turned back into the world with it.</summary>
 internal sealed record SurfaceWish(Vector2 At, float Radius, Vector3 Near, long Asked, Matrix4x4? Through) : IOverlayFrame {
     public (Vector2 At, float Radius)? Wide { get; init; }
+    /// <summary>(ms) One look does for that long. None: one each frame.</summary>
+    public int Every { get; init; }
     long IOverlayFrame.At => Asked;
     IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through };
 }

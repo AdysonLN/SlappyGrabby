@@ -16,6 +16,7 @@ internal sealed class LeanPicker(Settings config, Leans leans, LeanAgain leanAga
     MouseOwner mouseOwner, PhoneMouse phoneMouse, Grabbing grabbing, Func<int, bool> handBusy, SkinPicker skinPicker,
     float pickUnderCursor, Func<float> uiScale) {
     private const float LeanApart = .115f;                       // (two hands next to each other: no nearer)
+    private const int LookEvery = 50;                            // (ms: each look's gone through for a spot. One every frame was most of what a hover cost)
     private (DepthPatch? Patch, LeanSpot? Spot, Vector3?[] From) leanSeen = (null, null, new Vector3?[DepthProbe.Side * DepthProbe.Side]);
     private long leanPutAt, leanTriedAt;
     private int leanTries = -1;                                  // (the hand whose button's down, not on anything yet)
@@ -118,7 +119,7 @@ internal sealed class LeanPicker(Settings config, Leans leans, LeanAgain leanAga
         if(looks && view.Size.Y > 1 && RpViewNow() is { } through) {
             var tall = new Vector3(through.M12, through.M22, through.M32).Length() / 2;
             var far = MathF.Max(sliding != null ? Vector3.Distance(camera, sliding.At) : surfaceLook.HowFar, .4f);
-            overlay.Show(OverlayLayer.Surface, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(LeanRound * tall / far, .02f, .45f), near, now, OverlayView()));
+            overlay.Show(OverlayLayer.Surface, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(LeanRound * tall / far, .02f, .45f), near, now, OverlayView()) { Every = sliding != null ? 0 : LookEvery });
             if(overlay.Seen is { } seen && now - seen.At < 300) {
                 // (that look gone through already, a spot in it or none: with none, the game's collision, where the mouse is now)
                 if(ReferenceEquals(leanSeen.Patch, seen.Patch)) return leanSeen.Spot ?? LeanCollides(camera, way);

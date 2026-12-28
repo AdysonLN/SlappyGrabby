@@ -49,6 +49,7 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
     }
 
     private SurfaceSeen? surfaceSeen, surfaceWide;
+    private long surfaceAskedAt;                       // (the hook's: SurfaceWish.Every)
 
     internal long LastDraw => Volatile.Read(ref lastDraw);
     internal long LastReached => Volatile.Read(ref lastReached);   // (when it last came to drawing a ghost, drawn or not)
@@ -273,7 +274,9 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
             // (what's under the mouse, for a prop that's put down: RpSurface.cs)
             if(wish != null && !picture.Looks.On(now)) try {
                 CrashNote.Now?.Section("a look under the mouse");
-                if(gpu.Probe(context, backbuffer, sceneDepth, sceneSize, wish) is { } patch) Volatile.Write(ref surfaceSeen, new SurfaceSeen(patch, now));
+                var ask = now - surfaceAskedAt >= wish.Every;
+                if(ask) surfaceAskedAt = now;
+                if(gpu.Probe(context, backbuffer, sceneDepth, sceneSize, wish, ask) is { } patch) Volatile.Write(ref surfaceSeen, new SurfaceSeen(patch, now));
                 if(gpu.Wide is { } wide) Volatile.Write(ref surfaceWide, new SurfaceSeen(wide, now));
                 passes.Done();
             } catch(Exception ex) {
