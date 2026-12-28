@@ -21,24 +21,25 @@ public sealed class RaceKeeper {
     /// <summary>What somebody wants: a kart, to be off.</summary>
     public void Take(string who, RaceWish w, double now) {
         if(who.Length == 0) return; if(!racers.TryGetValue(who, out var r)) racers[who] = r = new(); r.At = now; var at = Told.Of(who);
-        if(w.Kart < 0) { if(at >= 0) Empties(at); return; }
-        if(at != w.Kart) { if(Running && at >= 0) return; if(Running || Told.Who[w.Kart].Length > 0) return; if(at >= 0) Empties(at); Empties(w.Kart); (Told.Who[w.Kart], Told.Spot[w.Kart]) = (who, Free(w.Kart)); changed = true; at = w.Kart; satAt = now; }
+        if(w.Kart < 0) { if(at >= 0) Leaves(at); return; }
+        if(at != w.Kart) { if(Running && at >= 0) return; if(Running || Told.Sits(w.Kart)) return; if(at >= 0) Empties(at); Empties(w.Kart); (Told.Who[w.Kart], Told.Spot[w.Kart]) = (who, Free(w.Kart)); changed = true; at = w.Kart; satAt = now; }
         var ready = w.Ready && w.Race == Told.Race && !Running; if(!Running && Told.Ready[at] != ready) { Told.Ready[at] = ready; changed = true; }
     }
-    private int Free(int kart) { for(var s = 0; s < RaceTold.Karts; s++) { var taken = false; for(var i = 0; i < RaceTold.Karts; i++) taken |= i != kart && Told.Who[i].Length > 0 && Told.Spot[i] == s; if(!taken) return s; } return 0; }
-    /// <summary>Out of it: in the middle of a race the kart goes with them.</summary>
+    private int Free(int kart) { for(var s = 0; s < RaceTold.Karts; s++) { var taken = false; for(var i = 0; i < RaceTold.Karts; i++) taken |= i != kart && Told.Sits(i) && Told.Spot[i] == s; if(!taken) return s; } return 0; }
+    /// <summary>Out of it: in the middle of a race the kart goes with them. Home already: how they came in stays.</summary>
+    private void Leaves(int i) { if(Told.Phase is not (RacePhase.Races or RacePhase.Over) || Told.Times[i] <= 0) { Empties(i); return; } (Told.Who[i], Told.Ready[i], changed) = (RaceTold.Left + Told.Who[i], false, true); }
     private void Empties(int i) { (Told.Who[i], Told.Ready[i], Told.Times[i]) = (string.Empty, false, 0); changed = true; }
     private List<string>? left_;
 
     /// <summary>Off they go: everybody's put behind the line.</summary>
     public void Go(double now) {
-        if(Running || Told.People == 0) return; var last = Told.Phase == RacePhase.Over ? World.Order() : null;
+        if(Running || Told.People == 0) return; var last = Told.Phase == RacePhase.Over ? World.Order() : null; for(var i = 0; i < RaceTold.Karts; i++) if(!Told.Sits(i)) Empties(i);
         // (who came in last starts at the front, the first time it's drawn)
         var spots = Enumerable.Range(0, RaceTold.Karts).Where(i => Told.Who[i].Length > 0).OrderBy(i => last != null && Array.IndexOf(last, i) is >= 0 and var p ? -p : any.Next(1, 90)).ToArray(); for(var s = 0; s < spots.Length; s++) Told.Spot[spots[s]] = s;
         Array.Clear(Told.Times); Array.Clear(Told.Ready); (Told.Race, Told.Phase, Told.Start, first) = ((Told.Race + 1) & 63, RacePhase.Lights, now + LightsFor, -1); World.Is(Told, World.Mine >= 0 ? Told.Who[World.Mine] : string.Empty);
         changed = true;
     }
-    public void Stop() { if(Told.Phase == RacePhase.Waits) return; for(var i = 0; i < RaceTold.Karts; i++) Told.Ready[i] = false; Told.Phase = RacePhase.Waits; Array.Clear(Told.Times); changed = true; }
+    public void Stop() { if(Told.Phase == RacePhase.Waits) return; for(var i = 0; i < RaceTold.Karts; i++) { Told.Ready[i] = false; if(!Told.Sits(i)) Empties(i); } Told.Phase = RacePhase.Waits; Array.Clear(Told.Times); changed = true; }
 
     /// <summary>Where somebody is, as they tell it, and what they've done on the way.</summary>
     public bool Hear(string who, string s, double now) {
@@ -60,14 +61,14 @@ public sealed class RaceKeeper {
 
     /// <summary>A frame. me: you, if you're in it (the owner's own kart's driven in its world); there: whether somebody's still about.</summary>
     public void Step(double now, string me, Func<string, bool> there) {
-        foreach(var (who, r) in racers) if(who != me && (now - r.At > Gone || !there(who))) (left_ ??= new()).Add(who); if(left_ != null) { foreach(var who in left_) { if(Told.Of(who) is >= 0 and var i) Empties(i); racers.Remove(who); } left_ = null; }
+        foreach(var (who, r) in racers) if(who != me && (now - r.At > Gone || !there(who))) (left_ ??= new()).Add(who); if(left_ != null) { foreach(var who in left_) { if(Told.Of(who) is >= 0 and var i) Leaves(i); racers.Remove(who); } left_ = null; }
         if(me.Length > 0 && Told.Of(me) is >= 0 and var own && World.Karts[own].Car is { } car) { if(!racers.TryGetValue(me, out var r)) racers[me] = r = new(); r.At = now; if(own == World.Mine) Did(r, own, World.Throws % 91, World.Threw, World.ThrewS, World.ThrewOff, World.Takes % 91, World.TookBox, World.Hits % 91, World.HitId, car.Done ? car.DoneAt : 0, now); }
         // all of them ready: off
-        if(!Running && Told.People > 0 && now - satAt > 1.5) { var all = true; for(var i = 0; i < RaceTold.Karts; i++) all &= Told.Who[i].Length == 0 || Told.Ready[i]; if(all) Go(now); }
+        if(!Running && Told.People > 0 && now - satAt > 1.5) { var all = true; for(var i = 0; i < RaceTold.Karts; i++) all &= !Told.Sits(i) || Told.Ready[i]; if(all) Go(now); }
         if(Told.Phase == RacePhase.Lights && now >= Told.Start) { Told.Phase = RacePhase.Races; changed = true; }
-        if(Told.People == 0) { Stop(); return; }   // (nobody left in it, over or not: all sixteen stand on the line again)
+        if(Told.People == 0) { Stop(); return; }   // (nobody left in it, over or not: all eight stand on the line again)
         if(Told.Phase == RacePhase.Races) {
-            var left = 0; for(var i = 0; i < RaceTold.Karts; i++) if(Told.Who[i].Length > 0 && Told.Times[i] == 0) left++; if(left == 0) { if(overAt == 0) overAt = now + 1.2; } else overAt = first >= 0 && now - first > Waits ? now : 0;
+            var left = 0; for(var i = 0; i < RaceTold.Karts; i++) if(Told.Sits(i) && Told.Times[i] == 0) left++; if(left == 0) { if(overAt == 0) overAt = now + 1.2; } else overAt = first >= 0 && now - first > Waits ? now : 0;
             if(overAt > 0 && now >= overAt) { overAt = 0; Told.Phase = RacePhase.Over; Told.Ended = now; for(var i = 0; i < RaceTold.Karts; i++) if(Told.Who[i].Length > 0 && Told.Times[i] == 0) Told.Times[i] = -1; changed = true; }
         }
     }

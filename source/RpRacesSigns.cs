@@ -65,11 +65,12 @@ internal sealed partial class Races {
         if(left is >= 3.2f or <= -1.15f) return; var high = vs.Y * .25f; if(left > 0) { var n = (int)MathF.Ceiling(left / 1.06f); if(n > 3) return; var gone = 1 - (left / 1.06f - (n - 1)); var size = gone < .22f ? 2.1f - 1.1f * ToonPops(gone / .22f) : 1 - .10f * (gone - .22f); var a = Math.Clamp(MathF.Min(gone * 9, (1 - gone) * 6), 0, 1); ToonText(draw, n.ToString(), mid, high * size, n == 3 ? ToonRed : n == 2 ? ToonOrange : ToonGold, a, 0, false, _ => (Vector2.Zero, 1, -.20f * MathF.Max(0, 1 - gone / .22f))); return; }
         var t = -left; var fade = Math.Clamp((1.15f - t) * 4, 0, 1); ToonText(draw, "GO!", mid, high * 1.12f, ToonLime, fade, 0, false, i => { var own = (t - i * .045f) / .26f; return (new Vector2(0, -.10f * MathF.Abs(MathF.Sin(t * 9 + i * .7f)) * MathF.Max(0, 1 - t)), ToonPops(own) * (1 + .25f * MathF.Max(0, t - .85f)), .07f * MathF.Sin(t * 11 + i)); });
     }
-    /// <summary>Over the line: one letter after the other, then off again.</summary>
+    /// <summary>Over the line: one letter after the other, then off again. Under it how you came in, under that whether it's your best.</summary>
     private void RaceFinishSign(ImDrawListPtr draw, RaceWorld w, double now, Vector2 vp, Vector2 vs, float k) {
         const float stays = 3.1f; var t = (float)(now - raceDoneSince); if(raceDoneRace != w.Told.Race || t is < 0 or > stays) return; var high = vs.Y * .175f; high *= MathF.Min(1, vs.X * .66f / ToonWide("FINISH!", high)); var fade = Math.Clamp((stays - t) * 3.5f, 0, 1); var mid = new Vector2(vp.X + vs.X / 2, vp.Y + vs.Y * .36f);
         // (up as it goes, all of it a little up to the right)
         ToonText(draw, "FINISH!", mid - new Vector2(0, (1 - fade) * high * .4f), high, ToonGold, fade, 0, false, i => { var own = (t - i * .055f) / .34f; var in_ = ToonPops(own); return (new Vector2(0, -(i - 3) * .055f - MathF.Max(0, 1 - own) * 1.1f - .07f * MathF.Max(0, MathF.Sin(t * 5.5f - i * .55f)) * (own >= 1 ? 1 : 0)), in_, -.05f + .035f * MathF.Sin(t * 4 + i)); });
-        if(raceNewBest && raceBestWas > 0 && t > .7f) { var on = ToonPops((t - .7f) / .3f); ToonText(draw, "NEW BEST!", mid + new Vector2(0, high * .92f), high * .36f * on, ToonLime, fade); }
+        var low = high * .92f; if(w.Told.All > 1 && w.Place(w.Mine) is > 0 and var place) { ToonText(draw, place == 1 ? "YOU WIN!" : $"{RaceNth(place).ToUpperInvariant()} PLACE!", mid + new Vector2(0, low), high * .40f * ToonPops((t - .45f) / .3f), place == 1 ? ToonGold : ToonSky, fade); low += high * .50f; }
+        if(raceNewBest && raceBestWas > 0) ToonText(draw, "NEW BEST!", mid + new Vector2(0, low), high * .34f * ToonPops((t - .8f) / .3f), ToonLime, fade);
     }
 }
