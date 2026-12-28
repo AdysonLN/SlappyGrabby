@@ -169,6 +169,7 @@ internal sealed class IntroWindow : Window {
         ("/slappy carry", "Carry your target", false),
         ("/slappy handhold", "Hold your target's hand", false),
         ("/slappy leash", "Take a leash in your hands", false),
+        ("/slappy games", "Races, pool, cards, chess and more", false),
         ("/slappy fight", "Fight your target", false),
         ("/slappy gpose", "Slappy's controls in GPose", false),
         ("/slappy phone", "Pulls out a silly phone", false),

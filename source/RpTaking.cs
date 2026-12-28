@@ -213,6 +213,7 @@ public sealed partial class PropScene
     string RunKindle(Job j,ActorPose a,float age)
     {
         var p=j.P;var t=j.T;if(t==null||!items.ContainsKey(t.Id))return "gone";
+        if(t.Rig.Kind=="firework")return RunFuse(j,a,age);
         const float come=.85f,leaves=3.10f,go=.85f;float near=There(age,come,leaves,go);
         var spot=t.World(new Vector3(t.Rig.Coals)+Z*.004f);var from=a.Shoulder(p.Side.Value);var ahead=Unit(Flat(spot-from),Z);
         bool match=p.Rig.Kind=="match";float round=(age-come)*1.6f;

@@ -102,5 +102,11 @@ MoreArmExamples SteadyElbows PenisAdaptiveGrip PenisGripTilt PenisHandDistance S
 BreastTune ButtTune FlipPalm HandDebug ClickTime CancelArmChanges NpcsThroughTeleports KeepNpcsInView
 GposeAutoOpen GrabCrouchOn
 
+# The games: how you like to sit, look and be shown them, what a table's opened with, who owes whom.
+RpPoolEye RpPoolHides RpPoolWalks RpPoolLeft RpPoolAt RpCardHosted RpWheelHosted RpCardEye RpCardWalks RpCardMin RpCardMost RpCardBig
+RpCardBank RpCardAt RpCardOwed RpBoardGame RpBoardRules RpBoardMinutes RpBoardPlus RpBoardStake RpBoardFlat RpBoardAt
+RpRaceLaps RpRacePace RpRaceDolls RpRaceLevel RpRaceKart RpRaceSeen RpRaceThings RpRaceHead RpRaceSize RpRaceLift RpRaceBests RpGameHidesHud
+RpFire RpFireLight RpFireSoft RpFireSets
+
 # Actor presets are looks for spawned actors, and the assignments to take back are Penumbra's state: neither is DPS settings.
 ActorPresets ActorAssignments

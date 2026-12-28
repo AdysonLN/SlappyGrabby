@@ -31,11 +31,11 @@ internal sealed partial class PropDoings {
     /// <summary>What you'd do most with it.</summary>
     internal static Use BubbleMain(Prop p) => p.Rig.Kind switch {
         "drink" => p.Rig.Spout.Length == 3 && p.Fill > .001f ? Use.Pour : Use.Sip, "shaker" => Use.Shake, "smoke" when PropScene.BurntOut(p) => p.Mouth ? Use.TakeOut : Use.Toss, "smoke" or "vape" => Use.Puff, "lighter" => Use.Flick, "pack" => Use.TakeOne, "gift" => Use.Reveal, "rope" => Use.Tug, "camera" => Use.PutDown, "lipstick" => Use.Apply,
-        "sweet" => Use.Taste, "match" => p.Lit ? Use.ShakeOut : p.Fill > .9f ? Use.Strike : Use.StubOut, "box" or "crate" or "matchbox" or "bag" => Use.TakeFrom, "food" => p.Fill > .001f ? Use.Bite : Use.PutDown, "console" => Use.Play, "bong" or "hose" => Use.Puff, "spoon" => Use.Stir, "dumbbell" => Use.Curl, "ball" or "dart" => Use.Throw, "book" => p.Pose == 2 ? Use.Leaf : Use.Read, "bubbles" => Use.Blow, "fan" => Use.Fan, "towel" => p.Worn > 0 ? Use.TakeOff : Use.Wipe, "cutter" or "ashtray" or "hookah" or "pistol" => Use.PutDown, "purse" => p.Worn > 0 ? Use.TakeOff : Use.PutDown,
+        "sweet" => Use.Taste, "match" => p.Lit ? Use.ShakeOut : p.Fill > .9f ? Use.Strike : Use.StubOut, "box" or "crate" or "matchbox" or "bag" => Use.TakeFrom, "food" => p.Fill > .001f ? Use.Bite : Use.PutDown, "console" => Use.Play, "bong" or "hose" => Use.Puff, "spoon" => Use.Stir, "dumbbell" => Use.Curl, "ball" or "dart" => Use.Throw, "book" => p.Pose == 2 ? Use.Leaf : Use.Read, "bubbles" => Use.Blow, "fan" => Use.Fan, "sparkler" => p.Lit ? Use.Wave : p.Fill > PropScene.SparkWhole ? Use.LightUp : Use.Renew, "towel" => p.Worn > 0 ? Use.TakeOff : Use.Wipe, "cutter" or "ashtray" or "hookah" or "pistol" => Use.PutDown, "purse" => p.Worn > 0 ? Use.TakeOff : Use.PutDown,
         _ => p.Type switch { "rp_mic" or "rp_pressmic" => Use.Talk, _ => Use.Smell },
     };
 
-    private static bool BubbleGoesOn(Use use) => use is Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Flick or Use.Talk or Use.Film or Use.Play;
+    private static bool BubbleGoesOn(Use use) => use is Use.Wave or Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Flick or Use.Talk or Use.Film or Use.Play;
 
     internal readonly record struct BubbleActions(Use Main, bool Auto, bool Making, bool AtBar, bool Busy, bool Goes) {
         // (a click and a hold on the drink itself cover Sip and Finish)

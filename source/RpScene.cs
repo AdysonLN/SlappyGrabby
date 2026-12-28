@@ -13,7 +13,7 @@ namespace SlappyProps;
 /// <summary>Which hand of a character holds or uses an RP prop.</summary>
 public enum Hand { Left, Right }
 /// <summary>Actions a character can perform with an RP prop in the prop scene.</summary>
-public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick, TakeOne, Uncap, Recap, TakeFrom, Snip, Strike, ShakeOut, Tap, StubOut, RestOn, Taste, Kindle, HangUp, Stir, Dress, Bite, Eat, Play, Curl, Press, Fan, Wipe, Sling, Scarf, TakeOff, HandOver, LightFor, Catch, Toss, Read, Leaf, LeafBack, Blow, Throw, Dribble, Juggle, Feed }
+public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick, TakeOne, Uncap, Recap, TakeFrom, Snip, Strike, ShakeOut, Tap, StubOut, RestOn, Taste, Kindle, HangUp, Stir, Dress, Bite, Eat, Play, Curl, Press, Fan, Wipe, Sling, Scarf, TakeOff, HandOver, LightFor, Catch, Toss, Read, Leaf, LeafBack, Blow, Throw, Dribble, Juggle, Feed, Wave, Draw, Renew }
 /// <summary>Cross-actor prop operations that require pair permission from the host.</summary>
 public enum Access { PourInto, Receive, PickUp, Interview, Light, Feed }
 /// <summary>Position and rotation of a prop or body socket in the prop scene.</summary>
@@ -47,7 +47,7 @@ public sealed partial class Prop
     {
         Parts=new Part[rig.Kind=="book"?PropScene.BookBones:16];Id=id; Type=type; Like=PropScene.LikeOf(type); Rig=rig; Owner=owner; Side=hand; Size=size; Fill=fill;
         // (a cigar, a match, a sweet: whole. An ashtray: empty)
-        if(rig.Burns.Length>0||rig.Kind is "match" or "sweet" or "bong" or "food")Fill=1;
+        if(rig.Burns.Length>0||rig.Kind is "match" or "sweet" or "bong" or "food" or "sparkler")Fill=1;
         Cut=rig.Thins.Length>0&&rig.Sleeve>0;               // (nothing to cut off it)
         Count=rig.Kind=="matchbox"?26:rig.Holds;Uncapped=rig.Can&&rig.Tab.Length==0;
         Capacity=rig.Kind is "drink" or "shaker"?EffectCues.CapacityMl(rig):0;
@@ -403,13 +403,13 @@ public sealed partial class PropScene
     // (Handed from one to another: RpTogether.cs)
     public bool SetLit(long actor,long id,bool on)
     {
-        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Rig.Kind is not ("smoke" or "match" or "hookah")||on&&BurntOut(p))return false;
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Rig.Kind is not ("smoke" or "match" or "hookah" or "firework" or "sparkler")||on&&(BurntOut(p)||p.Rig.Kind=="sparkler"&&p.Fill<=0))return false;
         Light(p,on);return true;
     }
     void Light(Prop p,bool on)
     {
         if(p.Lit==on)return;
-        p.Lit=on;p.LitAt=clock;p.LitSerial=++serial;
+        p.Lit=on;p.LitAt=clock;p.LitSerial=++serial;p.Ahead=0;
     }
     public bool SetFizz(long actor,long id,bool on)
     {
@@ -488,7 +488,7 @@ public sealed partial class PropScene
     void RestBy(Prop p)
     {
         p.Open=p.Uncapped?1:0;p.CapTurn=p.CapUp=0;p.CapHeld=false;p.Action=0;p.Flame=0;p.Second=false;p.OtherWay=null;p.AtLips=false;p.Lipped=false;p.Placing=false;p.Away=0;p.HandWay=null;p.ToBe=null;
-        p.Goal=null;p.Reaching=false;p.Above=false;p.Leaving=false;p.Turning=0;p.Blows=0;p.WandOut=false;p.AirAt=0;p.Arm=null;p.Lays=p.Dabs=0;p.Fanning=false;p.Out=0;p.ByTop=false;p.Show=p.Brought||p.Spent||p.Smashed?0:1;p.HoldOpen=0;p.Offered=false;p.Taste=0;p.Stirred=0;p.Haze=0;p.Bead=0;if(!p.Busy)p.Glow=0;
+        p.Goal=null;p.Reaching=false;p.Above=false;p.Leaving=false;p.Turning=0;p.Blows=0;p.WandOut=false;p.AirAt=0;p.Arm=null;p.Lays=p.Dabs=0;p.Fanning=false;p.Drawing=false;p.Out=0;p.ByTop=false;p.Show=p.Brought||p.Spent||p.Smashed?0:1;p.HoldOpen=0;p.Offered=false;p.Taste=0;p.Stirred=0;p.Haze=0;p.Bead=0;if(!p.Busy)p.Glow=0;
         if(p.Rig.Kind=="match"&&p.Lit)p.Flame=Ease((float)(clock-p.LitAt)/.10f)*Ease(p.Fill/.05f);
         if(p.Pack!=null){p.Rise=0;p.Grip=InPack(p,p.Pack.Grip);return;}
         if(p.Placed){if(p.Fly!=null)p.Grip=FlyGrip(p);else if(p.On!=null&&p.Rig.Kind=="smoke"&&!p.Busy)p.Grip=InNotch(p,p.On,p.Notch);return;}

@@ -12,6 +12,9 @@ namespace GrabbySlappy;
 /// <param name="settings">Your own.</param>
 /// <param name="self">You, as drawn: in GPose your copy there. 0: nobody.</param>
 internal sealed unsafe class PovHead(Settings settings, Func<nint> self) {
+    /// <summary>At a table you see through your own eyes (RpCardsEye.cs).</summary>
+    internal Func<bool> InHead { get; set; } = static () => false;
+
     private bool shrunk;   // (shrinking now - for the log: said when it starts and stops)
     private nint on;       // (whose: in GPose "you" is another one, your copy there)
 
@@ -25,9 +28,9 @@ internal sealed unsafe class PovHead(Settings settings, Func<nint> self) {
         var inHead = false;
         Skeleton* skeleton = null;
         hkaPose* body = null;
-        if(settings.PovHead && settings.Enabled && me != 0 && (body = Pose(me, out skeleton)) != null) {
+        if((settings.PovHead || InHead()) && settings.Enabled && me != 0 && (body = Pose(me, out skeleton)) != null) {
             var head = BoneIndex(BodyFor(me), body, "j_kao");
-            if(head >= 0 && head < body->ModelPose.Length) inHead = GameCamera.FirstPerson();   // (the game's own only - a camera zoomed in close isn't it)
+            if(head >= 0 && head < body->ModelPose.Length) inHead = GameCamera.FirstPerson() || InHead();   // (the game's own only - a camera zoomed in close isn't it)
         }
         Said(inHead);
         if(!inHead || skeleton == null) { Back(); return; }
@@ -60,7 +63,7 @@ internal sealed unsafe class PovHead(Settings settings, Func<nint> self) {
     }
 
     /// <summary>The head bone and all under it, in this skeleton (none: it hasn't the head).</summary>
-    private static int[] Tree(hkaPose* pose) {
+    internal static int[] Tree(hkaPose* pose) {
         var rig = Skeletons.Of(pose);
         if(rig.HeadTree is { } known) return known;
         var bones = pose->Skeleton->Bones;

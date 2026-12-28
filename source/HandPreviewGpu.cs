@@ -29,6 +29,8 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
     private EffectRenderer? effects;
     private readonly LatestJob<ScreenRenderer> makingScreen = new(unwanted => unwanted.Dispose());
     private ScreenRenderer? screen;
+    private readonly LatestJob<FireRenderer> makingFire = new(unwanted => unwanted.Dispose());
+    private FireRenderer? fire;
     private readonly LatestJob<DepthProbe> makingProbe = new(unwanted => unwanted.Dispose());
     private DepthProbe? probe;
     private readonly LatestJob<DepthProbe> makingWide = new(unwanted => unwanted.Dispose());
@@ -152,6 +154,20 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
         });
     }
 
+    /// <summary>Fireworks, sparklers (RpFireworks.cs).</summary>
+    public bool DrawSky(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, SkyFrame frame) {
+        if(frame.Through is not { } through) return false;
+        if(fire == null && !makingFire.TryTake(out fire)) {
+            var on = (nint)device;
+            makingFire.TryStart(() => new FireRenderer((ID3D11Device*)on));
+            return false;
+        }
+        return fire!.Draw(immediate, backbuffer, sceneDepth, sceneSize, new FireFrame {
+            Bursts = MemoryMarshal.Cast<SlappyProps.FireEmitter, FireBurst>(frame.Bursts.AsSpan(0, frame.Count)), Glares = MemoryMarshal.Cast<SlappyProps.FireLight, FireGlare>(frame.Lights.AsSpan(0, frame.LightCount)),
+            Forms = frame.Forms, Anchor = frame.Anchor, ViewProjection = through, Time = frame.Time,
+        });
+    }
+
     /// <summary>A drink on its way down, and what a few do to the screen (PictureFrames.cs).</summary>
     public bool DrawScreen(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, PourFrame? liquid, ScreenMood? mood) {
         if(screen == null && !makingScreen.TryTake(out screen)) {
@@ -199,6 +215,7 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
         overlay.ReleaseTargets();
         effects?.ReleaseTargets();
         screen?.ReleaseTargets();
+        fire?.ReleaseTargets();
         probe?.ReleaseTargets();
         wideProbe?.ReleaseTargets();
     }
@@ -212,6 +229,8 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
         effects = null;
         screen?.Dispose();
         screen = null;
+        fire?.Dispose();
+        fire = null;
         probe?.Dispose();
         probe = null;
         wideProbe?.Dispose();
@@ -221,6 +240,7 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
         var limit = new OverlayLimit(Patience);
         var done = makingEffects.Drain(limit.Left);
         done &= makingScreen.Drain(limit.Left);
+        done &= makingFire.Drain(limit.Left);
         done &= makingProbe.Drain(limit.Left);
         done &= makingWide.Drain(limit.Left);
         foreach(var card in cards) done &= card.Making.Drain(limit.Left);

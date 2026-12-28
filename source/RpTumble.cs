@@ -69,7 +69,7 @@ internal sealed partial class Tumbling(Settings config, Props props, PropOwners 
 
     internal static Tumble.Shape? RpShape(Prop p) => p.Rig.Kind == "hoop" ? BallShapes.Of("hoop", p.Size, p.Pose) : p.Type.Length > 3 ? TumbleShapes.Of(p.Type[3..], p.Size) : null;
     /// <summary>Falls, and can be thrown: not what's fixed to something or stands for good.</summary>
-    internal bool RpTumbles(Prop p) => config.RpTumble && p.Rig.Kind is not ("hookah" or "hose" or "rope" or "hoop" or "dartboard") && p.On == null && p.Pack == null && RpShape(p) != null;
+    internal bool RpTumbles(Prop p) => config.RpTumble && p.Rig.Kind is not ("hookah" or "hose" or "rope" or "hoop" or "dartboard" or "race" or "board" or "cards" or "pool" or "firework") && p.On == null && p.Pack == null && RpShape(p) != null;
     internal static Vector3 RpMiddle(Prop p, Tumble.Shape s, SlappyProps.Pose grip) => grip.At + Vector3.Transform(s.Middle - p.Rig.Anchor * p.Size, grip.Turn);
     internal static SlappyProps.Pose RpGripOf(Prop p, Tumble.Shape s, Vector3 middle, Quaternion turn) => new(middle - Vector3.Transform(s.Middle - p.Rig.Anchor * p.Size, turn), turn);
     private static bool RpMayMove(RpItem item, bool room) => item.From.Length == 0 || item.Key.Length > 0 && room;

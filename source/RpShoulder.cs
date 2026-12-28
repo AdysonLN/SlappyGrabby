@@ -28,7 +28,7 @@ namespace SlappyProps
         /// <summary>Whether the scene has the whole arm for it: over the shoulder, on the way there and back.</summary>
         bool BagArm(Prop p)=>p.Rig.Kind=="purse"&&(p.Pose>=OverShoulder||p.PosedFrom!=null&&clock-p.PosedAt<PoseTakes(p));
         /// <summary>How long the arm takes from one way of holding it to another.</summary>
-        internal static float PoseTakes(Prop p)=>p.Rig.Kind=="purse"?p.Rig.Handle.Length==3?1.30f:1.05f:.62f;
+        internal static float PoseTakes(Prop p)=>p.Rig.Kind=="purse"?p.Rig.Handle.Length==3?1.30f:1.05f:p.Rig.Kind=="sparkler"?1f:.62f;
         /// <summary>How far it is on its way there (1: there).</summary>
         internal float PosedBy(Prop p)=>p.PosedFrom==null?1:Math.Clamp((float)(clock-p.PosedAt)/PoseTakes(p),0,1);
         void BagPosed(Prop p,int to){p.PosedFrom=to>=OverShoulder||p.Pose>=OverShoulder?p.Arm??BagAt(p,p.Pose):null;p.PosedAt=clock;}

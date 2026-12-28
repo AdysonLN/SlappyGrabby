@@ -9,7 +9,7 @@ internal static class CommandTable {
     internal enum Verb {
         Tuning, Caffeine, Loose, CumActors, Perf, Debug, Mark, Enable, Heart, Climax, Aim, Group, ClearGroup, Cum, Floor, Body, TestGpose,
         Gape, Belly, PushOut, ClimaxTest, Clean, Penis, Firm, CleanMe, Squirt, Milk, FluidsStop, Flood, Dev, Key, Stop, Move, Dangle,
-        Faces, Signs, Status, StatusName, Props, Bar, BarSettings, Photo, SignsOff, FaceRecord, FaceCapture, Face, PoseRecord, Step, Sign,
+        Faces, Signs, Status, StatusName, Props, Games, Bar, BarSettings, Photo, SignsOff, FaceRecord, FaceCapture, Face, PoseRecord, Step, Sign,
         EmoteRecord, Emote, Timeline, DpsDev, Capture, Skeletons, HandDemo, Redress, DressTarget, Toys, Remote, Dps, Fight, Drop, Count,
         PropTest, Throw, Gpose, Hold, Yank, Unleash, Leash, Phone, ChangePose, Carry, Tail, Kiss, Sync, KissTarget, Hug, GrabTits,
         Balloon, Carries, Leashes, Settings, Intro, Window,
@@ -60,6 +60,7 @@ internal static class CommandTable {
         new(Verb.Status, ["status"]),
         new(Verb.StatusName, ["status"], Form.Required),
         new(Verb.Props, ["props"]),
+        new(Verb.Games, ["games"]),
         new(Verb.Bar, ["bar"]),
         new(Verb.BarSettings, ["bar settings"]),
         new(Verb.Photo, ["photo"]),

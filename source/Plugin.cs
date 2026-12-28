@@ -149,6 +149,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PropHandles propHandles;
     private readonly PropsWindow rpWindow;
     private readonly PropBubbles propBubbles;
+    private readonly GameHub games;
     private readonly PropWaits propWaits = new();
     private readonly PropDoings propDoings;
     private readonly PropOwners propOwners;
@@ -795,7 +796,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 (item, use, target, does) => propSharing!.RpUpToThem(item, use, target, does), dt => propSharing!.RpSharingStep(dt)));
         slapBack = new SlapBack(holds, handModes, propDoings, consents.Touch.TouchRefused);
         restingHands = new RestingHands(mainConfig, scene, holds, hugging, propDoings, arms, skinNow, names, leans);
-        propOwners = new PropOwners(consents, propKeys, props, propHands, propDoings, looseModels, pairs.ByCode, placedProps);
+        propOwners = new PropOwners(consents, propKeys, props, propHands, propDoings, looseModels, pairs.ByCode, placedProps, pairs.NameOf);
         propSharing = new PropSharing(mainConfig, consents, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, pairs, leans, type => throwing!.RpSmokeOf(type));
         var map = new TumbleMap(RagAround.Look, RagAround.RpHits);
         wrecks = new Wrecks(looseModels, propModels, soundPlayer, propEffects, map.Hits.Invoke);
@@ -903,7 +904,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var dpsButtons = new Lazy<DpsButtons>(() => new(mainConfig, dps, dpsCommands!, grabTits!, handDpsEdit!, setSpeed));
         // (each window samples the same buttons at its own pace)
         MainTiles MakeTiles() => new(mainConfig, holdHandsKey, carrying, tailDrag, kissControls, hugging, leashes, leashCommands,
-            fight, phone, phoneSnap, dangleWindow!, faceWindow!, signSelection, signsWindow!, props, rpWindow, characterStatus!);
+            fight, phone, phoneSnap, dangleWindow!, faceWindow!, signSelection, signsWindow!, props, rpWindow, characterStatus!, games!);
         // (registered first, before the windows its buttons open)
         var mainPanel = new Lazy<MainPanel>(() => new(mainConfig, bindings, MakeTiles(),
             new RightNow(mainConfig, holds, handGrabs, kissControls, hugging, carrying, leashes, fight,
@@ -1070,6 +1071,17 @@ public sealed partial class Plugin : IDalamudPlugin {
         serverLink = new ServerLink(mainConfig, pairRoster, autoPairs, knownCodes, pairList, pairSounds, consents, pairs, remoteStates,
             stateIn, stateOut, endpoint, remoteHands, pairEmotes, holds);
         onlineCount = new OnlineCount(serverLink);
+
+        // ---- what there is to play (GamesFrame.cs: where it comes in)
+        games = new GameHub(new(mainConfig, Save, props, propPack, propModels, propDoings, propWaits, propOwners, propKeys, placedProps, propHandles, propSharing, propHands, propFaces, propEffects, looseModels, grips,
+            ballGame, pairs, pairRoster, pairSounds, serverLink, soundPlayer, sounds, phone, phoneCamera, phoneFlipCamera, walker, standing, leanView, tipsiness, crouching, kissBones, scene, leashes, fight, ledAnimation,
+            overlay, Ghosts, quickBar, keys));
+        games.Join();
+        povHead.InHead = games.InHead;
+        following.Seat = games.Walks;
+        idleWearers.AtTable = games.FaceFor;
+        passedOut.Stood = (stances.HeelsLiftModel, who => standing.SwayOf(who).Much > 0);
+        games.AddWindows(windows);
         serverInfoBar = new ServerInfoBar(mainConfig, serverLink, pairRoster, new NearbyPairs(pairs), settingsWindow, optionsWindow);
         pairListView = new PairListView(mainConfig, pairRoster, pairList, autoPairs, pairSounds, serverLink, pairs.ByIdent, pairMenu,
             new PairAudioUi(mainConfig, consents, pairList, pairSounds));
@@ -1079,7 +1091,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         // ---- the Quick Bar and the last windows
         honorificTitle = new HonorificTitle(mainConfig, pluginLinks.HonorificRuns, () => SelfLalafell);
         windows.AddWindow(rpWindow = new PropsWindow(mainConfig, propPack, props, propDoings, heldThings, placedProps, propOffers, propMenus, toybox, tipsiness,
-            devKey, Save, phone, quickBar, ballGame, throwing, tumbling));
+            devKey, Save, phone, quickBar, ballGame, throwing, tumbling) { SparkHues = games.Fire.RpSparkHues });
         propBubbles = new PropBubbles(mainConfig, props, propDoings, placedProps, propOffers, propSharing, rpWindow, propMenus, Save, throwing, phone);
         quickTiles = MakeTiles();
         // (what can go on the Quick Bar, in the picker's order)
@@ -1116,7 +1128,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         frameStart = new FrameStart(mainConfig, mouseOwner, leashMouse, perf, perfWindow, keys, phone, hearts, devWindow, tuningWindow, settingsWindow, optionsWindow, introWindow);
 
         slashCommands = new SlashCommands(
-            new(settingsWindow, optionsWindow, introWindow, dangleWindow, faceWindow, signsWindow, rpWindow, quickBarWindow, dpsWindow, gposeWindow, remoteToyWindow),
+            new(settingsWindow, optionsWindow, introWindow, dangleWindow, faceWindow, signsWindow, rpWindow, games.Window, quickBarWindow, dpsWindow, gposeWindow, remoteToyWindow),
             new(devKey, devWindow, tuningWindow, perfWindow, faceCaptureWindow, timelineWindow, dpsDevWindow, handDemoWindow, perf, propBench, shots, propModels, floorDebug, bodyView,
                 faceRecorder, emoteRecorder, climaxCapture, frames.StepCommand, rest => PoseRecorder.Command(rest, scene, filesAhead, holds, dpsActors)),
             actorSettings, bodyCommands, namedCommands, switchCommands, dpsCommands, leashCommands, leashYanks, hearts, cumGroup, jets, interactionStop, statusNotes, characterStatus, quickBar,
@@ -1260,6 +1272,9 @@ public sealed partial class Plugin : IDalamudPlugin {
 
         public LeashSkinLook Copy() => (LeashSkinLook)MemberwiseClone();
     }
+
+    /// <summary>What's still to be paid after a card table: saved by this name too.</summary>
+    public sealed class CardOwe { public string Who = string.Empty, Uid = string.Empty, Name = string.Empty; public long Much, GilThen; public bool Mine, Sent, Apart, Theirs; public DateTime When; }   // (Mine: you owe it; only on your own computer. Apart: they weren't there as it was written down, and haven't heard of it yet; Theirs: it's what their plugin says)
 
     /// <summary>What someone's mixed and kept: a name, how it looks, how strong.</summary>
     public sealed class RpKeptMix { public string Name = string.Empty; public Vector3 Colour; public float Strength, Wakes; }

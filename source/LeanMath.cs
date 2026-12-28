@@ -25,6 +25,17 @@ internal static class LeanMath {
         internal bool Next => Over < .05f && Tilt < .05f && MathF.Abs(Down) < .001f && Shift.Length() < .001f && Kneel < .01f;
     }
 
+    /// <summary>Bowed over something in front of them with nothing to reach by: so far over (degrees, the hips more than the back, the head up again), so far down,
+    /// so far ahead (at size one). A shot at a pool table.</summary>
+    internal static LeanBend LeanBowed(float over, float down, float ahead = 0) {
+        Quaternion X(float share) => Quaternion.CreateFromAxisAngle(Vector3.UnitX, over * share * MathF.PI / 180);
+        return new(down, Shift: new(0, ahead - .05f * MathF.Sin(over * MathF.PI / 180) - .06f * down), Pelvis: X(.56f), Waist: X(.18f), Chest: X(.11f), Top: X(.15f), Head: X(-.72f));
+    }
+
+    /// <summary>What says where to stand and how bent, whatever the hands are at: down on a shot (PoolBody.cs). Look: the head round from the chest, degrees. Rise: up on
+    /// something so high, the model's metres.</summary>
+    internal readonly record struct LeanShot(LeanStance Stands, LeanBend Bend, float Look, LegPose Left, LegPose Right, float Rise);
+
     /// <summary>Where it stands, off the game's own place: so far along its own x and z (of a body that size, metres), turned so much (degrees).</summary>
     internal readonly record struct LeanStance(Vector2 Step, float Yaw) {
         internal StandPlace Place => new(Step, Yaw * MathF.PI / 180);

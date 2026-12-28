@@ -16,7 +16,7 @@ namespace GrabbySlappy;
 // waking them up, a hand on the shoulder, carrying them off.
 /// <param name="ends">What goes on with you, and ends as you go down.</param>
 /// <param name="clock">Seconds, the same on every screen.</param>
-internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary<string, RemotePlayer> remotes, PassedOut.Around around, PassedOut.Limbs limbs, PassedOut.End[] ends, Func<double> clock) {
+internal sealed partial class PassedOut(Settings config, Tipsiness tipsiness, Dictionary<string, RemotePlayer> remotes, PassedOut.Around around, PassedOut.Limbs limbs, PassedOut.End[] ends, Func<double> clock) {
     /// <param name="Me">Who you are now: in GPose, who you pose as.</param>
     /// <param name="Pairs">The pair a character is, their copy too.</param>
     /// <param name="Kept">A duty, a fight, GPose, another plugin's animation with you in it: nobody passes out now, and whoever's out gets up.</param>
@@ -99,7 +99,7 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary
         var frame = ++looked;
         void Shown(nint who, OutBody? o) { if(who == 0 || o == null || o.Stage == RpSleepy.Stage.Awake || !config.Enabled || !Presence.Has(who)) return; o.Seen = frame; shown[who] = o; }
         Shown(me, mine);
-        foreach(var remote in remotes.Values) if(!SelfLalafell) Shown(remote.Owner, remote.PassingOut.Out);
+        foreach(var remote in remotes.Values) { OutTheirs(remote, dt); if(!SelfLalafell) Shown(remote.Owner, remote.PassingOut.OutShown); }
         List<nint>? gone = null;
         foreach(var (who, o) in shown) if(o.Seen != frame) (gone ??= new()).Add(who);
         if(gone != null) foreach(var who in gone) shown.Remove(who);
@@ -213,18 +213,13 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary
             for(var i = 0; i < count; i++) { map.Mine[i] = (sbyte)Array.IndexOf(RpOutPose.Names, pose->Skeleton->Bones[i].Name.String ?? string.Empty); map.Other[i] = map.Mine[i] < 0 ? (sbyte)-1 : (sbyte)RpOutPose.Other[map.Mine[i]]; }
             rig.OutBones = map;
         }
+        var dt = Math.Clamp(lastDt, 0, .1f);
         var t = (float)Math.Clamp(clock() - o.At, 0, 1e6);
         var up = o.Stage == RpSleepy.Stage.Waking;
         float rises = RpOutPose.Rises(o.Way), falls = RpOutPose.Falls(o.Way);
         Span<Quaternion> turns = stackalloc Quaternion[RpOutPose.Bones];
         RpOutPose.Sample(o.Way, up, o.Stage == RpSleepy.Stage.Out ? falls : t, o.Mirror, turns, out var hips);
         RpOutPose.Alive(o.Way, turns, clock(), (uint)Math.Max(1, who == around.Me() ? tipsiness.Seed : around.Pairs.For(who)?.Drink.TipsySeed ?? 1), o.Stage == RpSleepy.Stage.Out ? SmoothStep(MathF.Min(t / 1.5f, 1)) : up ? 1 - SmoothStep(MathF.Min(t / .6f, 1)) : 0);
-        // (into it from whatever the game has them doing, and out of it into that again)
-        var w = o.Stage == RpSleepy.Stage.Going ? SmoothStep(MathF.Min(t / .45f, 1)) : up ? 1 - SmoothStep(Math.Clamp((t - rises + .7f) / .7f, 0, 1)) : 1;
-        if(w <= 0) return;
-        var there = o.Stage == RpSleepy.Stage.Going ? SmoothStep(MathF.Min(t / 1.2f, 1)) : up ? 1 - SmoothStep(Math.Clamp((t - rises + 1.6f) / 1.6f, 0, 1)) : 1;
-        hips += new Vector3(o.Shift.X, 0, o.Shift.Y) * there;
-
         var parents = pose->Skeleton->ParentIndices;
         var reference = pose->Skeleton->ReferencePose;
         // (how high the hips stand at rest: gone up the chain for it. The root's own axes can be upside down, its number alone came out under the floor)
@@ -238,16 +233,36 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary
             size = Math.Clamp(high.Y, .35f, 1.7f);
             if(!float.IsFinite(size)) size = 1;
         }
+        // (into it from whatever the game has them doing, and out of it into that again)
+        var w = o.Stage == RpSleepy.Stage.Going ? SmoothStep(MathF.Min(t / .45f, 1)) : up ? 1 - SmoothStep(Math.Clamp((t - rises + .7f) / .7f, 0, 1)) : 1;
+        w = o.W < 0 ? w : Math.Clamp(w, o.W - dt / .3f, o.W + dt / .3f);
+        o.W = w;
+        if(w <= 0) return;
+        var there = o.Stage == RpSleepy.Stage.Going ? SmoothStep(MathF.Min(t / 1.2f, 1)) : up ? 1 - SmoothStep(Math.Clamp((t - rises + 1.6f) / 1.6f, 0, 1)) : 1;
+        hips += new Vector3(o.Shift.X, 0, o.Shift.Y) * there;
+        // (down on the floor, not as high off it as the shoes had them: off as they come down, on again as they get up. Slumped over something,
+        // sat on a chair: the shoes still stand on the floor. From how they're drawn here, a pair's too)
+        if(o.Way <= RpOutPose.Way.Wall) {
+            var lift = Stood.Heels(who);
+            o.Heels = o.Heels < 0 ? lift : o.Heels + (lift - o.Heels) * (1 - MathF.Exp(-dt * 8));
+            hips.Y -= o.Heels / size * RpOutPose.OffShoes(hips.Y);
+        }
+        OutEven(o, turns, ref hips);
+
         var like = FightData.Deaths[likes[(int)o.Way]];
         before.Clear();
         touched.Clear();
+        // (swaying till now: down from that, not from how the game has them stand)
+        var sways = w < 1 && Stood.Sways(who) && !FarFromCamera(who);
+        Span<hkQsTransformf> asIs = stackalloc hkQsTransformf[count];
         for(var i = 0; i < count; i++) {
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return;
             before[i] = StartOf(body, i, *bone);
+            asIs[i] = sways ? *bone : before[i];
         }
         Span<MotionTransform> start = stackalloc MotionTransform[count], posed = stackalloc MotionTransform[count];
-        for(var i = 0; i < count; i++) start[i] = StanceReach.Transform(before[i]);
+        for(var i = 0; i < count; i++) start[i] = StanceReach.Transform(asIs[i]);
         var lying = PoseFromRest(pose, count, start, posed);
         for(var i = 0; i < count; i++) {
             if(!lying.Hangs(i)) { lying.Leave(i); continue; }
@@ -262,8 +277,33 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary
         if(touched.Count > 0) limbs.Done(who, body, pose, count, before, touched);
     }
 
+    /// <summary>One thing after another that doesn't follow from it - up again half way down, another way of lying: over to that, never at once.</summary>
+    private static void OutEven(OutBody o, Span<Quaternion> turns, ref Vector3 hips) {
+        var now = RpClock;
+        var fresh = o.Last == null;
+        o.Last ??= new Quaternion[RpOutPose.Bones];
+        if(!fresh && (o.Stage != o.LastStage || o.Way != o.LastWay || o.Mirror != o.LastMirror)) {
+            var far = Vector3.Distance(hips, o.LastHips) * 2;
+            for(var b = 0; b < turns.Length; b++) far = MathF.Max(far, 1 - MathF.Abs(Quaternion.Dot(turns[b], o.Last[b])));
+            if(far > .002f) { o.From ??= new Quaternion[RpOutPose.Bones]; o.Last.CopyTo(o.From, 0); (o.FromHips, o.FadeAt) = (o.LastHips, now); }
+        }
+        var k = (float)Math.Clamp((now - o.FadeAt) / RpOutShown.Over, 0, 1);
+        if(k < 1 && o.From is { } from) {
+            k = SmoothStep(k);
+            for(var b = 0; b < turns.Length; b++) turns[b] = Quaternion.Slerp(from[b], turns[b], k);
+            hips = Vector3.Lerp(o.FromHips, hips, k);
+        }
+        turns.CopyTo(o.Last);
+        (o.LastHips, o.LastStage, o.LastWay, o.LastMirror) = (hips, o.Stage, o.Way, o.Mirror);
+    }
+
     /// <summary>A wave going over you, still up: the knees give a little, the head drops. On top of the drunk's sway.</summary>
-    internal float Wave(nint who) => who == around.Me() ? sleepy.Wave : around.Pairs.For(who)?.PassingOut.OutWave ?? 0;
+    internal float Wave(nint who) => who == around.Me() ? sleepy.Wave : around.Pairs.For(who)?.PassingOut.OutWaveShown ?? 0;
+
+    /// <summary>How far they were as they went: how high their shoes lift them, whether they sway. (Those are made after this.)</summary>
+    internal (Func<nint, float> Heels, Func<nint, bool> Sways) Stood { get; set; } = (static _ => 0, static _ => false);
+    /// <summary>How much of it there is over what they'd do else, 0 to 1. Only as it begins and ends less than all.</summary>
+    internal float Over(nint who) => shown.TryGetValue(who, out var o) ? MathF.Max(o.W, .001f) : 0;
 
     /// <summary>Their lids: shut, and up again a little before they are. Null: they aren't out.</summary>
     internal float? Lids(nint who) => shown.TryGetValue(who, out var o) ? LidsOf(o) : null;
@@ -298,6 +338,11 @@ internal sealed class OutBody {
     public double At;                                            // (when this stage began, by the clock every screen has)
     public Vector2 Shift;                                        // (gone over to what they lie on, or lean against: x to their left, y ahead. Metres of a body whose hips stand 1 m high)
     public int Seen;
+    public float Heels = -1;                                     // (how high the shoes lift them, eased. Under 0: not looked yet)
+    public float Played;                                         // (a pair's: how far into this stage it's shown)
+    public float W = -1;                                         // (how much of it there is over what the game plays: never all at once. Under 0: not begun)
+    // (as it was drawn last, and what's still left of that when it goes on another way)
+    public Quaternion[]? Last, From; public Vector3 LastHips, FromHips; public double FadeAt = -99; public RpSleepy.Stage LastStage; public RpOutPose.Way LastWay; public bool LastMirror;
 }
 
 internal sealed partial class Rig {

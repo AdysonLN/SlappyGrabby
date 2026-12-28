@@ -101,7 +101,7 @@ internal sealed partial class Tumbling {
     internal void RpMayBreak(long id) => rpBreakSoon = id;
 
     /// <summary>How hard it has to be hit to break, metres a second. 0: it doesn't - it's no glass, or that's turned off, or it's somebody else's.</summary>
-    internal float RpBreaksAt(RpItem item) => !config.RpBreaks || item.From.Length > 0 || item.P.Rig.Bits.Length == 0 || item.P.Type.Length < 4 ? 0 : Shatter.Breaks(item.P.Type[3..], rpFalls.TryGetValue(item.P.Id, out var fall) && fall.Thrown);
+    internal float RpBreaksAt(RpItem item) => item.From.Length > 0 || item.P.Rig.Bits.Length == 0 || item.P.Type.Length < 4 ? 0 : Shatter.Breaks(item.P.Type[3..], rpFalls.TryGetValue(item.P.Id, out var fall) && fall.Thrown);
 
     /// <summary>It's hit something, harder than it takes: seen there now.</summary>
     private void RpSmashes(TumbleRun.Thing t) {
@@ -126,13 +126,3 @@ internal sealed partial class Tumbling {
     }
 }
 
-/// <summary>RP Props picker window for equipping drinks, snacks, smokes, and props into hands, lips, or worn slots.</summary>
-internal sealed partial class PropsWindow {
-    /// <summary>(The window, under a held one that can) whether it breaks.</summary>
-    private void RpBreakSettings(float width, bool glass) {
-        if(!glass) return;
-        if(Look.PanelChoice("Glass breaks", width, mainConfig.RpBreaks, FontAwesomeIcon.WineGlassAlt)) { mainConfig.RpBreaks = !mainConfig.RpBreaks; Save(); }
-        Look.PanelOutline(mainConfig.RpBreaks);
-        if(ImGui.IsItemHovered()) PluginTip.Text("Thrown or dropped hard enough. Off: it only bounces.");
-    }
-}

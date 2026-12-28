@@ -382,6 +382,12 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
     internal bool Replaying => autoReplaying || directReplaying;
     internal bool SaidHere => lastHere.Length > 0;
     internal void Send(string json) => sync?.Send(json);
+    /// <summary>The server passes quick little messages on, besides everybody's state (version 2 of it: a race with more than six of you).</summary>
+    internal bool Quicker { get; private set; }
+    /// <summary>One of those, from a pair: their code, and what it says.</summary>
+    internal event Action<string, string>? Quick;
+    /// <summary>A pair's gone from one area to another: their character.</summary>
+    internal event Action<string>? Moved;
 
     private DateTime identsAt;
 
@@ -551,6 +557,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
                 case "gone": ReceiveGone(root); break;
                 case "state": TakePairState(root, text); break;
                 case "autopairs": ReceiveAutoPairs(root); break;
+                case "quick": ReceiveQuick(root); break;
                 case "error":
                     syncProblem = Str(root, "msg");
                     Log.Warning($"[sync] server says: {syncProblem}");
@@ -564,10 +571,16 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         var localUid = Str(root, "uid");
         if(!ValidSyncUid(localUid)) return;
         roster.SetUid(localUid);
+        Quicker = root.TryGetProperty("v", out var talks) && talks.ValueKind == JsonValueKind.Number && talks.TryGetInt32(out var version) && version >= 2;
         Log.Event("sync", $"connected as {new Someone(roster.Uid, "you")}");
         syncProblem = string.Empty;
         sync?.Connected();
         SendPairs();
+    }
+
+    private void ReceiveQuick(JsonElement root) {
+        var uid = Str(root, "from");
+        if(roster.OwnerOf(uid, out _) && root.TryGetProperty("d", out var what) && what.ValueKind == JsonValueKind.String && what.GetString() is { Length: > 0 and < 1000 } said) Quick?.Invoke(uid, said);
     }
 
     private void ReceivePairs(JsonElement root) {
@@ -601,6 +614,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         // (an auto pair just come in: where you are sent again, so theirs has you too - had yours come too early)
         if(!peer.Online && access == PairAccess.Auto) hereAt = hereSentAt = DateTime.MinValue;
         if(ident != peer.Ident || zone != peer.Zone) {
+            if(ident == peer.Ident && zone.Length > 0 && peer.Zone.Length > 0) Moved?.Invoke(ident);
             remoteStates.Drop(uid);
             directWaiting.Remove(uid);   // (what they had where they were: theirs from here comes after this)
             Log.Trace("sync", $"{APair(uid)} is here: zone {zone}, character {(pairs.ByIdent.ContainsKey(ident) ? "around you" : "not around you")}");

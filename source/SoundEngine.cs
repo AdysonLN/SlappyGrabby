@@ -121,6 +121,11 @@ internal sealed class SoundEngine(Func<double> now, SoundClips clips, Func<strin
         return loop;
     }
 
+    /// <summary>The output there is now: what makes its own sound goes on that one, and on the next once that's another.</summary>
+    internal object? On => output;
+    /// <summary>Something that makes its own sound (the engines of a race), to be heard till it has no more. What it's on.</summary>
+    internal object? Adds(ISampleProvider made) { if(output is not { } to) return null; to.Mixer.AddMixerInput(made); return to; }
+
     /// <summary>It's still to be heard: not over, and the output it was begun on is still the one there is.</summary>
     internal bool Goes(SoundLoop loop) => !loop.Over && ReferenceEquals(loop.On, output);
 

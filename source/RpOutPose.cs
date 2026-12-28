@@ -46,6 +46,9 @@ internal static class RpOutPose {
         }
     }
 
+    /// <summary>How much of what the shoes lift them is gone, the hips so high (1: stood): none of it on their feet, all of it from their knees down.</summary>
+    internal static float OffShoes(float hips) => Ease((.95f - hips) / .40f);
+
     /// <summary>Not a stone: breath, slow and deep, and now and then a hand or a foot jumps. From the clock and who it is - the same on every screen.</summary>
     internal static void Alive(Way way, Span<Quaternion> turns, double clock, uint seed, float much) {
         if(much <= 0) return;

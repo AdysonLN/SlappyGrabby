@@ -27,10 +27,18 @@ internal static partial class PropNames {
         (RpTab.Smokes, "They burn down", FontAwesomeIcon.Burn, new[] { ("rp_burn_cigarette", "Burning cigarette"), ("rp_burn_joint", "Burning joint"), ("rp_burn_cigar", "Burning cigar") }),
         (RpTab.Smokes, "Cigars", FontAwesomeIcon.Fire, new[] { ("rp_cigar", "Cigar"), ("rp_cigarbox", "Cigar box"), ("rp_cutter", "Cigar cutter"), ("rp_matchbox", "Matches"), ("rp_ashtray", "Glass ashtray"), ("rp_ashtray_big", "Marble ashtray") }),
         (RpTab.More, "Stage and camera", FontAwesomeIcon.Microphone, new[] { ("rp_mic", "Microphone"), ("rp_pressmic", "News mic"), ("rp_newscam", "News camera") }),
-        (RpTab.More, "Games", FontAwesomeIcon.BasketballBall, new[] { ("rp_basketball", "Basketball"), ("rp_hoop", "Hoop"), ("rp_volleyball", "Volleyball"), ("rp_dart", "Dart"), ("rp_dartboard", "Dart board") }),
+        (RpTab.More, "Games", FontAwesomeIcon.BasketballBall, new[] { ("rp_basketball", "Basketball"), ("rp_hoop", "Hoop"), ("rp_volleyball", "Volleyball"), ("rp_dart", "Dart"), ("rp_dartboard", "Dart board"), ("rp_race_mountain", "Pinball Pass"), ("rp_chess", "Chess"), ("rp_cardtable", "Poker"), ("rp_roulette", "Roulette"), ("rp_pooltable", "Pool table") }),
+        (RpTab.More, "Fireworks", FontAwesomeIcon.Star, new[] { ("rp_sparkler", "Sparkler"), ("rp_rocket", "Rocket"), ("rp_cake", "Battery") }),
         (RpTab.More, "Gym", FontAwesomeIcon.Dumbbell, new[] { ("rp_dumbbell", "Dumbbell"), ("rp_towel", "Towel") }),
         (RpTab.More, "Little things", FontAwesomeIcon.Magic, new[] { ("rp_lipstick", "Lipstick"), ("rp_fan", "Hand fan"), ("rp_bubbles", "Soap bubbles"), ("rp_pistol", "Pistol") }),
     };
+
+    // (blackjack's table is poker's, stood up another way: one model, a button of its own right after poker's)
+    internal const string RpGamesGroup = "Games";           // (its props are in the Games window, not in the RP Props one: GamesWindow.cs)
+    internal const string RpJack = "rp_blackjack", RpCheckers = "rp_checkers";   // (checkers: the chess board, its other game)
+    internal static readonly (RpTab Tab, string Title, FontAwesomeIcon Icon, (string Type, string Name)[] Props)[] RpMenu = Array.ConvertAll(RpGroups, g => g with { Props = g.Props.SelectMany(one => one.Type == "rp_cardtable" ? new[] { one, (RpJack, "Blackjack") } : one.Type == "rp_chess" ? new[] { one, (RpCheckers, "Checkers") } : new[] { one }).ToArray() });
+    /// <summary>What a button puts up: the model, and which way.</summary>
+    internal static (string Type, int Pose) RpOfMenu(string id) => id == RpJack ? ("rp_cardtable", 1) : id == RpCheckers ? ("rp_chess", 0) : (id, 0);
 
     // (what only the dev would see till it's ready: nothing, just now)
     internal static bool RpDevOnly(string type) => false;
@@ -43,9 +51,10 @@ internal static partial class PropNames {
     }
 
     internal static string RpName(string type) {
-        foreach(var group in RpGroups) foreach(var (id, name) in group.Props) if(id == type) return name;
+        foreach(var group in RpMenu) foreach(var (id, name) in group.Props) if(id == type) return name;
         return type switch { "rp_match" => "Match", "rp_spoon" => "Bar spoon", "rp_crisp" => "Crisp", "rp_popcorn_bit" => "Popcorn", "rp_fry" => "Fry", _ => type };
     }
+    internal static string RpName(Prop p) => p.Type == "rp_chess" ? "Board" : RpName(p is { Type: "rp_cardtable", Pose: 1 } ? RpJack : p.Type);
 
     internal static (string Name, FontAwesomeIcon Icon, string Tip) RpUse(Use use) => use switch {
         Use.Pour => ("Pour", FontAwesomeIcon.FillDrip, (RpPutsDown ? "Pour into a glass in your other hand or placed nearby." : "Pour into an open glass in your other hand.") + " Hold to keep pouring, Shift for faster. A click pours a measure."),
@@ -55,7 +64,7 @@ internal static partial class PropNames {
         Use.Recap => ("Put cap on", FontAwesomeIcon.WineBottle, "Back on it."),
         Use.Puff => ("Puff", FontAwesomeIcon.Wind, "Click: one puff. Hold: for as long as you hold."),
         Use.Shake => ("Shake", FontAwesomeIcon.Blender, "Shake with both hands if the other hand is empty."),
-        Use.LightUp => ("Light", FontAwesomeIcon.Fire, "Light it in your lips. Needs a free hand or a lighter in your other hand."),
+        Use.LightUp => ("Light", FontAwesomeIcon.Fire, "With a lighter. Needs a free hand or a lighter in your other hand."),
         Use.ToLips => ("To lips", FontAwesomeIcon.Kiss, "Hold between your lips to free your hands."),
         Use.TakeOut => ("Take out", FontAwesomeIcon.HandHolding, "Take out of your lips into a free hand."),
         Use.Flick => ("Flick", FontAwesomeIcon.Fire, "Flip open and keep lit until you stop."),
@@ -73,7 +82,7 @@ internal static partial class PropNames {
         Use.Bite => ("Bite", FontAwesomeIcon.Utensils, "One bite."),
         Use.Eat => ("Eat it", FontAwesomeIcon.Hamburger, "Bite after bite, until it's gone or you stop."),
         Use.Play => ("Play", FontAwesomeIcon.Gamepad, "In both hands, until you stop."),
-        Use.Kindle => ("Light hookah", FontAwesomeIcon.Fire, "The coals of one put down in reach."),
+        Use.Kindle => ("Light it", FontAwesomeIcon.Fire, "What's put down in reach."),
         Use.HangUp => ("Hang up", FontAwesomeIcon.Undo, "Back on its hook."),
         Use.Stir => ("Stir", FontAwesomeIcon.UtensilSpoon, "The drink in your other hand, or one in reach."),
         Use.PutDown => ("Put down", FontAwesomeIcon.ChevronCircleDown, string.Empty),
@@ -85,6 +94,9 @@ internal static partial class PropNames {
         Use.Leaf => ("Next page", FontAwesomeIcon.ChevronRight, string.Empty),
         Use.LeafBack => ("Page back", FontAwesomeIcon.ChevronLeft, string.Empty),
         Use.Blow => ("Blow bubbles", FontAwesomeIcon.Soap, "With your other hand, until you stop."),
+        Use.Wave => ("Wave it", FontAwesomeIcon.Magic, "Until you stop."),
+        Use.Draw => ("Draw a heart", FontAwesomeIcon.Heart, "In the air, its light stays a moment."),
+        Use.Renew => ("New one", FontAwesomeIcon.Undo, string.Empty),
         Use.Fan => ("Fan yourself", FontAwesomeIcon.Fan, "Until you stop."),
         Use.Wipe => ("Wipe face", FontAwesomeIcon.Tint, "Across your brow, down your cheek and neck."),
         Use.Sling => ("On shoulder", FontAwesomeIcon.LevelUpAlt, "Over your shoulder, your hand's free again."),
@@ -127,7 +139,7 @@ internal sealed partial class PropDoings {
     /// <summary>A cigarette lit: by the lighter in a hand, or one that's only there for it. No hand for one: lit all the same.</summary>
     private void RpLight(RpItem item) {
         if(props.Scene is not { } scene || SelfActor() is not { } me) return;
-        for(var side = 1; side >= 0; side--) if(props.Has(me.Address, side) is { } had && had != item && RpLighterReady(had)) { RpDo(item, Use.LightUp, had.P.Id); return; }
+        for(var side = 1; side >= 0; side--) if(props.Has(me.Address, side) is { } had && had != item && (RpLighterReady(had) || item.P.Rig.Kind == "sparkler" && had.P is { Rig.Kind: "sparkler", Lit: true, Busy: false })) { RpDo(item, Use.LightUp, had.P.Id); return; }
         foreach(var side in surfaces.Leans.HandsBy(me.Address)) {
             if(!FreeHand(me.Address, side)) continue;
             if(Equip(me.Address, side, "rp_lighter", 0) is not { } lent) return;
@@ -249,6 +261,8 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
     private static readonly string[] RpPoseTips = { "Held low between two fingers.", "Held up beside your face.", "Pinched between thumb and fingertips.", "Held deep between fingers, hand cupped over mouth when puffing.", "Held up by your shoulder, pinched with the lit end pointing down." };
 
     /// <summary>The window, at what's in that hand (2: the lips).</summary>
+    /// <summary>What colours a sparkler has, to pick from (RpFireworks.cs).</summary>
+    internal Action<Prop> SparkHues { get; init; } = static _ => { };
     internal void Show(int which) { hand = which; seek = true; IsOpen = true; }
     private bool seek = true;                              // (its tab: that of what's in the hand picked)
 
@@ -369,7 +383,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
 
         // ---- the tabs: only those with something on them
         var devTabs = devKey.IsDev();
-        var tabs = Array.FindAll(RpTabs, t => devTabs || Array.Exists(RpGroups, g => g.Tab == t.Tab && Array.Exists(g.Props, one => !RpDevOnly(one.Type))));
+        var tabs = Array.FindAll(RpTabs, t => devTabs || Array.Exists(RpMenu, g => g.Tab == t.Tab && Array.Exists(g.Props, one => !RpDevOnly(one.Type))));
         if(seek && InIt() is { } showing) config.RpTab = (int)RpTabOf(showing.P.Type);
         seek = false;
         if(!Array.Exists(tabs, t => (int)t.Tab == config.RpTab)) config.RpTab = (int)tabs[0].Tab;
@@ -399,7 +413,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
         float Rows(int count) => ((count + 1) / 2) * (row + between) - between;
         // (what's on a tab; how much each open one has; the headings, the button over them, and what's between it all)
         ((RpTab Tab, string Title, FontAwesomeIcon Icon, (string Type, string Name)[] Props)[] Groups, float[] Needs, float Heads) On(RpTab on) {
-            var there = Array.FindAll(RpGroups, g => g.Tab == on && (dev || Array.Exists(g.Props, one => !RpDevOnly(one.Type))));
+            var there = Array.FindAll(RpMenu, g => g.Tab == on && g.Title != RpGamesGroup && (dev || Array.Exists(g.Props, one => !RpDevOnly(one.Type))));
             var each = Array.ConvertAll(there, g => config.RpSections.GetValueOrDefault(g.Title) ? Rows(dev ? g.Props.Length : g.Props.Count(one => !RpDevOnly(one.Type))) : 0);
             return (there, each, there.Length * (1.6f * em + between) + each.Count(n => n > 0) * 2 * between + (on is RpTab.Bar or RpTab.Cafe ? ImGui.GetFrameHeight() + between : 0));
         }
@@ -472,7 +486,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
             foreach(var down in placed) {
                 ImGui.PushID((int)down.P.Id);
                 ImGui.AlignTextToFramePadding();
-                ImGui.TextUnformatted(down.P.Capacity > 0 ? $"{RpName(down.P.Type)}, {down.P.Fill * 100:0}%" : RpName(down.P.Type));
+                ImGui.TextUnformatted(down.P.Capacity > 0 ? $"{RpName(down.P)}, {down.P.Fill * 100:0}%" : RpName(down.P));
                 ImGui.SameLine(width - 2 * (ImGui.GetFrameHeight() + gap) + (many ? -ImGui.GetStyle().ScrollbarSize : ImGui.GetStyle().WindowPadding.X));
                 ImGui.BeginDisabled(item != null || down.P.Busy || hand >= 2);
                 if(Look.ToolButton("Pick up", FontAwesomeIcon.HandHolding, ImGui.GetFrameHeight(), Look.PanelAccent, true, item != null ? "That hand is full" : "Pick up"))
@@ -718,7 +732,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
             if(hand >= 2) hand = phoneHand >= 0 ? 1 - phoneHand : allProps.Has(me.Address, 1) == null ? 1 : 0;
             toybox.PutAway(hand);   // (one thing in a hand)
             if(type == "rp_cigarette" && fill > 0 && propDoings.RpTakeOne(me.Address, hand)) return;
-            if(propPack.Rigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) { ballGame.RpSetUp(type); return; }
+            if(propPack.StandsUp(type)) { ballGame.RpSetUp(type); return; }
             propDoings.Equip(me.Address, hand, type, fill);
         }
 
@@ -827,6 +841,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
                 if(prop.Rig.Kind == "pistol") Pistol(held);
                 if(prop.Rig.Kind is "vape" or "bong" && prop.Rig.Zones.Length == 4) { var (parts, looks) = RpGlassWords(prop.Type); Dyes(held, parts, looks); }
                 if(PropScene.Gym(prop) || prop.Type == "rp_lolly") Gym(held);
+                if(prop.Rig.Kind == "sparkler") { Gap(); PanelLabel("Sparks"); SparkHues(prop); }
                 if(prop.Rig.Kind == "sweet" && prop.Lipping) { Gap(); InLips(prop); }
                 if(PropScene.BurnsDown(prop) && !prop.Mouth) {
                     Next();
@@ -907,7 +922,6 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
                     if(ImGui.IsItemHovered()) PluginTip.Text("Add fizzy bubbles.");
                 }
             }
-            if(tumbling.RpTumbles(prop)) RpBreakSettings(width, prop.Rig.Bits.Length > 0);
             if(prop.Capacity <= 0) return;
             if(prop.Rig.Kind == "drink") {
                 // (what it is, apart from what's done with it)

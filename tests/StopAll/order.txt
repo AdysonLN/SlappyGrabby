@@ -26,6 +26,7 @@ Unloaded | consent notifications
 Unloaded | note notifications
 Unloaded | note bars
 Unloaded | consents
+Unloaded | games
 Unloaded | props
 Unloaded | passed out
 Unloaded | ipc
@@ -92,6 +93,7 @@ TurnedOff | let go
 TurnedOff | consents
 TurnedOff | toys
 TurnedOff | toys in hand
+TurnedOff | games
 TurnedOff | props
 TurnedOff | passed out
 TurnedOff | hug
@@ -136,6 +138,7 @@ LoggedOut | consent notifications
 LoggedOut | let go
 LoggedOut | consents
 LoggedOut | toys
+LoggedOut | games
 LoggedOut | passed out
 LoggedOut | hug
 LoggedOut | DPS

@@ -110,6 +110,7 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
     // ---- parts of a big one: its glass and what's behind it, the hose a rope of its own
     private Part[] RpManyParts(RpItem item, Vector3 at, Quaternion turn, float dt) {
         var p = item.P;
+        if(props.Games.Of(item)?.Parts(item) is { } played) return played;
         if(item.DrinkParts == null) { item.DrinkParts = new Part[DrinkLevel.Bones]; Array.Fill(item.DrinkParts, Part.Identity); }
         Array.Copy(p.Parts, item.DrinkParts, p.Parts.Length);
         if(p.Rig.Kind != "hose") return item.DrinkParts;
@@ -144,5 +145,5 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
     }
 
     /// <summary>How far a drink may tip in its glass before it's levelled again: nothing you could see from where you are.</summary>
-    private static float LevelEase(Vector3 at) => CameraPosition(out var camera) ? Math.Clamp(.0006f + (Vector3.Distance(camera, at) - 5) * .0022f, .0006f, .05f) : .0006f;
+    private static float LevelEase(Vector3 at) => CameraPosition(out var camera) && Vector3.Distance(camera, at) is var far ? Math.Clamp(MathF.Max(far * .0004f, .0006f + (far - 5) * .0022f), .0006f, .05f) : .0006f;
 }

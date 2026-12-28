@@ -131,6 +131,7 @@ internal sealed class RemotePlayer {
     public readonly HandSlots Hands = new();
 
     internal GrabsSide Grabs = new();
+    internal GamesSide Games = new();
     internal HoldingSide Holding = new();
     internal ConsentSide Consent = new();
     internal WalkSide Walk = new();
@@ -409,8 +410,8 @@ internal sealed class RemotePlayer {
     }
 
     internal struct PassingOutSide {
-        internal OutBody? Out;                   // (passed out: RpPassOut.cs)
-        internal float OutWave;                  // (...or about to)
+        internal OutBody? Out, OutShown;         // (passed out, as they say: RpPassOut.cs; as it's shown here: RpOutShown.cs)
+        internal float OutWave, OutWaveShown, OutSeenFor;   // (...or about to; how long they've been about)
     }
 
     internal struct ToysSide {

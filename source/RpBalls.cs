@@ -14,8 +14,8 @@ public sealed partial class PropScene
 {
     internal static bool Plays(Prop p)=>p.Rig.Kind is "ball" or "dart";
     /// <summary>Never in a hand: it's put where it's to stand.</summary>
-    internal static bool Fixture(string kind)=>kind is "hoop" or "dartboard";
-    internal static int PlayPoses(string kind)=>kind switch{"ball"=>3,"hoop"=>3,_=>2};
+    internal static bool Fixture(string kind)=>kind is "hoop" or "dartboard" or "race" or "board" or "cards" or "pool" or "firework";
+    internal static int PlayPoses(string kind)=>kind switch{"ball"=>3,"hoop" or "board"=>3,"firework"=>1,_=>2};
 
     // ---- how each is held (looked for: where it's to be, then the arm a hand has it there with most easily)
     static readonly ArmSample BallHip=ArmSample.Of(new(.636f,-.639f,-.433f),new(.465f,-.782f,.414f),new(.049f,-.864f,.501f),new(-.977f,.064f,.206f)),

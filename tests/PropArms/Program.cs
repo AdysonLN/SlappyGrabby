@@ -151,7 +151,7 @@ internal static unsafe class Program {
     private static void Asks(object item, string use, object? with = null, bool hold = false, bool fast = false, long who = 0) {
         var request = Headless.Dll.GetType("SlappyProps.Request")!.GetConstructors().MaxBy(c => c.GetParameters().Length)!;
         var asks = request.Invoke(request.GetParameters().Select(p => p.Name switch {
-            "Actor" => (object?)Of(P(item), "Owner"), "Item" => Id(item), "Action" => Enum.Parse(Headless.Dll.GetType("SlappyProps.Use")!, use), "Target" => with == null ? 0L : Id(with), "Hold" => hold, "Fast" => fast, "Interviewee" => who,
+            "Actor" => (object?)Of(P(item), "Owner"), "Item" => Id(item), "Action" => Enum.Parse(Headless.Dll.GetType("SlappyProps.Use")!, use), "Target" => with == null ? 0L : Id(with), "Hold" => hold, "Fast" => fast, "Interviewee" => who, "Sure" => use == "Present",   // (held out for show: only what an older version says of a pair now)
             _ => p.HasDefaultValue && !(p.DefaultValue is null && p.ParameterType.IsValueType) ? p.DefaultValue : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null }).ToArray());
         if(!Tell<bool>("Start", asks)) said.Add($"{use} of {Of(P(item), "Type")}: {Of(Scene, "Reason")}");
     }

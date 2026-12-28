@@ -16,25 +16,40 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
     PropMessages propMessages, Tipsiness tipsiness, Sounds soundPlayer, Tumbling tumbling, Pairs pairs,
     Action Save, TumbleMap map) {
     // ---- a hoop, a board: put up in front of you, slid to where it's to stand. A board by a wall hangs on that
-    internal void RpSetUp(string type) {
-        if(SelfActor() is not { } me || props.Scene is null && !propPack.Ready() || !Root(me.Address, out var at, out var turn, out _)) return;
-        foreach(var had in props.All.Where(i => i.From.Length == 0 && !i.Going && i.P.Type == type && i.P.Placed).ToArray()) props.Remove(had.P.Id);   // (one of each)
+    internal void RpSetUp(string id) {
+        var (type, pose) = RpOfMenu(id);
+        if(SelfActor() is not { } me || !propPack.Ready() || !propPack.Rigs!.TryGetValue(type, out var rig) || !Root(me.Address, out var at, out var turn, out _)) return;
+        var game = props.Games.Of(rig.Kind);
+        if(game?.Chosen(id, type) == true) return;
+        if(game?.Several != true) foreach(var had in props.All.Where(i => i.From.Length == 0 && !i.Going && i.P.Type == type && (type != "rp_cardtable" || i.P.Pose == pose) && i.P.Placed).ToArray()) {   // (one of each)
+            if(props.Games.HeldFast(had)) { propDoings.Say(props.Games.Played(had) ? "There's a game on at yours." : "Yours is locked where it is. Right-click it to unlock it."); return; }
+            props.Remove(had.P.Id);
+        }
         if(propDoings.Equip(me.Address, -1, type, 1) is not { } item || props.Scene is not { } scene) return;
-        var spot = at + Vector3.Transform(new Vector3(0, 0, type == "rp_hoop" ? 4.2f : 2.4f), turn);
+        if(pose > 0 || type == "rp_cardtable") scene.SetPose(item.P.Owner, item.P.Id, pose);
+        game?.PutUp(item);
+        var spot = at + Vector3.Transform(new Vector3(0, 0, type == "rp_hoop" ? 4.2f : game?.Ahead ?? 2.4f), turn);
         if(map.Hits(at + Vector3.UnitY * 1.2f, SafeNormal(spot - at, Vector3.UnitZ), Vector3.Distance(at, spot) + .4f) is { } wall) spot = wall.At - SafeNormal(spot - at, Vector3.UnitZ) * .5f;
+        if(game != null) spot = game.Beside(spot, turn);
         if(map.Hits(spot with { Y = at.Y + 1.5f }, -Vector3.UnitY, 4) is { } ground) spot = ground.At; else spot.Y = at.Y;
         var back = at - spot;
-        RpStandAt(scene, item, spot, MathF.Atan2(back.X, back.Z));
-        propDoings.Say(type == "rp_hoop" ? "Drag it where you want it. Right-click for its height." : "Drag it where you want it. Near a wall it hangs itself up.");
+        RpStandAt(scene, item, spot, MathF.Atan2(back.X, back.Z), false);
+        propDoings.Say(game?.PutUpSays(type) ?? (type == "rp_hoop" ? "Shift + drag moves it. Right-click for its height." : "Shift + drag moves it. Near a wall it hangs itself up."));
     }
-    private void RpStandAt(PropScene scene, RpItem item, Vector3 spot, float yaw) {
+    private void RpStandAt(PropScene scene, RpItem item, Vector3 spot, float yaw, bool sliding) {
         if(item.P.Rig.Kind == "dartboard") {
             var wall = RpWallBy(spot, item.P.Size);
             if(wall is { } on) (spot, yaw) = on;
             if(item.P.Pose != (wall == null ? 0 : 1)) scene.SetPose(item.P.Owner, item.P.Id, wall == null ? 0 : 1);
         }
-        scene.Put(item.P.Id, spot, yaw);
+        var game = props.Games.Of(item);
+        if(game?.Stands(scene, item, spot, yaw, sliding) == true) return;
+        scene.Put(item.P.Id, spot + Vector3.UnitY * (game?.Over(item) ?? 0), yaw);
     }
+    /// <summary>Stood there again, as it's been set anew: another size, another height.</summary>
+    internal void RpStandsAgain(RpItem item) { if(props.Scene is { } scene) RpStandAt(scene, item, RpFootOf(item), item.P.PutYaw, false); }
+    /// <summary>Where the floor is under it: a race track of yours stands that much higher.</summary>
+    internal Vector3 RpFootOf(RpItem item) => item.P.PutAt - Vector3.UnitY * (props.Games.Of(item)?.Over(item) ?? 0);
     /// <summary>The nearest wall there, straight enough: where the foot of what's on it is, which way it looks.</summary>
     private (Vector3 Spot, float Yaw)? RpWallBy(Vector3 spot, float size) {
         (Vector3, float)? best = null; var near = .75f; var high = BallShapes.BullHigh * size;
@@ -53,14 +68,28 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
     /// <summary>(Dragged) along with the mouse, turned with the wheel.</summary>
     internal void RpSlideStand(PropScene scene, RpItem item, Vector2 mouse, Vector3 rootAt) {
         var yaw = item.P.PutYaw + ImGui.GetIO().MouseWheel * 15 * MathF.PI / 180;
-        if(PropGhost.RpSpotUnder(mouse, out var spot) && Vector3.Distance(spot, rootAt) < PlacedProps.RpSetUpFar) { if(item.P.Pose == 0 || item.P.Rig.Kind != "dartboard") spot = Vector3.Lerp(item.P.PutAt, spot, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 16)); RpStandAt(scene, item, spot, yaw); }
-        else if(yaw != item.P.PutYaw) RpStandAt(scene, item, item.P.PutAt, yaw);
+        var foot = RpFootOf(item);
+        if(PropGhost.RpSpotUnder(mouse, out var spot) && Vector3.Distance(spot, rootAt) < PlacedProps.RpSetUpFar) { if(item.P.Pose == 0 || item.P.Rig.Kind != "dartboard") spot = Vector3.Lerp(foot, spot, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 16)); RpStandAt(scene, item, spot, yaw, true); }
+        else if(yaw != item.P.PutYaw) RpStandAt(scene, item, foot, yaw, true);
     }
     internal void RpStandMenu(RpItem item, nint me) {
         var p = item.P;
-        if(RpPlayWords(p.Type) is not { } words) return;
-        if(p.Rig.Kind == "hoop") for(var i = 0; i < words.Poses.Length; i++) if(ImGui.Selectable(words.Poses[i], p.Pose == i) && propOwners.RpAdopt(item)) props.Scene?.SetPose(me, p.Id, i);
+        var game = props.Games.Of(item);
+        if((RpPlayWords(p.Type) ?? game?.Words(p.Type)) is not { } words) return;
         if(p.Rig.Kind == "dartboard" && ImGui.Selectable("Take my darts out")) RpDartsOut(me, propDoings.RpHandFor(me, p.Grip.At));
+        if(GameList.NotYours(item)) {
+            game?.Menu(item, me);
+            ImGui.TextDisabled($"{PropSharing.FirstName(pairs.NameOf((nint)p.Owner))}'s. Only they can move it.");
+            return;
+        }
+        // (yours: locked, it stays where it is. A game on at it locks it by itself)
+        var plays = props.Games.Played(item);
+        if(ImGui.MenuItem(plays ? "Locked while there's a game on" : "Locked", string.Empty, item.Locked || plays, !plays)) item.Locked ^= true;
+        ImGui.BeginDisabled(props.Games.HeldFast(item));
+        if(p.Rig.Kind == "hoop") for(var i = 0; i < words.Poses.Length; i++) if(ImGui.Selectable(words.Poses[i], p.Pose == i) && propOwners.RpAdopt(item)) props.Scene?.SetPose(me, p.Id, i);
+        game?.MenuOfYours(item, me);
+        ImGui.EndDisabled();
+        game?.Menu(item, me);
         if(ImGui.BeginMenu("Colours")) {
             foreach(var (name, dyes) in words.Sets) if(ImGui.MenuItem(name, string.Empty, item.Dyes == dyes) && propOwners.RpAdopt(item)) { item.Dyes = dyes; (config.RpDyes ??= new())[p.Type] = dyes; Save(); }
             ImGui.EndMenu();

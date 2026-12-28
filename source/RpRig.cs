@@ -129,6 +129,14 @@ public sealed class PropRig
     // ---- balls, darts, what they're thrown at (RpBalls.cs)
     public float[] Ball { get; set; } = [];        // how big (half), how springy
     public float[] Heights { get; set; } = [];     // a hoop: how much lower its top is, each way it can be
+    // ---- a pool table (RpPool.cs)
+    public float[] Rest { get; set; } = [];        // its balls as they're made: where the first is, how far apart, how high
+    public float[] Cue { get; set; } = [];         // its cues: where the first one's tip is, how far apart they are, how high; how long
+    // ---- fireworks (RpSparks.cs)
+    public string Fires { get; set; } = "";        // rocket, cake
+    public float[] Muzzle { get; set; } = [];      // ...where it comes out; a battery's tubes: how many in a row, how far apart
+    public float[] Tubes { get; set; } = [];
+    public float[] Fuse { get; set; } = [];        // ...where its fuse goes in (Coals: its end)
     public bool Lies { get; set; }             // put down on its back, not on its end
     public Dictionary<string,string> Paths { get; set; } = new();
     public static Dictionary<string,PropRig> Load(string file) =>
@@ -179,7 +187,7 @@ public sealed class PropRig
         float t=MathF.Max(0,seconds), a=Ease(action), o=Ease(open);
         switch(Kind)
         {
-            case "purse" or "pistol" or "ball" or "dart" or "hoop" or "dartboard" or "book" or "bubbles" or "dumbbell" or "fan" or "towel" or "match" or "cutter" or "matchbox" or "box" or "crate" or "sweet" or "ashtray" or "hookah" or "hose" or "bong" or "spoon" or "food" or "bag" or "console":break;   // (SampleMore)
+            case "firework" or "sparkler" or "purse" or "pistol" or "ball" or "dart" or "hoop" or "dartboard" or "race" or "board" or "cards" or "pool" or "book" or "bubbles" or "dumbbell" or "fan" or "towel" or "match" or "cutter" or "matchbox" or "box" or "crate" or "sweet" or "ashtray" or "hookah" or "hose" or "bong" or "spoon" or "food" or "bag" or "console":break;   // (SampleMore)
             case "drink":
                 // (the drink itself: DrinkLevel. Here: what floats in it)
                 var h=Surface(fill).z;

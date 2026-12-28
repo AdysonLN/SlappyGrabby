@@ -56,7 +56,9 @@ internal sealed class PropPack(Func<string, Dictionary<string, string>?> baked, 
 
     /// <summary>The props' pack: beside the plugin. (Inside it, it was in memory all the time, twice while loading - or if it's still in there, that.)</summary>
     internal static Stream? Open() {
-        var file = Path.Combine(Interface.AssemblyLocation.DirectoryName ?? string.Empty, "GrabbySlappy.RpProps.zip");
+        var beside = Interface.AssemblyLocation.DirectoryName ?? string.Empty;
+        var file = Path.Combine(beside, "GrabbySlappy.RpProps.pack");   // (RpPacked.cs. A zip, from a version before it: as good)
+        if(!File.Exists(file)) file = Path.Combine(beside, "GrabbySlappy.RpProps.zip");
         return File.Exists(file) ? File.OpenRead(file) : typeof(Plugin).Assembly.GetManifestResourceStream("GrabbySlappy.RpProps.zip");
     }
 
@@ -75,6 +77,9 @@ internal sealed class PropPack(Func<string, Dictionary<string, string>?> baked, 
 
     /// <summary>A drink: on the fluids' skeleton.</summary>
     internal bool Big(string type) => rigs is { } all && all.TryGetValue(type, out var rig) && (rig.Kind == "drink" || rig.Many != 0);
+
+    /// <summary>Put up where it's to stand, never in a hand: a hoop, a table. By its button (checkers: the chess board).</summary>
+    internal bool StandsUp(string id) => rigs is { } all && all.TryGetValue(PropNames.RpOfMenu(id).Type, out var rig) && PropScene.Fixture(rig.Kind);
 
     internal bool Has(string type) => rigs is { } all && type.StartsWith("rp_", StringComparison.Ordinal) && all.TryGetValue(type, out var rig) && rig.Kind != "fluid";
 }

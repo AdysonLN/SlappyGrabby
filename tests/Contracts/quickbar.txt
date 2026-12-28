@@ -5,6 +5,7 @@ Together | main:carry | Carry
 Together | main:kiss | Kiss
 Together | main:hug | Hug
 Together | main:leash | Leash
+Fun | main:games | Games
 Fun | main:fight | Fight
 Fun | main:phone | Phone
 Fun | main:dangle | Dangle
@@ -94,6 +95,16 @@ Props | prop:rp_hoop | Hoop
 Props | prop:rp_volleyball | Volleyball
 Props | prop:rp_dart | Dart
 Props | prop:rp_dartboard | Dart board
+Props | prop:rp_race_mountain | Pinball Pass
+Props | prop:rp_chess | Chess
+Props | prop:rp_checkers | Checkers
+Props | prop:rp_cardtable | Poker
+Props | prop:rp_blackjack | Blackjack
+Props | prop:rp_roulette | Roulette
+Props | prop:rp_pooltable | Pool table
+Props | prop:rp_sparkler | Sparkler
+Props | prop:rp_rocket | Rocket
+Props | prop:rp_cake | Battery
 Props | prop:rp_dumbbell | Dumbbell
 Props | prop:rp_towel | Towel
 Props | prop:rp_lipstick | Lipstick

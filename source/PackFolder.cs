@@ -23,7 +23,7 @@ internal static class PackFolder {
             var own = Own(root, id);
             try {
                 pack.Position = 0;
-                using(var zip = new ZipArchive(pack, ZipArchiveMode.Read, true)) RpUnpack(zip, own);
+                if(SlappyProps.PackedProps.Is(pack)) SlappyProps.PackedProps.Unpack(pack, own); else using(var zip = new ZipArchive(pack, ZipArchiveMode.Read, true)) RpUnpack(zip, own);
                 File.WriteAllText(Path.Combine(own, Mark), string.Empty);
                 Rename(own, folder, root, id, patience, stopping);
             } finally { Away(own); }
