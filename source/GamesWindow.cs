@@ -28,6 +28,8 @@ internal sealed partial class GameHub {
     /// <summary>One of them's out, or there's a fight on.</summary>
     internal bool GamesAny { get { if(its.Fight.On) return true; foreach(var i in props.All) if(i.From.Length == 0 && !i.Going && !i.Test && RpIsGame(i.P.Type)) return true; return false; } }
     internal static bool RpIsGame(string type) { foreach(var g in RpGroups) if(g.Title == RpGamesGroup) foreach(var (id, _) in g.Props) if(id == type) return true; return false; }
+    /// <summary>Whose keys those are (GamePanels.AllControls), by what it's played on.</summary>
+    internal static string KeysOf(Prop p) => p.Rig.Kind switch { "race" => "racehelp", "pool" => "poolhelp", "hoop" => "ballhelp", "dartboard" => "darthelp", "board" => p.Pose == 1 ? "checkershelp" : "chesshelp", _ => CardKindOf(p) switch { CardKind.Roulette => "roulettehelp", CardKind.Blackjack => "blackjackhelp", _ => "pokerhelp" } };
     internal static string GamePicture(string id) => id[3..];
     private void GamePress(string id) {
         its.Doings.Say(string.Empty); if(SelfActor() is not { } me) return; if(its.Pack.StandsUp(id)) { if(!its.Balls.RpTooSoon()) its.Balls.RpSetUp(id); return; }
@@ -49,6 +51,7 @@ internal sealed partial class GameHub {
             }
             Look.PanelHeading("Fight", FontAwesomeIcon.FistRaised, width); if(Look.ToolButton(p.its.Fight.On ? "You're in a fight" : "Fight your target", FontAwesomeIcon.FistRaised, width, Look.Teal, hint: p.its.Fight.On ? "Invites whoever you target. /slappy fight leave ends it for you." : "Target one of your pairs first. They're asked. (/slappy fight)", high: MathF.Round(2.4f * em))) p.its.Fight.FightCommand(string.Empty); Look.PanelOutline(p.its.Fight.On);
             ImGui.Spacing(); var hides = p.config.RpGameHidesHud; if(UiToggle("Hide the game's bars while I play", ref hides)) { p.config.RpGameHidesHud = hides; p.Save(); } if(ImGui.IsItemHovered()) PluginTip.Text("Health, targets, hot bars and such, while you're in a kart or at a table. Never the chat.");
+            var keys = p.config.RpKeysHidden is not { Count: > 0 }; if(UiToggle("Show the controls in games", ref keys)) { p.config.RpKeysHidden = keys ? null : [.. GamePanels.AllControls]; p.Save(); } if(ImGui.IsItemHovered()) PluginTip.Text("A small panel with the keys. Each game's own can be hidden with its cross, and shown again in that game's menu.");
             var line = ImGui.GetCursorPosY(); if(p.its.Doings.Said.Length > 0) { ImGui.PushStyleColor(ImGuiCol.Text, ImGui.GetColorU32(ImGuiCol.TextDisabled)); ImGui.TextWrapped(p.its.Doings.Said); ImGui.PopStyleColor(); } ImGui.SetCursorPosY(line + 2 * ImGui.GetTextLineHeightWithSpacing()); ImGui.Dummy(Vector2.Zero);   // (room for two lines, said or not)
 
         }

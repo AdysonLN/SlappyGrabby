@@ -157,10 +157,20 @@ internal static class GamePanels {
     private static int controlsFrame = -1;
     internal static bool ControlsOver => controlsFrame == ImGui.GetFrameCount();
 
+    /// <summary>Every game's, as they're kept: which are put away (Settings.RpKeysHidden), where they've been moved to (RpGameViews).</summary>
+    internal static readonly string[] AllControls = ["racehelp", "poolhelp", "pokerhelp", "blackjackhelp", "roulettehelp", "chesshelp", "checkershelp", "ballhelp", "darthelp", "fighthelp"];
+    internal static bool ControlsShown(Settings config, string id) => config.RpKeysHidden?.Contains(id) != true;
+    internal static void ShowControls(Settings config, string id, bool shown) {
+        var hidden = config.RpKeysHidden ??= [];
+        if(shown) hidden.Remove(id); else if(!hidden.Contains(id)) hidden.Add(id);
+    }
+
+    /// <summary>What the keys do in a game, on a panel that's moved, sized and put away - in a race it stays where it is.</summary>
     internal static void Controls(ImDrawListPtr draw, GameView panel, Settings config, Action save, GameRoom view,
         string title, float k, float a, string tip, params ReadOnlySpan<(string Keys, string What)> rows) {
+        if(!ControlsShown(config, panel.Id)) return;
         var size = 13 * k;
-        var width = MathF.Max(222 * k, Wide(title, size) + 52 * k);
+        var width = MathF.Max(222 * k, Wide(title, size) + 74 * k);
         var count = 0;
         foreach(var (key, action) in rows) {
             if(key.Length == 0) continue;
@@ -171,18 +181,23 @@ internal static class GamePanels {
         if(tip.Length > 0) height += Lines(draw, tip, default, width - 24 * k, size, Dim, a, false) + 12 * k;
         var whole = new Vector2(width, height);
         var views = config.RpGameViews ??= new();
-        var (min, by) = panel.Place(views, view.Pos, view.Size, whole, new(24 * k, view.Size.Y - height - 72 * k));
+        var (min, by) = panel.Place(panel.Stays ? null : views, view.Pos, view.Size, whole, new(24 * k, view.Size.Y - height - 72 * k));
         var unit = k * by;
         size *= by;
         var left = min.X + 12 * unit;
         var right = min.X + width * by - 12 * unit;
         var y = min.Y + 16 * unit;
         Panel(draw, min, whole * by, unit, a);
-        Heading(draw, title, new(left, y), right - left - 22 * unit, size, unit, a);
-        for(var i = -1; i <= 1; i++) {
+        Heading(draw, title, new(left, y), right - left - (panel.Stays ? 22 : 44) * unit, size, unit, a);
+        for(var i = -1; i <= 1 && !panel.Stays; i++) {
             var line = y + i * 4 * unit;
-            draw.AddLine(new(right - 12 * unit, line), new(right, line), Ink(Dim, .8f * a), unit);
+            draw.AddLine(new(right - 34 * unit, line), new(right - 22 * unit, line), Ink(Dim, .8f * a), unit);
         }
+        var cross = new Vector2(right - 5 * unit, y);
+        var mouse = ImGui.GetMousePos() - cross;
+        var onCross = !panel.Held && MathF.Abs(mouse.X) < 11 * unit && MathF.Abs(mouse.Y) < 11 * unit;
+        foreach(var side in (ReadOnlySpan<float>)[-1, 1])
+            draw.AddLine(cross + new Vector2(-4, -4 * side) * unit, cross + new Vector2(4, 4 * side) * unit, Ink(onCross ? White : Dim, a), 1.5f * unit);
         y += 24 * unit;
         foreach(var (key, action) in rows) {
             if(key.Length == 0) continue;
@@ -197,11 +212,14 @@ internal static class GamePanels {
         }
         if(!panel.Held && (ControlsOver || ImGui.IsMouseDown(ImGuiMouseButton.Left) && !ImGui.IsMouseClicked(ImGuiMouseButton.Left) || ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow) ||
             ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel))) return;
-        if(panel.Pulled(draw, views, view.Pos, view.Size, whole, min, by, true, k, a, out var over)) save();
+        var over = onCross;
+        if(!panel.Stays) { if(panel.Pulled(draw, views, view.Pos, view.Size, whole, min, by, !onCross, k, a, out over)) save(); }
         if(!over) return;
         controlsFrame = ImGui.GetFrameCount();
         ImGui.SetNextFrameWantCaptureMouse(true);
-        ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
+        if(!onCross) { ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll); return; }
+        Hint("Hide. Show again in the Games window", cross - new Vector2(0, 26 * unit), a, k);
+        if(ImGui.IsMouseClicked(ImGuiMouseButton.Left)) { ShowControls(config, panel.Id, false); save(); }
     }
 }
 
@@ -234,6 +252,8 @@ internal sealed class GameSpot(string id) {
 
 /// <summary>A picture of the table on the screen: pulled about by itself, made bigger or smaller by its lower right corner, and it stays like that. stays: it isn't pulled about, only made bigger, by its upper left corner.</summary>
 internal sealed class GameView(string id, bool stays = false) {
+    internal string Id => id;
+    internal bool Stays => stays;
     private const float Least = .6f, Most = 3f;
     private bool moves, sizes; private Vector2 grab; private float was;
     internal bool Held => moves || sizes;

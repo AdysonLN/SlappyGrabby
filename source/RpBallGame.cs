@@ -114,7 +114,7 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
     private readonly GameView dartHelp = new("darthelp"), ballHelp = new("ballhelp");
 
     internal bool PlayControls(bool dart, bool shoot, string title, string? why, float scale) {
-        GamePanels.Controls(ImGui.GetForegroundDrawList(), dart ? dartHelp : ballHelp, config, Save, GameRoom.Now,
+        GamePanels.Controls(ImGui.GetBackgroundDrawList(), dart ? dartHelp : ballHelp, config, Save, GameRoom.Now,
             title, scale, 1, why ?? "", ("LMB", shoot ? "Shoot" : "Throw"), ("RMB", "Cancel"));
         return GamePanels.ControlsOver;
     }

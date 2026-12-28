@@ -317,6 +317,9 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
                         if(UiToggle(playing ? "Locked during play" : "Lock position", ref locked)) item.Locked = locked;
                         ImGui.EndDisabled();
                     }
+                    var keys = GameHub.KeysOf(item.P);
+                    var shown = GamePanels.ControlsShown(config, keys);
+                    if(UiToggle("Show controls", ref shown)) { GamePanels.ShowControls(config, keys, shown); Save(); }
                     RpPlacedMore(item, me);
                     if(!GameList.NotYours(item)) {
                         ImGui.Separator();

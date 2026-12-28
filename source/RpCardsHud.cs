@@ -56,10 +56,10 @@ internal sealed partial class CardTables {
     internal static string CardCalled(CardKind kind) => kind switch { CardKind.Poker => "Poker", CardKind.Blackjack => "Blackjack", _ => "Roulette" };
     private readonly GameView pokerHelp = new("pokerhelp"), blackjackHelp = new("blackjackhelp"), rouletteHelp = new("roulettehelp");
 
-    private void CardControls(CardGame game, GameRoom view, float k) {
+    private void CardControls(ImDrawListPtr draw, CardGame game, GameRoom view, float k) {
         var panel = game.Kind switch { CardKind.Roulette => rouletteHelp, CardKind.Blackjack => blackjackHelp, _ => pokerHelp };
         var wheel = game.Kind == CardKind.Roulette && !cardIsDealer;
-        GamePanels.Controls(ImGui.GetForegroundDrawList(), panel, config, its.Save, view, "Table controls", k, cardIn, "",
+        GamePanels.Controls(draw, panel, config, its.Save, view, "Table controls", k, cardIn, "",
             ("LMB", wheel ? "Select chip / place bet" : "Choose action"),
             (wheel ? "RMB" : "", "Remove chip"),
             (wheel || cardIsDealer ? "" : "Scroll", "Adjust bet on slider"),
@@ -78,7 +78,7 @@ internal sealed partial class CardTables {
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoInputs;
         try { if(ImGui.Begin("##slappycards", flags)) {
             var draw = ImGui.GetWindowDrawList(); var playing = cardMine.Length > 0 && cardLives.TryGetValue(cardMine, out var at) && at.Game is { Closed: false } && (cardIsDealer || at.Game.SeatOf(CardMe) >= 0) ? at : null; cardIn += ((playing != null ? 1 : 0) - cardIn) * (1 - MathF.Exp(-dt * 10));
-            if(playing != null) CardControls(playing.Game!, view, k);
+            if(playing != null) CardControls(draw, playing.Game!, view, k);
             foreach(var live in cardLives.Values) if(live.Seen == renderFrame && live.Off < CardSees && live != playing) CardPillOver(draw, live, k);
             if(playing != null && CardItem(cardMine) is { } item) { CardTags(draw, playing, item, k); CardStrip(draw, view, playing, k); CardActs(draw, view, playing, k); CardPanel(draw, view, playing, k); CardPlayers(draw, view, playing, k); CardResult(draw, view, playing.Game!, k); }
             DrawCardStay(draw, view, playing, k);
@@ -91,7 +91,7 @@ internal sealed partial class CardTables {
     /// <summary>Over a table you're near: what it is, what you need for it, who's at it.</summary>
     private void CardPillOver(ImDrawListPtr draw, CardLive live, float k) {
         if(!props.Find(live.Item, out var item) || !GameGui.WorldToScreen(CardFrameOf(item.P).World(Vector2.Zero, .62f), out var on)) return; var a = Math.Clamp((CardSees - live.Off) * 1.6f, 0, 1); var g = live.Game is { Closed: false } open ? open : null; var near = live.Off <= CardJoins; if(cardAsks == live.Key) return;
-        if(g == null) { if(!live.Mine) { CardLabel(CardCalled(CardKindOf(item.P)) + " ? Closed", false); return; } if(CardLabel(near ? "Open table" : "Move closer to open table", near)) { cardAsks = live.Key; cardOpens = true; cardMoney = 0; cardAcceptAt = RpClock; } return; }
+        if(g == null) { if(!live.Mine) { CardLabel(CardCalled(CardKindOf(item.P)) + " \u00b7 Closed", false); return; } if(CardLabel(near ? "Open table" : "Move closer to open table", near)) { cardAsks = live.Key; cardOpens = true; cardMoney = 0; cardAcceptAt = RpClock; } return; }
         var join = near && g.Room > 0 && cardMine.Length == 0;
         var edit = live.Mine && live.Keep != null && !g.Hosted && near && g.Taken == 0;
         var name = CardCalled(g.Kind);

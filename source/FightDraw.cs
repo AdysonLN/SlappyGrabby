@@ -116,7 +116,7 @@ internal sealed class FightWindow(Fight fight, Consents consents, Settings confi
         if(fight.HasOverheads) fight.DrawOverheads(self.Address, now, UiScale);
         if(GameGui.GameUiHidden) return;
         if(fight.ShowBar) {
-            GamePanels.Controls(ImGui.GetForegroundDrawList(), fightHelp, config, Save, GameRoom.Now, "Fight controls", UiScale, 1, "",
+            GamePanels.Controls(ImGui.GetBackgroundDrawList(), fightHelp, config, Save, GameRoom.Now, "Fight controls", UiScale, 1, "",
                 ("1", FightMoves[0].Name), ("2", FightMoves[1].Name), ("3", FightMoves[2].Name), ("4", FightMoves[3].Name),
                 ("5", "Heal"), ("F", "Hold to block"));
             DrawFightBar(now);

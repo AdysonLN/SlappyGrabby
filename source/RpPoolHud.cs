@@ -80,7 +80,7 @@ internal sealed partial class PoolTables {
 
     private void PoolBoard(ImDrawListPtr draw, GameRoom view, nint me, PoolLive live, RpItem on, float k) {
         var g = live.Game; var a = poolBoard; var turnMine = PoolTurnMine(live); var side = g.SeatOf(PoolMe) & 1;
-        PoolHelp(view, g, side, turnMine, k, a);
+        PoolHelp(draw, view, g, side, turnMine, k, a);
         float wide = (g.Free ? 224 : 326) * k, high = 48 * k;
         // (where it was left; else up on the left, the table in the middle to be seen past it)
         var at = config.RpPoolAt.X < 0 ? view.Pos + new Vector2(MathF.Max(view.Size.X * .24f, wide / 2 + 72 * k), 74 * k) : view.At(config.RpPoolAt, new(wide / 2, high));
@@ -121,18 +121,18 @@ internal sealed partial class PoolTables {
         return pressed;
     }
 
-    private void PoolHelp(GameRoom view, PoolGame g, int side, bool mine, float k, float a) {
+    private void PoolHelp(ImDrawListPtr draw, GameRoom view, PoolGame g, int side, bool mine, float k, float a) {
         if(g.Winner >= 0) return;
         var aim = mine && !poolPlacing;
         var cue = poolEye == PoolEye.Cue;
         var tip = !config.RpGameHelp ? "" : g.Free ? "Free play. Pot any ball." :
-            g.Aims(side) == 2 ? "Pot the black ball to win." :
+            (g.Aims(side) == 2 ? "Pot the black ball to win." :
             g.GroupOf(side) switch {
                 0 => "Pot the solids, then the black ball.",
                 1 => "Pot the stripes, then the black ball.",
                 _ => "The first ball potted decides solids or stripes. Clear your group, then pot black."
-            };
-        GamePanels.Controls(ImGui.GetForegroundDrawList(), poolHelpView, config, its.Save, view, "Pool controls", k, a, tip,
+            }) + " Miss, and it's their shot. Pot the white ball or hit a wrong ball first, and they place it anywhere." + (g.Aims(side) == 2 ? "" : " Pot black too early, and you lose.");
+        GamePanels.Controls(draw, poolHelpView, config, its.Save, view, "Pool controls", k, a, tip,
             (aim ? cue ? "RMB" : "Mouse" : "", cue ? "Drag to aim" : poolEye == PoolEye.Above ? "Aim on table" : "Aim on plan"),
             (aim ? "Scroll" : "", cue ? "Turn" : "Fine aim"),
             (mine ? "LMB" : "", poolPlacing ? "Place cue ball" : "Pull back, release to shoot"),

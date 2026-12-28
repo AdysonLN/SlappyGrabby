@@ -20,8 +20,7 @@ internal sealed partial class Races {
         if(left > from || left < -good) return; var now_ = MathF.Abs(left) <= best; var near = MathF.Abs(left) <= good; var ink = now_ ? RaceGreen : near ? RaceWarm : new Vector4(1, 1, 1, 1); a *= Math.Clamp((from - left) * 4, 0, 1);
         // (the band it has to be in, then the ring itself)
         draw.AddCircle(at, r, ImGui.GetColorU32(RaceGreen with { W = .30f * a }), 72, 9 * k); draw.AddCircle(at, r, ImGui.GetColorU32(new Vector4(1, 1, 1, .55f * a)), 72, 1.6f * k); var big = r + MathF.Max(0, left) * 66 * k; draw.AddCircle(at, big, ImGui.GetColorU32(ink with { W = .95f * a }), 72, (now_ ? 6 : 3.6f) * k); if(now_) draw.AddCircleFilled(at, r, ImGui.GetColorU32(RaceGreen with { W = .13f * a }), 60);
-        GamePanels.KeyLine(draw, at + new Vector2(r + 76 * k, 0), 15 * k, k, a,
-            (says == "SPACE" ? "Space" : "W", says == "SPACE" ? "Trick" : says == "GAS!" ? "Go!" : "Get ready"));
+        ToonText(draw, says, at + new Vector2(r + 16 * k, 0), (now_ ? 28 : 21) * k, now_ ? ToonLime : near ? ToonGold : ToonWhite, a, -1);
     }
     /// <summary>One of your two places for things: what's in it, the key for it.</summary>
     private void RaceSlot(ImDrawListPtr draw, RaceWorld w, int which, Vector2 at, float r, string key, double now, float k, float a) {
@@ -30,12 +29,12 @@ internal sealed partial class Races {
         var tag = at + new Vector2(-r * .74f, r * .74f); GamePanels.Keys(draw, key, tag - new Vector2(9 * k, 0), 12 * k, a * (there ? 1 : .7f));
     }
 
-    private readonly GameView raceHelp = new("racehelp");
+    private readonly GameView raceHelp = new("racehelp", stays: true);
     private static readonly GameView raceMapView = new("race", stays: true);   // (where it is is where it stays)
     private void RaceDuring(ImDrawListPtr draw, ImGuiViewportPtr view, RaceLive live, RpItem item, float k, float dt) {
         var w = live.World; var g = w.Told; var now = RaceNow; var clock = w.Clock(now); var mine = w.Karts[w.Mine]; var order = w.Order(); var place = Array.IndexOf(order, w.Mine) + 1; var a = SmoothStep(raceIn); var over = g.Phase == RacePhase.Over; var (vp, vs) = GameHub.GameArea(view.Pos, view.Size); var mid = vp + vs / 2;
         RaceFinishes(w, now); if(RacePodiumShown(live)) { RaceOnPodium(draw, view, live, item, k, a); if(RaceLeaves(draw, vp, vs, k, a)) RaceLeave(); return; }
-        if(!mine.Done && !over) GamePanels.Controls(ImGui.GetForegroundDrawList(), raceHelp, config, its.Save, GameRoom.Of(view.Pos, view.Size),
+        if(!mine.Done && !over) GamePanels.Controls(draw, raceHelp, config, its.Save, GameRoom.Of(view.Pos, view.Size),
             "Race controls", k, a, "", ("W", "Accelerate"), ("S", "Brake / reverse"), ("A D", "Steer"),
             ("Space", "Drift / jump trick"), ("Shift", "Nitro"), (g.Things ? "Q E" : "", "Use items"));
         raceOver |= GamePanels.ControlsOver;
@@ -70,17 +69,15 @@ internal sealed partial class Races {
     }
 
     /// <summary>The race is over for you: the way out, big, low in the middle, for as long as you're still in it.</summary>
-    private bool RaceLeaves(ImDrawListPtr draw, Vector2 vp, Vector2 vs, float k, float a) => RaceBig(draw, "LEAVE RACE", new(vp.X + vs.X / 2, vp.Y + vs.Y - 58 * k), Look.Coral, k, a);
-    /// <summary>Keep the original podium targets while using the panel font for the actions.</summary>
-    private bool RaceBig(ImDrawListPtr draw, string says, Vector2 at, Vector4 ink, float k, float a, bool can = true) {
-        var half = new Vector2(MathF.Max(ToonWide("LEAVE RACE", 25 * k), ToonWide(says, 25 * k)) / 2 + 30 * k, 28 * k);
-        var over = false;
-        var pressed = can && RaceHit(at, half, out over);
-        GamePanels.Action(draw, at, half, k, a, over);
-        GamePanels.Text(draw, says, at, 19 * k, ink, a);
-        return pressed;
+    private bool RaceLeaves(ImDrawListPtr draw, Vector2 vp, Vector2 vs, float k, float a) => RaceBig(draw, "LEAVE RACE", new(vp.X + vs.X / 2, vp.Y + vs.Y - 58 * k), Look.Coral, Look.CoralLit, k, a);
+    /// <summary>A big button in the race's own letters. True: pressed.</summary>
+    private bool RaceBig(ImDrawListPtr draw, string says, Vector2 at, Vector4 ink, Vector4 lit, float k, float a, bool can = true) {
+        var high = 25 * k; var half = new Vector2(MathF.Max(ToonWide("LEAVE RACE", high), ToonWide(says, high)) / 2 + 30 * k, 28 * k); var over = false; var pressed = can && RaceHit(at, half, out over); if(over) half *= 1.05f; var round = 15 * k;
+        draw.AddRectFilled(at - half + new Vector2(0, 4 * k), at + half + new Vector2(0, 4 * k), ImGui.GetColorU32(new Vector4(.05f, .03f, .08f, .75f * a)), round); draw.AddRectFilled(at - half, at + half, ImGui.GetColorU32((over ? ink : lit) with { W = a }), round); draw.AddRect(at - half, at + half, ImGui.GetColorU32(new Vector4(1, 1, 1, (over ? 1 : .85f) * a)), round, ImDrawFlags.None, 2.6f * k);
+        ToonText(draw, says, at, high * (over ? 1.05f : 1), ToonWhite, a); return pressed;
     }
 
+    private static readonly Vector4 RaceGo = new(.13f, .62f, .47f, 1), RaceGoLit = new(.18f, .72f, .55f, 1);
     /// <summary>On to the next one: the podium's over for you, and you're ready.</summary>
     private void RaceOnceMore(RaceWorld w) { racePodiumSkipped = w.Race; (raceWish.Ready, raceWish.Race, raceSaidAt) = (true, w.Told.Race, 0); }
 
@@ -90,7 +87,7 @@ internal sealed partial class Races {
             var won = RaceWinners(w); for(var i = 0; i < won.Length; i++) { var (at, _) = RaceStands(w.Track, i, 0); if(!RaceToScreen(RaceAt(item.P, at + new Vector3(0, 0, .30f * RaceTrack.Grown)), out var on)) continue; GamePanels.Nameplate(draw, on, RaceNamed(live, won[i]), 16 * k, k, a, i == 0 ? RaceWarm : RaceInkOf(won[i]), detail: RaceTime(w.Karts[won[i]].DoneAt)); }
             var head = won.Length > 0 && won[0] == w.Mine ? "YOU WIN!" : Array.IndexOf(won, w.Mine) is > 0 and var nth ? $"{RaceNth(nth + 1).ToUpperInvariant()} PLACE!" : won.Length > 0 ? $"{RaceNamed(live, won[0])} wins!" : string.Empty; var in_ = (float)(t - RacePodiumDark - .4) / .4f; var where = new Vector2(vp.X + vs.X / 2, vp.Y + vs.Y * .13f); if(ToonCan(head)) ToonText(draw, head, where, vs.Y * .085f * MathF.Max(.01f, ToonPops(in_)), ToonGold, a); else RaceText_(draw, head, where, 36 * k, RaceWarm with { W = a * Math.Clamp(in_ * 1.4f, 0, 1) });
             // (another one: they've said they're ready for it, whoever put it up starts it once all have)
-            if(RaceBig(draw, "RACE AGAIN", new(vp.X + vs.X / 2, vp.Y + vs.Y - 132 * k), Look.Teal, k, a * (float)Math.Clamp((t - RacePodiumDark - 1.5) * 2, 0, 1), t > RacePodiumDark + 1.5)) RaceOnceMore(w);
+            if(RaceBig(draw, "RACE AGAIN", new(vp.X + vs.X / 2, vp.Y + vs.Y - 132 * k), RaceGo, RaceGoLit, k, a * (float)Math.Clamp((t - RacePodiumDark - 1.5) * 2, 0, 1), t > RacePodiumDark + 1.5)) RaceOnceMore(w);
         } else if(t < RacePodiumDark) RaceFinishSign(draw, w, RaceNow, vp, vs, k);
         RaceDarkens(draw, view, live);
     }

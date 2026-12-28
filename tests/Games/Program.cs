@@ -46,7 +46,7 @@ internal static unsafe class Program {
     }
     private static int Run(string[] args) {
         Start();
-        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("pool", Pool), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner) }) {
+        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("keys", Keys), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("pool", Pool), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner) }) {
             if(args.Length > 0 && !name.Contains(args[0])) continue;
             var (was, since) = (failed, Stopwatch.StartNew());
             try { part(); } catch(Exception ex) { Check(false, name, Short(ex)); try { ImGui.EndFrame(); } catch(Exception) { } }
@@ -181,6 +181,20 @@ internal static unsafe class Program {
     private static bool AnyLeft() => (bool)games.GameSat || ((string)games.Races.raceMine).Length + ((string)games.Boards.boardMine).Length + ((string)games.Cards.cardMine).Length + ((string)games.Pool.poolMine).Length > 0 || (int)games.Races.raceActs.Count + (int)games.Cards.cardSits.Count + (int)games.Pool.poolActs.Count > 0;
 
     // ---- the cases
+
+    /// <summary>The panel with a game's keys: every game has one, its cross puts it away and it stays away, a race's isn't moved.</summary>
+    private static void Keys() {
+        var io = ImGui.GetIO(); var panels = Open.Kind("GamePanels"); var on = Open.Of(h.Settings); var all = ((IEnumerable)((Open)panels.AllControls).It!).Cast<string>().ToList(); Check(all.Distinct().Count() == all.Count, "two games with one name", string.Join(' ', all));
+        foreach(var (name, type, pose, id) in new[] { ("chess", "rp_chess", 0, "chesshelp"), ("race", "rp_race_mountain", 0, "racehelp"), ("poker", "rp_cardtable", 0, "pokerhelp") }) {
+            var item = Up(type, Stood + new Vector3(0, 0, 3), pose: pose); Frames(5); string key = item.Key; Check((string)Open.Kind("GameHub").KeysOf(item.P) == id && all.Contains(id), name + ": whose keys", Open.Kind("GameHub").KeysOf(item.P));
+            if(name == "chess") games.Boards.BoardJoin(key, 0); else if(name == "race") { games.Races.RaceJoin(key); Frames(60); games.Races.raceWish.Ready = true; Till(12, () => games.Races.raceLives[key].World.Told.Phase.ToString() is "Lights" or "Races"); } else { var seat = Seat(item, name); stands = new(seat.X, Stood.Y, seat.Z); games.Cards.CardOpen(key); Frames(3); Join(games.Cards, key, name); Till(6, () => (bool)games.Cards.cardSat); }
+            Frames(40); Check((bool)panels.ControlsShown(h.Settings, id), name + ": not there to begin with");
+            // (down where its right end is, a click on each spot: some are on the panel, one's the cross. Pulled about on the way, but for a race's)
+            var hidden = false; for(var y = 480; y < 800 && !hidden; y += 13) for(var x = 372; x > 310 && !hidden; x -= 13) { io.MousePos = new(x, y); io.MouseDown[0] = false; Frame(); if(!(bool)panels.ControlsOver) continue; io.MouseDown[0] = true; Frame(); io.MouseDown[0] = false; Frame(); hidden = !(bool)panels.ControlsShown(h.Settings, id); }
+            io.MousePos = new(-50, -50); Frame(); Check(hidden, name + ": the cross doesn't put it away"); if(name == "race") Check(on.RpGameViews is null || !((IDictionary)((Open)on.RpGameViews).It!).Contains(id), "race: its keys were moved");
+            Frames(3); Check(!(bool)panels.ControlsOver, name + ": away, and still in the mouse's way"); panels.ShowControls(h.Settings, id, true); Check((bool)panels.ControlsShown(h.Settings, id), name + ": not back"); Gone(item); Check(Till(26, () => !AnyLeft()), name + ": something's still on"); stands = Stood; Frames(3);
+        }
+    }
 
     /// <summary>A loading screen while you're at one: every prop's cleared, the UI goes on, no bone update comes.</summary>
     private static void Loading() {

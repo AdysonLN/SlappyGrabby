@@ -28,7 +28,7 @@ internal sealed partial class BoardTables {
             var draw = ImGui.GetWindowDrawList(); BoardLive? mine = null; if(boardMine.Length > 0 && boardLives.TryGetValue(boardMine, out var at) && at.Seen >= renderFrame - 2 && at.Game is { } g && g.SeatOf(Games.Cards.CardMe) >= 0) mine = at; boardIn += ((mine != null ? 1 : 0) - boardIn) * (1 - MathF.Exp(-dt * 10));
             foreach(var live in boardLives.Values) if(live != mine && live.Seen >= renderFrame - 2 && live.Off < BoardSees * (live.Pose == 2 ? 2 : 1) && live.Game != null && props.Find(live.Item, out var item)) BoardOver(draw, live, item, k);
             if(mine != null && props.Find(mine.Item, out var on)) {
-                GamePanels.Controls(ImGui.GetForegroundDrawList(), mine.Game!.Kind == BoardKind.Chess ? chessHelp : checkersHelp,
+                GamePanels.Controls(draw, mine.Game!.Kind == BoardKind.Chess ? chessHelp : checkersHelp,
                     config, its.Save, view, "Board controls", k, boardIn, "",
                     ("LMB", "Select piece / move"), (config.RpBoardFlat ? "LMB" : "", "Drag on flat board"), ("RMB", "Options on status bar"));
                 Games.Cards.cardOver |= GamePanels.ControlsOver;
@@ -45,8 +45,8 @@ internal sealed partial class BoardTables {
     private void BoardOver(ImDrawListPtr draw, BoardLive live, RpItem item, float k) {
         var g = live.Game!; var garden = BoardGarden(item.P); if(boardAsks == live.Key || !GameGui.WorldToScreen(BoardFrameOf(item.P).World(Vector2.Zero, garden ? 1.25f : .42f), out var on)) return; var a = Math.Clamp((BoardSees * (garden ? 2 : 1) - live.Off) * 1.4f, 0, 1); var near = live.Off < BoardJoins * (garden ? 2.2f : 1); var back = g.SeatOf(Games.Cards.CardMe) >= 0; var free = back || !g.On && !(g.Seats[0].Who.Length > 0 && g.Seats[1].Who.Length > 0); var can = near && free && boardMine.Length == 0 && Games.Cards.cardMine.Length == 0;
         var says = g.Seats.Any(s => s.There) ? string.Join(" vs ", Enumerable.Range(0, 2).Where(i => g.Seats[i].There).Select(i => BoardNamed(g, i))) + (g.Seats.Count(s => s.There) == 1 ? " is waiting" : string.Empty) : BoardCalled(g); var wide = GamePanels.Wide(says, 15 * k) + 36 * k; var half = new Vector2(wide, 32 * k) / 2; var pressed = Games.Cards.CardHit(on, half, can, out var over); GamePanels.Action(draw, on, half, k, a, over && can); CardText(draw, says, on, 15 * k, new(1, 1, 1, a));
-        var under = can ? back ? "Resume game" : "Join table" : g.On ? $"{BoardCalled(g)} ? Move {g.Moves.Count / 2 + 1}" : free && !near ? "Move closer to play" : "";
-        if(BoardFor(g) is { Length: > 0 } what) under += (under.Length > 0 ? " ? " : "") + what;
+        var under = can ? back ? "Resume game" : "Join table" : g.On ? $"{BoardCalled(g)} \u00b7 Move {g.Moves.Count / 2 + 1}" : free && !near ? "Move closer to play" : "";
+        if(BoardFor(g) is { Length: > 0 } what) under += (under.Length > 0 ? " \u00b7 " : "") + what;
         if(under.Length > 0) GamePanels.KeyLine(draw, on + new Vector2(0, 34 * k), 12 * k, k, a, (can ? "LMB" : "", under));
         if(pressed) BoardJoin(live.Key, -1); if(live.Keep != null && near && !BoardPlayed(item) && Games.Cards.CardSmall(draw, on + new Vector2(wide / 2 + 20 * k, 0), FontAwesomeIcon.Cog, "Game and stakes", k, a)) { boardAsks = live.Key; Games.Cards.cardAcceptAt = RpClock; }
     }
