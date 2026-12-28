@@ -383,7 +383,7 @@ internal sealed partial class HandPreview(Settings config, Perf perf, GhostPictu
         if(previewMeshes.ForSolve() is not { } mesh) return;
         var previous = previewMeshes.Latest;
         // expensive grips leave more time between solves; the display keeps gliding between them
-        var interval = Math.Clamp(handPreviewSolveMs * (request.Partner == null ? 12.0 : 30.0), 90.0, 230.0);
+        var interval = Math.Clamp(handPreviewSolveMs * 30.0, 90.0, 230.0);
         if(!arms.ArmGhostDue(request.Contact, previous is { Mesh.Count: > 0 }) && (now - handPreviewSolvedAt < interval ||
            previous != null && now - handPreviewSolvedAt < 200 && request.Near(previous.Request)) ||
            !ObjectAlive(request.Actor) || !ObjectAlive(request.Target.Actor) || request.Partner is { } other && !ObjectAlive(other.Actor)) return;

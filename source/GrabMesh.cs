@@ -32,7 +32,7 @@ internal sealed class GrabMesh(Settings config, Perf perf, Func<float> uiScale, 
              input.Slide && (input.Hands[0] is { Releasing: false } || input.Hands[1] is { Releasing: false }));
         if(!sliding) ResetSlidePick();
         var reuse = input.Hand == lastPickHand && input.Preview == lastPickWasPreview && !input.Clicked &&
-            (input.Preview ? sincePick < 45 : sincePick < 50 && Vector2.DistanceSquared(pickAt, lastPickMouse) < 1f);
+            (Vector2.DistanceSquared(pickAt, lastPickMouse) < 1f ? sincePick < (input.Preview ? 120 : 50) : input.Preview && sincePick < 45);
         if(sliding) {
             var stamp = Stopwatch.GetTimestamp();
             var same = slideDeadline != 0 && input.Hand == lastPickHand && slidePress == input.Press &&

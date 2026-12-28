@@ -738,7 +738,7 @@ internal sealed partial class SkinLanding {
     /// <summary>The counterpart of AnchorNow for a hand landed on the surface (AnchorSurface): the spot it landed on and its
     /// facing as drawn now (target's model space); and the surface round it into the hand's Contact, so the palm and fingers find it as they find the points. False when the
     /// surface it landed on isn't the skin's any more (dropped, built again: it lands again). <paramref name="spotOnly"/>:
-    /// the Contact's left as it is (while landing: it's filled once, after).</summary>
+    /// the Contact's left as it is (while landing: it's filled once, after - or the hand rests: HandSolve.Rests).</summary>
     internal unsafe bool SurfaceAnchorNow(HandSolve solve, out Vector3 spot, out Vector3 facing, bool spotOnly = false) {
         using var timing = perf.Time("hands: skin under hand");
         var (hold, contact) = (solve.Hold, solve.Contact);
@@ -859,17 +859,17 @@ internal sealed partial class SkinLanding {
     /// it's seated: no feedback.
     /// <paramref name="unit"/>: the world's metre in the hand's model space, <paramref name="scale"/> back.
     /// </summary>
-    internal unsafe void SeatHand(Contact contact, HandHold hold, Body body, PoseView pose, int side, Vector3 palm, Vector3 face, Vector3 fingers, Vector3 way,
+    internal unsafe void SeatHand(Contact contact, bool rests, HandHold hold, Body body, PoseView pose, int side, Vector3 palm, Vector3 face, Vector3 fingers, Vector3 way,
         float grow, float palmDepth, float unit, float scale, float dt) {
         using var timing = perf.Time("hands: seat");
+        var step = 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * SeatEase);
+        if(rests) { Ease(); return; }
         var offsets = SeatOffsets(body, pose, side);
         if(offsets == null || contact.Points.Length < 8) return;
         var at = contact.Points;
         var facing = contact.Facings;
-        var want = HandSeat.Seat(at, facing, palm, face, fingers, offsets, grow, palmDepth, way, SeatReach * unit, SeatTiltMost * MathF.PI / 180, SeatMost * unit, out var slope, SeatTiltFrom * unit);
-        var step = 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * SeatEase);
-        hold.Spot.SeatLift += (want - hold.Spot.SeatLift) * step;
-        hold.Spot.SeatSlope += (slope - hold.Spot.SeatSlope) * step;
+        hold.Spot.SeatTo.Lift = HandSeat.Seat(at, facing, palm, face, fingers, offsets, grow, palmDepth, way, SeatReach * unit, SeatTiltMost * MathF.PI / 180, SeatMost * unit, out hold.Spot.SeatTo.Slope, SeatTiltFrom * unit);
+        Ease();
         if(!seatReadout) return;
         // (for the readout: the samples as posed - tilted and lifted as far as they are now)
         HandSeat.Turned(face, fingers, hold.Spot.SeatSlope, out var faceNow, out var fingersNow);
@@ -877,6 +877,10 @@ internal sealed partial class SkinLanding {
         var depths = hold.Spot.SeatDepths ??= new float[5];
         for(var k = 0; k < 5; k++)
             depths[k] = HandSeat.HeightAbove(at, facing, HandSeat.Place(palm, along, faceTurned, across, offsets[k], grow, palmDepth) + way * hold.Spot.SeatLift, SeatReach * unit) * scale * 100;
+        void Ease() {
+            hold.Spot.SeatLift += (hold.Spot.SeatTo.Lift - hold.Spot.SeatLift) * step;
+            hold.Spot.SeatSlope += (hold.Spot.SeatTo.Slope - hold.Spot.SeatSlope) * step;
+        }
     }
 
     /// <summary>Dev only (for the game checks; goes in S9): a hand seated on the surface - its five samples' height out of the
