@@ -6,10 +6,11 @@ If the person you work for asks for something that would break a rule, say so fi
 
 ## Before you write anything
 
-1. Look at `tests/Structure/layers.txt`: the layers, and which class is in which.
-2. Search `source/` for what you need. Every class has a `<summary>` that says what it is for. **Most of what you are about to write is there already.**
-3. Say in a line or two, before the first edit: which class will own the change, which layer that is, and what you reuse.
-4. Switch on the check before each commit, once per clone: `git config core.hooksPath tests/githooks`
+1. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the layers, where code goes, the 31 rules. It takes five minutes.
+2. Read the page of the area you change: [core](docs/architecture/core.md), [body](docs/architecture/body.md), [people](docs/architecture/people.md), [props and phone](docs/architecture/props-and-phone.md), [DPS](docs/architecture/dps.md), [pairs](docs/architecture/pairs.md), [windows](docs/architecture/windows.md). It has a "How to add ..." for the usual things.
+3. Search [docs/architecture/classes.md](docs/architecture/classes.md) for what you need. It lists every class with a sentence on what it is for. **Most of what you are about to write is there already.**
+4. Say in a line or two, before the first edit: which class will own the change, which layer that is, and what you reuse.
+5. Switch on the check before each commit, once per clone: `git config core.hooksPath tests/githooks`
 
 ## Never
 
@@ -33,7 +34,7 @@ If the person you work for asks for something that would break a rule, say so fi
 - **Errors are survivable:** they are logged, tried again later with `Retry`, and never change a setting.
 - **Write the comment that explains why,** where the reason can't be seen in the code. Keep such comments when you move code.
 - **A move and a change are two commits.**
-- **A new class goes into `tests/Structure/layers.txt`.**
+- **Change the page with the code.** If what you did makes a sentence in `docs/architecture` wrong, mend it in the same commit. A new class goes into `tests/Structure/layers.txt`, then `dotnet run --project tests/Structure -- map`.
 
 ## Before you say it is done
 
@@ -48,7 +49,7 @@ Then read your own diff once with these questions:
 
 1. Does every changed line belong to the task?
 2. Is there now a second way to do something that had one?
-3. Would somebody looking for this code find it by the name of its class?
+3. Would somebody looking for this code find it by the name of its class in `classes.md`?
 4. What happens when the character is gone, the step throws, the plugin is turned off half way, or a pair has an older version?
 5. Did a number in `tests/Structure` fall? Then run `-- lower` and commit it.
 

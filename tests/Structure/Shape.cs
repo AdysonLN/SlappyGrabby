@@ -35,7 +35,7 @@ internal static class Shape {
         (Methods, 40, 10, "It does more than one thing: take out the methods that share some of its fields into a class of their own"),
         (Unsaid, 0, 1, "Say in one sentence what it is for, in a <summary> above it: the map of all classes shows it (docs/architecture/classes.md)"),
     ];
-    private const string Docs = "(docs/refactor/testing.md, section 5, How files and classes are cut)";
+    private const string Docs = "(docs/ARCHITECTURE.md)";
 
     public static List<Shaped> All(IReadOnlyList<(string Path, SyntaxTree Tree)> files, IReadOnlySet<string> plain) {
         var all = new List<Shaped>();

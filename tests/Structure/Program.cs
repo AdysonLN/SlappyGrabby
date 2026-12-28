@@ -63,8 +63,7 @@ internal static class Program {
                     Say(Named.Against(source, Named.Suites(root), List("othernames.txt")));
                     Say(Shape.Against(List("shape.txt"), Shapes(source.Own, layers)));
                     Say(Solvers.Against(List("solvers.txt"), Solvers.All(source.Own)));
-                    // (the written pages are no longer in the repository: the map only where there is one)
-                    if(File.Exists(map)) Say([Map.Against(File.ReadAllLines(map), Map.Written(layers, Map.Classes(source.Own)))]);
+                    Say([Map.Against(File.Exists(map) ? File.ReadAllLines(map) : [], Map.Written(layers, Map.Classes(source.Own)))]);
                     string? Page(string path) => Path.Combine(root, path) is var full && File.Exists(full) ? File.ReadAllText(full) : Directory.Exists(full) ? "" : null;
                     Say(Pages.Against(Pages.All(root).Select(p => (p, Page(p)!)), Pages.Words(root), Pages.Members(source.Own.Select(f => f.Tree)), Page));
                     if(args.Length > 0) Console.WriteLine($"     (not counted without the game's types: {string.Join(", ", Counter.NeedGame)})");

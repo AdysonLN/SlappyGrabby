@@ -52,7 +52,7 @@ internal static class Since {
         var used = new HashSet<string>();
         void Meant(string what, string wrong, string instead) {
             if(raises.FirstOrDefault(r => r.What == what) is { Why: { } why }) { used.Add(what); said.Add(("raised on purpose", true, $"{what} ({wrong}), because {why}")); }
-            else said.Add(($"{wrong}. {instead}. Only if it can't be otherwise, say so in a commit: \"Raises: {what}, because <why>\" (docs/refactor/testing.md, section 5, What GitHub checks)", false, what));
+            else said.Add(($"{wrong}. {instead}. Only if it can't be otherwise, say so in a commit: \"Raises: {what}, because <why>\" (docs/ARCHITECTURE.md)", false, what));
         }
         foreach(var file in files) {
             var name = file.Path[(file.Path.LastIndexOf('/') + 1)..];

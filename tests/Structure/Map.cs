@@ -97,7 +97,7 @@ internal static class Map {
     public static (string What, bool Ok, object? Saw) Against(IReadOnlyList<string> there, IReadOnlyList<string> now) {
         if(there.SequenceEqual(now)) return ("the map of the classes is up to date", true, null);
         var at = Enumerable.Range(0, Math.Max(there.Count, now.Count)).First(i => i >= there.Count || i >= now.Count || there[i] != now[i]);
-        return ("docs/architecture/classes.md isn't what it would be now. Write it anew with \"dotnet run --project tests/Structure -- map\" and commit it with your change (docs/refactor/testing.md, section 5, How files and classes are cut)", false,
+        return ("docs/architecture/classes.md isn't what it would be now. Write it anew with \"dotnet run --project tests/Structure -- map\" and commit it with your change (docs/ARCHITECTURE.md)", false,
             at < now.Count ? now[at] : there[at]);
     }
 }
