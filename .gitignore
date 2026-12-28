@@ -12,3 +12,6 @@ source/Sounds/
 docs/plans/
 .claude/worktrees/
 .claude/settings.local.json
+
+# What ImGui leaves where it ran
+imgui.ini

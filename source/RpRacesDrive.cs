@@ -78,16 +78,17 @@ internal sealed partial class Races {
     }
 
     private static readonly Vector4 RaceGo = new(.13f, .62f, .47f, 1), RaceGoLit = new(.18f, .72f, .55f, 1);
-    /// <summary>On to the next one: the podium's over for you, and you're ready.</summary>
-    private void RaceOnceMore(RaceWorld w) { racePodiumSkipped = w.Race; (raceWish.Ready, raceWish.Race, raceSaidAt) = (true, w.Told.Race, 0); }
+    /// <summary>On to the next one: the podium's over for you - and it's started, if that's yours to do.</summary>
+    private void RaceOnceMore(RaceLive live) { var w = live.World; racePodiumSkipped = w.Race; if(RaceStarts(live) == null || RaceMineToStart(live)) (raceWish.Ready, raceWish.Race, raceSaidAt) = (true, w.Told.Race, 0); }
 
     /// <summary>The first three on their steps: their names, a way on.</summary>
     private void RaceOnPodium(ImDrawListPtr draw, ImGuiViewportPtr view, RaceLive live, RpItem item, float k, float a) {
         var w = live.World; var (vp, vs) = GameHub.GameArea(view.Pos, view.Size); var t = RacePodiumAge(live); if(RacePodiumOn(live)) {
             var won = RaceWinners(w); for(var i = 0; i < won.Length; i++) { var (at, _) = RaceStands(w.Track, i, 0); if(!RaceToScreen(RaceAt(item.P, at + new Vector3(0, 0, .30f * RaceTrack.Grown)), out var on)) continue; GamePanels.Nameplate(draw, on, RaceNamed(live, won[i]), 16 * k, k, a, i == 0 ? RaceWarm : RaceInkOf(won[i]), detail: RaceTime(w.Karts[won[i]].DoneAt)); }
             var head = won.Length > 0 && won[0] == w.Mine ? "YOU WIN!" : Array.IndexOf(won, w.Mine) is > 0 and var nth ? $"{RaceNth(nth + 1).ToUpperInvariant()} PLACE!" : won.Length > 0 ? $"{RaceNamed(live, won[0])} wins!" : string.Empty; var in_ = (float)(t - RacePodiumDark - .4) / .4f; var where = new Vector2(vp.X + vs.X / 2, vp.Y + vs.Y * .13f); if(ToonCan(head)) ToonText(draw, head, where, vs.Y * .085f * MathF.Max(.01f, ToonPops(in_)), ToonGold, a); else RaceText_(draw, head, where, 36 * k, RaceWarm with { W = a * Math.Clamp(in_ * 1.4f, 0, 1) });
-            // (another one: they've said they're ready for it, whoever put it up starts it once all have)
-            if(RaceBig(draw, "RACE AGAIN", new(vp.X + vs.X / 2, vp.Y + vs.Y - 132 * k), RaceGo, RaceGoLit, k, a * (float)Math.Clamp((t - RacePodiumDark - 1.5) * 2, 0, 1), t > RacePodiumDark + 1.5)) RaceOnceMore(w);
+            if(RaceStarts(live) is { Left: >= 0 and var next }) RaceSaid(draw, $"Next race in {Math.Ceiling(next):0}", new(vp.X + vs.X / 2, vp.Y + vs.Y - 190 * k), 15 * k, RaceWarm, a);
+            // (another one: whoever's it is to starts it, the others wait for that)
+            if(RaceBig(draw, "RACE AGAIN", new(vp.X + vs.X / 2, vp.Y + vs.Y - 132 * k), RaceGo, RaceGoLit, k, a * (float)Math.Clamp((t - RacePodiumDark - 1.5) * 2, 0, 1), t > RacePodiumDark + 1.5)) RaceOnceMore(live);
         } else if(t < RacePodiumDark) RaceFinishSign(draw, w, RaceNow, vp, vs, k);
         RaceDarkens(draw, view, live);
     }

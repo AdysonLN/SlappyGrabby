@@ -48,6 +48,7 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
     internal const double RaceTells = 1 / 12.0, RaceSays = .17;
     internal sealed class RaceLive {
         public string Key = string.Empty, Line = string.Empty; public long Item; public int Seen; public double SeenAt, ToldAt, StirsTill, StreamAt = -99; public RaceKeeper? Keep; public RaceWorld World = null!; public Part[]? Parts; public float Off, Turns; public bool Known; public string Stream = string.Empty;
+        public bool Timed; public string Starter = string.Empty; public double StartsAt = -1; public int LeftSaid = -1;   // (somebody else's: whose it is to start, when it does. Timed: they say so, an older plugin doesn't)
         public readonly Quaternion[] Turn = new Quaternion[RaceTold.Karts]; public readonly Vector3[] At = new Vector3[RaceTold.Karts]; public readonly float[] Bumps = new float[RaceTold.Karts], Squash = new float[RaceTold.Karts], SquashBy = new float[RaceTold.Karts], Kick = new float[RaceTold.Karts]; public readonly bool[] Boosts = new bool[RaceTold.Karts], Flew = new bool[RaceTold.Karts]; public readonly nint[] Who = new nint[RaceTold.Karts]; public readonly RaceHeard[] Was = new RaceHeard[RaceTold.Karts]; public int Lamp = -1; public RacePhase Phase;
     }
     internal const float RaceSmallest = .25f, RaceBiggest = .5f;   // (of the size it's made in: said as 100 and 200 %)
@@ -91,7 +92,7 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
         var world = live.World; var here = raceMine == live.Key; var me = here ? raceMe : string.Empty;
         if(live.Keep is { } keep) {
             foreach(var r in pairs.All) if(r.Owner != 0 && r.Games.RaceWish is { } said && said.Key == live.Key && now - r.Games.RaceAt < RaceKeeper.Gone) { raceAtSince[RaceIdent(r.Ident)] = now; if(r.Games.RaceRead != said.Line) (r.Games.RaceRead, r.Games.RaceSaid) = (said.Line, RaceWish.Hear(said.Line)); if(r.Games.RaceSaid is { } w) keep.Take(RaceIdent(r.Ident), w, now); }
-            if(here) keep.Take(me, raceWish, now); else if(raceMe.Length > 0 && keep.Told.Of(raceMe) >= 0) keep.Take(raceMe, new RaceWish(), now);
+            keep.Owner = raceMe; if(here) keep.Take(me, raceWish, now); else if(raceMe.Length > 0 && keep.Told.Of(raceMe) >= 0) keep.Take(raceMe, new RaceWish(), now);
             keep.Step(now, me, who => who == me || RaceWho(who) != 0 && now - raceAtSince.GetValueOrDefault(who, -99) < 2);   // (they say they've got out: at once, not only once they haven't been heard of for a while)
             if(keep.Changed) { world.Is(keep.Told, me); raceSaidAt = 0; live.StirsTill = now + 1.2; }
         } else if(here != world.Mine >= 0 && live.Known) world.Is(world.Told, me);
@@ -174,9 +175,15 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
     internal string RaceSay() {
         var now = RaceNow; if(raceLives.Count == 0) return raceSaid = string.Empty; if(now - raceSaidAt is >= 0 and < RaceSays) return raceSaid; raceSaidAt = now; var text = new StringBuilder(700); var any = false;
         foreach(var live in raceLives.Values) if(live.Keep is { } keep && live.Key[0] != '#') { text.Append(any ? "," : ",\"rcw\":[").Append("[\"").Append(live.Key).Append("\",\"").Append(keep.Told.Say()).Append("\",").Append((int)(now / 6) & 63); any = true; if(!syncQuick && keep.Told.Phase != RacePhase.Waits) text.Append(",\"").Append(keep.SayAll(now)).Append('"'); text.Append(']'); } if(any) text.Append(']');
+        // (whose it is to start, and how long yet. An older plugin has no such word: there all of them are ready, or it doesn't begin)
+        if(any) { any = false; foreach(var live in raceLives.Values) if(live.Keep is { } keep && live.Key[0] != '#') { text.Append(any ? "," : ",\"rcs\":[").Append("[\"").Append(live.Key).Append("\",").Append((int)Math.Ceiling(keep.Left(now))).Append(",\"").Append(keep.Starter).Append("\"]"); any = true; } text.Append(']'); }
         if(raceMine.Length > 0 && raceLives.TryGetValue(raceMine, out var at) && at.Keep == null) { raceWish.Race = at.World.Told.Race; text.Append(",\"rq\":[\"").Append(raceMine).Append("\",\"").Append(raceWish.Say()).Append("\",").Append((int)(now / 4) & 63); if(!syncQuick && at.World.Told.Phase != RacePhase.Waits && at.World.Mine >= 0) text.Append(",\"").Append(at.World.SayMine(now)).Append('"'); text.Append(']'); } return raceSaid = text.ToString();
     }
     internal static void RaceHeardFrom(RemotePlayer remote, JsonElement d) {
+        remote.Games.RaceStarts = null; if(d.TryGetProperty("rcs", out var starts) && starts.ValueKind == JsonValueKind.Array) foreach(var one in starts.EnumerateArray()) {
+            if((remote.Games.RaceStarts?.Count ?? 0) >= 2) break; if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() != 3 || one[0].ValueKind != JsonValueKind.String || one[1].ValueKind != JsonValueKind.Number || !one[1].TryGetInt32(out var left) || one[2].ValueKind != JsonValueKind.String) continue;
+            if(one[0].GetString() is { Length: > 0 and < 24 } key && one[2].GetString() is { Length: <= 24 } who) (remote.Games.RaceStarts ??= new()).Add((key, Math.Clamp(left, -1, 60), who));
+        }
         remote.Games.Races = null; remote.Games.RaceWish = null; if(d.TryGetProperty("rcw", out var list) && list.ValueKind == JsonValueKind.Array) foreach(var one in list.EnumerateArray()) { if((remote.Games.Races?.Count ?? 0) >= 2) break; if(Of(one) is { } said) (remote.Games.Races ??= new()).Add(said); }
         if(d.TryGetProperty("rq", out var at) && Of(at) is { } wish) { remote.Games.RaceWish = (wish.Key, wish.Line); remote.Games.RaceStream = wish.Stream; remote.Games.RaceAt = -1; } else remote.Games.RaceStream = null;
         static (string Key, string Line, string? Stream)? Of(JsonElement one) => one.ValueKind == JsonValueKind.Array && one.GetArrayLength() is >= 2 and <= 4 && one[0].ValueKind == JsonValueKind.String && one[1].ValueKind == JsonValueKind.String && one[0].GetString() is { Length: > 0 and < 24 } key && one[1].GetString() is { Length: < 700 } line ? (key, line, one.GetArrayLength() == 4 && one[3].ValueKind == JsonValueKind.String && one[3].GetString() is { Length: < 900 } s ? s : null) : null;
@@ -185,6 +192,9 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
     private void RaceHears(double now) {
         foreach(var (uid, r) in pairs.ByCode) {
             if(r.Games.RaceAt == -1) { r.Games.RaceAt = now; if(r.Games.RaceStream is { } own && r.Games.RaceWish is { } at && own != r.Games.RaceStreamed) RaceStreamed(uid, r, at.Key + "|" + (r.Games.RaceStreamed = own), now); }
+            foreach(var live in raceLives.Values) if(live.Keep == null && props.Find(live.Item, out var its_) && its_.From == uid) {
+                live.Timed = false; if(r.Games.RaceStarts is { } starts) foreach(var (key, left, who) in starts) if(key == live.Key) { (live.Timed, live.Starter) = (true, who); if(left != live.LeftSaid) (live.LeftSaid, live.StartsAt) = (left, left < 0 ? -1 : now + left); }
+            }
             if(r.Games.Races is { } list) foreach(var (key, line, stream) in list) if(raceLives.TryGetValue(key, out var live) && live.Keep == null && props.Find(live.Item, out var item) && item.From == uid) { if(live.Line != line) { live.Line = line; if(RaceTold.Hear(line) is { } g) { live.World.Is(g, raceMine == key ? raceMe : string.Empty); live.Known = true; live.StirsTill = now + 1.2; if(raceMine == key) RaceToldOf(live); } } if(stream != null && stream != live.Stream) { live.Stream = stream; RaceStreamed(uid, r, key + "|" + stream, now); } }
         }
     }
@@ -202,6 +212,9 @@ internal sealed partial class Races(GameParts parts) : Game(parts) {
     /// <summary>Why you can't now. Null: you can.</summary>
     private string? RaceNot() => OutNow ? "Not while you're out." : SelfRiding() ? "Get off your mount first." : InDuty ? "Not in a duty." : Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] ? "Not in the middle of a fight." : Client.IsGPosing || its.Walker.CarryLocked ? "Not now." : Games.Pool.poolMine.Length > 0 ? "You're in a game of pool. Leave that first." : Games.Cards.cardMine.Length > 0 ? "You're at a card table. Get up from that first." : Games.Boards.boardMine.Length > 0 ? "You're at a board. Get up from that first." : null;
     internal void RaceLeave() { if(raceMine.Length == 0) return; if(raceLives.TryGetValue(raceMine, out var live) && live.World.Mine >= 0 && live.Keep == null) live.World.Is(live.World.Told, string.Empty); raceMine = string.Empty; (raceWish.Kart, raceWish.Ready) = (-1, false); (raceGas, raceSteer, raceSlides) = (0, 0, false); raceSaidAt = 0; RaceCameraBack(); }
+    /// <summary>Whose it is to start, and the seconds till it does (below nothing: not started). Null: whoever put it up has an older plugin, where all have to be ready.</summary>
+    internal (string Who, double Left)? RaceStarts(RaceLive live) => live.Keep is { } keep ? (keep.Starter, keep.Left(RaceNow)) : live.Timed ? (live.Starter, live.StartsAt < 0 ? -1 : Math.Max(0, live.StartsAt - RaceNow)) : null;
+    internal bool RaceMineToStart(RaceLive live) => RaceStarts(live) is { } it && it.Who.Length > 0 && it.Who == raceMe;
     private void RaceToldOf(RaceLive live) { if(live.World.Told.Phase is RacePhase.Lights && raceWish.Ready) raceWish.Ready = false; }
     private void RaceMineStep(double now, float dt) {
         if(raceMine.Length == 0) return; if(RaceItem(raceMine) is not { } item || !raceLives.TryGetValue(raceMine, out var live) || !config.Enabled) { RaceLeave(); return; } if(RaceNot() is { } why) { rpSaid = why; RaceLeave(); return; }

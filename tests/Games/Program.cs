@@ -46,7 +46,7 @@ internal static unsafe class Program {
     }
     private static int Run(string[] args) {
         Start();
-        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("keys", Keys), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("pool", Pool), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner) }) {
+        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("keys", Keys), ("starts", Starts), ("codes", Codes), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("pool", Pool), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner) }) {
             if(args.Length > 0 && !name.Contains(args[0])) continue;
             var (was, since) = (failed, Stopwatch.StartNew());
             try { part(); } catch(Exception ex) { Check(false, name, Short(ex)); try { ImGui.EndFrame(); } catch(Exception) { } }
@@ -181,6 +181,42 @@ internal static unsafe class Program {
     private static bool AnyLeft() => (bool)games.GameSat || ((string)games.Races.raceMine).Length + ((string)games.Boards.boardMine).Length + ((string)games.Cards.cardMine).Length + ((string)games.Pool.poolMine).Length > 0 || (int)games.Races.raceActs.Count + (int)games.Cards.cardSits.Count + (int)games.Pool.poolActs.Count > 0;
 
     // ---- the cases
+
+    /// <summary>A race: whoever put it up starts it, a little while for the others to get in, and off - nobody has to say they're ready.</summary>
+    private static void Starts() {
+        var kind = Headless.Dll.GetType("SlappyProps.RaceKeeper")!; var wish = Headless.Dll.GetType("SlappyProps.RaceWish")!;
+        var item = Up("rp_race_mountain", Stood + new Vector3(0, 0, 3)); Frames(5); string key = item.Key; object made = Headless.Field(((Open)games.Races.raceLives[key].World).It!.GetType(), "Track")!.GetValue(((Open)games.Races.raceLives[key].World).It)!;
+        dynamic New(string owner) { var k = Open.Of(Activator.CreateInstance(kind, made, 7)!); k.Owner = owner; return k; }
+        object W(int kart, bool ready, int race) { var w = Activator.CreateInstance(wish, true)!; Headless.Set(w, "Kart", kart); Headless.Set(w, "Ready", ready); Headless.Set(w, "Race", race); return w; }
+        // who: whoever's in it, their kart, whether they've pressed it
+        double Run(dynamic k, double from, double to, Func<double, (string, int, bool)[]> who) { for(var now = from; now < to; now += .05) { foreach(var (n, kart, ready) in who(now)) ((Open)k).It!.GetType().GetMethod("Take")!.Invoke(((Open)k).It, [n, W(kart, ready, (int)k.Told.Race), now]); k.Step(now, "", (Func<string, bool>)(_ => true)); if(k.Told.Phase.ToString() == "Lights") return now; } return -1; }
+        var k1 = New("host"); Check(Run(k1, 0, 30, now => [("host", 0, false), ("anna", 1, true), ("bert", 2, true)]) < 0, "the others start it"); Check((string)k1.Starter == "host" && (double)k1.Left(30.0) < 0, "whose it is", k1.Starter);
+        var began = Run(k1, 30, 60, now => [("host", 0, true), ("anna", 1, false), ("bert", 2, false)]); Check(began is > 39.8 and < 40.3, "started: ten seconds, then the lights", began);
+        var k2 = New("host"); Run(k2, 0, 6, now => [("host", 0, now > 2), ("anna", 1, false)]); Check((double)k2.Left(6.0) is > 5.5 and < 6.5, "how long yet", k2.Left(6.0)); Check((bool)k2.Told.Ready[0] && (bool)k2.Told.Ready[1], "an older plugin sees them all ready"); Check(Run(k2, 6, 30, now => [("host", 0, false), ("anna", 1, false)]) < 0 && (double)k2.Left(30.0) < 0 && !(bool)k2.Told.Ready[1], "taken back: it goes on");
+        var k3 = New("host"); began = Run(k3, 0, 30, now => now < 11 ? [("host", 0, now > 2), ("anna", 1, false)] : [("host", 0, true), ("anna", 1, false), ("carl", 4, false)]); Check(began is > 11.9 and < 13 && (int)k3.Told.People == 3, "somebody gets in at the end: with them", $"{began} {k3.Told.People}");
+        var k4 = New("host"); began = Run(k4, 0, 40, now => [("host", 0, now > 2), ("anna", 1 + (int)(now * 2) % 6, false)]); Check(began is > 11.9 and < 16.5, "changing karts all the time holds it up", began);
+        var k5 = New("host"); began = Run(k5, 0, 10, now => [("host", 0, now > 3)]); Check(began is > 2.9 and < 4, "alone: at once", began);
+        var k6 = New("host"); began = Run(k6, 0, 30, now => now < 1 ? [("anna", 1, false)] : [("anna", 1, now > 5), ("bert", 2, false)]); Check((string)k6.Starter == "anna" && began is > 14.8 and < 15.4, "its owner isn't in it: whoever was first", $"{k6.Starter} {began}");
+        var k7 = New("host"); Run(k7, 0, 5, now => [("host", 0, now > 2), ("anna", 1, false)]); Check(Run(k7, 5, 40, now => [("host", -1, false), ("anna", 1, false)]) < 0 && (string)k7.Starter == "anna", "the owner gets out: it goes on without them", k7.Starter);
+        // told on, and heard: whose, and how long. An older plugin's has none of that
+        games.Races.RaceJoin(key); Frames(40); Check((bool)games.Races.RaceMineToStart(games.Races.raceLives[key]), "yours to start"); var said = Said(); Check(said.TryGetProperty("rcs", out var starts) && starts.EnumerateArray().Count(one => one[0].GetString() == key && one[1].GetInt32() == -1 && one[2].GetString()!.Length > 0) == 1, "told of", said);
+        games.Races.RaceLeave(); Gone(item); Till(6, () => !AnyLeft()); Frames(3); var theirs = Up("rp_race_mountain", Stood + new Vector3(0, 0, 3), ours: false); key = theirs.Key; Headless.Set(remote, "Owner", pal); Headless.Set(remote, "Ident", (string)Open.Of(h.Get("pairs")!).IdentOf(pal)); var told = Open.Of(Activator.CreateInstance(Headless.Dll.GetType("SlappyProps.RaceTold")!)!); string line = told.Say(); Frames(5);
+        void Tell(string more) { Heard(JsonDocument.Parse("{\"v\":1,\"rcw\":[[\"" + key + "\",\"" + line + "\",1]]" + more + "}").RootElement); Frames(3); } dynamic Live() => games.Races.raceLives[key];
+        Tell(",\"rcs\":[[\"" + key + "\",7,\"abcd\"]]"); var it = games.Races.RaceStarts(Live()); Check(it is not null && (bool)Live().Timed && (string)Live().Starter == "abcd" && (double)Live().StartsAt - (double)games.Races.RaceNow is > 6 and < 7.2, "a pair's: seven seconds", $"{Live().Timed} {Live().Starter} {Live().StartsAt}"); Check(!(bool)games.Races.RaceMineToStart(Live()), "a pair's: yours to start");
+        Tell(",\"rcs\":[[\"" + key + "\",-1,\"\"]]"); Check((bool)Live().Timed && (double)Live().StartsAt < 0, "a pair's: taken back"); foreach(var bad in new[] { ",\"rcs\":7", ",\"rcs\":[[1,2,3],[\"" + key + "\"]]", ",\"rcs\":[[\"" + key + "\",\"x\",\"y\"]]" }) Tell(bad); Tell(""); Check(games.Races.RaceStarts(Live()) is null, "an older plugin's: all of them ready, as ever");
+        Heard(JsonDocument.Parse("{}").RootElement); Gone(theirs); Till(6, () => !AnyLeft()); Headless.Set(remote, "Ident", "0123456789ABCDEF01234567"); Frames(3);
+    }
+
+    /// <summary>Another code on a character you know: not while the known one's about. Quiet, it's them, and nothing's asked.</summary>
+    private static void Codes() {
+        var codes = Open.Of(h.Get("knownCodes")!); string ident = Open.Of(h.Get("pairs")!).IdentOf(pal); Frames(3); var pins = (IDictionary)((Open)Open.Of(h.Settings).CodePins).It!; var active = (IDictionary)Headless.Field(((Open)codes).It!.GetType(), "pinActive")!.GetValue(((Open)codes).It)!;
+        void Quiet() { var at = active[ident]!; active[ident] = Activator.CreateInstance(at.GetType(), at.GetType().GetField("Item1")!.GetValue(at), DateTime.UtcNow.AddMinutes(-3)); } string Pin() => (string)Open.Of(pins[ident]!).Uid;
+        // (around you: read off the players there are, which needs the game)
+        var around = (IDictionary)((Open)Open.Of(h.Get("pairs")!).ByIdent).It!; around[ident] = pal; pins.Remove(ident); active.Remove(ident); Check((string)codes.PinnedIdent("CODEAAAAAA", ident) == ident && Pin() == "CODEAAAAAA", "the first code"); Check((string)codes.PinnedIdent("CODEBBBBBB", ident) == "" && Pin() == "CODEAAAAAA", "two at once: the second one's taken");
+        Quiet(); Check((string)codes.PinnedIdent("CODEBBBBBB", ident) == ident && Pin() == "CODEBBBBBB", "the first one's quiet: the new one isn't them", Pin()); Check((string)codes.PinnedIdent("CODEAAAAAA", ident) == "", "the old one, while the new one's about"); Quiet(); Check((string)codes.PinnedIdent("CODEAAAAAA", ident) == ident, "and back again");
+        // (somebody who isn't around: not taken over by anyone)
+        var far = "FEDCBA9876543210FEDCBA98"; var pin = Activator.CreateInstance(pins[ident]!.GetType(), true)!; Headless.Set(pin, "Uid", "CODECCCCCC"); Headless.Set(pin, "Seen", DateTime.UtcNow); pins[far] = pin; Check((string)codes.PinnedIdent("CODEBBBBBB", far) == "", "one who isn't here"); pins.Remove(far); pins.Remove(ident); active.Remove(ident); Frames(5);
+    }
 
     /// <summary>The panel with a game's keys: every game has one, its cross puts it away and it stays away, a race's isn't moved.</summary>
     private static void Keys() {

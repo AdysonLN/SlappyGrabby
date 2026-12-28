@@ -26,6 +26,7 @@ internal struct GamesSide {
     internal double BoardAt = -9, BoardHeard = -99;
     // (at a race track: RpRaces.cs)
     internal List<(string Key, string Line, string? Stream)>? Races;
+    internal List<(string Key, int Left, string Who)>? RaceStarts;   // ("rcs": seconds till each of them starts, whose it is to start it)
     internal (string Key, string Line)? RaceWish;
     internal string RaceRead = string.Empty;
     internal string? RaceStream, RaceStreamed;
