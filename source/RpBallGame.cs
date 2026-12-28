@@ -110,14 +110,13 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
     }
 
     // ---- where to
-    internal enum RpAt { Spot, Hoop, Board, Someone }
-    internal readonly record struct RpGoal(RpAt What, Vector3 At, long Item = 0, nint Who = 0);
+    internal enum RpAt { Spot, Hoop, Board }
+    internal readonly record struct RpGoal(RpAt What, Vector3 At, long Item = 0);
     private readonly Random rpLuck = new();
     private readonly Dictionary<long, long> rpTargets = new();   // (the hoop or board, known before the first step of the flight)
 
     internal static Vector3 RpRimOf(Prop hoop) => hoop.Grip.At + Vector3.Transform(BallShapes.Rim(hoop.Pose) * hoop.Size, hoop.Grip.Turn);
     internal static Vector3 RpBullOf(Prop board) => board.Grip.At + Vector3.Transform(new Vector3(0, BallShapes.BoardFace, BallShapes.BullHigh) * board.Size, board.Grip.Turn);
-    internal static Vector3 RpChestOf(nint who) => Root(who, out var at, out var turn, out var scale) ? at + Vector3.Transform(new Vector3(0, 1.12f, .26f) * scale.Y, turn) : default;
 
     // What makes a game of it: at a hoop the mark slides from side to side over the rim, at a board it wanders about where you point. It goes to
     // wherever that is as you click. Further off it's wider and quicker; after a few drinks, more so.
@@ -141,14 +140,13 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         return (goal.At + Vector3.Transform(Vector3.UnitX, turn) * by.X + Vector3.Transform(Vector3.UnitZ, turn) * by.Y, default, 0);
     }
 
-    internal static Vector3 RpPlaySpeed(Prop p, in RpGoal goal, Vector3 from, Vector3 to, float arc) => goal.What switch { RpAt.Hoop => BallShapes.Lob(from, to), RpAt.Someone => TumbleWords.Throw(from, to, 1.25f), _ => RpFreeThrow(from, to, arc, p.Rig.Kind == "ball" ? RpBallSlower : 1) };
+    internal static Vector3 RpPlaySpeed(Prop p, in RpGoal goal, Vector3 from, Vector3 to, float arc) => goal.What switch { RpAt.Hoop => BallShapes.Lob(from, to), _ => RpFreeThrow(from, to, arc, p.Rig.Kind == "ball" ? RpBallSlower : 1) };
     internal const float RpBallSlower = 1.3f;                  // (a ball: straight, but not like a stone)
     /// <summary>(As it leaves the hand) how fast, how it's spun. As sure as anyone is, less after a few drinks.</summary>
     internal Vector3 RpHowFast(RpItem item, Vector3 from, Vector3 to, RpGoal goal, float arc, out Vector3 spin) {
-        var p = item.P; if(goal.What == RpAt.Someone && ObjectAlive(goal.Who)) to = RpChestOf(goal.Who);
+        var p = item.P;
         var far = Vector3.Distance(from, to); var way = SafeNormal(new Vector3(to.X - from.X, 0, to.Z - from.Z), Vector3.UnitZ); var steady = 1 - Math.Clamp((tipsiness.Drunk - .15f) / .85f, 0, 1);
         spin = p.Rig.Kind == "dart" ? Vector3.Zero : Vector3.Cross(way, Vector3.UnitY) * (goal.What == RpAt.Hoop ? 11 : -5);
-        props.Exchanges.Thrown(p.Id, goal.What == RpAt.Someone && pairs.IdentOf(goal.Who) is { Length: >= 8 } ident ? ident[..8] : string.Empty);
         if(goal.What is RpAt.Hoop or RpAt.Board) {
             rpTargets[p.Id] = goal.Item;
             to += BallShapes.Missed(way, far, p.Rig.Kind == "dart" ? .004f : .0025f, steady, rpLuck);   // (a hair of luck: it's the moment you pick that counts)
@@ -186,7 +184,7 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
 
     internal bool RpGameToClear => rpTargets.Count > 0 || rpBallsWere.Count > 0 || rpRounds.Count > 0 || rpRow != 0;
     internal void RpGameStops() { rpTargets.Clear(); rpBallsWere.Clear(); rpRounds.Clear(); rpRow = 0; }
-    internal bool RpGameOn() { if(rpBallsWere.Count > 0) return true; foreach(var i in props.All) if(props.Exchanges.Waiting(i.P.Id) || propMessages.Tells(i.P.Id).Pass?.Length > 0) return true; return false; }
+    internal bool RpGameOn() => rpBallsWere.Count > 0;
     /// <summary>(Every frame, after what's flying's been moved on) through a hoop, into a board, to a friend.</summary>
     internal void RpGameStep(PropScene scene) {
         var now = RpClock;
@@ -197,7 +195,6 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
             if(lay.P.Rig.Kind == "dart") RpDartIn(lay);
             else if(rpTargets.Remove(id) && lay.From.Length == 0 && last.ScoredIn == 0) rpRow = 0;
         }
-        List<(RpItem, nint)>? caught = null;
         using var lent = Spare.List(out List<RpShot> shots);
         tumbling.RpShots(shots);
         foreach(var shot in shots) {
@@ -220,15 +217,6 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
                 RpScored(scene, hoop, shot, was);
             }
         }
-        // (to somebody: into their hand, if they've one for it)
-        foreach(var item in props.All) if(item.P.Rig.Kind == "ball" && item.P.Placed && !props.Exchanges.Waiting(item.P.Id) && (item.From.Length == 0 ? props.Exchanges.PassTo(item.P.Id) : propMessages.Tells(item.P.Id).Pass) is { Length: 8 } to && RpWhoIs(to) is var who and not 0 && Vector3.Distance(tumbling.RpFlightPose(item.P.Id)?.At ?? item.P.Grip.At, RpChestOf(who)) < .46f) (caught ??= new()).Add((item, who));
-        if(caught != null) foreach(var (item, who) in caught) RpCaught(scene, item, who);
-        foreach(var item in props.All) if(props.Exchanges.WaitOver(item.P.Id, now) && item.From.Length == 0 && item.P.Placed) tumbling.RpDropThere(item);
-    }
-    private nint RpWhoIs(string start) {
-        if(Presence.MyIdent().StartsWith(start, StringComparison.Ordinal)) return SelfActor()?.Address ?? 0;
-        foreach(var (ident, who) in pairs.ByIdent) if(ident.StartsWith(start, StringComparison.Ordinal)) return who;
-        return 0;
     }
 
     private void RpScored(PropScene scene, RpItem hoop, in RpShot shot, Vector3 was) {
@@ -239,24 +227,6 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         RpShoutAt(rim + Vector3.UnitY * .45f, far < 1 ? "Dunk!" : (clean ? "Swish! " : string.Empty) + (far > 6.75f ? "3 points" : "2 points"), clean);
         if(mine && rpRow > 1) RpShoutAt(rim + Vector3.UnitY * .75f, $"{rpRow} in a row");
         soundPlayer.Play("rp_net", rim, .4f, far: 12, source: (nint)ball.P.Owner);
-    }
-
-    /// <summary>In somebody's reach that it's meant for: theirs, if it's you. Else, if it was yours, it waits there a moment for them to say so.</summary>
-    private void RpCaught(PropScene scene, RpItem item, nint who) {
-        var p = item.P; var id = p.Id;
-        if(RpShape(p) is not { } s || SelfActor() is not { } me) return;
-        var (at, turn) = tumbling.RpFlightPose(id) ?? (RpMiddle(p, s, p.Grip), p.Grip.Turn);
-        if(who == me.Address) {
-            var hand = propDoings.RpHandFor(who, at);
-            if(hand < 0 || !config.RpCatch || item.From.Length == 0 || item.Key.Length == 0) { propMessages.MissedPass(id); return; }
-            tumbling.RpTumbleGone(id); rpBallsWere.Remove(id); scene.Lie(id, RpGripOf(p, s, at, turn), at - Vector3.UnitY * TumbleWords.Under(s, turn));
-            propDoings.RpTakeUp(item, hand); return;
-        }
-        // (between two others: stopped there till one of them says)
-        if(item.From.Length > 0) rpBallsWere.Remove(id);
-        var foot = at - Vector3.UnitY * TumbleWords.Under(s, turn);
-        tumbling.RpStopPass(item, foot, turn);
-        scene.Lie(id, RpGripOf(p, s, at, turn), foot);
     }
 
     // ---- darts: three of them, one after the other
@@ -346,23 +316,6 @@ internal sealed partial class Tumbling {
         }
     }
 
-    internal (Vector3 At, Quaternion Turn)? RpFlightPose(long id) => rpRun.Things.TryGetValue(id, out var t) && t.Moving ? (t.At, t.Turn) : null;
-
-    internal void RpStopPass(RpItem item, Vector3 foot, Quaternion turn) {
-        var id = item.P.Id;
-        var fall = item.From.Length == 0 ? RpFallOf(id) : null;
-        rpRun.Forget(id);
-        props.Exchanges.Caught(id, RpClock);
-        if(fall == null) return;
-        fall.Via = string.Empty; propMessages.Changed(id); (fall.Pending, fall.Said, fall.Foot) = (false, "q" + RpTurnSaid(turn), foot);
-    }
-    internal void RpDropThere(RpItem item) {
-        if(RpShape(item.P) is not { } s) return;
-        RpRunSet(); if(!rpRun.Things.TryGetValue(item.P.Id, out var t)) return;
-        var fall = RpFallOf(item.P.Id); (fall.Pending, fall.Said) = (true, string.Empty); fall.Foot = t.At - Vector3.UnitY * TumbleWords.Under(s, t.Turn);
-        rpRun.Throw(t, t.At, t.Turn, new Vector3(0, .4f, 0), default);
-    }
-
     // ---- through a hoop on its way: where, how fast - told with the throw, as a hair's difference on the rim's another way down
     private string RpViaSaid(RpItem item, TumbleRun.Flight one, Vector3 foot) {
         var t = one.Thing;
@@ -376,10 +329,10 @@ internal sealed partial class Tumbling {
     private static ((int, TumbleRun.Frame)?, bool?) RpViaRead(string? said, Vector3 foot) => said?.Length > 0 && TumbleWords.Read(said, foot, out var clean, out var k, out var at, out var turn, out var speed, out var spin) && k > 0 ? ((k, new TumbleRun.Frame { At = at, Turn = turn, Speed = speed, Spin = spin }), clean == 1) : (null, null);
 }
 
-/// <summary>Handles aiming, wind-up swings, hoop and dartboard targets, and throwing or passing RP props to pairs.</summary>
+/// <summary>Handles aiming, wind-up swings, hoop and dartboard targets, and throwing RP props.</summary>
 internal sealed partial class Throwing {
-    /// <summary>What the mouse is on that this is thrown at: a hoop, a board, a pair who can catch it. Else, just there.</summary>
-    private RpGoal RpGoalUnder(Prop p, Vector2 mouse, nint them, nint passTo) {
+    /// <summary>What the mouse is on that this is thrown at: a hoop, a board. Else, just there.</summary>
+    private RpGoal RpGoalUnder(Prop p, Vector2 mouse, nint them) {
         // (on the screen, not by what's hit behind it: there may be nothing but sky there)
         bool On(Vector3 at, float wide) => GameGui.WorldToScreen(at, out var mid) && GameGui.WorldToScreen(at + Vector3.UnitY * wide, out var top, out _) && Vector2.Distance(mid, mouse) < MathF.Max(Vector2.Distance(mid, top), 14 * UiScale);
         foreach(var item in props.All) {
@@ -387,7 +340,7 @@ internal sealed partial class Throwing {
             if(p.Rig.Kind == "ball" && item.P.Rig.Kind == "hoop" && On(RpRimOf(item.P) + Vector3.UnitY * .22f, .52f)) return new(RpAt.Hoop, RpRimOf(item.P), item.P.Id);
             if(p.Rig.Kind == "dart" && them == 0 && item.P.Rig.Kind == "dartboard" && RpOnBoard(item.P, mouse) is { } there) return new(RpAt.Board, there, item.P.Id);
         }
-        return passTo != 0 ? new(RpAt.Someone, RpChestOf(passTo), Who: passTo) : default;
+        return default;
     }
 
     /// <summary>The mark over a rim, and what it slides along: green while it's a clean one.</summary>
@@ -398,15 +351,9 @@ internal sealed partial class Throwing {
         for(var pass = 0; pass < 2; pass++) { Vector2 last = default; var had = false; for(var i = 0; i <= 24; i++) { var (s, c) = MathF.SinCos(i * MathF.Tau / 24); if(!GameGui.WorldToScreen(at + (side * c + ahead * s) * .11f, out var dot)) { had = false; continue; } if(had) draw.AddLine(last, dot, pass == 0 ? 0x90000000u : ink, (pass == 0 ? 6 : 3.2f) * UiScale); (last, had) = (dot, true); } }
     }
 
-    /// <summary>One of your pairs, with a hand for it.</summary>
-    private bool RpCanCatch(nint who) => who != 0 && participants.Pairs.For(who) != null && propSharing.RpCanWith(who) && (props.Has(who, 0) == null || props.Has(who, 1) == null);
     private void RpPlayTip(Prop p, in RpGoal goal, nint hit, string? why) {
         var name = RpName(p.Type);
-        if(goal.What == RpAt.Someone) {
-            var pass = $"Pass to {propSharing.RpFirstName(goal.Who)}";
-            if(hit == 0) PluginTip.Show(name, why, (pass, "LMB"), ("Never mind", "RMB"));
-            else PluginTip.Show(name, why, (pass, "LMB"), ("At them", "Shift + LMB"), ("Never mind", "RMB"));
-        } else if(goal.What != RpAt.Spot) PluginTip.Show(name, why, (goal.What == RpAt.Hoop ? "Shoot" : "Throw", "LMB"), ("Never mind", "RMB"));
+        if(goal.What != RpAt.Spot) PluginTip.Show(name, why, (goal.What == RpAt.Hoop ? "Shoot" : "Throw", "LMB"), ("Never mind", "RMB"));
         else PluginTip.Show(hit != 0 ? $"{name} at {propSharing.RpFirstName(hit)}" : name, why, ("Throw", "LMB"), ("Never mind", "RMB"));
     }
     /// <summary>Where on a board the mouse is. Null: off it, or behind it.</summary>

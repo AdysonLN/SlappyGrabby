@@ -15,7 +15,7 @@ internal static class SupportSettings {
         PairEmotes AnimSync AutoDenyHands AutoDenyLeash AutoDenyCarry AutoDenyKiss AutoDenyUndress AutoDenyDps ConsentNotifications ConsentSound
         MaxDistance Strength PullLimit Bounce Butt Breasts Belly Thighs Penis Balls Ears Tail Hair Self Others RueBelly ThighJiggleBones ShowCircles
         ShowHandPreview RpHead RpWears RpTipsyBody RpTipsyWalk RpScreenDrunk RpScreenHigh RpScreen RpTab RpScreenCalm RpShare RpBubble RpLoose
-        RpBreaks RpShards RpTumble RpKick RpCatch RpPassOut RpSleepFor RpScreenOut RpCaffeineBody RpScreenCaffeine RpCaffeineLooks RpEarsOn RpEarsAll
+        RpBreaks RpShards RpTumble RpKick RpPassOut RpSleepFor RpScreenOut RpCaffeineBody RpScreenCaffeine RpCaffeineLooks RpEarsOn RpEarsAll
         RpEars RpFed RpLetIn RpBurnsFor RpTossStays RpTossSpent RpRealSmokes RpLollyAt RpPuffs HonorificOn HonorificUnder HonorificColourOn
         HonorificSupporter HonorificAlways HonorificSeconds HonorificGlowKind HonorificGradient HonorificMotion
         RpPoolEye RpPoolHides RpPoolWalks RpPoolLeft RpCardEye RpCardWalks RpBoardFlat RpRaceSeen RpRaceHead RpRaceSize RpRaceLift RpGameHidesHud RpFire RpFireLight RpFireSoft

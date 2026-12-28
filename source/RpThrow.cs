@@ -84,8 +84,8 @@ internal sealed partial class Throwing(Settings config, Props props, PropHands p
         RpItem? on = null; var near = 26f * UiScale;
         foreach(var other in props.All) if(other.P is { Placed: true, Busy: false } && other != item && RpShape(other.P) is { } s && GameGui.WorldToScreen(RpMiddle(other.P, s, other.P.Grip), out var dot) && Vector2.Distance(dot, mouse) is var gap && gap < near) (near, on) = (gap, other);
         // (somebody under the mouse, nearer than what's behind them: at them, just there)
-        var them = on == null && CameraPosition(out var eye) ? RpPersonUnder(me.Address, eye, SafeNormal(under.At - eye, Vector3.UnitZ), Vector3.Distance(eye, under.At), p.Rig.Kind == "ball", io.KeyShift) : default;
-        var plays = PropScene.Plays(p); var goal = plays ? RpGoalUnder(p, mouse, them.Hit, them.PassTo) : default;
+        var them = on == null && CameraPosition(out var eye) ? RpPersonUnder(me.Address, eye, SafeNormal(under.At - eye, Vector3.UnitZ), Vector3.Distance(eye, under.At)) : default;
+        var plays = PropScene.Plays(p); var goal = plays ? RpGoalUnder(p, mouse, them.Hit) : default;
         var to = goal.What != RpAt.Spot ? goal.At : on != null ? RpMiddle(on.P, RpShape(on.P)!, on.P.Grip) : them.Hit != 0 ? them.At : under.At + under.Normal * MathF.Min(shape.Far * .5f, .07f);
         var mark = ballGame.RpMarkOf(goal, at); if(goal.What is RpAt.Hoop or RpAt.Board) to = mark.At;
         // (further than an arm throws: as far as that, that way)

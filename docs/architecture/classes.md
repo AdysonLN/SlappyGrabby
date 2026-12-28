@@ -689,7 +689,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `ActorPose` | `RpScene.cs` | Grip positions are palm contact targets before this layer runs. |
 | `Art` | `RpLook.cs` | The pattern poured on a coffee. |
 | `Assist` | `RpSmoking.cs` | Smoking: how a cigarette's held (easy, raised by the face, pinched - either way round, cupped to the mouth), hung from the lips with the hands free, and lit - in the lips ... |
-| `BallGame` | `RpBallGame.cs` and others | Runs hoop and dartboard RP mini-games, managing stand placement, aiming marks, catches, scoring shouts, and dart rounds. |
+| `BallGame` | `RpBallGame.cs` and others | Runs hoop and dartboard RP mini-games, managing stand placement, aiming marks, scoring shouts, and dart rounds. |
 | `BarSips` | `RpAtTheBar.cs` | Drives the bar-drinking sequence that rests a hand on a placed glass, lifts it to sip, and sets it back. |
 | `Bartending` | `RpAtTheBar.cs` and others | Pours recipe ingredients and top-ups from lent bottles into a glass and applies drink toppings. |
 | `BodyRoom` | `RpClear.cs` | How far someone's body comes out, height by height, off the middle of their shoulders and the way their chest faces: for a box, a pack of six to be held clear of it. |
@@ -738,7 +738,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `PropDoings` | `PropDoings.cs` and others | Coordinates player RP prop actions, equipping, hold-to-act presses, auto-loops, bar sips, and bartending. |
 | `PropDyes` | `RpPurseHold.cs` | Four-zone hex dye presets, color conversion helpers, and persistence for dyeable RP props. |
 | `PropEffects` | `PropEffects.cs` | What props do beside being there: smoke, steam, flames, sparks and ash, soap bubbles, a pour, a camera's flash, what's heard of them. |
-| `PropExchanges` | `RpSharing.cs` and others | Tracks per-prop exchange state, offer button fades, feed answers, and ball-pass catch timers. |
+| `PropExchanges` | `RpSharing.cs` and others | Tracks per-prop exchange state, offer button fades, and feed answers. |
 | `PropFaces` | `RpFaces.cs` | The face with a prop: lips to a glass's rim and round a cigarette, cheeks drawn in on a drag, blown out after, the mouth stretched for lipstick and pressed together when it's on ... |
 | `PropFiles` | `RpFiles.cs` | Call once when creating a local temporary collection. |
 | `PropFlash` | `PropFlash.cs` | A camera's flash: a model of its own, a stand-in as the props are. |

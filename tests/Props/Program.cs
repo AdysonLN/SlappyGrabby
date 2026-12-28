@@ -68,11 +68,11 @@ internal static unsafe class Program {
         Waiting();
         ArmRates();
         SharedRoom();
-        PassingInCombat();
+        BallsAtPeople();
         PairHit();
         DartRounds();
         Baskets();
-        CaughtBall();
+        BallAgain();
         OffersGone();
         BurntGone();
         LeftBehind();
@@ -686,19 +686,14 @@ internal static unsafe class Program {
         Clear();
     }
 
-    private static void PassingInCombat() {
-        (nint Hit, nint PassTo) Aim(bool shift) {
-            var aim = (ITuple)Do("throwing.RpPersonUnder", me, Stood + Vector3.UnitY * 1.1f, Vector3.UnitX, 4f, true, shift).Gave!;
-            return ((nint)aim[0]!, (nint)aim[1]!);
-        }
+    private static void BallsAtPeople() {
+        nint Aim() => (nint)((ITuple)Do("throwing.RpPersonUnder", me, Stood + Vector3.UnitY * 1.1f, Vector3.UnitX, 4f).Gave!)[0]!;
         Ready();
         Taken(me, 0, "rp_basketball");
-        on.Add(ConditionFlag.InCombat);
-        Check(Aim(true) == (0, pal), "in combat, Shift still only passes the ball");
-        Theirs(0, "rp_wine", 1);
-        Theirs(1, "rp_cup", 2);
-        Check(Aim(false) == (0, 0), "...both hands full, no pass and no hit");
-        on.Remove(ConditionFlag.InCombat);
+        Check(Aim() == 0, "a ball isn't aimed at somebody who's no pair of yours, nor passed to them");
+        Check(string.Join(' ', Enum.GetNames(Headless.Kind("BallGame+RpAt")!)) == "Spot Hoop Board", "a ball's for the floor, a hoop or a wall: for nobody to catch");
+        var said = Do("propWords.RpReadMore", "rTESTPAL0").Gave!;
+        Check(said.Equals(Do("propWords.RpReadMore", "").Gave), "an older plugin says who's to catch it: nobody does");
         Clear();
     }
 
@@ -794,7 +789,7 @@ internal static unsafe class Program {
         Clear();
     }
 
-    private static void CaughtBall() {
+    private static void BallAgain() {
         var hoop = Down(Taken(me, -1, "rp_hoop"), Stood);
         Headless.Set(hoop, "Shown", true);
         var rim = (Vector3)Do("ballGame.RpRimOf", P(hoop)).Gave!;
@@ -814,8 +809,9 @@ internal static unsafe class Program {
             return shouts.Count;
         }
         Check(ThroughTwice() == 1, "a pair's ball scores once through the same hoop on one throw");
-        Do("ballGame.RpCaught", Scene, ball, me);
-        Check(Of(ball, "From") is "" && ThroughTwice() == 1, "caught and thrown again, it can score in that hoop again");
+        Do("tumbling.RpTumbleGone", Id(ball));
+        Do("ballGame.RpGameStep", Scene);
+        Check(Of(ball, "From") is not "" && ThroughTwice() == 1, "come to rest and thrown again, it can score in that hoop again");
         Clear();
     }
 

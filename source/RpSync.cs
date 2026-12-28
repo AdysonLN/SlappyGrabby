@@ -66,7 +66,7 @@ internal sealed partial class PropWords(Settings config, Props props, PropPack p
             N(pace); N(held ? 1 : 0); N(p.Uncapped ? 1 : 0);
             // (what it's called, for whoever takes it up: not said, nobody can)
             N(item.Touched); N(item.Host);
-            text.Append(",\"").Append(config.RpShare || !p.Placed || props.Exchanges.PassTo(p.Id).Length > 0 ? item.Key : string.Empty).Append("\",\"").Append(RpRecipes.Say(p)).Append(RpSayMore(item, doing?.Target ?? p.Pack?.Id ?? 0)).Append('"');
+            text.Append(",\"").Append(config.RpShare || !p.Placed ? item.Key : string.Empty).Append("\",\"").Append(RpRecipes.Say(p)).Append(RpSayMore(item, doing?.Target ?? p.Pack?.Id ?? 0)).Append('"');
             return text.Append(']').ToString();
     }
 
@@ -105,7 +105,6 @@ internal sealed partial class PropMessages {
 
         internal void Arrived(in RpSaid said) => Said = said.Doing >= 0 ? said.Said - 1 : said.Said;
         internal void Passed() => (saidMore, split) = (string.Empty, null);
-        internal void MissedPass() => tells = tells with { Pass = string.Empty };
 
         internal bool Knows(string drink) => ReferenceEquals(split, drink);
 
@@ -171,7 +170,6 @@ internal sealed partial class PropMessages {
     }
 
     internal RpMoreSaid Tells(long id) => heard.TryGetValue(id, out var one) ? one.Tells : default;
-    internal void MissedPass(long id) { if(heard.TryGetValue(id, out var one)) one.MissedPass(); }
 
     internal void Forget(long id) {
         heard.Remove(id);
