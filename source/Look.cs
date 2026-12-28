@@ -468,10 +468,10 @@ internal static partial class Look {
     internal static float PresetSaveWidth => ImGui.CalcTextSize("Save").X + 2.6f * Em;
 
     internal static bool ToolButton(string label, FontAwesomeIcon icon, float width, Vector4 ink,
-        bool iconOnly = false, string? hint = null, bool active = false) {
+        bool iconOnly = false, string? hint = null, bool active = false, float high = 0) {
         var show = !iconOnly && ImGui.CalcTextSize(label).X + 30 * Scale <= width;
         var hit = ActionButton(label,icon,show ? label : null,
-            new Vector2(width,ImGui.GetFrameHeight()),active,ink,Vector4.Lerp(ActionBackground,ink,0.42f));
+            new Vector2(width,MathF.Max(high,ImGui.GetFrameHeight())),active,ink,Vector4.Lerp(ActionBackground,ink,0.42f));
         if((!show || hint != null) && ImGui.IsItemHovered()) PluginTip.Action(hint ?? label);
         return hit;
     }
