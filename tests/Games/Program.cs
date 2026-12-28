@@ -46,7 +46,7 @@ internal static unsafe class Program {
     }
     private static int Run(string[] args) {
         Start();
-        foreach(var (name, part) in new (string, Action)[] { ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("pool", Pool), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner) }) {
+        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("pool", Pool), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner) }) {
             if(args.Length > 0 && !name.Contains(args[0])) continue;
             var (was, since) = (failed, Stopwatch.StartNew());
             try { part(); } catch(Exception ex) { Check(false, name, Short(ex)); try { ImGui.EndFrame(); } catch(Exception) { } }
@@ -181,6 +181,18 @@ internal static unsafe class Program {
     private static bool AnyLeft() => (bool)games.GameSat || ((string)games.Races.raceMine).Length + ((string)games.Boards.boardMine).Length + ((string)games.Cards.cardMine).Length + ((string)games.Pool.poolMine).Length > 0 || (int)games.Races.raceActs.Count + (int)games.Cards.cardSits.Count + (int)games.Pool.poolActs.Count > 0;
 
     // ---- the cases
+
+    /// <summary>A loading screen while you're at one: every prop's cleared, the UI goes on, no bone update comes.</summary>
+    private static void Loading() {
+        foreach(var (name, type, pose) in new[] { ("chess", "rp_chess", 0), ("poker", "rp_cardtable", 0), ("blackjack", "rp_cardtable", 1), ("roulette", "rp_roulette", 0), ("pool", "rp_pooltable", 0), ("race", "rp_race_mountain", 0) }) {
+            var item = Up(type, Stood + new Vector3(0, 0, 3), pose: pose); Frames(5); string key = item.Key;
+            if(name == "chess") games.Boards.BoardJoin(key, 0); else if(name == "pool") games.Pool.PoolJoin(key); else if(name == "race") games.Races.RaceJoin(key); else games.Cards.CardOpen(key);
+            Frames(5); props.Clear();
+            for(var i = 0; i < 3; i++) try { games.GamesStep(.016f); } catch(Exception ex) { Check(false, name + ", while loading", Short(ex)); break; }
+            Check(Till(26, () => !AnyLeft()), name + ": something's still on after it"); Frames(3);
+        }
+    }
+
 
     /// <summary>Chess, checkers, poker, blackjack, roulette: sat down, sat there, told of, and let go of as the table's put away.</summary>
     private static void Table(string name, string type, int kind) {

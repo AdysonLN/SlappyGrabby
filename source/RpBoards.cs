@@ -77,14 +77,14 @@ internal sealed partial class BoardTables(GameParts parts) : Game(parts) {
         }
         BoardHears(now); List<string>? gone = null;
         foreach(var (key, live) in boardLives) {
-            if(now - live.SeenAt > 20) { (gone ??= new()).Add(key); continue; } if(live.Seen != frame) continue;
+            if(now - live.SeenAt > 20) { (gone ??= new()).Add(key); continue; } if(live.Seen != frame || !props.Find(live.Item, out var on)) continue;   // (gone, in a loading screen: no bone update that'd count on)
             if(live.Keep is { } keep) {
                 foreach(var r in pairs.All) if(r.Games.BoardFresh) (r.Games.BoardFresh, r.Games.BoardHeard) = (false, now);   // (they say it again every few seconds: not heard for longer, and they're not there)
                 foreach(var r in pairs.All) if(r.Owner != 0 && now - r.Games.BoardHeard < 14 && r.Games.BoardSaid is { } said && said.Key == key && CardLetters.Ident(r.Ident) is { Length: 4 } who && who != Games.Cards.CardMe && (r.Games.BoardRead != said.Line || now - r.Games.BoardAt > 1)) { r.Games.BoardAt = now; r.Games.BoardRead = said.Line; if(r.Games.BoardWish is { } w) keep.Take(who, w, now); }
                 if(boardMine == key) keep.Take(Games.Cards.CardMe, boardWish, now); else if(keep.Game.SeatOf(Games.Cards.CardMe) >= 0) keep.Take(Games.Cards.CardMe, new BoardWish(), now); keep.Step(now, who => who == Games.Cards.CardMe ? boardMine == key : BoardPair(who) is { } pair && pair.Games.BoardSaid?.Key == key && now - pair.Games.BoardHeard < 14);
                 if(live.Game == null || keep.Game.No != live.Game.No) { live.Line = keep.Game.Say(); BoardTakes(live, now); boardSaidAt = 0; }
             }
-            if(live.Game is { } g && live.Off < 30) BoardShown(live, g, props.At(live.Item), dt, now);
+            if(live.Game is { } g && live.Off < 30) BoardShown(live, g, on, dt, now);
         }
         if(gone != null) foreach(var key in gone) { boardLives.Remove(key); if(boardMine == key) { BoardUp(); Games.Cards.CardWarns("The board's gone."); } }
         if(me != 0 && there) BoardSelf(me, at, dt, now);

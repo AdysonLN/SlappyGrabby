@@ -149,7 +149,7 @@ internal sealed partial class CardTables(GameParts parts) : Game(parts) {
         }
         CardTops(); CardHears(now); List<string>? gone = null;
         foreach(var (key, live) in cardLives) {
-            if(now - live.SeenAt > (live.Dropped ? .5 : live.Mine ? 4 : CardLost)) { (gone ??= new()).Add(key); continue; } if(live.Seen != frame) continue; var on = props.Find(live.Item, out var there_) ? there_ : null;
+            if(now - live.SeenAt > (live.Dropped ? .5 : live.Mine ? 4 : CardLost)) { (gone ??= new()).Add(key); continue; } if(live.Seen != frame || !props.Find(live.Item, out var on)) continue;   // (gone, in a loading screen: no bone update that'd count on)
             if(live.Keep is { } keep && !keep.Game.Closed) { if(now - live.CareAt > .25) keep.Hears(CardMe, CardHeardHere(key)); keep.Step(now, who => CardIsThere(who, key, keep.Game), CardOnline(keep.Game), CardElsewhere); if(keep.Game.No != live.Game?.No || live.Line.Length == 0 || now - live.CareAt > .25 && keep.SayCare(now) != live.CareLine) CardTells(live); else if(now - live.CareAt > .25) live.CareAt = now; if(on is { Caught: > 0 }) CardMinds(on, keep.Care.First == CardMe ? string.Empty : keep.Care.First); }
             else if(on != null && live.Game is { } its) CardNext(live, on, its, now);
             // (whoever put it up has it again: theirs to move and to put away)
