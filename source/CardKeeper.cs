@@ -7,7 +7,7 @@ using System.Text;
 namespace SlappyProps;
 
 // Whoever put the table up runs it: takes what everybody wants, sees that it's allowed, keeps the time, goes on with the hand. And what a player's plugin says.
-internal enum CardWant : byte { Sit = 1, Leave, More, Do, Bet, Away, Paid, Got, Deal, Settle, Stakes, Without, Bank }   // (Without: on without somebody who isn't back (A: 0 - rather wait). Bank: they'd be the bank, with so much)
+internal enum CardWant : byte { Sit = 1, Leave, More, Do, Bet, Away, Paid, Got, Deal, Settle, Stakes, Without, Bank, Insure }   // (Without: on without somebody who isn't back (A: 0 - rather wait). Bank: they'd be the bank, with so much. Insure: A 1 they would, 0 they wouldn't, in round B)
 /// <summary>What a player asks of whoever runs the table.</summary>
 internal readonly record struct CardWish(int N, CardWant What, long A, long B, string Who);
 
@@ -39,7 +39,7 @@ internal sealed class CardKeeper {
     internal const double Soon = 3.5, Waits = 30, Quiet = 20, Alone = 60;    // (seconds not heard of: gone for now; waited then before it's asked; not everybody says anything to that: those who have decide; nobody does: on without them)
     private (string Who, long Money, long Gil)? wants; private readonly Dictionary<string, string[]> hears = new(); private readonly HashSet<string> trusts = new();   // (trusts: not heard by me yet, but whoever kept it before had)
      private double hostAt, offAt, stepAt, careAt = -99; private bool hostOut; private string careSaid = string.Empty; private int careNo = -1;
-    private int sealId = RandomNumberGenerator.GetInt32(1 << 20); private double till, turnTill, goneAt; private bool dealt;
+    private int sealId = RandomNumberGenerator.GetInt32(1 << 20); private double till, goneAt; private readonly CardPatience patience = new(); private double turnTill { get => patience.Till; set => patience.Moves(value); } private bool dealt;
     /// <summary>(Blackjack, roulette) no more bets: now everybody's part of it is asked for, and only now, so not even the plugin of whoever's bank it is can work out what comes while there's still something to bet.
     /// True once all of those who bet have said theirs. Nothing heard from somebody: they get their bet back.</summary>
     private bool AllParts(double now) {
@@ -78,27 +78,48 @@ internal sealed class CardKeeper {
         switch(w.What) {
             case CardWant.Sit: var why = who == g.Host && g.Hosted ? "You're the dealer." : who == g.Host && g.Banked ? "It's your bank they play against." : g.Sit(who, (int)Math.Min(w.A, 99), w.B, gil); if(why == CardGame.Full && g.Room > 0) { Frees(); why = g.Sit(who, -1, w.B, gil); if(why == CardGame.Full) why = "There's a seat for you as soon as this hand's over."; } if(!string.IsNullOrEmpty(why)) refused = (who, w.N, why); if(g.Kind == CardKind.Poker) Next = null; break;
             case CardWant.Leave: if(Care.Frozen) g.LeaveNow(who); else g.Leave(who); Drop(who); break;
+            // (whoever deals needn't ask anybody, nor wait till they've had their time)
+            case CardWant.Without when w.A != 0 && who == g.Host && g.Hosted && g.Banked && g.SeatOf(w.Who) is >= 0 and var o: Drop(w.Who); Skips(g.Seats[o]); break;
             case CardWant.Without: if(who != w.Who && Care.Of(w.Who) is { Asked: true } asks) asks.Says[who] = w.A != 0; break;
             case CardWant.Bank: if(Care.Waits.Find(q => q.Bank && q.Asked) is { } bank && who != bank.Who && w.B >= g.Small && w.B <= gil) Takes(who, w.B, gil, now); else if(who == Care.First && who != g.Host && g.Banked && w.B >= g.Small && w.B <= gil) wants = (who, w.B, gil); break;
             case CardWant.More: g.More(who, w.A); break;
-            case CardWant.Away: if(g.SeatOf(who) is >= 0 and var i) g.Seats[i].Away = w.A != 0; break;
+            case CardWant.Away: patience.Forgets(who); if(g.SeatOf(who) is >= 0 and var i) g.Seats[i].Away = w.A != 0; break;
             // (which turn it was for: a second click isn't the next one's)
-            case CardWant.Do: if((w.A >> 6) == g.TurnNo) { var act = (CardAct)(w.A & 63); if(g.Kind == CardKind.Poker ? g.Do(who, act, w.B) : g.Kind == CardKind.Blackjack && g.JackDo(who, act, promise.Card)) turnTill = 0; } break;
+            case CardWant.Do: if((w.A >> 6) == g.TurnNo) { var act = (CardAct)(w.A & 63); if(g.Kind == CardKind.Poker ? g.Do(who, act, w.B) : g.Kind == CardKind.Blackjack && (act == CardAct.Fold ? Extras.Terms.Surrender && g.JackSurrenders(who) : g.JackDo(who, act, promise.Card))) turnTill = 0; } break;
             case CardWant.Bet: g.JackBet(who, w.B); break;
+            case CardWant.Insure: if(Extras.Asking && w.B == g.Round && g.SeatOf(who) is >= 0 and var at && g.InsuresFor(at) > 0) Extras.Says(at, w.A != 0); break;
             case CardWant.Paid: g.Debts.Paid(who, w.Who, false); break;
             case CardWant.Got: g.Debts.Paid(who, w.Who, true); break;
             case CardWant.Deal: if(who == g.Host) clicked = true; break;
             case CardWant.Settle: if(who == g.Host && g.Quiet) g.SettleAll(); break;
         }
     }
-    private void To(CardStage stage, double now, double lasts) { Game.To(stage); till = now + lasts; (dealt, clicked, clickTill) = (false, false, now + lasts + 8); New(); }
+    private TableExtras Extras => Care.Extras;
+    /// <summary>What it's played by from the next round on.</summary>
+    internal void Wants(TableTerms terms) { Extras.Wants(terms); New(); }
+    private void To(CardStage stage, double now, double lasts) {
+        // (what it came to lies there longer, where it's to go on slowly and nobody says when)
+        if(stage == CardStage.Pay && (Extras.Terms.Pace == CardPace.Relaxed || Extras.Terms.Pace == CardPace.Dealer && !(HostClicks && Game.Hosted))) lasts += TableExtras.Rests; Game.To(stage); till = now + lasts; (dealt, clicked, clickTill) = (false, false, till + Extras.Clicks); New();
+    }
     /// <summary>Long enough at it - and the dealer, if there's one, has turned the next one (or let it lie for eight seconds).</summary>
     private bool Goes(double now) { if(now < till) return false; if(!HostClicks || !Game.Hosted || clicked || now > clickTill) { clicked = false; return true; } return false; }
     /// <summary>What's waited for is the dealer.</summary>
-    internal bool Asks(double now) => HostClicks && Game.Hosted && now >= till && !clicked &&
-        // Blackjack starts the dealer's clock with the first bet, even if the table sat empty.
-        now <= (Game.Kind == CardKind.Blackjack ? turnTill : clickTill) &&
-        (Game.Kind == CardKind.Poker ? Game.Turn < 0 && Game.Stage is >= CardStage.First and <= CardStage.River or CardStage.Pay or CardStage.Open : Game.Stage == CardStage.Bets && Game.Seats.Any(s => s.Bets[0] > 0));
+    internal bool Asks(double now) => HostClicks && Game.Hosted && now >= till && !clicked && (Game.Kind == CardKind.Poker
+        ? now <= clickTill && (Game.Turn < 0 && Game.Stage is >= CardStage.First and <= CardStage.River or CardStage.Pay or CardStage.Open)
+        // At blackjack and roulette the dealer's clock starts with the first bet, even if the table sat empty.
+        : Game.Stage == CardStage.Pay ? Extras.Terms.Pace == CardPace.Dealer : now <= turnTill && Game.Stage == CardStage.Bets && Game.Seats.Any(s => s.Bets[0] > 0));
+    /// <summary>(Blackjack, roulette) what it came to has lain there long enough, for the dealer too if they're to say so.</summary>
+    private bool Rested(double now) => now >= till && (Extras.Terms.Pace != CardPace.Dealer || Goes(now));
+    /// <summary>Between two rounds, nothing on the table: the new terms. (A round of its own, so no bet still on its way counts in the old chips)</summary>
+    private void Agrees() { var g = Game; if(Extras.Wanted is not { } terms || g.Stage != CardStage.Open && (g.Stage != CardStage.Bets || g.Seats.Any(s => s.Bets[0] > 0))) return; Extras.Agrees(g, terms); if(g.Stage == CardStage.Bets) g.BankRound(); New(); }
+    /// <summary>(Blackjack) the dealer shows an ace: who'd insure their bet. True: that's still being asked.</summary>
+    private bool Insures(double now) {
+        var g = Game; if(!Extras.Terms.Insurance) return false; var open = false; for(var i = 0; i < g.Seats.Length; i++) open |= g.InsuresFor(i) > 0; if(!open) return false;
+        if(!Extras.Asked(g.Round)) { Extras.Asks(g.Round); turnTill = now + Math.Min(g.Secs, InsureTakes); New(); }
+        if(now < turnTill) for(var i = 0; i < g.Seats.Length; i++) if(g.InsuresFor(i) > 0 && g.Seats[i] is { Gone: false, Away: false, Leaves: false } && Extras.Says(i) == 0) return true;
+        var natural = CardRules.Natural([g.Table[0], promise.Hole]); for(var i = 0; i < g.Seats.Length; i++) if(Extras.Says(i) == 2) g.JackInsured(i, natural); Extras.AsksNoMore(natural); turnTill = 0; New(); return false;
+    }
+    private const double InsureTakes = 20;
     internal double Left(double now) => turnTill > 0 ? Math.Max(0, turnTill - now) : 0;
 
     /// <summary>How long what's shown takes: the cards out, turned, the money across.</summary>
@@ -107,7 +128,8 @@ internal sealed class CardKeeper {
     /// <param name="there">Whether they're here, and at it.</param>
     /// <param name="left">Whether they've gone elsewhere, not just gone: nobody waits for that.</param>
     /// <param name="online">Whether I am: not, and it all stands still. (It's not them who are gone, then)</param>
-    internal void Step(double now, Func<string, bool> there, bool online = true, Func<string, bool>? left = null) {
+    /// <param name="afk">Whether they're there, but not at their keyboard.</param>
+    internal void Step(double now, Func<string, bool> there, bool online = true, Func<string, bool>? left = null, Func<string, bool>? afk = null) {
         var g = Game; var by = Math.Clamp(now - stepAt, 0, 60); stepAt = now;
         if(!online) { offAt = now; Later(by); return; } if(offAt > 0) { offAt = 0; hostAt = aloneAt = now; foreach(var s in g.Seats) if(s.There) last[s.Who] = now; }
         // whoever isn't here any more: waited for a while, their seat stays theirs
@@ -130,7 +152,7 @@ internal sealed class CardKeeper {
         if(Next is { Lost: not 0 }) { Next = null; New(); }   // (somebody's come back without their part of it: another one)
         // (whoever put it up is back and would have their bank again: between two rounds)
         if(wants is { } back && (g.Stage == CardStage.Pay && now >= till || g.Stage == CardStage.Bets && !g.Seats.Any(s => s.Bets[0] > 0))) { wants = null; if(!Care.Frozen && Care.Waits.Count == 0) Takes(back.Who, back.Money, back.Gil, now); New(); }
-        Asks_(now); if(Care.Frozen) { Later(by); return; }
+        Asks_(now); if(Care.Frozen) { Later(by); return; } if(afk != null) Idles(now, afk); Agrees();
         if(g.Kind == CardKind.Poker) Poker(now); else if(g.Kind == CardKind.Roulette) Spins(now); else Jack(now);
     }
     private double aloneAt; private const double Kept = 1800;
@@ -138,7 +160,21 @@ internal sealed class CardKeeper {
     private void Frees() { CardSeat? o = null; foreach(var s in Game.Seats) if(s is { There: true, Gone: true, Out: true, Plays: false } && (o == null || last.GetValueOrDefault(s.Who) < last.GetValueOrDefault(o.Who))) o = s; if(o != null) { SealsGone(o.Who); if(Care.Frozen) Game.LeaveNow(o.Who); else Game.Leave(o.Who); New(); } }
     private void SealsGone(string who) { foreach(var seal in new[] { Now, Next }) if(seal?.IndexOf(who) is >= 0 and var k && (seal.Gone >> k & 1) == 0) { seal.Leaves(k); New(); } if(Next?.IndexOf(who) >= 0) Next = null; }
     /// <summary>All that's to happen at some time: so much later.</summary>
-    private void Later(double by) { till += by; clickTill += by; if(turnTill > 0) turnTill += by; if(goneAt > 0) goneAt += by; if(calledAt > 0) calledAt += by; if(offAt > 0) foreach(var w in Care.Waits) { w.Till += by; w.AskedAt += by; } }
+    private void Later(double by) { till += by; clickTill += by; patience.Later(by); if(goneAt > 0) goneAt += by; if(calledAt > 0) calledAt += by; if(offAt > 0) foreach(var w in Care.Waits) { w.Till += by; w.AskedAt += by; } }
+
+    // ---- somebody isn't there: skipped till they are
+    /// <summary>On without them: out of this round if it can be, sat out till they say they're back - or are to be seen to be.</summary>
+    private void Skips(CardSeat s) {
+        var g = Game; var theirs = g.Turn >= 0 && g.Seats[g.Turn] == s; if(g.Banked) { g.Without(s.Who); s.Out = s.Gone; } if(!s.Gone) { s.Away = true; patience.Skips(s.Who); } if(theirs) turnTill = 0; New();
+    }
+    /// <summary>Where nobody deals who could say so (poker, a wheel that spins itself) it goes on by itself without whoever holds it up and isn't at their keyboard. Back at it: they're in again.</summary>
+    private void Idles(double now, Func<string, bool> afk) {
+        var g = Game; foreach(var s in g.Seats) {
+            if(!s.There || s.Gone) continue;
+            if(s.Away) { if(patience.Back(s.Who, afk)) { s.Away = false; New(); } continue; }
+            if(g.Banked && g.Hosted || !patience.Tried(now) || !(g.Kind == CardKind.Roulette ? !s.Done[0] : g.Turn >= 0 && g.Seats[g.Turn] == s)) continue; if(afk(s.Who)) Skips(s);
+        }
+    }
 
     // ---- somebody's gone
     private void Wait(string who, bool bank, double now, double had = 0) { if(Care.Of(who) == null) Care.Waits.Add(new CardWait { Who = who, Bank = bank, Till = now + Waits - Math.Clamp(had, 0, Waits - 3) }); }
@@ -146,18 +182,19 @@ internal sealed class CardKeeper {
     /// <summary>Whether it's still open what's to be done about one of those who'd play now.</summary>
     private bool Waited { get { foreach(var w in Care.Waits) if(w.Who == Game.Host || Game.SeatOf(w.Who) is >= 0 and var i && !Game.Seats[i].Leaves && (Game.Seats[i].In || !Game.Seats[i].Away && Game.Seats[i].Money > 0)) return true; return false; } }
     private bool WaitedFor(int seat) => seat >= 0 && Game.Seats[seat].Gone && Care.Of(Game.Seats[seat].Who) != null;
-    /// <summary>Their time's up: everybody who's here is asked. On without them as soon as half of them say so; most would rather wait: that again.</summary>
+    /// <summary>Their time's up: at poker it goes on without them, else everybody who's here is asked. On without them as soon as half of them say so; most would rather wait: that again.</summary>
     private void Asks_(double now) {
         var g = Game; for(var n = Care.Waits.Count - 1; n >= 0; n--) {
-            var w = Care.Waits[n]; if(!w.Asked) { if(now >= w.Till) { (w.Asked, w.AskedAt, w.Till) = (true, now, now + Alone); w.Says.Clear(); New(); } continue; }
+            var w = Care.Waits[n]; if(!w.Asked) { if(now >= w.Till && g.Kind == CardKind.Poker) GoesOn(n); else if(now >= w.Till) { (w.Asked, w.AskedAt, w.Till) = (true, now, now + Alone); w.Says.Clear(); New(); } continue; }
             int here = 0, goes = 0, stays = 0, goesBits = 0, staysBits = 0; void Says(string who, int bit) { here++; if(!w.Says.TryGetValue(who, out var go)) return; if(go) { goes++; goesBits |= 1 << bit; } else { stays++; staysBits |= 1 << bit; } }
             for(var i = 0; i < g.Seats.Length; i++) if(g.Seats[i] is { There: true, Gone: false, Leaves: false } s) Says(s.Who, i); if(g.Hosted && g.Host != w.Who && Care.Of(g.Host) == null && !hostOut) Says(g.Host, 6);
             if((w.Goes, w.Stays) != (goesBits, staysBits)) { (w.Goes, w.Stays) = (goesBits, staysBits); New(); } var late = now - w.AskedAt > Quiet;
             // (the bank: only once somebody else would be it)
-            if(!w.Bank && (goes > 0 && (goes * 2 >= here || late && goes > stays) || goes + stays == 0 && now >= w.Till)) { Care.Waits.RemoveAt(n); if(w.Who == g.Host && g.SeatOf(w.Who) < 0) hostOut = true; else g.Without(w.Who, Now != null && Now.Safe(Now.IndexOf(w.Who))); turnTill = 0; New(); continue; }
+            if(!w.Bank && (goes > 0 && (goes * 2 >= here || late && goes > stays) || goes + stays == 0 && now >= w.Till)) { GoesOn(n); continue; }
             if(stays * 2 > here || late && stays > 0 && stays >= goes) { (w.Asked, w.Till) = (false, now + Waits); w.Again++; w.Says.Clear(); (w.Goes, w.Stays) = (0, 0); New(); }
         }
     }
+    private void GoesOn(int n) { var g = Game; var who = Care.Waits[n].Who; Care.Waits.RemoveAt(n); if(who == g.Host && g.SeatOf(who) < 0) hostOut = true; else g.Without(who, Now != null && Now.Safe(Now.IndexOf(who))); turnTill = 0; New(); }
     /// <summary>Somebody else is the bank: settled with the one before, and from here on it's theirs - and theirs to keep.</summary>
     private void Takes(string who, long money, long gil, double now) { var was = Game.Host; Game.NewBank(who, money, gil); Drop(was); promise.Gone(); (hostOut, hostAt) = (false, now); turnTill = calledAt = 0; To(CardStage.Open, now, .5); }
     /// <summary>What a player says of who else at it they can hear: whoever hears all of them can take over.</summary>
@@ -187,7 +224,7 @@ internal sealed class CardKeeper {
             if(k.promise.Is(bank, t.Print)) { if(g.Stage == CardStage.Shuffle) g.To(CardStage.Bets); if(g.Kind == CardKind.Blackjack && g.Stage is CardStage.Deal or CardStage.Play or CardStage.Dealer) k.promise.Shuffles(g.Round, Math.Max(bank!.At, g.Table.Count + g.Seats.Sum(s => s.Hands[0].Count + s.Hands[1].Count))); }
             else if(g.Stage is CardStage.Bets or CardStage.Pay or CardStage.Open) { if(g.Stage == CardStage.Bets) g.To(CardStage.Open); } else g.BankVoid();
         }
-        if(care != null) foreach(var n in care.Next) if(n != me) k.trusts.Add(n); k.Care.Frozen = g.Banked && g.Host != me; return k;
+        if(care != null) foreach(var n in care.Next) if(n != me) k.trusts.Add(n); k.Care.Frozen = g.Banked && g.Host != me; if(care != null) { k.Care.Extras = care.Extras; g.Debts.OnlyCounts(care.Extras.Terms.NoGil); } return k;
     }
     /// <summary>What only this plugin knows of the round, for its own computer.</summary>
     internal CardBankKeeps? BankKeeps => promise.Keeps(Game.Round);
@@ -195,8 +232,8 @@ internal sealed class CardKeeper {
     private void Turns(double now) {
         var g = Game; if(g.Turn < 0) { turnTill = 0; return; } if(WaitedFor(g.Turn)) { turnTill = 0; return; }   // (their go, and they aren't here: no time runs)
         if(g.Seats[g.Turn] is { Out: true, Gone: true } o) { if(g.Kind == CardKind.Poker) g.Do(o.Who, CardAct.Fold, 0); else g.JackDo(o.Who, CardAct.Stand, promise.Card); New(); return; }
-        if(turnTill == 0) { turnTill = now + g.Secs; return; } if(now < turnTill) return; turnTill = 0; var s = g.Seats[g.Turn];
-        if(g.Kind == CardKind.Poker) { if(!g.Do(s.Who, CardAct.Check, 0)) g.Do(s.Who, CardAct.Fold, 0); s.Away = true; } else g.JackDo(s.Who, CardAct.Stand, promise.Card); New();
+        var s = g.Seats[g.Turn]; if(!s.Away) { if(turnTill == 0) { patience.Starts(g, now); return; } if(now < turnTill) return; if(g.Kind == CardKind.Poker) Skips(s); }   // (sat out: nobody waits for that)
+        turnTill = 0; if(g.Kind == CardKind.Poker) { if(!g.Do(s.Who, CardAct.Check, 0)) g.Do(s.Who, CardAct.Fold, 0); } else g.JackDo(s.Who, CardAct.Stand, promise.Card); New();
     }
 
     private void Poker(double now) {
@@ -206,7 +243,7 @@ internal sealed class CardKeeper {
         switch(g.Stage) {
             case CardStage.Open or CardStage.Shuffle:
                 if(order.Length < 2) { if(g.Stage != CardStage.Open) To(CardStage.Open, now, 0); if(g.Seats.Any(s => s.Leaves)) { g.Between(); New(); } break; }
-                if(Waited) { till = Math.Max(till, now + .8); clickTill = till + 8; if(g.Seats.Any(s => s.Leaves)) { g.Between(); New(); } break; }   // (who's in the next one isn't known yet)
+                if(Waited) { till = Math.Max(till, now + .8); clickTill = till + Extras.Clicks; if(g.Seats.Any(s => s.Leaves)) { g.Between(); New(); } break; }   // (who's in the next one isn't known yet)
                 if(g.Stage == CardStage.Open) { if(Goes(now)) To(CardStage.Shuffle, now, g.Round == 0 ? 2.5 : 1.2); break; }
                 if(now >= till && Next is { Ready: true } && Next.Order.SequenceEqual(order) && g.PokerStart(who)) { (Now, Next) = (Next, null); To(CardStage.Deal, now, DealTakes(2 * order.Length, CardTable.DealEvery(g))); }
                 break;
@@ -222,7 +259,7 @@ internal sealed class CardKeeper {
                 if(g.PokerDone || g.Seats.All(s => !s.Plays || s.Hands[0].All(c => c >= 0))) {
                     // (nobody's left to bet, and there are cards to come: those, one round after another)
                     if(!g.PokerDone && g.Table.Count < 5) { if(now >= till) To(g.Table.Count == 0 ? CardStage.Flop : g.Table.Count == 3 ? CardStage.Turn : CardStage.River, now, 0); }
-                    else if(now >= till) { var alone = g.PokerDone; g.PokerPay(); To(CardStage.Pay, now, alone ? FoldTakes : PayTakes); }
+                    else if(now >= till) { var alone = g.PokerDone; var put = g.Seats.Select(s => s.Put).ToArray(); var shown = CardLosers.Shown(g); g.PokerPay(); if(shown) Extras.Dares(CardLosers.Loser(g, put)); To(CardStage.Pay, now, alone ? FoldTakes : PayTakes); }
                 } else if(Waited) till = now; else if(now > till + Gone) { g.PokerVoid(); To(CardStage.Pay, now, 1.5); }
                 break;
             case CardStage.Pay: if(Goes(now)) { g.Between(); Now = null; To(CardStage.Open, now, .3); } break;
@@ -241,7 +278,7 @@ internal sealed class CardKeeper {
         if(g.Turn >= 0) { Turns(now); if(g.Turn >= 0) return; till = now + .9; }
         if(now < till) return;
         // the round's over: into the middle with it, on to the next
-        if(g.Seats.Any(s => s.Bet > 0)) { g.StreetEnds(); till = now + SweepTakes; (clicked, clickTill) = (false, till + 8); New(); return; }
+        if(g.Seats.Any(s => s.Bet > 0)) { g.StreetEnds(); till = now + SweepTakes; (clicked, clickTill) = (false, till + Extras.Clicks); New(); return; }
         if(g.PokerDone) { To(CardStage.Show, now, 0); return; }
         if(g.Seats.Count(s => s.Plays && s.Money > 0) <= 1) { if(g.Seats.Any(s => s.Plays && s.Hands[0].Contains(CardRules.Hidden))) { To(CardStage.Show, now, .8); return; } }
         if(!Goes(now)) return;
@@ -257,21 +294,21 @@ internal sealed class CardKeeper {
                 if(g.Seats.Any(s => s.Leaves)) { var keep = g.Seats.Select(s => s.Leaves ? 0 : s.Bets[0]).ToArray(); foreach(var s in g.Seats) if(s.Leaves) { s.Money += s.Bets[0]; s.Bets[0] = 0; } g.Between(); for(var i = 0; i < keep.Length; i++) if(g.Seats[i].There) g.Seats[i].Bets[0] = keep[i]; New(); }
                 if(!g.Seats.Any(s => s.Bets[0] > 0)) { turnTill = 0; clicked = false; break; } if(Waited) { if(turnTill > 0) turnTill = Math.Max(turnTill, now + 6); clicked = false; break; }
                 // (the dealer deals; or it's dealt once everybody's in, or the time for it is over)
-                if(turnTill == 0) { turnTill = now + g.Secs; New(); }
+                if(turnTill == 0) { patience.Starts(g, now); New(); }
                 if(now < till || !(clicked || now >= turnTill || !HostClicks && g.AllBet())) break;
                 clicked = false;
                 turnTill = 0; AskParts(now); break;
             case CardStage.Shuffle:
                 if(!AllParts(now)) break; promise.Shuffles(g.Round + 1);
                 if(g.JackDeal(promise.Card)) { promise.Hides(g.Table[1]); g.Table[1] = CardRules.Hidden; To(CardStage.Deal, now, DealTakes(2 * g.Seats.Count(s => s.In) + 2, CardTable.DealEvery(g))); } break;
-            case CardStage.Deal: if(now >= till) { g.JackBegins(promise.Hole); if(g.Stage == CardStage.Dealer) To(CardStage.Dealer, now, .8); turnTill = 0; New(); } break;
+            case CardStage.Deal: if(now >= till && !Insures(now)) { g.JackBegins(promise.Hole); if(g.Stage == CardStage.Dealer) To(CardStage.Dealer, now, .8); turnTill = 0; New(); } break;
             case CardStage.Play: Turns(now); if(g.Stage == CardStage.Dealer) To(CardStage.Dealer, now, 1.1); break;
             case CardStage.Dealer:
                 if(now < till) break;
                 if(g.Table[1] < 0) { g.Table[1] = promise.Hole; till = now + 1.2; New(); break; }
                 if(g.JackDealerDraws()) { g.Table.Add(promise.Card()); till = now + 1.15; New(); break; }
-                promise.Tells(g.Round); g.JackPay(); To(CardStage.Pay, now, 4.2); break;
-            case CardStage.Pay: if(now >= till) { g.Between(); To(CardStage.Bets, now, .5); } break;
+                promise.Tells(g.Round); g.JackPay(); Extras.Dares(CardLosers.Loser(g)); To(CardStage.Pay, now, 4.2); break;
+            case CardStage.Pay: if(Rested(now)) { g.Between(); To(CardStage.Bets, now, .5); } break;
         }
     }
     private void Spins(double now) {
@@ -282,12 +319,12 @@ internal sealed class CardKeeper {
                 if(promise.Print == null) Promise(); if(g.Seats.Any(s => s.Leaves)) { for(var i = 0; i < g.Seats.Length; i++) if(g.Seats[i].Leaves) { g.Seats[i].Money += g.Seats[i].Bets[0]; g.Seats[i].Bets[0] = 0; g.Seats[i].Lays.Clear(); } var keep = g.Seats.Select(s => (s.Bets[0], s.Done[0], s.Lays.ToArray())).ToArray(); g.Between(); for(var i = 0; i < keep.Length; i++) if(g.Seats[i].There) { (g.Seats[i].Bets[0], g.Seats[i].Done[0]) = (keep[i].Item1, keep[i].Item2); g.Seats[i].Lays.AddRange(keep[i].Item3); } New(); }
                 if(!g.Seats.Any(s => s.Bets[0] > 0)) { turnTill = calledAt = 0; clicked = false; break; } if(Waited) { if(turnTill > 0) turnTill = Math.Max(turnTill, now + 6); clicked = false; calledAt = 0; break; }
                 // (the dealer spins it; or it goes once everybody's said that's all, or the time for it is over)
-                if(turnTill == 0) { turnTill = now + g.Secs; New(); } // (called: a moment for what's on its way)
+                if(turnTill == 0) { patience.Starts(g, now); New(); } // (called: a moment for what's on its way)
                 if(clicked && calledAt == 0) calledAt = now + .9; if(now < till || !(calledAt > 0 && now > calledAt || now > turnTill || g.AllLaid())) break; clicked = false; turnTill = calledAt = 0;
                 AskParts(now); break;
             case CardStage.Shuffle: if(!AllParts(now)) break; g.WheelSpin(promise.Number(g.Round + 1)); To(CardStage.Play, now, Wheel.Lasts); break;
-            case CardStage.Play: if(now < till) break; promise.Tells(g.Round); g.WheelPay(); To(CardStage.Pay, now, 6.2); break;
-            case CardStage.Pay: if(now >= till) { g.Between(); To(CardStage.Bets, now, .3); } break;
+            case CardStage.Play: if(now < till) break; promise.Tells(g.Round); g.WheelPay(); Extras.Dares(CardLosers.Loser(g)); To(CardStage.Pay, now, 6.2); break;
+            case CardStage.Pay: if(Rested(now)) { g.Between(); To(CardStage.Bets, now, .3); } break;
         }
     }
 }

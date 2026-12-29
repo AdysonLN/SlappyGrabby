@@ -328,6 +328,14 @@ What is played at a table, on the track or with a sparkler is a class of its own
 - A game takes the camera with `BorrowedCamera.Take` and gives it back with `Back`. It never keeps the camera's address itself: after a loading screen or a logout that camera is gone.
 - The layer below asks every game at once through an interface that `GameHub` answers: `IEveryGame` (the frame, the bones, the mouse) and `IPlayersStand` (how a player stands, for `StandingBody`).
 - What the rules of each card game do is beside `CardGame`: `PokerPots`, `BlackjackRules`, `RouletteRules`.
+- How long a turn or the betting takes is chosen as the table's opened (`Settings.RpCardSecs`), told as `CardGame.Secs` and kept by `CardKeeper`. No limit is told as `CardGame.NoLimit`, the most an older version still reads: ask `CardGame.Timed` before you show or count a time.
+- Whoever isn't there is skipped, and sits out till they're back (`CardKeeper.Skips`, `CardPatience`). At blackjack and a wheel that's spun by hand the dealer says so. At poker and a wheel that spins itself it happens by itself: gone, once they've had their time; sat there, once the game shows them as away from their keyboard (`TablePeople.Afk`).
+- What a table is played by beside its game (pace, dares, surrender, insurance) is `TableTerms`, made of your settings by `CardTerms`. `TableExtras` tells it: a string of its own after the two an older version reads, and none at all where nothing's special. Something new about a table goes there, not into `CardGame.Say`, which has to be read to its last letter.
+- Other terms wait in `TableExtras.Wanted` till nothing's on the table (`CardKeeper.Agrees`), and begin with a round of their own, so that a bet on its way isn't taken for one in the new chips. Gil or no gil stays as the table was opened.
+- For dares alone the chips only keep score: `CardDebts.OnlyCounts`. Whoever ends a table from what was last told has to say so again, it isn't in the game's own line. A dare's a text on the screen, and nothing else.
+- Surrendered is told as a fold, and the seat stays `In`: `CardPromise.Check` counts the cards of everybody who had some.
+- On a break (`CardStay.CardRest`) you've got up and keep your seat: `cp` is told on with that table's key, so whoever keeps it knows you're about, an older version too.
+- Whoever looks on (`CardHud`) sees what everybody's told, and that never has a hidden card in it.
 - How a player's body does it is asked of APE: elbows and knees `TwoBone.Toward`, the bend over a shot `BodyReach.PitchForReach`, the fingers on the cloth `HandShapes.Lay`.
 - A new game is a class that inherits `Game`, a field and a place in `Join`, `Step`, `Off`, `Say` and `Hear` of `GameHub`, and a suite of checks in `tests/Games`.
 

@@ -28,7 +28,7 @@ internal sealed class CardWire(GameParts parts, GameHub games) : Game(parts, gam
             var me = Games.Cards.CardMe; if(g.SeatOf(me) < 0) Games.Cards.cardMe.Drop(w => w.What == CardWant.Leave || w.What == CardWant.Bank && g.Host == me || w.What is CardWant.Paid or CardWant.Got && !g.Debts.Exists(d => !d.Got && (w.What == CardWant.Paid ? !d.Sent && d.From == me && d.To == w.Who : d.To == me && d.From == w.Who)));
             if(live.Key == Games.Cards.cardGoes && (now > Games.Cards.cardGoesTill || !Games.Cards.cardMe.Waits(CardWant.Leave) && !Games.Cards.cardMe.Waits(CardWant.Paid) && !Games.Cards.cardMe.Waits(CardWant.Got) && !Games.Cards.cardMe.Waits(CardWant.Bank))) { Games.Cards.CardGone(); Soon(); }
         }
-        if(live.Key != Games.Cards.cardMine && live.Key != Games.Cards.cardGoes) return;
+        if(live.Key != Games.Cards.cardMine && live.Key != Games.Cards.cardGoes && live.Key != Games.Cards.Stay.cardRests) return;
         var told = Games.Cards.cardMe.Step(live.Heard!, Games.Cards.CardGil(), live.Care); if(live.Keep != null) { live.Keep.Take(Games.Cards.CardMe, told, now); cardTells = string.Empty; if(Games.Cards.cardIsDealer) Games.Cards.cardMe.Drop(_ => true); } else cardTells = told.Say();
         // (whether blackjack's cards were what had been promised)
         if(live.Heard!.Print != null) live.Print = live.Heard.Print; if(live.Heard.Told.Length > 0 && g.Stage == CardStage.Pay && live.CheckedRound != g.Round) { live.CheckedRound = g.Round; live.Checked = true; live.Fair = CardPromise.Check(live.Print, live.Heard.Told, g, Games.Cards.cardMe != null && live.Print != null ? Games.Cards.CardMe + Games.Cards.cardMe.Part(live.Print) : string.Empty) ?? true; if(!live.Fair) Games.Cards.CardWarns(g.Kind == CardKind.Roulette ? "That number isn't what the bank promised before the bets. Best stop here and ask." : "Those cards aren't what the dealer promised before the bets. Best stop here and ask."); }
@@ -37,12 +37,12 @@ internal sealed class CardWire(GameParts parts, GameHub games) : Game(parts, gam
 
     // ---- told and heard
 
-    /// <summary>,"ct": the tables you keep; "cp": what you say to the one you're at, and whether you sit, look at your cards, which way you look round. A few times a second at most, and only what's new.</summary>
+    /// <summary>,"ct": the tables you keep, what's told with one after who keeps it (TableExtras); "cp": what you say to the one you're at, and whether you sit, look at your cards, which way you look round. A few times a second at most, and only what's new.</summary>
     internal string CardSay() {
         var now = RpClock; if(Games.Cards.cardLives.Count == 0 && !Games.Owes.ToTell) return cardSaid = string.Empty; if(now - cardSaidAt is >= 0 and < CardTables.CardSays) return cardSaid; cardSaidAt = now;
         var text = new StringBuilder(900); var any = false;
-        foreach(var live in Games.Cards.cardLives.Values) { if(live.Keep == null || live.Line.Length == 0 || live.Key[0] == '#') continue; text.Append(any ? "," : ",\"ct\":[").Append("[\"").Append(live.Key).Append("\",\"").Append(live.Line).Append("\",").Append((int)(now / 5) & 63).Append(",\"").Append(live.CareLine).Append("\"]"); any = true; }   // (said again now and then: somebody who missed it isn't left waiting)
-        if(any) text.Append(']'); var at = Games.Cards.cardMine.Length > 0 ? Games.Cards.cardMine : Games.Cards.cardGoes;
+        foreach(var live in Games.Cards.cardLives.Values) { if(live.Keep == null || live.Line.Length == 0 || live.Key[0] == '#') continue; text.Append(any ? "," : ",\"ct\":[").Append("[\"").Append(live.Key).Append("\",\"").Append(live.Line).Append("\",").Append((int)(now / 5) & 63).Append(",\"").Append(live.CareLine).Append('"'); if(live.MoreLine.Length > 0) text.Append(",\"").Append(JsonEncodedText.Encode(live.MoreLine).Value).Append('"'); text.Append(']'); any = true; }   // (said again now and then: somebody who missed it isn't left waiting)
+        if(any) text.Append(']'); var at = Games.Cards.cardMine.Length > 0 ? Games.Cards.cardMine : Games.Cards.cardGoes.Length > 0 ? Games.Cards.cardGoes : Games.Cards.Stay.cardRests;
         if(at.Length > 0) text.Append(FormattableString.Invariant($",\"cp\":[\"{at}\",\"{(Games.Cards.cardLives.TryGetValue(at, out var mine) && mine.Keep != null ? string.Empty : cardTells)}\",{(Games.Cards.cardSat && Games.Cards.cardMine.Length > 0 ? 1 : 0)},{(Games.Cards.cardIsDealer ? 1 : 0)},{MathF.Round(Games.Cards.Bodies.cardLooks.X, 1):0.#},{MathF.Round(Games.Cards.Bodies.cardLooks.Y, 1):0.#},{(Games.Cards.Bodies.cardPeeks ? 1 : 0)},{(int)(now / 4) & 63},\"1{string.Concat(CardHeardHere(at))}\",{(Games.Cards.cardLives.TryGetValue(at, out var on) ? on.Game?.No ?? 0 : 0)}]")); text.Append(Games.Owes.Say(now));
         return cardSaid = text.ToString();
     }
@@ -51,7 +51,7 @@ internal sealed class CardWire(GameParts parts, GameHub games) : Game(parts, gam
         if(d.TryGetProperty("ct", out var list) && list.ValueKind == JsonValueKind.Array) foreach(var one in list.EnumerateArray()) {
             if((remote.Games.CardTables?.Count ?? 0) >= 3) break;   // (one of each)
             if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() < 2 || one[0].ValueKind != JsonValueKind.String || one[1].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and < 24 } key || one[1].GetString() is not { Length: < 7000 } line) continue;
-            (remote.Games.CardTables ??= new()).Add((key, line, one.GetArrayLength() > 3 && one[3].ValueKind == JsonValueKind.String && one[3].GetString() is { Length: < 4000 } care ? care : string.Empty));
+            (remote.Games.CardTables ??= new()).Add((key, line, one.GetArrayLength() > 3 && one[3].ValueKind == JsonValueKind.String && one[3].GetString() is { Length: < 4000 } care ? care : string.Empty, one.GetArrayLength() > 4 && one[4].ValueKind == JsonValueKind.String && one[4].GetString() is { Length: < 1000 } more ? more : string.Empty));
         }
         if(!d.TryGetProperty("cp", out var at) || at.ValueKind != JsonValueKind.Array || at.GetArrayLength() < 7 || at[0].ValueKind != JsonValueKind.String || at[1].ValueKind != JsonValueKind.String || at[0].GetString() is not { Length: > 0 and < 24 } table || at[1].GetString() is not { Length: < 5200 } said) return;
         Span<float> v = stackalloc float[5]; for(var i = 0; i < 5; i++) if(!at[i + 2].NumSingle(out v[i]) || !float.IsFinite(v[i])) return;
@@ -61,8 +61,8 @@ internal sealed class CardWire(GameParts parts, GameHub games) : Game(parts, gam
     internal void CardHears(double now) {
         foreach(var (uid, remote) in pairs.ByCode) {
             if(Games.Owes.Hear(remote, now) is { } owes) Games.Cards.Stay.CardNews(owes); var old = (Environment.TickCount64 - remote.Games.CardTick) / 1000.0;
-            if(remote.Games.CardTables is { } tables && old < CardSide.Silent) foreach(var (key, line, care) in tables) if(Games.Cards.cardLives.TryGetValue(key, out var live) && live.Seen == renderFrame && props.Find(live.Item, out var item)) {
-                if(live.Keep == null && line == live.Line && care == live.CareLine) { live.Still(now - old); continue; } var kept = live.Keep != null; var gave = live.Keep?.Care.Give == CardLetters.Ident(remote.Ident); if(!live.Hears(CardLetters.Ident(remote.Ident), item.From == uid, line, care, now - old) || !kept) continue;
+            if(remote.Games.CardTables is { } tables && old < CardSide.Silent) foreach(var (key, line, care, more) in tables) if(Games.Cards.cardLives.TryGetValue(key, out var live) && live.Seen == renderFrame && props.Find(live.Item, out var item)) {
+                if(live.Keep == null && line == live.Line && care == live.CareLine && more == live.MoreLine) { live.Still(now - old); continue; } var kept = live.Keep != null; var gave = live.Keep?.Care.Give == CardLetters.Ident(remote.Ident); if(!live.Hears(CardLetters.Ident(remote.Ident), item.From == uid, line, care, now - old, more) || !kept) continue;
                 // (I'd kept it, and was off the line: somebody else has since)
                 live.Kept = live.Care?.Keeper ?? string.Empty; if(live.Key == Games.Cards.cardMine && !gave) Games.Cards.Stay.CardNews($"You were gone for a moment. {Games.Cards.CardNamed(live.Kept)} keeps the table now, the game went on."); cardSaidAt = 0;
             }

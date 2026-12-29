@@ -41,9 +41,12 @@
   CardKind
   CardLetters
   CardLocks
+  CardLosers
   CardNoise
+  CardPace
   CardPair
   CardPaper
+  CardPatience
   CardPile
   CardPlayer
   CardPromise
@@ -57,6 +60,7 @@
   CardSide
   CardStage
   CardTable
+  CardTerms
   CardWait
   CardWant
   CardWish
@@ -197,7 +201,9 @@
   SyncCodes
   SyncEndpoint
   SyncPair
+  TableExtras
   TableSeats
+  TableTerms
   TableTops
   TipSettings
   ToyRoute
@@ -992,6 +998,7 @@
   CardBones
   CardButtons
   CardCamera
+  CardExtrasHud
   CardHud
   CardMenuWindow
   CardMoves

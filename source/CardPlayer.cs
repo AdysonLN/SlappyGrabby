@@ -10,7 +10,7 @@ internal sealed class CardPlayer {
     /// <summary>What you add to that round's cards, or its number.</summary>
     internal string Part(byte[]? print) => CardShoe.Part(own, print);
     internal CardPlayer(string me) { Me = me; n = (int)((DateTime.UtcNow - new DateTime(2026, 1, 1)).TotalSeconds) & 0x3FFFFFF; }   // (more than whatever was asked before a crash)
-    internal int Want(CardWant what, long a = 0, long b = 0, string who = "") { if(what is CardWant.Do or CardWant.Bet or CardWant.Away) wishes.RemoveAll(w => w.What == what); if(wishes.Count > 6) wishes.RemoveAt(0); wishes.Add(new(++n, what, a, b, who)); return n; }
+    internal int Want(CardWant what, long a = 0, long b = 0, string who = "") { if(what is CardWant.Do or CardWant.Bet or CardWant.Away or CardWant.Insure) wishes.RemoveAll(w => w.What == what); if(wishes.Count > 6) wishes.RemoveAt(0); wishes.Add(new(++n, what, a, b, who)); return n; }
     /// <summary>What you do, it being your turn.</summary>
     internal void Do(CardGame g, CardAct act, long to = 0) => Want(CardWant.Do, (long)g.TurnNo << 6 | (long)act, to);
     internal bool Waits(CardWant what) => wishes.Any(w => w.What == what);

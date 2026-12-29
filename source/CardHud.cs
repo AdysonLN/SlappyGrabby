@@ -17,6 +17,8 @@ namespace GrabbySlappy;
 internal sealed class CardHud(GameParts parts, GameHub games) : Game(parts, games) {
     internal static readonly Vector4 CardWhite = Vector4.One, CardDim = new(1, 1, 1, .70f), CardWarm = new(1, .80f, .50f, 1), CardBad = new(1, .55f, .46f, 1), CardGood = new(.62f, .95f, .66f, 1);
     internal string cardAsks { get; private set; } = string.Empty; internal bool cardOpens { get; private set; } internal bool cardOwesOpen { get; private set; } private bool cardStripDrag; internal int cardPlace { get; private set; } = -1; internal long cardMoney { get; private set; } 
+    /// <summary>The table you look on at without a seat: what lies there, whose turn it is. Empty: none.</summary>
+    private string cardWatches = string.Empty; private const float CardWatched = 14;
     private Vector2 cardStripGrab; internal float cardIn { get; private set; } private int cardTyping;
 
     internal static string CardStakes(CardGame g) => g.Kind == CardKind.Poker ? $"Blinds {CardRules.Short(g.Small)} / {CardRules.Short(g.Big)}" : g.Kind == CardKind.Roulette ? $"Chip {CardRules.Short(g.Big)} \u00b7 Limit {CardRules.Short(g.Top)}" : $"Bets {CardRules.Short(g.Big)} \u2013 {CardRules.Short(g.Top)}";
@@ -49,11 +51,13 @@ internal sealed class CardHud(GameParts parts, GameHub games) : Game(parts, game
         var view = GameRoom.Now; var k = UiScale * BubbleUsual; var dt = Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f); ImGui.SetNextWindowPos(view.From); ImGui.SetNextWindowSize(view.Whole); ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero); ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoInputs;
         try { if(ImGui.Begin("##slappycards", flags)) {
-            var draw = ImGui.GetWindowDrawList(); var playing = Games.Cards.cardMine.Length > 0 && Games.Cards.cardLives.TryGetValue(Games.Cards.cardMine, out var at) && at.Game is { Closed: false } && (Games.Cards.cardIsDealer || at.Game.SeatOf(Games.Cards.CardMe) >= 0) ? at : null; cardIn += ((playing != null ? 1 : 0) - cardIn) * (1 - MathF.Exp(-dt * 10));
+            var draw = ImGui.GetWindowDrawList(); var playing = Games.Cards.cardMine.Length > 0 && Games.Cards.cardLives.TryGetValue(Games.Cards.cardMine, out var at) && at.Game is { Closed: false } && (Games.Cards.cardIsDealer || at.Game.SeatOf(Games.Cards.CardMe) >= 0) ? at : null; if(playing != null || cardWatches.Length > 0 && !(Games.Cards.cardLives.TryGetValue(cardWatches, out var seen) && seen is { Game.Closed: false, Off: < CardWatched } && seen.Seen == renderFrame)) cardWatches = string.Empty; var shown = playing ?? (cardWatches.Length > 0 ? Games.Cards.cardLives[cardWatches] : null); cardIn += ((shown != null ? 1 : 0) - cardIn) * (1 - MathF.Exp(-dt * 10));
             if(playing != null) CardControls(draw, playing.Game!, view, k);
             foreach(var live in Games.Cards.cardLives.Values) if(live.Seen == renderFrame && live.Off < CardTables.CardSees && live != playing) CardPillOver(draw, live, k);
             if(playing != null && Games.Cards.CardItem(Games.Cards.cardMine) is { } item) { CardTags(draw, playing, item, k); CardStrip(draw, view, playing, k); Games.Cards.Moves.CardActs(draw, view, playing, k); Games.Cards.Panel.DrawPanel(draw, view, playing, k); Games.Cards.Panel.CardPlayers(draw, view, playing, k); Games.Cards.Panel.CardResult(draw, view, playing.Game!, k); }
+            else if(playing == null && shown != null && props.Find(shown.Item, out var there)) { CardTags(draw, shown, there, k); Games.Cards.Panel.DrawPanel(draw, view, shown, k); Games.Cards.Panel.CardPlayers(draw, view, shown, k); }
             Games.Cards.StayHud.DrawCardStay(draw, view, playing, k);
+            if(shown != null) { Games.Cards.ExtrasHud.Reads(shown, shown.Game!); Games.Cards.ExtrasHud.DrawDare(draw, view, shown, k); } else Games.Cards.ExtrasHud.Leaves();
             CardDebts(draw, view, k, playing != null); var warn = (float)(RpClock - Games.Cards.cardWarnAt); if(Games.Cards.cardWarn.Length > 0 && warn < 7) { var a = MathF.Min(1, (7 - warn) * 2) * MathF.Min(1, warn * 5); var wide = GamePanels.Wide(Games.Cards.cardWarn, 14 * k) + 40 * k; var mid = view.Pos + new Vector2(view.Size.X / 2, view.Size.Y * .20f); GamePanels.Panel(draw, mid - new Vector2(wide, 32 * k) / 2, new(wide, 32 * k), k, a); CardButtons.CardText(draw, Games.Cards.cardWarn, mid, 14 * k, CardBad with { W = a }); }
         }
         } finally { ImGui.End(); ImGui.PopStyleVar(2); }   // (whatever happens in there: nothing of ours left on the next window)
@@ -74,20 +78,21 @@ internal sealed class CardHud(GameParts parts, GameHub games) : Game(parts, game
             return;
         }
         var watch = g.AutomaticWheel && g.Host == Games.Cards.CardMe;
-        var join = near && (watch || g.Room > 0) && Games.Cards.cardMine.Length == 0;
+        var rests = Games.Cards.Stay.cardRests == live.Key; var join = near && (watch || rests || g.Room > 0) && Games.Cards.cardMine.Length == 0;
         var edit = live.Mine && live.Keep != null && !g.Hosted && near && g.Taken == 0;
         var name = CardCalled(g.Kind);
         var details = $"Min. {CardRules.Short(g.Min)} \u00b7 {g.Seats.Length - g.Room}/{g.Seats.Length} seats";
         var hint = Games.Cards.cardMine.Length > 0 ? CardStakes(g) : !near ? "Move closer to join" :
-            watch ? "Watch from dealer seat" : g.Room == 0 ? "Table full" : "Join table";
+            rests ? "Sit back down" : watch ? "Watch from dealer seat" : g.Room == 0 ? "Table full" : "Join table";
         var half = GamePanels.TableHalf(name, hint, details, k);
         var pressed = Games.Cards.Buttons.CardHit(on, half, join, out var hover);
         GamePanels.TablePrompt(draw, on, half, k, a, name, hint, details, join, hover);
-        if(pressed && watch) Games.Cards.CardJoin(live.Key, -1, 0);
+        if(pressed && rests) Games.Cards.Stay.CardSitsAgain(live, g.SeatOf(Games.Cards.CardMe)); else if(pressed && watch) Games.Cards.CardJoin(live.Key, -1, 0);
         else if(pressed) (cardAsks, cardOpens, cardPlace, cardMoney) = (live.Key, false, -1, 0);
         if(edit && Games.Cards.Buttons.CardSmall(draw, on + new Vector2(half.X + 20 * k, 0), FontAwesomeIcon.Cog, "Table settings", k, a)) {
             cardAsks = live.Key; cardOpens = true;
         }
+        if(Games.Cards.cardMine.Length == 0 && Games.Cards.Buttons.CardSmall(draw, on + new Vector2(half.X + (edit ? 48 : 20) * k, 0), FontAwesomeIcon.Eye, cardWatches == live.Key ? "Stop watching" : "Watch the game", k, a, cardWatches == live.Key)) cardWatches = cardWatches == live.Key ? string.Empty : live.Key;
     }
     // ---- everybody at it, and how they stand
 
@@ -117,7 +122,7 @@ internal sealed class CardHud(GameParts parts, GameHub games) : Game(parts, game
             var dim = away ? .55f : s is { In: false } && g.Stage is > CardStage.Shuffle and not CardStage.Bets || s is { Folded: true } ? .60f : 1;
             var detail = away ? gone == null ? "Seat reserved" : gone.Asked ? "Not back yet" :
                 $"Back in {Math.Max(0, (int)Math.Ceiling(gone.Till - now))} s?" : "";
-            var left = !turn ? -1 : Games.Cards.Moves.cardTurnFor == g.TurnNo ? Math.Clamp(1 - (float)(now - Games.Cards.Moves.cardTurnAt) / g.Secs, 0, 1) : 1;
+            var left = !turn || !g.Timed ? -1 : Games.Cards.Moves.cardTurnFor == g.TurnNo ? Math.Clamp(1 - (float)(now - Games.Cards.Moves.cardTurnAt) / g.Secs, 0, 1) : 1;
             var half = GamePanels.Nameplate(draw, on, name, 13 * k, k, a, turn ? CardWarm : mine ? Look.Teal : CardWhite, holds, detail, dim, left);
             Games.Cards.Buttons.CardHit(on, half, false, out var hover);
             if(hover && (i >= 0 || g.Banked)) GamePanels.Details(on - new Vector2(0, 18 * k), name, k, a,
@@ -171,7 +176,8 @@ internal sealed class CardHud(GameParts parts, GameHub games) : Game(parts, game
         GamePanels.Tool(draw, leave, FontAwesomeIcon.Times, tip, k, a, overLeave, confirm, confirm);
         x = at.X - wide / 2 - 17 * k; Vector2 Next() { var on = new Vector2(x, at.Y); x -= 28 * k; return on; } if(Games.Cards.cardSat && !cardEyeAsked) { cardEyeAsked = true; Games.Cards.Camera.CardLook(config.RpCardEye, config.RpCardAbove); } if(!Games.Cards.cardSat) cardEyeAsked = false;
         if(Games.Cards.Buttons.CardSmall(draw, Next(), FontAwesomeIcon.Eye, Games.Cards.Camera.cardEye ? "Exit first person" : "First person", k, a, Games.Cards.Camera.cardEye)) Games.Cards.Panel.CardLooks(!Games.Cards.Camera.cardEye, false); if(Games.Cards.Buttons.CardSmall(draw, Next(), FontAwesomeIcon.ArrowDown, Games.Cards.Camera.cardAbove ? "Exit top-down view" : "Top-down view", k, a, Games.Cards.Camera.cardAbove)) Games.Cards.Panel.CardLooks(false, !Games.Cards.Camera.cardAbove);
-        if(seat >= 0) { var s = g.Seats[seat]; if(Games.Cards.Buttons.CardSmall(draw, Next(), s.Away ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause, s.Away ? "Resume" : "Sit out", k, a, s.Away)) Games.Cards.cardMe?.Want(CardWant.Away, s.Away ? 0 : 1); }
+        if(seat >= 0) { var s = g.Seats[seat]; if(Games.Cards.Buttons.CardSmall(draw, Next(), s.Away ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause, s.Away ? "Resume" : "Sit out", k, a, s.Away)) Games.Cards.cardMe?.Want(CardWant.Away, s.Away ? 0 : 1); if(Games.Cards.Buttons.CardSmall(draw, Next(), FontAwesomeIcon.Walking, s.Plays && !g.Quiet ? "Take a break: your seat stays, this hand ends" : "Take a break: your seat stays", k, a)) { Games.Cards.Stay.CardRest(); return; } }
+        if(live.Keep is { } keeps && (Games.Cards.cardIsDealer || keeps.Care.First == Games.Cards.CardMe) && Games.Cards.Buttons.CardSmall(draw, Next(), FontAwesomeIcon.Cog, "Change the rules", k, a)) (cardAsks, cardOpens) = (live.Key, true);
         if(g.Kind != CardKind.Blackjack && Games.Cards.Buttons.CardSmall(draw, Next(), FontAwesomeIcon.Users, config.RpCardPlayers ? "Hide players" : "Show players", k, a, config.RpCardPlayers)) { config.RpCardPlayers ^= true; Save(); }
         if(g.Kind == CardKind.Poker && Games.Cards.Buttons.CardSmall(draw, Next(), FontAwesomeIcon.Question, Games.Cards.Panel.cardHands ? "Hide hand rankings" : "Show hand rankings", k, a, Games.Cards.Panel.cardHands)) Games.Cards.Panel.CardHandsShown();
         if(seat >= 0) { var s = g.Seats[seat]; if(g.Quiet && Games.Cards.CardGil() > s.Money && (g.Most == 0 || s.Money < g.Most) && Games.Cards.Buttons.CardSmall(draw, Next(), FontAwesomeIcon.Plus, "Bring " + CardRules.Short(CardMoves.CardTopUp(g, s)) + " more", k, a)) Games.Cards.cardMe?.Want(CardWant.More, CardMoves.CardTopUp(g, s)); }

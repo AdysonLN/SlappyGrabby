@@ -27,6 +27,12 @@ internal sealed class TablePeople(Pairs pairs) {
     internal string Named(string who) { if(names.TryGetValue(who, out var had) && RpClock - had.At < 3) return had.Name; if(names.Count > 40) names.Clear(); var name = Name(who); names[who] = (name, RpClock); return name; }
     /// <summary>Whether that one of the pairs is about at all, at the table or not.</summary>
     internal bool Around(string who) { foreach(var r in pairs.All) if(r.Owner != 0 && Environment.TickCount64 - r.Games.CardTick < 40_000 && CardLetters.Ident(r.Ident) == who) return true; return false; }
+    private readonly Dictionary<string, (bool Is, double At)> afk = new(); private const uint AwayFromKeyboard = 17;   // (the game's own number for it: its OnlineStatus sheet)
+    /// <summary>Whether the game shows them as away from their keyboard. Looked up once a second.</summary>
+    internal bool Afk(string who) {
+        if(afk.TryGetValue(who, out var had) && RpClock - had.At is >= 0 and < 1) return had.Is; nint at = 0; if(who == Me) at = SelfActor()?.Address ?? 0; else foreach(var r in pairs.All) if(r.Owner != 0 && CardLetters.Ident(r.Ident) == who) { at = r.Owner; break; }
+        var is_ = false; if(at != 0) foreach(var obj in Objects) if(obj.Address == at) { is_ = obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter { OnlineStatus.RowId: AwayFromKeyboard }; break; } if(afk.Count > 40) afk.Clear(); afk[who] = (is_, RpClock); return is_;
+    }
     /// <summary>What they were called when they were last seen. Null: they weren't.</summary>
     internal string? WasCalled(string who) => known.GetValueOrDefault(who);
     internal void Remember(string who, string name) => known.TryAdd(who, name);

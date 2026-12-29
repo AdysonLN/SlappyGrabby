@@ -47,12 +47,21 @@ internal static class BlackjackRules {
         for(var k = 0; k < 2; k++) if(s.Hands[k].Count > 0 && (CardRules.Total(s.Hands[k]).Total >= 21 || g.Charlies(s.Hands[k]))) s.Done[k] = true;
         if(s.Done[g.Which]) g.JackNext(); else g.TurnAnew(); return true;
     }
-    internal static bool JackDealerDraws(this CardGame g) => g.Seats.Any(s => s.In && (Live(g, s, 0) || Live(g, s, 1))) && CardRules.Total(g.Table).Total < 17;
+    /// <summary>Gives up on the first two: half of the bet back, the rest is the bank's. (It looks like a fold, to an older version too)</summary>
+    internal static bool JackSurrenders(this CardGame g, string who) {
+        var i = g.SeatOf(who); if(!g.MaySurrender(i)) return false; var s = g.Seats[i]; var bet = s.Bets[0]; var back = bet - bet / 2; s.Money += back; g.BankPays(back - bet); s.Bets[0] = 0; (s.Folded, s.Done[0]) = (true, true); s.Does(CardAct.Fold, bet - back); g.JackNext(); return true;
+    }
+    internal static bool MaySurrender(this CardGame g, int i) => g.Kind == CardKind.Blackjack && g.Stage == CardStage.Play && i >= 0 && g.Turn == i && g.Which == 0 && g.Seats[i] is { Folded: false } s && s.Hands[0].Count == 2 && s.Hands[1].Count == 0;
+    /// <summary>What somebody may put beside their bet, the dealer showing an ace: half of it. 0: they can't.</summary>
+    internal static long InsuresFor(this CardGame g, int i) => g.Kind == CardKind.Blackjack && i >= 0 && g.Seats[i].In && g.Table.Count > 1 && g.Table[0] >= 0 && CardRules.Rank(g.Table[0]) == 0 ? Math.Min(g.Seats[i].Bets[0] / 2, g.Seats[i].Money) : 0;
+    /// <summary>...and what's come of it, straight away: two to one, or it's the bank's.</summary>
+    internal static void JackInsured(this CardGame g, int i, bool natural) { var much = g.InsuresFor(i); if(natural) much *= -2; g.Seats[i].Money -= much; g.BankPays(-much); }
+    internal static bool JackDealerDraws(this CardGame g) => g.Seats.Any(s => s.In && !s.Folded && (Live(g, s, 0) || Live(g, s, 1))) && CardRules.Total(g.Table).Total < 17;
     private static bool Live(CardGame g, CardSeat s, int k) => s.Hands[k].Count > 0 && CardRules.Total(s.Hands[k]).Total <= 21 && !g.Charlies(s.Hands[k]) && !(k == 0 && s.Hands[1].Count == 0 && CardRules.Natural(s.Hands[0]));
     internal static void JackPay(this CardGame g) {
         var his = CardRules.Total(g.Table).Total; var natural = CardRules.Natural(g.Table);
         foreach(var s in g.Seats) {
-            if(!s.In) continue; long back = 0, bet = s.Bets[0] + s.Bets[1];
+            if(!s.In || s.Folded) continue; long back = 0, bet = s.Bets[0] + s.Bets[1];
             for(var k = 0; k < 2; k++) {
                 if(s.Hands[k].Count == 0) continue; var b = s.Bets[k]; var t = CardRules.Total(s.Hands[k]).Total; var own = s.Hands[1].Count == 0 && CardRules.Natural(s.Hands[0]);
                 back += t > 21 ? 0 : g.Charlies(s.Hands[k]) ? 2 * b : own && !natural ? b + b * 3 / 2 : natural && !own ? 0 : natural || t == his ? b : his > 21 || t > his ? 2 * b : 0;

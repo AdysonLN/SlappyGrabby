@@ -68,6 +68,19 @@ internal sealed class CardStay(GameParts parts, GameHub games) : Game(parts, gam
     }
     internal string cardNews { get; private set; } = string.Empty; internal double cardNewsAt { get; private set; } = -99; internal void CardNews(string what) => (cardNews, cardNewsAt) = (what, RpClock);
 
+    // ---- a break: up from your seat, and it stays yours
+
+    /// <summary>The table you've got up from for a while. Empty: none.</summary>
+    internal string cardRests { get; private set; } = string.Empty;
+    /// <summary>Up, sat out: whoever keeps the table's still told that you're about, an older version too.</summary>
+    internal void CardRest() {
+        if(Games.Cards.cardIsDealer || Games.Cards.cardMine.Length == 0 || !Games.Cards.cardLives.TryGetValue(Games.Cards.cardMine, out var live) || live.Game?.SeatOf(Games.Cards.CardMe) is null or < 0) return;
+        Games.Cards.CardYou().Want(CardWant.Away, 1); cardRests = Games.Cards.cardMine; Games.Cards.CardNotAt(); Games.Cards.Wire.Soon(); CardNews("Your seat and your chips stay here.");
+    }
+    internal void CardRestsNoMore() => cardRests = string.Empty;
+    /// <summary>Not back: what it came to is settled.</summary>
+    internal void CardRestEnds(CardTables.CardLive live) { var you = Games.Cards.CardYou(); you.Drop(_ => true); you.Want(CardWant.Leave); Games.Cards.CardGoesFrom(live.Key); CardRestsNoMore(); CardAsksNoMore(); Games.Cards.Wire.Soon(); CardForgets(); }
+
     // ---- back again
 
     internal string cardBackAsk { get; private set; } = string.Empty; private string cardBackNo = string.Empty; internal bool cardBankAsk { get; private set; } private CardWas? cardSaved; private bool cardWasRead;
@@ -80,6 +93,7 @@ internal sealed class CardStay(GameParts parts, GameHub games) : Game(parts, gam
     internal void CardLeavesBank(CardTables.CardLive live, CardGame g) { cardBackNo = live.Key + g.Host; CardAsksNoMore(); }
     /// <summary>A seat of yours at a table that you aren't at: you've come back. Straight to it while they wait for you, else you're asked.</summary>
     internal void CardComesBack(CardTables.CardLive live, CardGame g, double now) {
+        if(cardRests == live.Key) { if(g.Closed || g.SeatOf(Games.Cards.CardMe) < 0) { CardRestsNoMore(); if(g.Closed) CardNews("The table's closed. What it came to is written down."); } return; }
         if(Games.Cards.cardMine.Length > 0 || Games.Cards.cardGoes == live.Key || g.Closed || Games.Cards.CardMe is not { Length: > 0 } me) { if(cardBackAsk == live.Key) cardBackAsk = string.Empty; return; } var seat = g.SeatOf(me); var bank = g.Host == me && live.Keep == null && (g.Hosted || g.Banked);
         if(seat < 0 && !bank) { if(cardBackAsk == live.Key && !cardBankAsk) cardBackAsk = string.Empty; if(g.Banked && live.Keep == null && live.Care?.First == me && live.Off < CardTables.CardSees && cardBackNo != live.Key + g.Host) (cardBackAsk, cardBankAsk) = (live.Key, true); return; } if(seat >= 0 && g.Seats[seat].Leaves) return;
         if(CardWasThere(me) is { } was && was.Key == live.Key) { if(CardPlayer.Kept(was.Player) is { } mine && mine.Me == me) Games.Cards.CardWere(mine); if(was.Bank.Length > 0) live.Banks(was.Bank); foreach(var (who, name) in was.Names) Games.People.Remember(who, name); cardSaved = null; }
@@ -87,7 +101,7 @@ internal sealed class CardStay(GameParts parts, GameHub games) : Game(parts, gam
         if(live.Care?.Of(me) != null && live.Off < 8 || seat < 0) CardSitsAgain(live, seat); else if(live.Off < 14) (cardBackAsk, cardBankAsk) = (live.Key, false);
     }
     internal void CardSitsAgain(CardTables.CardLive live, int seat) {
-        Games.Cards.CardYou(); Games.Cards.CardWaitsFor(live.Key, seat < 0); Games.Cards.Wire.Soon(); CardAsksNoMore(); live.Me = Games.Cards.CardMe; CardNews(seat < 0 ? "You're back. They kept the table for you." : "You're back. Your seat's still yours.");
+        var you = Games.Cards.CardYou(); if(cardRests == live.Key) { you.Want(CardWant.Away, 0); CardRestsNoMore(); } Games.Cards.CardWaitsFor(live.Key, seat < 0); Games.Cards.Wire.Soon(); CardAsksNoMore(); live.Me = Games.Cards.CardMe; CardNews(seat < 0 ? "You're back. They kept the table for you." : "You're back. Your seat's still yours.");
     }
     private CardWas? CardWasThere(string me) {
         if(!cardWasRead) { cardWasRead = true; try { if(File.Exists(CardWasFile) && JsonSerializer.Deserialize<CardWas>(File.ReadAllText(CardWasFile), new JsonSerializerOptions { IncludeFields = true }) is { } was && DateTime.UtcNow - was.At < TimeSpan.FromHours(3)) cardSaved = was; } catch(Exception e) when(e is IOException or JsonException or UnauthorizedAccessException) { } }
@@ -95,7 +109,7 @@ internal sealed class CardStay(GameParts parts, GameHub games) : Game(parts, gam
     }
     /// <summary>(Now and then, while you're at one, or it's your bank)</summary>
     internal void CardRemembers(double now) {
-        if(now - cardWasAt < 2 || cardWasTask is { IsCompleted: false }) return; cardWasAt = now; CardTables.CardLive? at = null; if(Games.Cards.cardMine.Length > 0) Games.Cards.cardLives.TryGetValue(Games.Cards.cardMine, out at); else foreach(var l in Games.Cards.cardLives.Values) if(l.Keep is { Game: { Banked: true, Closed: false, Taken: > 0 } }) at = l;
+        if(now - cardWasAt < 2 || cardWasTask is { IsCompleted: false }) return; cardWasAt = now; CardTables.CardLive? at = null; if((Games.Cards.cardMine.Length > 0 ? Games.Cards.cardMine : cardRests) is { Length: > 0 } yours) Games.Cards.cardLives.TryGetValue(yours, out at); else foreach(var l in Games.Cards.cardLives.Values) if(l.Keep is { Game: { Banked: true, Closed: false, Taken: > 0 } }) at = l;
         if(at?.Game is not { Closed: false } g || Games.Cards.CardMe.Length == 0) { if(cardWasOf.Length > 0) { cardWasOf = string.Empty; CardForgets(); } return; }
         var of = $"{at.Key}|{g.Round}|{(int)g.Stage}|{at.Heard?.Now?.Id}|{at.Heard?.Next?.Id}|{at.Heard?.Next?.Pass}|{at.Heard?.Next?.HasPack}|{at.Heard?.Now?.HasCards}|{at.Keep?.BankKeeps?.At}|{g.Taken}"; if(of == cardWasOf) return; cardWasOf = of;
         var was = new CardWas { Me = Games.Cards.CardMe, Key = at.Key, Player = Games.Cards.cardMe?.Keep() ?? string.Empty, Bank = at.Keep?.BankKeeps?.Say() ?? string.Empty, At = DateTime.UtcNow }; foreach(var s in g.Seats) if(s.There && Games.People.WasCalled(s.Who) is { } name) was.Names[s.Who] = name; if(g.Host.Length > 0 && Games.People.WasCalled(g.Host) is { } hosts) was.Names[g.Host] = hosts;
@@ -107,7 +121,7 @@ internal sealed class CardStay(GameParts parts, GameHub games) : Game(parts, gam
 
     /// <summary>Gone from there with the game still on, and somebody's there to keep it: what you had to do with it is theirs to say. Between two hands it's plain already.</summary>
     internal bool CardLeftThem(CardTables.CardLive live) {
-        if(live.Care is not { Next.Count: > 0 } care || CardHeard.Of(live.Line)?.Game is not { Closed: false } last) return false; var me = live.Me.Length > 0 ? live.Me : Games.Cards.CardMe; var seat = last.SeatOf(me); if(!care.Next.Exists(n => n != me) && care.Keeper == me) return false;
+        if(live.Care is not { Next.Count: > 0 } care || CardHeard.Of(live.Line)?.Game is not { Closed: false } last) return false; var me = live.Me.Length > 0 ? live.Me : Games.Cards.CardMe; last.Debts.OnlyCounts(care.Extras.Terms.NoGil); var seat = last.SeatOf(me); if(!care.Next.Exists(n => n != me) && care.Keeper == me) return false;
         if(last.Host == me && last.Banked || seat >= 0 && last.Seats[seat].In && !last.Quiet) { CardNews("You've left the table in the middle of it. What it came to shows up once you meet one of them again."); return true; }
         if(seat >= 0) { last.Leave(me); last.Changed(); Games.Cards.CardOwes(live, last); CardNews("You've left the table. What it came to is written down."); } return true;
     }
