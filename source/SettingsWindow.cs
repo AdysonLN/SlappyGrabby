@@ -248,7 +248,7 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
             ImGui.Spacing();
         }
         // (the last game closed with us in it: what was running, till it's clicked or the plugin's loaded again)
-        if(CrashNote.Now is { Closed.Length: > 0 } crash) {
+        if(CrashNote.Now is { Closed.Length: > 0 } crash && !ghosts.OffAfterCrash) {
             ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.75f, 0.4f, 1f));
             ImGui.TextWrapped(crash.Closed);
             ImGui.PopStyleColor();
@@ -256,7 +256,7 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
             if(ImGui.IsItemClicked()) crash.Closed = string.Empty;
             ImGui.Spacing();
         }
-        ghosts.PictureOffNotice();
+        ghosts.PictureOffNotice(PluginTip.Text);
     }
 
     private bool UpdateZoom() {

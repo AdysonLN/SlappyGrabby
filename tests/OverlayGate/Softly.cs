@@ -97,14 +97,18 @@ internal static partial class Program {
     }
 
     private static void SourceSoftly() {
+        var tick = Read("Frames.cs");
+        Check("the tick has it made ahead, once our code's there", Method(tick, "OnFrameworkUpdate") is var update && update.IndexOf("if(!CodeReady) return;", StringComparison.Ordinal) is > 0 and var ready && update.IndexOf("overlay.Ahead();", StringComparison.Ordinal) > ready);
+        Check("none of the four waits in the thread pool's line", Regexed(Read("Overlay.cs"), @"OwnThreadJob<NativeGhostGpu> making\b") && new[] { "EffectRenderer", "ScreenRenderer", "FireRenderer" }.All(one => Regexed(Read("HandPreviewGpu.cs"), $@"OwnThreadJob<{one}> making\w+ = ")));
+        Check("off after a crash: one text for it", Read("Plugin.cs").Contains("picture.TurnOff(OverlayGate.Crashed);"));
         var host = Read("Overlay.cs");
-        foreach(var name in new[] { "AtTargets", "Run", "Failed", "FrameOver", "EndFrame", "Resizing", "LetGoOfPictures", "Ticked", "Follow", "Onto" }) {
+        foreach(var name in new[] { "AtTargets", "Run", "Failed", "FrameOver", "EndFrame", "Resizing", "LetGoOfPictures", "Ticked", "Follow", "Onto", "Ahead", "AheadOn", "Make" }) {
             var body = Method(host, name);
             Check($"{name}: no wait in it, nothing disposed", body.Length > 0 && !Regexed(body, @"\.(Dispose|Drain|Gone|Wait)\((?!\))") && !body.Contains(".Dispose()"));
         }
         Check("a renderer that failed is let go of beside the frame", Method(host, "Run").Contains("renderer.Retire();") && Method(host, "LetGoOfPictures").Contains("renderer.Retire();"));
-        Check("...one that came too late for its device, too", host.Contains("making = new(LetGo);") && Regexed(host, @"void LetGo\(NativeGhostGpu unwanted\) => Background\.Surely\("));
-        Check("the hooks made: on to the picture there is by then", host.IndexOf("Onto(now);", StringComparison.Ordinal) is var onto && onto > host.IndexOf("internal bool Start()", StringComparison.Ordinal) && onto < host.IndexOf("mine.Targets.Make(", StringComparison.Ordinal));
+        Check("...one that came too late for its device, too", host.Contains("making = new(\"the drawing in the picture\", LetGo);") && Regexed(host, @"void LetGo\(NativeGhostGpu unwanted\) => Background\.Surely\("));
+        Check("the hooks made: on to the picture there is by then", host.IndexOf("internal bool Start()", StringComparison.Ordinal) is > 0 and var starts && host.IndexOf("Onto(now);", starts, StringComparison.Ordinal) is > 0 and var onto && onto < host.IndexOf("mine.Targets.Make(", StringComparison.Ordinal));
         Check("a lost device still takes the whole renderer", Read("HandPreviewGpu.cs").Contains("catch(Exception ex) when(!Lost)") && Method(host, "Run").Contains("catch(Exception ex) when(!gpu.Lost)"));
     }
 
@@ -118,6 +122,7 @@ internal static partial class Program {
         Try("a mesh the card can't take", BadMesh);
         Try("smoke that can't be set up", BadSmoke);
         Try("another picture of the game's", OtherPicture);
+        Try("all of it made ahead, the thread pool full", MadeAhead);
         Try("a picture the hooks couldn't follow", () => {
             h.Call("Ghosts.OverlayFollowFailed", new InvalidOperationException("a test's"));
             Check("the bone update leaves the failure for the UI to count", h.Get("picture.troubles") is 0 &&
@@ -205,6 +210,96 @@ internal static partial class Program {
             ((IDisposable)gpu!).Dispose();
         } finally {
             pictures.SetValue(null, before);
+            Marshal.Release(device);
+        }
+    }
+
+    /// <summary>Every thread of the pool waits for something of another plugin's, and more is in line than it'd get through in minutes.</summary>
+    private sealed class FullPool : IDisposable {
+        private readonly ManualResetEventSlim over = new();
+        private readonly Task[] all;
+        internal FullPool() {
+            all = Enumerable.Range(0, 400).Select(_ => Task.Run(over.Wait)).ToArray();
+            Thread.Sleep(200);
+        }
+        public void Dispose() { over.Set(); Task.WaitAll(all); over.Dispose(); }
+    }
+
+    /// <summary>What's made on a thread of its own (OwnThreadJob.cs).</summary>
+    private static void OwnThread() {
+        var gone = 0;
+        var job = new OwnThreadJob<Fake>("a test's", _ => gone++);
+        Check("nothing begun: nothing there", !job.Busy && !job.Done && !job.TryTake(out _) && job.Drain(TimeSpan.Zero));
+        using(new FullPool()) {
+            var theirs = Task.Run(() => { });
+            var began = Environment.TickCount64;
+            Check("begun with the thread pool full: there at once all the same", job.TryStart(() => new Fake { LetGoOn = 5 }) && !job.TryStart(() => new Fake()) && SpinWait.SpinUntil(() => job.Done, 3000) && job.TryTake(out var made) && made.LetGoOn == 5,
+                $"{Environment.TickCount64 - began} ms");
+            Check("...where one in the pool is still in line", !theirs.IsCompleted);
+        }
+        Check("taken once, then the next can be begun", !job.Busy && !job.TryTake(out _) && job.TryStart(() => throw new InvalidOperationException("a test's")));
+        var threw = false;
+        try { SpinWait.SpinUntil(() => job.Done, 3000); job.TryTake(out _); } catch(InvalidOperationException) { threw = true; }
+        Check("couldn't be made: said as it's taken, once", threw && !job.Busy && !job.TryTake(out _));
+        job.TryStart(() => new Fake());
+        job.Invalidate();
+        Check("not wanted any more: made to its end, let go of, never handed over", SpinWait.SpinUntil(() => { if(job.TryTake(out _)) return false; return !job.Busy; }, 3000) && gone == 1);
+        using var slow = new ManualResetEventSlim();
+        job.TryStart(() => { slow.Wait(); return new Fake(); });
+        Check("waited for no longer than it's told", !job.Drain(TimeSpan.FromMilliseconds(40)) && job.Busy);
+        slow.Set();
+        Check("...and let go of", job.Drain(TimeSpan.FromSeconds(10)) && !job.Busy && gone == 2);
+    }
+
+    /// <summary>Everything it's drawn with there before there's anything to draw: on Windows' own renderer, the pool full of others' work.</summary>
+    private static unsafe void MadeAhead() {
+        const int warp = 5;
+        nint device, context = 0;
+        Marshal.ThrowExceptionForHR(D3D11CreateDevice(0, warp, 0, 0, 0, 0, 7, out device, 0, (nint)(&context)));
+        int Count() { Marshal.AddRef(device); return Marshal.Release(device); }
+        var before = Count();
+        Type Of(string name) => Headless.Dll.GetType($"GrabbySlappy.{name}", true)!;
+        var type = Of("Overlay");
+        Func<bool> yes = () => true;
+        FieldInfo Field(string name) => type.GetField(name, Headless.Any) ?? throw new MissingFieldException(name);
+        object Host() => type.GetConstructors(Headless.Any).Single(c => !c.IsStatic).Invoke([Activator.CreateInstance(Of("OverlayGate"), true), yes, yes, yes, Headless.New("PerfGraphics")]);
+        object Chain(nint on) => Of("OverlayChain").GetConstructors(Headless.Any).Single(c => c.GetParameters().Length == 3).Invoke([on, (nint)2, (nint)8]);
+        var ahead = type.GetMethod("AheadOn", Headless.Any)!;
+        var renderer = Of("NativeGhostGpu");
+        object? Now(object of) => Field("renderer").GetValue(of) is var swap ? swap!.GetType().GetField("Now", Headless.Any)!.GetValue(swap) : null;
+        bool Has(object of, string part) => Now(of) is { } gpu && renderer.GetField(part, Headless.Any)!.GetValue(gpu) != null;
+        var pictures = Of("PictureFrames").GetField("smokePictures", Headless.Any)!;
+        var had = pictures.GetValue(null);
+        try {
+            pictures.SetValue(null, null);
+            var overlay = Host();
+            var on = Chain(context);
+            void Tick(object of) => ahead.Invoke(of, [on]);
+            using(new FullPool()) {
+                var began = Environment.TickCount64;
+                var there = SpinWait.SpinUntil(() => { Tick(overlay); Thread.Sleep(5); return Has(overlay, "fire") && Has(overlay, "screen"); }, 10_000);
+                Check("the pool full: fireworks and pours can be drawn before there are any", there, $"{Environment.TickCount64 - began} ms");
+                Check("...the smoke not yet, its pictures aren't read", !Has(overlay, "effects") && Field("whole").GetValue(overlay) == null);
+                Check("...and nothing left to prove meanwhile", !(bool)Field("marked").GetValue(overlay)!);
+                pictures.SetValue(null, new byte[1024 * 1024 + 512 * 512]);
+                Check("...they are: the smoke too, and it's whole", SpinWait.SpinUntil(() => { Tick(overlay); Thread.Sleep(5); return Has(overlay, "effects"); }, 10_000) && ReferenceEquals(Field("whole").GetValue(overlay), Now(overlay)));
+                Check("...not drawn with yet: its first frame is still to be proven", (bool)Field("undrawn").GetValue(overlay)!);
+            }
+            ((IDisposable)overlay).Dispose();
+            Check("...unloaded: nothing holds on to the device", Till(() => Count() == before), $"{Count()}, {before} before");
+
+            // (a part that can't be made: the others are, and it isn't asked for ever)
+            pictures.SetValue(null, new byte[3]);
+            overlay = Host();
+            var rests = Field("aheadRests").GetValue(overlay)!;
+            int Fails() => (int)rests.GetType().GetProperty("Times", Headless.Any)!.GetValue(rests)!;
+            for(var i = 0; i < 2000 && Fails() < 3; i++) { Tick(overlay); rests.GetType().GetField("till", Headless.Any)!.SetValue(rests, 0L); Thread.Sleep(5); }
+            Check("a part that can't be made: the others are there", Fails() == 3 && Has(overlay, "fire") && Has(overlay, "screen") && !Has(overlay, "effects"));
+            ((IDisposable)overlay).Dispose();
+            Check("...that one unloaded too", Till(() => Count() == before), $"{Count()}, {before} before");
+        } finally {
+            pictures.SetValue(null, had);
+            Marshal.Release(context);
             Marshal.Release(device);
         }
     }

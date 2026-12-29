@@ -318,10 +318,11 @@ Hand previews, smoke, poured drinks and the drunk screen are drawn into the game
 - Of the four ghost layers (`Handle`, `Prop`, `Lean`, `Preview`) only the first fresh one is drawn: there is never more than one ghost.
 - `Overlay.Follow`, called in the step "handle ghost", keeps up with a picture that was made anew. `FrameOver` and `Resizing` are listeners that release what holds on to the old one. `FrameOver` is added before `Frames.OnDraw`.
 - The renderer is `NativeGhostGpu` in `HandPreviewGpu.cs`, and `PictureFrames.cs` holds what layers hand over.
+- `Overlay.Ahead`, called in every tick, has the renderer and its parts made as soon as our code is compiled, each on a thread of its own (`OwnThreadJob`). Made at the first firework and in the thread pool, which all plugins share, they could come half a minute late: people heard the first one and never saw it.
 
 The drawing runs on whichever thread the game renders on, inside a call of the game. So **a frame that is handed over must never change afterwards**, and drawing code never reads settings, bones or features.
 
-**`OverlayGate`** decides whether anything may be drawn. Everybody asks through `GhostPicture.GhostHostReady`, which says which kind it is (`PictureFor.Preview`, `Effect` or `Look`). After several failures in a row drawing stays off until the next start, or until "Try again" is pressed in the settings. The player is told why. **It never changes the setting itself**, because an error today says nothing about what the player wants tomorrow.
+**`OverlayGate`** decides whether anything may be drawn. Everybody asks through `GhostPicture.GhostHostReady`, which says which kind it is (`PictureFor.Preview`, `Effect` or `Look`). After several failures in a row drawing stays off until the next start, or until "Turn on now" is pressed in Slappy's window or the settings. The player is told why. **It never changes the setting itself**, because an error today says nothing about what the player wants tomorrow.
 
 If the game closed while we were drawing, the crash note says so at the next start (`CrashNote.ClosedDrawing`) and drawing starts turned off.
 

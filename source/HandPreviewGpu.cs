@@ -25,11 +25,12 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
     internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);   // (for all that's still being made together)
     private ID3D11Device* device;
     private readonly OverlayRenderer overlay;
-    private readonly LatestJob<EffectRenderer> makingEffects = new(unwanted => unwanted.Dispose());
+    // (these three beside the thread pool: whoever sees somebody's first firework has no time for it)
+    private readonly OwnThreadJob<EffectRenderer> makingEffects = new("the smoke's drawing", unwanted => unwanted.Dispose());
     private EffectRenderer? effects;
-    private readonly LatestJob<ScreenRenderer> makingScreen = new(unwanted => unwanted.Dispose());
+    private readonly OwnThreadJob<ScreenRenderer> makingScreen = new("the pours' drawing", unwanted => unwanted.Dispose());
     private ScreenRenderer? screen;
-    private readonly LatestJob<FireRenderer> makingFire = new(unwanted => unwanted.Dispose());
+    private readonly OwnThreadJob<FireRenderer> makingFire = new("the fireworks' drawing", unwanted => unwanted.Dispose());
     private FireRenderer? fire;
     private readonly LatestJob<DepthProbe> makingProbe = new(unwanted => unwanted.Dispose());
     private DepthProbe? probe;
@@ -55,19 +56,39 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
     /// <summary>The device itself is gone: nothing here is any good.</summary>
     public bool Lost => device->GetDeviceRemovedReason().FAILED;
 
-    /// <summary>(On any thread: only the device is used) made whole, the smoke's part begun if its pictures are here. The device's its own from here on.</summary>
+    /// <summary>(On any thread: only the device is used) made, but for the parts: those are begun by Ahead, or as each is first drawn. The device's its own from here on.</summary>
     public NativeGhostGpu(ID3D11Device* dev) {
         if(dev == null) throw new InvalidOperationException("The game device is missing.");
         device = dev;
         try {
             overlay = new OverlayRenderer(dev);
-            MakeEffects();
         } catch {
             overlay?.Dispose();
             dev->Release();
             device = null;
             throw;
         }
+    }
+
+    /// <summary>The fireworks', the pours' and the smoke's parts made before there's any of it: begun, and taken as they're done. Made at the first
+    /// one only, that was heard and never seen. What a part's making threw comes out here; the next time it's begun anew. True: all there.</summary>
+    public bool Ahead() {
+        if(fire == null && !makingFire.TryTake(out fire)) MakeFire();
+        if(screen == null && !makingScreen.TryTake(out screen)) MakeScreen();
+        if(effects == null && !makingEffects.TryTake(out effects)) MakeEffects();   // (not before its pictures are read: with the props)
+        return fire != null && screen != null && effects != null;
+    }
+    /// <summary>One of those is being made now.</summary>
+    public bool MakingParts => makingFire.Busy || makingScreen.Busy || makingEffects.Busy;
+
+    private void MakeFire() {
+        var on = (nint)device;
+        makingFire.TryStart(() => new FireRenderer((ID3D11Device*)on));
+    }
+
+    private void MakeScreen() {
+        var on = (nint)device;
+        makingScreen.TryStart(() => new ScreenRenderer((ID3D11Device*)on, LiquidMost));
     }
 
     // ---- the ghost hands and highlights
@@ -158,8 +179,7 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
     public bool DrawSky(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, SkyFrame frame) {
         if(frame.Through is not { } through) return false;
         if(fire == null && !makingFire.TryTake(out fire)) {
-            var on = (nint)device;
-            makingFire.TryStart(() => new FireRenderer((ID3D11Device*)on));
+            MakeFire();
             return false;
         }
         return fire!.Draw(immediate, backbuffer, sceneDepth, sceneSize, new FireFrame {
@@ -171,8 +191,7 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
     /// <summary>A drink on its way down, and what a few do to the screen (PictureFrames.cs).</summary>
     public bool DrawScreen(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, PourFrame? liquid, ScreenMood? mood) {
         if(screen == null && !makingScreen.TryTake(out screen)) {
-            var on = (nint)device;
-            makingScreen.TryStart(() => new ScreenRenderer((ID3D11Device*)on, LiquidMost));
+            MakeScreen();
             return false;
         }
         var drew = liquid is { Through: { } poured } && screen!.Draw(immediate, backbuffer, sceneDepth, sceneSize, new LiquidFrame {

@@ -21,6 +21,7 @@
 		<Compile Include="..\..\source\OverlayGate.cs" Link="OverlayGate.cs"/>
 		<Compile Include="..\..\source\OverlaySlots.cs" Link="OverlaySlots.cs"/>
 		<Compile Include="..\..\source\OverlaySwap.cs" Link="OverlaySwap.cs"/>
+		<Compile Include="..\..\source\OwnThreadJob.cs" Link="OwnThreadJob.cs"/>
 		<Compile Include="..\Contracts\Headless.cs" Link="Headless.cs"/>
 		<Compile Include="..\Contracts\StandIn.cs" Link="StandIn.cs"/>
 		<Reference Include="Dalamud"><HintPath>$(DalamudLibPath)Dalamud.dll</HintPath><Private>false</Private></Reference>

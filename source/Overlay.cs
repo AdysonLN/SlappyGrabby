@@ -4,7 +4,6 @@ using System.Linq;
 using System.Numerics;
 using System.Threading;
 using Aftertouch.Render;
-using Aftertouch.Scheduler;
 using KernelDevice = FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Device;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Render;
 using TerraFX.Interop.DirectX;
@@ -30,7 +29,12 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
     private Hooks? hooks;                                   // (the game's thread's)
     // (what it's drawn with. Done with: the game's own pictures are let go of at once - its resize fails while one's held - all else on another thread)
     private readonly OverlaySwap<NativeGhostGpu> renderer = new(gpu => gpu.ReleaseTargets(), gpu => gpu.Dispose(), ex => Log.Warning(ex, "[overlay] letting go of the drawing"));
-    private readonly LatestJob<NativeGhostGpu> making = new(LetGo);   // (on another thread: shaders, textures, buffers - it held up a frame)
+    private readonly OwnThreadJob<NativeGhostGpu> making = new("the drawing in the picture", LetGo);   // (on another thread: shaders, textures, buffers - it held up a frame)
+    private NativeGhostGpu? whole;                     // (this one has all its parts: nothing more to make ahead)
+    private bool undrawn;                              // (what there is was made ahead, and hasn't drawn yet)
+    private bool marked;                               // (the game's thread's: the crash note's told that something's being made ahead)
+    private readonly OverlayGate.Rest aheadRests = new();
+    internal const int AheadMost = 3;                  // (it couldn't be so often: then only once there's something to draw)
     private readonly ScenePasses passes = new();       // (the moment for it: the scene on the screen, the game's windows not yet)
     private bool disposed, recording;
     private volatile bool resizing;                    // (from right before the game's pictures are made at another size till the next frame's over)
@@ -75,6 +79,58 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
         slots.Hide(OverlayLayer.Surface);
         Volatile.Write(ref surfaceSeen, null);
         Volatile.Write(ref surfaceWide, null);
+    }
+
+    // ---- made before it's needed
+
+    /// <summary>(The game's tick, once our code's compiled) all it's drawn with, made before there's anything to draw: made at the first firework, the
+    /// first firework was heard and not seen. Nothing's hooked for it. What goes wrong is no trouble yet: it's tried again a while later, and
+    /// whoever has something to draw finds out by themselves.</summary>
+    internal void Ahead() {
+        if(whole != null && ReferenceEquals(whole, renderer.Now) || aheadRests.Times >= AheadMost || GameHooks.Closed || !on() || !Picture(out var context, out var chain)) return;
+        var same = (nint)context == at.Context && (nint)chain == at.Chain;
+        if(!same && hooks != null) return;   // (it's Follow that goes on to another picture then)
+        AheadOn(same ? at : Look(context, chain));
+    }
+
+    private void AheadOn(OverlayChain now) {
+        if(aheadRests.On(Environment.TickCount64)) return;
+        var over = false;
+        try {
+            lock(gate) {
+                if(disposed || resizing) return;
+                if(now.Context != at.Context || now.Chain != at.Chain) Onto(now);
+                if(renderer.Now == null && making.TryTake(out var made)) (renderer.Now, undrawn) = (made, true);
+                if(renderer.Now is not { } gpu) {
+                    if(!making.Busy) { MarkAhead(); Make((ID3D11DeviceContext*)now.Context); }
+                    return;
+                }
+                if(gpu.Ahead()) whole = gpu;
+                over = !gpu.MakingParts;
+            }
+        } catch(Exception ex) {
+            over = true;
+            aheadRests.Start(Environment.TickCount64);
+            Log.Warning(ex, "[overlay] the drawing couldn't be made ahead: tried again in a while");
+        }
+        // (made, and the game's still there: nothing to prove till it draws)
+        if(over && marked) { marked = false; if(hooks == null) proving.End(); }
+    }
+
+    /// <summary>(In the crash note) a graphics driver that goes down over what's made here isn't asked for it again right away the next time.</summary>
+    private void MarkAhead() {
+        proving.Begin();
+        marked = true;
+    }
+
+    private void Make(ID3D11DeviceContext* context) {
+        var device = (nint)NativeGhostGpu.DeviceOf(context);
+        making.TryStart(() => {
+            var from = Stopwatch.GetTimestamp();
+            var made = new NativeGhostGpu((ID3D11Device*)device);
+            if(measured()) Interlocked.Add(ref graphics.InitTicks, Stopwatch.GetTimestamp() - from);
+            return made;
+        });
     }
 
     // ---- the hooks
@@ -257,19 +313,17 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
         try {
             if(renderer.Now == null && making.TryTake(out var ready)) {
                 renderer.Now = ready;
-                proving.Begin();   // (from its first frame on)
+                undrawn = true;
             }
             if(renderer.Now is not { } gpu) {
                 if(making.Busy) return;
                 proving.Begin();
-                var device = (nint)NativeGhostGpu.DeviceOf(context);
-                making.TryStart(() => {
-                    var from = Stopwatch.GetTimestamp();
-                    var made = new NativeGhostGpu((ID3D11Device*)device);
-                    if(measured()) Interlocked.Add(ref graphics.InitTicks, Stopwatch.GetTimestamp() - from);
-                    return made;
-                });
+                Make(context);
                 return;
+            }
+            if(undrawn) {
+                undrawn = false;
+                proving.Begin();   // (from its first frame on)
             }
             var sceneSize = scene == null ? Vector2.Zero : new Vector2(scene->Resolution_Width, scene->Resolution_Height);
             // (what's under the mouse, for a prop that's put down: RpSurface.cs)

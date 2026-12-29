@@ -63,6 +63,7 @@
   OrderLooks
   OurText
   Own
+  OwnThreadJob
   OwnCharacters
   OwnIs
   OwnObjects

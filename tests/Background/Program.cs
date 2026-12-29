@@ -35,6 +35,21 @@ internal static class Program {
         var off = Background.Run("thread", _ => Environment.CurrentManagedThreadId);
         Check("off the thread that asks, and what comes of it is there", Ended(off) && off.IsCompletedSuccessfully && off.Result != here);
 
+        // (the pool full of what others wait for: one on a thread of its own doesn't stand in that line)
+        using(var others = new ManualResetEventSlim()) {
+            var full = Enumerable.Range(0, 400).Select(_ => Task.Run(others.Wait)).ToArray();
+            Thread.Sleep(200);
+            var inLine = Background.Run("in line", _ => 1);
+            var alone = Background.Alone("alone", () => 2);
+            Check("the thread pool full: one on its own thread is there all the same", alone.Wait(TimeSpan.FromSeconds(3)) && alone.Result == 2 && !inLine.IsCompleted);
+            var threw = Background.Alone<int>("alone", () => throw new InvalidOperationException("no"));
+            Check("...what it throws is for whoever asked", Ended(threw) && threw.Exception?.InnerException is InvalidOperationException);
+            others.Set();
+            Task.WaitAll(full);
+        }
+        Background.Left(Long);
+        said.Clear();
+
         var bad = Background.Run<int>("bad", _ => throw new InvalidOperationException("one"));
         Check("one that throws: whoever asked is told", Ended(bad) && bad.IsFaulted && !bad.IsCompletedSuccessfully);
         Check("...and it's over with", Background.Left(Long).Length == 0 && said.SequenceEqual(["bad: one"]), string.Join(" / ", said));
@@ -131,6 +146,8 @@ internal static class Program {
         Check("...and what queues itself isn't begun", !Background.Enter("refused", refused));
         files.Surely(() => wrote.Enqueue("last"));
         var away = Background.Surely("away", async () => { await Task.Yield(); wrote.Enqueue("away"); });
+        var still = Background.Alone("alone", () => 3);
+        Check("what has a thread of its own is done too: somebody has to put it away", Ended(still) && still.IsCompletedSuccessfully);
         Check("what has to be done is, also when it's asked for after", Ended(away) && wrote.SequenceEqual(["away"]), string.Join(", ", wrote));
 
         var took = Stopwatch.StartNew();

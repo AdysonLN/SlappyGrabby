@@ -214,7 +214,8 @@ internal static unsafe class Program {
             if(board) { games.Boards.BoardJoin(key, 0); Against(key); } else { games.Cards.CardOpen(key); Frames(3); if(name == "poker") Join(games.Cards, key, name); }
             Check((bool)Till(8, () => board ? (bool)games.Boards.boardSat : (bool)games.Cards.cardSat), name + ": sat down"); Frames(150);
             Vector3?[] told = [null, null], lay = [null, null]; var most = 0f; var places = 0; var seen = 0;
-            for(var i = 0; i < 400; i++) { Frame(); if(games.Cards.cardSits[me].Move.ToString() != "Rest") { (told, lay) = ([null, null], [null, null]); continue; }
+            // (drumming, playing with chips: left to chance, and by its luck all the while. Then on to the next thing sooner)
+            for(var i = 0; i < 400 || seen <= 60 && i < 1500; i++) { Frame(); if(games.Cards.cardSits[me].Move.ToString() != "Rest") { if(i % 40 == 39) games.Cards.cardSits[me].IdleTill = 0d; (told, lay) = ([null, null], [null, null]); continue; }
                 for(var side = 0; side < 2; side++) { dynamic? on = games.Cards.CardHoldOf(me, side); if(on is null || on!.Shape.ToString() != "Rest") { (told[side], lay[side]) = (null, null); continue; } Vector3 to = on.At, at = default; var bone = side == 0 ? "j_te_l" : "j_te_r"; for(var b = 0; b < myPose->Skeleton->Bones.Length; b++) if(myPose->Skeleton->Bones[b].Name.String == bone) { var q = myPose->ModelPose[b].Translation; at = new(q.X, q.Y, q.Z); }
                     seen++; if(told[side] is { } had && Vector3.Distance(had, to) > .002f) places++; if(lay[side] is { } was && told[side] != null && i > 20) most = MathF.Max(most, Vector3.Distance(was, at)); (told[side], lay[side]) = (to, at); } }
             Check(seen > 60, name + ": hardly a hand at rest", seen); Check(places == 0, name + ": told another place while it rests", places); if(name == "roulette") Check(most < .001f, "roulette: a resting hand that trembles", most * 1000);

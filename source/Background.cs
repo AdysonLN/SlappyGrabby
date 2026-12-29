@@ -35,6 +35,10 @@ internal static class Background {
     internal static Task Surely(string name, Action work, Task? after = null) => Begin(name, () => { work(); return Task.FromResult(true); }, after, true);
     internal static Task Surely(string name, Func<Task> work) => Begin(name, async () => { await work().ConfigureAwait(false); return true; }, null, true);
 
+    /// <summary>Surely, and on a thread of its own: the pool is every plugin's, and with one of them busy ours stood in line there for half a minute.
+    /// For what's made rarely and has to be there soon - a thread each time.</summary>
+    internal static Task<T> Alone<T>(string name, Func<T> work) => Begin(name, () => Task.FromResult(work()), null, true, alone: true);
+
     /// <summary>For what's asked for every frame, without a task each time: queued as it is, and counted in till it says it has ended (Leave, whatever
     /// came of it). What it throws is its own to catch. False once it's unloading: not begun.</summary>
     internal static bool Enter(string name, IThreadPoolWorkItem work) {
@@ -55,10 +59,10 @@ internal static class Background {
         }
     }
 
-    private static Task<T> Begin<T>(string name, Func<Task<T>> work, Task? after, bool surely) {
+    private static Task<T> Begin<T>(string name, Func<Task<T>> work, Task? after, bool surely, bool alone = false) {
         lock(going) {
             if(closed && !surely) return Task.FromCanceled<T>(new CancellationToken(true));
-            var task = Task.Run(async () => {
+            var task = alone ? Task.Factory.StartNew(() => work().GetAwaiter().GetResult(), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default) : Task.Run(async () => {
                 // (on a thread of its own then: whoever waits for the one before isn't kept waiting by this one)
                 if(after != null) await after.ContinueWith(_ => { }, TaskScheduler.Default).ConfigureAwait(false);
                 if(!surely) Stopping.ThrowIfCancellationRequested();

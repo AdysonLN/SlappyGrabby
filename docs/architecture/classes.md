@@ -27,6 +27,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `OwnCharacters` | `OwnObjects.cs` | The characters we made: those there, and those let go of. |
 | `OwnIs` | `OwnObjects.cs` | Whether one of ours is still there: hidden and about to be taken away - or not there any more, for good. |
 | `OwnObjects` | `OwnObjectsGame.cs` | The one who makes what's ours in the world - characters, loose models, the phone's light - and takes it away again: nobody else calls the game for it. |
+| `OwnThreadJob` | `OwnThreadJob.cs` | One thing made on a thread of its own, taken by whoever asks once it's there: Aftertouch's LatestJob, but not in line behind what every other plugin has queued in the thread pool. |
 | `RetiredModels` | `OwnObjects.cs` | The loose models - and lights - let go of: hidden at once, destroyed once they've been hidden for a moment and aren't loading any more - and only those the world still has. |
 
 ### Presence

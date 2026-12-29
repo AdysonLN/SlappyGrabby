@@ -39,6 +39,7 @@ internal sealed class Frames(Settings config, WarmUp warmUp, FrameWatch watch, P
         overlay.Ticked();
         if(!CodeReady) return;   // (loading - Warm.cs)
         using var noted = CrashNote.Now?.During(CrashNote.Phase.Tick);
+        if(config.Enabled && warmUp.LibrariesReady) overlay.Ahead();   // (the libraries: what draws there is one of them)
         Presence.Begin("the tick");
         using var allUpdate = perf.Time("all: update");
         frameLists!.Tick.Run();   // (there: CodeReady)

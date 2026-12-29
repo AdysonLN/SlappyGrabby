@@ -25,6 +25,7 @@ internal static partial class Program {
         Proven();
         Source();
         Swapping();
+        OwnThread();
         Neighbours();
         Layers();
         SourceSoftly();
@@ -78,6 +79,11 @@ internal static partial class Program {
         Check("one now and then: never off", gate.Off == null);
         gate.TryAgain();
         Check("one that won't change: off at once", gate.Trouble("g", now, true) && gate.Off == "g");
+        Check("...no crash, and it isn't said to be one", !gate.AfterCrash);
+        gate.TurnOff(OverlayGate.Crashed);
+        Check("the last game went down over it: off, and that's known", gate.Off != null && gate.AfterCrash);
+        gate.TryAgain();
+        Check("...till it's asked for again", gate.Off == null && !gate.AfterCrash);
 
         gate = new OverlayGate();
         gate.Report("from the hook");
@@ -88,7 +94,7 @@ internal static partial class Program {
         var rest = new OverlayGate.Rest();
         Check("never failed: doesn't rest", !rest.On(0) && !rest.On(1));
         rest.Start(1000);
-        Check("failed: rests, then it's tried again", rest.On(1000) && rest.On(1000 + OverlayGate.Rest.For - 1) && !rest.On(1000 + OverlayGate.Rest.For));
+        Check("failed: rests, then it's tried again", rest.On(1000) && rest.On(1000 + OverlayGate.Rest.For - 1) && !rest.On(1000 + OverlayGate.Rest.For) && rest.Times == 1);
         var gate = new OverlayGate();
         gate.Looks.Start(1000);
         Check("one that failed on its own leaves the rest alone", !gate.Screen.On(1000) && !gate.Smoke.On(1000) && gate.Ask(PictureFor.Look, true, true, true, 1000) == OverlayGate.Answer.Yes);

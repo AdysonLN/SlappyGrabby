@@ -43,22 +43,30 @@ internal sealed class GhostPicture(Settings mainConfig, OverlayGate picture, Ove
         if(ex != null) why = $"{why} ({ex.Message}).";
         var off = picture.Trouble(why, now, forGood);
         Log.Warning($"[overlay] trouble, {picture.Troubles} of {OverlayGate.TroublesMost}: {what} {ex}{(off ? " Off till the next start." : string.Empty)}");
-        if(off) Chat.Print($"[Slappy & Grabby] Hand previews, smoke and pours are disabled until the next start because they couldn't be drawn: {why} You can retry in Settings.");
+        if(off) Chat.Print($"[Slappy & Grabby] Smoke, fireworks and hand previews are off until the next start because they couldn't be drawn: {why} You can turn them back on in Slappy's window.");
     }
 
-    /// <summary>(In the settings) that it's off, why, and a button to try again.</summary>
-    internal void PictureOffNotice() {
+    /// <summary>That's off since a crash: said here, so what the crash note has of it needs no lines of its own.</summary>
+    internal bool OffAfterCrash => picture.AfterCrash && mainConfig.DrawInPicture;
+
+    /// <summary>(Slappy's window, the settings) that it's off, till when, and a button to have it on now. Why: on hovering.</summary>
+    internal void PictureOffNotice(Action<string> tip) {
         if(picture.Off is not { } why || !mainConfig.DrawInPicture) return;
+        var crashed = picture.AfterCrash;
         ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.75f, 0.4f, 1f));
-        ImGui.TextWrapped($"Hand previews, smoke, pours and the drunk or high screen are off until the next start: {why}");
+        ImGui.TextWrapped(crashed ? CrashedNote : TroubleNote);
         ImGui.PopStyleColor();
-        if(ImGui.Button("Try again##picture")) {
+        if(ImGui.IsItemHovered()) tip(crashed && CrashNote.Now is { Closed.Length: > 0 } crash ? $"{crash.Closed}\n\nTell this if you report a crash." : $"Why: {why}");
+        if(ImGui.Button("Turn on now##picture")) {
             Log.Information("[overlay] tried again");
             picture.TryAgain();
+            if(crashed && CrashNote.Now is { } told) told.Closed = string.Empty;   // (read, or not wanted)
         }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("If it goes wrong again, turn off \"Draw in the game's picture\" in the Grab settings.");
+        if(ImGui.IsItemHovered()) tip("If it goes wrong again, turn off \"Draw in the game's picture\" in the Grab settings.");
         ImGui.Spacing();
     }
+    private const string CrashedNote = "Smoke, fireworks and hand previews are off because of a crash. They'll be back the next time you open the game.",
+        TroubleNote = "Smoke, fireworks and hand previews couldn't be drawn. They'll be back the next time you open the game.";
 
     /// <summary>The drawing in place, or put there. False: not for that, not now - or it's gone wrong, and that's been said.</summary>
     internal bool GhostHostReady(long now, PictureFor who) {

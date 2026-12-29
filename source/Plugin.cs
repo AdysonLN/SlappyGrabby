@@ -1178,7 +1178,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             looseChains.ForgetHairSet(who);
         };
         CrashNote.Start(Interface.GetPluginConfigDirectory(), typeof(Plugin).Assembly.GetName().Version?.ToString() ?? string.Empty, line => Log.Warning($"{new OurText(line)}"), SupportLog.Now?.File ?? string.Empty);   // (before the first hook)
-        if(CrashNote.Now?.ClosedDrawing == true) picture.TurnOff("the game closed while Slappy was drawing in it, or had just begun to.");
+        if(CrashNote.Now?.ClosedDrawing == true) picture.TurnOff(OverlayGate.Crashed);
         renderOrder.HookRender(clock.Elapsed.TotalSeconds);
         walker.StartHook();
         ipc.StartIpc();

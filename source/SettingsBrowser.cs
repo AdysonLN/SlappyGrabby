@@ -270,7 +270,7 @@ internal sealed partial class OptionsWindow {
             }
             if(cancel) resetPage = null;
         }
-        if(page == Page.Grab && !results) ghosts.PictureOffNotice();
+        if(page == Page.Grab && !results) ghosts.PictureOffNotice(PluginTip.Text);
         if(page == Page.Consent && !results) ImGui.TextWrapped("Defaults for players without individual permissions. Deny declines requests silently.");
         FindVisible(page,c);
         if(visible.Count == 0) ImGui.TextDisabled(page == Page.Favorites && !searching && !modified ?
