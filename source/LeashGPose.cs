@@ -34,6 +34,7 @@ internal sealed partial class Leashes {
         added.Side = Math.Clamp(side, 0, 1);
         added.Skin = KnownSkin(skin);
         poseLeashes.Add((holder, added));
+        Log.Act("leash", $"{names.Who(holder)} leashes {names.Who(leashed)} in GPose ({new OurText(TypePart(added.Skin))})");
         PoseLeashesChanged();
     }
 

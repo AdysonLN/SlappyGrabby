@@ -228,6 +228,7 @@ internal sealed class QuickBarView(QuickBar quickBar, QuickCatalog catalog, Quic
         if(id == null) { quickPickWindow.OpenFor(slot); return; }
         if(catalog.Find(id) is not { } action) { quickBarWindow.OpenFor(slot); return; }
         var now = action.Now();
+        Log.Act("quick bar", $"{QuickSaid(action)}{(ImGui.GetIO().KeyShift && action.Stop != null ? " (stop)" : "")}, was {now.State}");
         try {
             if(ImGui.GetIO().KeyShift && action.Stop != null) { if(now.State is QuickState.On or QuickState.Waiting) catalog.Do(action.Stop); }
             else if(now.State != QuickState.Unavailable) catalog.Do(action.Press);

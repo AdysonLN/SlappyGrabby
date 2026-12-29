@@ -120,7 +120,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
     Oral oral, OpenHoles openHoles, Bellies bellies, SkinNow skinNow, Shots shots, ShotHits shotHits, CumAim cumAim, CumGroup cumGroup,
     KeptFluid keptFluid, Flood flood, Drips drips, Jets jets, Strings strings, Tits tits, GrabbedBreasts grabbedBreasts, MilkKey milkKey, Climaxes.Others others) {
     /// <summary>What a climax asks of others. (The functions: whose they are has the climaxes in turn.)</summary>
-    internal sealed record Others(Pairs Pairs, DpsFingers DpsFingers, StatCounts StatCounts, Action ClearCaptureTargets,
+    internal sealed record Others(Pairs Pairs, Names Names, DpsFingers DpsFingers, StatCounts StatCounts, Action ClearCaptureTargets,
         Action<string, Vector3> CaptureThis, Func<string> GrabTitsState);
 
     private double climaxAt = -100;
@@ -285,6 +285,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
     /// <summary>Someone else coming: their throbs and shots shown here, out of their own tip (in a hole: throbs only).</summary>
     internal void StartOther(nint actor, bool inside) {
         if(actor == 0 || SelfActor()?.Address == actor || DrawnLalafell(actor)) return;
+        Log.Act("climax", $"{others.Names.Who(actor)} came{(inside ? ", inside" : "")}");
         jets.ActorFluidsOnClimax(actor, fromHeartButton);   // (an actor of yours: its liquids - FluidActors.cs)
         // (coming inside your pussy or anus: it's full - push out)
         if(inside && !Client.IsGPosing && SelfActor() is { } me) {   // (GPose: kept by actor - DripTest.cs)

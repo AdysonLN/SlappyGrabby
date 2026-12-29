@@ -133,6 +133,7 @@ internal sealed partial class OptionsWindow {
             if(SupportLog.Now is not { } log) supportSaved = "There's no support log right now.";
             else log.Save(connection.Value.SupportHeader(Summary(c)),(path,ex) => {
                 supportSaved = path == null ? $"Couldn't save it: {ex?.Message}" : $"Saved as {System.IO.Path.GetFileName(path)}.";
+                if(ex != null) Log.Error(ex, "[log] the support log couldn't be saved");
                 if(path != null) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe",$"/select,\"{path}\""));
             });
         }

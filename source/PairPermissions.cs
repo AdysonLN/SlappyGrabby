@@ -42,6 +42,7 @@ internal sealed partial class Consents {
             pair.Throws = value.Throws;
             pair.Fluids = value.Fluids;
             pair.LewdOk = value.Lewd;
+            SaidPermissions(APair(pair.Uid), value);
             return null;
         }
 
@@ -63,6 +64,11 @@ internal sealed partial class Consents {
         pref.Throws = value.Throws;
         pref.Fluids = value.Fluids;
         pref.LewdOk = value.Lewd;
+        SaidPermissions(new("an auto-pair", "an auto-pair"), value);
         return pref;
     }
+
+    // (what was ticked: a bug report about one pair often comes down to one of these)
+    private static void SaidPermissions(Someone who, PairChoices v) =>
+        Log.Act("consent", $"{who} permissions: hands {v.Hands}, leash {v.Leash}, carry {v.Carry}, lewd {v.Lewd}, kiss {v.Kiss}, undress {v.Undress}, DPS {v.Dps}, touch {v.Touch}, thrown items {v.Throws}, fluids {v.Fluids}, emotes {new OurText(v.PairEmotes?.ToString() ?? "default")}, anim sync {new OurText(v.AnimSync?.ToString() ?? "default")}");
 }

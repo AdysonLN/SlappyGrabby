@@ -42,11 +42,13 @@ internal sealed class Doings(Scene scene, Names names, Holds holds, Phone phone,
         watch.End();
     }
 
-    private const int WatchLeash = 1000, WatchTail = 1001, WatchSlap = 2000;   // (beside the parts' numbers)
+    private const int WatchLeash = 1000, WatchTail = 1001, WatchSlap = 2000, WatchAway = 3000;   // (beside the parts' numbers)
 
     private void WatchHands(ActionWatch watch, nint who, HandSlots held) {
         foreach(var hold in held) {
             if(hold is not { Releasing: false, Test: false } || hold.Actor == 0 || hold.Finger || hold.Stroking || hold.Pat) continue;   // (those are hand DPS)
+            // (Away alone is also an arm still being looked for; a pair's told arm keeps an old FarFor: only the plain reach check's own)
+            if(hold.Away && hold.Arm.FarFor > 0 && hold.Arm.Told == null) watch.See(new("hands", who, hold.Actor, WatchAway, hold.Side), names, static (p, d) => $"{p.AsOf(d.Who)}, {WhichHand(d.Side)}: out of reach of {p.AsOf(d.Whom)}");
             var what = hold.Leash ? WatchLeash : hold.TailDrag ? WatchTail : hold.Slap ? WatchSlap + hold.Zone : hold.Zone;
             watch.See(new("hands", who, hold.Actor, what, hold.Side), names, static (p, d) => $"{p.AsOf(d.Who)}, {WhichHand(d.Side)}: " + d.What switch {
                 WatchLeash => $"{p.AsOf(d.Whom)} on a leash",

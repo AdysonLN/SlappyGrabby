@@ -590,6 +590,8 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
         if(config.UseHands && config.HandSlaps && HandSlap(click, () => slapImpacts.SlapHit(t, pair, vertex, now, SlapImpacts.HandSlapBoost))) return;
         if(click.Brief) return;
         slaps.Handless(click, now);
+        // (a slap by hand is the watch's; one without a hand had no line)
+        Log.Act("hands", $"{names.Who(click.By)} slapped {names.Who(t.Actor)}, {new OurText(ZoneDef.All[t.Zone].Name)}{new OurText(pair is { } both ? " and " + ZoneDef.All[both.Zone].Name : "")} (no hand)");
         slapImpacts.SlapHit(t, pair, vertex, now);
     }
 

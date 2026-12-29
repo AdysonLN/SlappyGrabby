@@ -166,6 +166,7 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
         var walkedByThem = config.WalkWithPair && (notWalkedSince == default || (DateTime.UtcNow - notWalkedSince).TotalSeconds < 2);
         var carryLocked = carrying.CarriedBy != 0 && walkedByThem && config.Enabled && !Client.IsGPosing && !NoFollowHere;   // (carried: moved by the one carrying you, like on a leash - Carry.cs)
         if(onAnyLeash && !statOnLeash) statCounts.Count(ref config.StatTimesLeashed);
+        if(onAnyLeash != statOnLeash) Log.Act("leash", $"you're {(onAnyLeash ? "on a pair's leash (or balloon string)" : "off every pair's leash")}");
         statOnLeash = onAnyLeash;
         var leashLocked = onLeash && walkedByThem && config.Enabled && !Client.IsGPosing && !VanillaFollowOn && !NoFollowHere;
         var onTheirLeash = onLeash && config.Enabled && !Client.IsGPosing && !NoFollowHere;
