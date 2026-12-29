@@ -70,5 +70,5 @@ internal static partial class SupportSessions {
     }
 
     internal static string Versions() =>
-        $"Slappy & Grabby {PluginInfo.BuildVersion}, Dalamud {typeof(Dalamud.Plugin.IDalamudPluginInterface).Assembly.GetName().Version}, .NET {Environment.Version}, Windows {Environment.OSVersion.Version}";
+        $"Slappy & Grabby {PluginInfo.BuildVersion}, Dalamud {typeof(Dalamud.Plugin.IDalamudPluginInterface).Assembly.GetName().Version}, .NET {Environment.Version}, Windows {Environment.OSVersion.Version}, game in {Client.ClientLanguage}";
 }
