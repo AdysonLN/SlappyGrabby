@@ -286,16 +286,21 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
 
     // ---- "legacy" movement: standard for the while (StandardMovement.cs)
     private StandardMovement? standardMovement;
-    private StandardMovement Movement => standardMovement ??= new(mainConfig, save, () => WorldSteady() ? LocalCharacterId() : 0,
+    private StandardMovement Movement => standardMovement ??= new(mainConfig, save, Mine,
         MoveMode, mode => GameConfig.UiControl.Set("MoveMode", mode), line => Log.Warning($"{new OurText(line)}"));
 
     // ---- ...and the camera not swinging round after you (StillCamera.cs)
     private StillCamera? stillCamera;
-    private StillCamera Camera => stillCamera ??= new(mainConfig, save, () => WorldSteady() ? LocalCharacterId() : 0,
+    private StillCamera Camera => stillCamera ??= new(mainConfig, save, Mine,
         new(() => GameConfig.UiConfig.TryGet("PadMode", out bool pad) && pad, () => GameConfig.UiControl.TryGet(StillCamera.Name, out uint how) ? how : null, how => GameConfig.UiControl.Set(StillCamera.Name, how)));
+
+    /// <summary>On your way out: the game is about to save its settings, so yours go back first. Your character's still there.</summary>
+    private static bool Leaving => Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.LoggingOut];
+    private static ulong Mine() => WorldSteady() || Leaving ? LocalCharacterId() : 0;
 
     /// <param name="moved">You're moved, or walk with somebody: the camera keeps still for it.</param>
     internal void GameSettingsTick(StandardWhy why, bool moved) {
+        if(Leaving) { GameSettingsBack(); return; }
         Movement.Tick(clock.Elapsed.TotalSeconds, why);
         Camera.Tick(clock.Elapsed.TotalSeconds, moved);
     }

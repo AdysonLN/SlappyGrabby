@@ -246,6 +246,7 @@ namespace GrabbySlappy.Tests {
             Headless.Answer("IClientState.IsLoggedIn", _ => false);
             var h = Headless.Start();
             h["LegacyWasOn"] = true;
+            // (logging out, the character still there: put back before the game saves its settings)
             foreach(var call in new[] { "walker.GameSettingsOff", "walker.GameSettingsBack" }) h.Call(call);
             Check("built, nobody logged in: still written down", (bool)Headless.Field(Headless.SettingsType, "LegacyWasOn")!.GetValue(h.Settings)!);
         }
@@ -274,6 +275,12 @@ namespace GrabbySlappy.Tests {
             One("carried", "walker.carriedLocked", true, false);
             One("hands held, whoever leads", "following.statHoldingHand", true, false);
             One("following", "followingPair|following.followingPair", true, false);
+            // (seen by you, and nothing to do with you: somebody near you leads somebody else by the hand, both are drawn walking here - Watchers.cs)
+            h.Put("leading.led", (nint)0x5000, Headless.New("LedOne", ("Watch", true)));
+            Check("...others walking hand in hand near you: yours to keep", !Still());
+            h["following.statOnLeash"] = true;
+            Check("...a leash that moves nobody: yours to keep", !Still());
+            h["following.statOnLeash"] = false;
             h.Put("carries|carrying.carries", Headless.New("CarryOne", ("On", true)));
             Check("...carrying", Still());
         }

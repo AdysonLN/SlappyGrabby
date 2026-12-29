@@ -113,8 +113,6 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
 
     // HeldPlayers asks about the real character alone. An actor's offset stays off for their copy too.
     internal bool IsLed(nint who) => led.ContainsKey(who);
-    /// <summary>Somebody goes where you go: by the hand, on a leash, by the tail, carried.</summary>
-    internal bool Any => led.Count > 0;
     internal bool Leads(nint who) => IsLed(LedKey(who));
     internal Vector3? SpotOf(nint who) => led.TryGetValue(LedKey(who), out var l) ? l.At : null;
 

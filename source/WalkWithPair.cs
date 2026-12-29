@@ -51,7 +51,9 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
 
     /// <summary>You walk with somebody, whoever leads, or we have you walk, turn or stay: the camera isn't to go after every bit of that (StillCamera.cs).
     /// All the while hands are held: with each change of who leads it'd swing round.</summary>
-    internal bool MovesTogether => Active || walker.HasYou || statHoldingHand || holdHandsKey.Down || statOnLeash || leading.Any || carrying.CarryingNow || carrying.CarriedBy != 0 || leashes.Reaching != 0;
+    // (not whoever Leading has: those others lead by the hand near you are in there as well, for your screen - the setting went to Never on people who
+    // did nothing at all. Nor a leash that moves nobody)
+    internal bool MovesTogether => Active || walker.HasYou || statHoldingHand || holdHandsKey.Down || carrying.CarryingNow || carrying.CarriedBy != 0 || leashes.Reaching != 0 && !leashes.ReachClipped;
 
     private bool VanillaFollowOn => config.VanillaFollow && people.DevKey.IsDev();
     private bool statOnLeash, statHoldingHand;
