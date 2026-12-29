@@ -46,7 +46,7 @@ internal static unsafe class Program {
     }
     private static int Run(string[] args) {
         Start();
-        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("keys", Keys), ("starts", Starts), ("codes", Codes), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("pool", Pool), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner) }) {
+        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("keys", Keys), ("starts", Starts), ("codes", Codes), ("rests", Rests), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("pool", Pool), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner) }) {
             if(args.Length > 0 && !name.Contains(args[0])) continue;
             var (was, since) = (failed, Stopwatch.StartNew());
             try { part(); } catch(Exception ex) { Check(false, name, Short(ex)); try { ImGui.EndFrame(); } catch(Exception) { } }
@@ -205,6 +205,21 @@ internal static unsafe class Program {
         Tell(",\"rcs\":[[\"" + key + "\",7,\"abcd\"]]"); var it = games.Races.RaceStarts(Live()); Check(it is not null && (bool)Live().Timed && (string)Live().Starter == "abcd" && (double)Live().StartsAt - (double)games.Races.RaceNow is > 6 and < 7.2, "a pair's: seven seconds", $"{Live().Timed} {Live().Starter} {Live().StartsAt}"); Check(!(bool)games.Races.RaceMineToStart(Live()), "a pair's: yours to start");
         Tell(",\"rcs\":[[\"" + key + "\",-1,\"\"]]"); Check((bool)Live().Timed && (double)Live().StartsAt < 0, "a pair's: taken back"); foreach(var bad in new[] { ",\"rcs\":7", ",\"rcs\":[[1,2,3],[\"" + key + "\"]]", ",\"rcs\":[[\"" + key + "\",\"x\",\"y\"]]" }) Tell(bad); Tell(""); Check(games.Races.RaceStarts(Live()) is null, "an older plugin's: all of them ready, as ever");
         Heard(JsonDocument.Parse("{}").RootElement); Gone(theirs); Till(6, () => !AnyLeft()); Headless.Set(remote, "Ident", "0123456789ABCDEF01234567"); Frames(3);
+    }
+
+    /// <summary>A hand that lies on a table lies still: told the one place all the time, and there.</summary>
+    private static void Rests() {
+        foreach(var (name, type) in new[] { ("roulette", "rp_roulette"), ("poker", "rp_cardtable"), ("chess", "rp_chess") }) {
+            h.Setting("RpWheelHosted", true); var item = Up(type, Stood + new Vector3(0, 0, 3)); Frames(5); string key = item.Key; var board = name == "chess"; var seat = board ? (Vector3)Open.Kind("BoardTables").BoardSeat(item, 0, 0) : Seat(item, name); stands = new(seat.X, Stood.Y, seat.Z); Frames(5);
+            if(board) { games.Boards.BoardJoin(key, 0); Against(key); } else { games.Cards.CardOpen(key); Frames(3); if(name == "poker") Join(games.Cards, key, name); }
+            Check((bool)Till(8, () => board ? (bool)games.Boards.boardSat : (bool)games.Cards.cardSat), name + ": sat down"); Frames(150);
+            Vector3?[] told = [null, null], lay = [null, null]; var most = 0f; var places = 0; var seen = 0;
+            for(var i = 0; i < 400; i++) { Frame(); if(games.Cards.cardSits[me].Move.ToString() != "Rest") { (told, lay) = ([null, null], [null, null]); continue; }
+                for(var side = 0; side < 2; side++) { dynamic? on = games.Cards.CardHoldOf(me, side); if(on is null || on!.Shape.ToString() != "Rest") { (told[side], lay[side]) = (null, null); continue; } Vector3 to = on.At, at = default; var bone = side == 0 ? "j_te_l" : "j_te_r"; for(var b = 0; b < myPose->Skeleton->Bones.Length; b++) if(myPose->Skeleton->Bones[b].Name.String == bone) { var q = myPose->ModelPose[b].Translation; at = new(q.X, q.Y, q.Z); }
+                    seen++; if(told[side] is { } had && Vector3.Distance(had, to) > .002f) places++; if(lay[side] is { } was && told[side] != null && i > 20) most = MathF.Max(most, Vector3.Distance(was, at)); (told[side], lay[side]) = (to, at); } }
+            Check(seen > 60, name + ": hardly a hand at rest", seen); Check(places == 0, name + ": told another place while it rests", places); if(name == "roulette") Check(most < .001f, "roulette: a resting hand that trembles", most * 1000);
+            Gone(item); Check(Till(26, () => !AnyLeft()), name + ": something's still on"); stands = Stood; Frames(5);
+        }
     }
 
     /// <summary>Another code on a character you know: not while the known one's about. Quiet, it's them, and nothing's asked.</summary>

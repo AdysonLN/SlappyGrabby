@@ -28,6 +28,7 @@ internal sealed partial class CardTables {
         public CardMove Move, Idle; public double MoveAt = -99, IdleTill, PeekAt = -1, ThenAt = -1, LookTill; public CardMove Then; public int Lead = 1; public Vector2 Aim; public Vector3 LooksAt; public Vector2? Looks;
         public readonly bool[] Free = { true, true }; public readonly int[] HeldAt = { -9, -9 }; public readonly CardHold?[] Held = new CardHold?[2]; public readonly List<(double At, Vector2 To)> Throws = new(); public Vector3 Eye; public uint Seed = 1; public float Smile, Frown, Knocks; public ushort Anim; public double ShowsTill;
         public SkinCloud? Skin; public int[] Under = Array.Empty<int>(); public float JointY = float.NaN, Flesh, Wide, FleshTo, WideTo; public double FleshAt = -9; public SkinCloud? FleshLogged;   // (what they sit on, as it's drawn: CardFlesh)
+        public int Fore;   // (the hand that lies a little ahead of the other: 0, 1 or neither. Theirs once and for all - by Seed, which goes on with each thing that's left to chance, it was told a new place each time)
         internal uint Next() { Seed ^= Seed << 13; Seed ^= Seed >> 17; Seed ^= Seed << 5; if(Seed == 0) Seed = 7; return Seed; } internal float Chance() => (Next() & 0xFFFF) / 65536f;
     }
     internal readonly Dictionary<nint, CardSitter> cardSits = ByAddress.Map<CardSitter>(); internal static HashSet<nint> cardSeated = new(); private Vector2 cardLooks; private bool cardPeeks;
@@ -66,7 +67,7 @@ internal sealed partial class CardTables {
         void Sits(nint who, string key, bool sat, bool deals, Vector2? looks, string ident, bool peeks = false) {
             if(who == 0 || !ObjectAlive(who) || !cardLives.TryGetValue(key, out var live) || live.Seen != renderFrame || live.Game is not { Closed: false } g || !props.Find(live.Item, out var item)) return;
             var seat = deals ? -1 : g.SeatOf(ident); if(deals ? !g.Hosted || g.Host != ident : seat < 0) return; if(!Root(who, out var at, out _, out _)) return;
-            if(!cardSits.TryGetValue(who, out var s)) { if(!sat) return; cardSits[who] = s = new CardSitter { Seed = (uint)who.GetHashCode() | 1, Stage = g.Stage }; foreach(var c in ident) s.Seed = (s.Seed ^ c) * 16777619; }
+            if(!cardSits.TryGetValue(who, out var s)) { if(!sat) return; cardSits[who] = s = new CardSitter { Seed = (uint)who.GetHashCode() | 1, Stage = g.Stage }; foreach(var c in ident) s.Seed = (s.Seed ^ c) * 16777619; s.Fore = (int)(s.Seed % 3); }
             if(s.Board != null) (s.Board, s.Key, s.MeasuredAt) = (null, string.Empty, -9); if(s.Key != key || s.Seat != seat) (s.Key, s.Seat, s.DidNo, s.Round) = (key, seat, -1, -1); (s.Item, s.Frame, s.Looks) = (live.Item, renderFrame, looks);
             CardFlesh(who, s, CardFrameOf(item.P), CardTable.At(g.Kind, g.Hosted, seat), dt, now); var again = now - s.MeasuredAt > 3; if(again) { s.MeasuredAt = now; s.Body = CardBodyOf(who); }
             if(again || MathF.Abs(s.Body.Flesh - s.Flesh) + MathF.Abs(s.Body.Wide - s.Wide) > .0004f) { s.Body = s.Body with { Flesh = s.Flesh, Wide = s.Wide }; var fit = CardTable.FitOf(s.Body, g.Kind, deals && g.Banked); if(fit != s.Fit) { s.Fit = fit; live.Scene.Stirs = true; } }
@@ -140,7 +141,7 @@ internal sealed partial class CardTables {
         if(s.Looks is { } way) { var dir = table.Way(place.Ahead); var yaw = MathF.Atan2(dir.X, dir.Z) + way.X; var (sy, cy) = MathF.SinCos(yaw); var (sp, cp) = MathF.SinCos(way.Y); s.LooksAt = s.Eye + new Vector3(sy * cp, sp, cy * cp) * 2; }
         else if(s.Move == CardMove.Peek && since > .15f) { s.LooksAt = table.World(place.On(0, .11f)); s.LookTill = now + .25; }
         else if(s.Throws.Count > 0 && s.Seat < 0) s.LooksAt = Vector3.Lerp(s.LooksAt, table.World(s.Throws[0].To, .05f), 1 - MathF.Exp(-dt * 5));
-        else if(g.Kind == CardKind.Roulette && WheelLooks(live, g, table, s.Chance()) is { } rolls) { if(g.Stage == CardStage.Play) s.LooksAt = s.LooksAt == default ? rolls : Vector3.Lerp(s.LooksAt, rolls, 1 - MathF.Exp(-dt * 6)); else if(now > s.LookTill) { s.LookTill = now + 1.2 + 2.4 * s.Chance(); s.LooksAt = rolls; } }
+        else if(g.Kind == CardKind.Roulette && (g.Stage == CardStage.Play || now > s.LookTill) && WheelLooks(live, g, table, g.Stage == CardStage.Play ? .3f : s.Chance()) is { } rolls) { if(g.Stage == CardStage.Play) s.LooksAt = s.LooksAt == default ? rolls : Vector3.Lerp(s.LooksAt, rolls, 1 - MathF.Exp(-dt * 6)); else if(now > s.LookTill) { s.LookTill = now + 1.2 + 2.4 * s.Chance(); s.LooksAt = rolls; } }
         else if(now > s.LookTill) {
             var c = s.Chance(); s.LookTill = now + .9 + 2.6 * s.Chance(); Vector3? face(int i) { foreach(var o in cardSits.Values) if(o != s && o.Key == s.Key && o.Seat == i && o.Eye != default) return o.Eye; return i < 0 && !g.Hosted || i >= 0 && !g.Seats[i].There ? null : table.World(CardTable.At(g.Kind, g.Hosted, i).Seat, .34f); }
             s.LooksAt = (g.Turn >= 0 && g.Turn != seat && c < .55f ? face(g.Turn) : g.Stage == CardStage.Pay && c < .7f && Array.FindIndex(g.Seats, x => x.Won > 0) is >= 0 and var won && won != seat ? face(won) : g.Kind == CardKind.Blackjack && seat >= 0 && c < .8f ? table.World(CardTable.DealersAt(1).At) : c < .72f && g.Table.Count > 0 ? table.World(CardTable.BoardAt(2).At) : c < .88f ? face((int)(s.Next() % (uint)g.Seats.Length)) : null) ?? table.World(g.Turn == seat ? place.On(.05f, .20f) : CardTable.BoardAt(2).At);
@@ -184,7 +185,7 @@ internal sealed partial class CardTables {
         var elbow = D(m * (stands ? .55f : .62f), -.35f, stands ? -.6f : -.72f); static float S(float t, float a, float b_) => SmoothStep(Math.Clamp((t - a) / (b_ - a), 0, 1));
         var chips = g.Kind == CardKind.Roulette ? new Vector2(.06f, .050f) : g.Kind == CardKind.Blackjack ? new Vector2(.02f, .045f) : new Vector2(.225f, .085f); var bet = g.Kind == CardKind.Blackjack ? new Vector2(.01f, .142f) : new Vector2(-.01f, .262f);
         // (lying on the soft edge, one a little ahead of the other)
-        CardHold Rest() => new(P(m * (stands ? .24f : .165f) * b, (stands ? -.045f : -.050f) + (s.Seed % 3 == (uint)side ? .018f : 0), .030f), D(-.30f * m, .95f, -.10f), D(-.06f * m, -.10f, -1), elbow, CardShape.Rest, CardTouch.Palm, 0, false);
+        CardHold Rest() => new(P(m * (stands ? .24f : .165f) * b, (stands ? -.045f : -.050f) + (s.Fore == side ? .018f : 0), .030f), D(-.30f * m, .95f, -.10f), D(-.06f * m, -.10f, -1), elbow, CardShape.Rest, CardTouch.Palm, 0, false);
         if(g.Kind == CardKind.Roulette) { if(WheelHold(s, live, g, table, place, side, t) is { } atWheel) return atWheel; if(s.Seat < 0) return Rest(); }
         if(s.Seat < 0) return Dealing(); 
         switch(s.Move) {

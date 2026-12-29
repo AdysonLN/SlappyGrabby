@@ -19,7 +19,7 @@ internal sealed partial class BoardTables {
             if(live.Seen != renderFrame || live.Game is not { } g || !props.Find(live.Item, out var item) || BoardGarden(item.P)) continue;
             for(var seat = 0; seat < 2; seat++) {
                 var ident = g.Seats[seat].Who; if(ident.Length == 0) continue; var who = BoardWho(ident); if(who == 0 || !ObjectAlive(who) || !Root(who, out var at, out _, out _)) continue; var sat = ident == Games.Cards.CardMe ? boardSat && boardMine == live.Key : BoardPair(ident) is { Games.BoardSat: true } r && r.Games.BoardSaid?.Key == live.Key;
-                if(!Games.Cards.cardSits.TryGetValue(who, out var s)) { if(!sat) continue; Games.Cards.cardSits[who] = s = new CardSitter { Seed = (uint)who.GetHashCode() | 1 }; foreach(var c in ident) s.Seed = (s.Seed ^ c) * 16777619; } if(s.Board == null && s.Frame == renderFrame) continue;   // (at a card table)
+                if(!Games.Cards.cardSits.TryGetValue(who, out var s)) { if(!sat) continue; Games.Cards.cardSits[who] = s = new CardSitter { Seed = (uint)who.GetHashCode() | 1 }; foreach(var c in ident) s.Seed = (s.Seed ^ c) * 16777619; s.Fore = (int)(s.Seed % 3); } if(s.Board == null && s.Frame == renderFrame) continue;   // (at a card table)
                 if(s.Key != live.Key || s.Seat != seat || s.Board != live) (s.Key, s.Seat, s.Board, s.DidNo, s.Round, s.MeasuredAt) = (live.Key, seat, live, -1, -1, -9); (s.Item, s.Frame, s.Looks) = (live.Item, renderFrame, null);
                 Games.Cards.CardFlesh(who, s, BoardBodyFrame(item.P, s), BoardPlace(seat, s.High), dt, now); var again = now - s.MeasuredAt > 3; if(again) { s.MeasuredAt = now; s.Body = Games.Cards.CardBodyOf(who); }
                 if(again || MathF.Abs(s.Body.Flesh - s.Flesh) + MathF.Abs(s.Body.Wide - s.Wide) > .0004f) {
@@ -58,6 +58,6 @@ internal sealed partial class BoardTables {
             var man = on.P.Man; return new(f.World(on.At), D(-.20f * m, .60f, man ? -.80f : -.72f), D(-.05f * m, man ? -.80f : -.74f, man ? -.58f : -.62f), elbow, man ? CardShape.Man : CardShape.Piece, CardTouch.Tip, on.Grip, on.With); }
         if(s.Move == CardMove.Drum && side == s.Lead && s.Eye != default && now - s.MoveAt > .1) { var chin = s.Eye + f.Way(place.Ahead) * (.010f * s.Body.Eyes / .66f) - Vector3.UnitY * (.078f * s.Body.Eyes / .66f); return new(chin, D(-m * .52f, -.30f, .80f), D(-m * .22f, -.86f, -.46f), D(m * .55f, .30f, -.80f), CardShape.Cup, CardTouch.Tip, .75f, false); }
         if(item.P.Pose != 0 || s.Fit.How != CardTable.How.Stool) return null; Vector3 P(float r, float a, float z) => f.World(place.On(r, a), z - BoardScene.High);
-        return new(P(m * (g.On && g.Turn == s.Seat ? .150f : .125f) * b, -.045f + (s.Seed % 3 == (uint)side ? .018f : 0), .030f), D(-.38f * m, .92f, -.10f), D(-.06f * m, -.10f, -1), elbow, CardShape.Rest, CardTouch.Palm, 0, false);
+        return new(P(m * (g.On && g.Turn == s.Seat ? .150f : .125f) * b, -.045f + (s.Fore == side ? .018f : 0), .030f), D(-.38f * m, .92f, -.10f), D(-.06f * m, -.10f, -1), elbow, CardShape.Rest, CardTouch.Palm, 0, false);
     }
 }
