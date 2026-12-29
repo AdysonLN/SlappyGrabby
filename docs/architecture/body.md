@@ -263,7 +263,7 @@ A hand is rarely enough. What goes along:
 - **The head and torso.** `HandPoser.HandsTwist` turns the upper body toward what the hands hold to the side or behind, shared over three spine joints, eased per person. `HandPoser.KeepHeadOnTarget` gives the head back its aim (`HeadSolver.Keep`).
 - **The collarbones** move with the reach (`ArmPlacer.Follow`, `CollarRule`).
 - **The legs.** `Stances` keeps who stands how and `KissLegs` asks APE for the legs: a small step down, a squat, a kneel, a rise on the toes. `HandsLegs` and `LeanLegs` are the hands' and the lean's asks.
-- **Crouching.** `Crouching` keeps how far down each person is, from the key and the mouse wheel, and `CrouchFrame` poses it before and after hands and kisses.
+- **Crouching.** `Crouching` keeps how far down each person is, from the key and the mouse wheel, and `CrouchFrame` poses it before and after hands and kisses. `WheelLegs` says where the hips, the knees and the feet are on the way: all of them glide there at once, and back up the same way. APE puts the legs there (`BodyReach.PlaceHips`).
 - **Standing bodies.** `StandingBody` handles standing for a reach and drunk swaying, before the hands (`StandingBody.PoseBeforeHands`) and late (`StandingBody.PoseLate`).
 
 **The feet stay where the animation has them.** A leg is bent to keep the foot, because a foot that slides over the floor is seen at once.

@@ -303,6 +303,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `DpsLinks` | `DpsLinks.cs` | Every DPS going, and what's asked of them. |
 | `ExternalTiming` | `ExternalTiming.cs` | A pair can be posed over IPC whether or not the other plugin times the whole scene. |
 | `KissStance` | `KissLegs.cs` | How someone's legs are for kissing, kept from one kiss to the next: down on the knees, they stay down after a kiss (till they walk off) ... |
+| `WheelLegs` | `WheelLegs.cs` | Legs down by the crouch key's wheel: the hips, the knees and the feet all glide at once to where that level has them, and back up the same way. |
 
 ## 3 Body
 
