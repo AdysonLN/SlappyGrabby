@@ -51,7 +51,8 @@ internal sealed class CrashNote : IDisposable {
         foreach(var one in past) say($"[crash note] {one.At:yyyy-MM-dd HH:mm:ss}, version {one.Version}: {one.Text}");
         Now = new CrashNote(folder, version);
         Now.LogIs(log);
-        if(past.Count > 0) Now.Closed = past[^1].Text;
+        // (the window only tells of one with us at something: the game can also just be closed, and be gone before we're unloaded)
+        Now.Closed = past.FindLast(one => one.Busy)?.Text ?? string.Empty;
         Now.ClosedDrawing = past.Exists(one => one.Drawing);
         if(!Now.Kept) say("[crash note] can't be kept this time: a crash won't say what was running");
         AppDomain.CurrentDomain.FirstChanceException += Now.OnFirstChance;
@@ -164,7 +165,8 @@ internal sealed class CrashNote : IDisposable {
 
     // ---------------------------------------------------------------- read at the next start
 
-    internal sealed record Left(DateTime At, string Version, string Text, bool Drawing);
+    /// <summary>Busy: we were in one of our parts just then (but being unloaded), or drawing, or had only begun to.</summary>
+    internal sealed record Left(DateTime At, string Version, string Text, bool Drawing, bool Busy);
 
     /// <summary>The notes of games that closed with us in them, the oldest first. Each is told once: read, it's deleted.</summary>
     internal static List<Left> Past(string folder) {
@@ -190,10 +192,12 @@ internal sealed class CrashNote : IDisposable {
         var beat = BitConverter.ToInt64(bytes, BeatAt);
         if(beat <= 0 || beat > DateTime.MaxValue.Ticks) return null;
         var running = new List<string>();
+        var busy = false;   // (being unloaded isn't: that's the game on its way out)
         for(var i = 0; i < PhaseNames.Length; i++) {
             var step = BitConverter.ToInt32(bytes, PhasesAt + i * 4);
             if(step == 0) continue;
             if(step != NoStep && !IsName(step)) return null;
+            busy |= i != (int)Phase.Unload;
             running.Add(step == NoStep ? PhaseNames[i] : $"{PhaseNames[i]} / {NameAt(step)}");
         }
         var section = BitConverter.ToInt32(bytes, SectionAt);
@@ -212,7 +216,7 @@ internal sealed class CrashNote : IDisposable {
             if(before <= ObjectMatters) text += FormattableString.Invariant($" Just before ({before:0.0} s): {NameAt(work)}.");
         }
         if(Text(LogAt, LogSize) is { Length: > 0 } log) text += $" What happened before is in the support log, {log}.";
-        return new(new DateTime(beat, DateTimeKind.Utc).ToLocalTime(), Text(VersionAt, VersionSize), text, drawing != 0 || section != 0);
+        return new(new DateTime(beat, DateTimeKind.Utc).ToLocalTime(), Text(VersionAt, VersionSize), text, drawing != 0 || section != 0, busy || drawing != 0 || section != 0);
 
         bool IsName(int number) => number is > 0 and <= MostNames && bytes[NamesAt + (number - 1) * NameSize] != 0;
         string NameAt(int number) => Text(NamesAt + (number - 1) * NameSize, NameSize);

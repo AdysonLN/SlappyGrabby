@@ -200,6 +200,23 @@ internal static class Program {
         Check("... not in our drawing: that stays on", !CrashNote.Now!.ClosedDrawing);
         Check("started after a crash: one line in the log, one for the window", said.Count == 1 && said[0].EndsWith(Expected, StringComparison.Ordinal) && CrashNote.Now!.Closed == Expected);
         CrashNote.Stop();
+        // (only closed, with us at nothing: in the log, not in the window. One of ours before it is still told)
+        var idle = Whole(next);
+        Array.Clear(idle, CrashNote.PhasesAt, 4 * sizeof(int));
+        Check("at nothing: known", CrashNote.Read(idle) is { Busy: false, Drawing: false } && CrashNote.Read(Whole(next)) is { Busy: true });
+        var leaving = (byte[])idle.Clone();
+        BitConverter.GetBytes(-1).CopyTo(leaving, CrashNote.PhasesAt + 3 * sizeof(int));
+        Check("being unloaded: said, nothing for the window", CrashNote.Read(leaving) is { Busy: false } left && left.Text.Contains("unloading"));
+        said.Clear();
+        File.WriteAllBytes(Path.Combine(next, "crash_note_1.bin"), idle);
+        CrashNote.Start(next, "1", said.Add);
+        Check("only closed: a line in the log, nothing in the window", said.Count == 1 && CrashNote.Now!.Closed.Length == 0);
+        CrashNote.Stop();
+        using(var child = Run(next, "kill")) child.WaitForExit();
+        File.WriteAllBytes(Path.Combine(next, "crash_note_1.bin"), idle);
+        CrashNote.Start(next, "1", said.Add);
+        Check("... and one of ours beside it: that one", CrashNote.Now!.Closed == Expected);
+        CrashNote.Stop();
         said.Clear();
         CrashNote.Start(next, "1", said.Add);
         CrashNote.Stop();
