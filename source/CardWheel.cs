@@ -63,7 +63,7 @@ internal sealed class CardWheel(GameParts parts, GameHub games) : Game(parts, ga
     /// <summary>What on the table itself the mouse is at. -1: nothing there to bet on.</summary>
     internal static int WheelUnder(RpItem item, Vector2 mouse) {
         if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup) || !GameGui.ScreenToWorld(mouse, out var seen, 30f) || !CameraPosition(out var camera)) return -1; var way = seen - camera; if(way.LengthSquared() < 1e-5f) return -1; way = Vector3.Normalize(way); var table = CardTables.CardFrameOf(item.P);
-        var t = (table.At.Y + table.High * item.P.Size - camera.Y) / (way.Y == 0 ? 1e-6f : way.Y); if(t is <= .05f or > 12) return -1; var own = table.Own(camera + way * t); return Wheel.Under(new(own.X, own.Y));
+        var t = (table.Top - camera.Y) / (way.Y == 0 ? 1e-6f : way.Y); if(t is <= .05f or > 12) return -1; var own = table.Own(camera + way * t); return Wheel.Under(new(own.X, own.Y));
     }
     internal static void WheelLit(ImDrawListPtr draw, RpItem item, Wheel.Spot q, float k, float a) {
         var table = CardTables.CardFrameOf(item.P); var ink = ImGui.GetColorU32(CardHud.CardWarm with { W = a }); Span<Vector2> c = stackalloc Vector2[4]; foreach(var n in q.On.Length <= 6 ? q.On : Array.Empty<int>()) if(Corners(Wheel.Spots[n], c)) draw.AddQuad(c[0], c[1], c[2], c[3], ink, 2 * k); if(q.On.Length > 6 && Corners(q, c)) draw.AddQuad(c[0], c[1], c[2], c[3], ink, 2.5f * k);

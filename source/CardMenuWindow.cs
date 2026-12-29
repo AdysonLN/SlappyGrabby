@@ -73,7 +73,7 @@ internal sealed class CardMenuWindow(GameParts parts, CardTables cards, TablePeo
     private static string Lasts(bool timed, int secs) => timed ? $"{secs} s" : "No limit";
 
     private void Joining(float width) {
-        if(!cards.cardLives.TryGetValue(cards.Games.Cards.Hud.cardAsks, out var live) || live.Game is not { Closed: false } g || live.Off > CardTables.CardJoins + 1.5f || cards.cardMine.Length > 0) { cards.Games.Cards.Hud.CardAsksNoMore(); return; } var gil = cards.CardPurse(live); var fit = CardTable.FitOf(SelfActor() is { } me ? cards.Games.Cards.Bodies.CardBodyOf(me.Address) : CardTable.Body.Usual, g.Kind, false);
+        if(!cards.cardLives.TryGetValue(cards.Games.Cards.Hud.cardAsks, out var live) || live.Game is not { Closed: false } g || live.Off > CardTables.CardJoins + 1.5f || cards.cardMine.Length > 0) { cards.Games.Cards.Hud.CardAsksNoMore(); return; } var gil = cards.CardPurse(live); var fit = CardTable.FitAt(live.Size, SelfActor() is { } me ? cards.Games.Cards.Bodies.CardBodyOf(me.Address) : CardTable.Body.Usual, g.Kind, false);
         Look.PanelHeading(g.Kind == CardKind.Roulette ? "Play roulette" : g.Kind == CardKind.Blackjack ? "Play blackjack" : "Play poker", FontAwesomeIcon.Coins, width);
         var host = g.Hosted || g.Banked ? people.Named(g.Host) : "";
         ImGui.TextUnformatted(CardHud.CardStakes(g));

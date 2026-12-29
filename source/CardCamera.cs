@@ -23,7 +23,7 @@ internal sealed class CardCamera(GameParts parts, GameHub games) : Game(parts, g
     /// <summary>What it's held over just now. Null: nothing to be over.</summary>
     private (Vector3 To, Vector3 Up, float Far)? CardOverAt() {
         if(Games.Boards.boardMine.Length > 0) return Games.Boards.BoardFromAbove(); if(Games.Cards.cardMine.Length == 0 || !Games.Cards.cardSat || Games.Cards.CardItem(Games.Cards.cardMine) is not { } item || !Games.Cards.cardLives.TryGetValue(Games.Cards.cardMine, out var live) || live.Game is not { } g) return null;
-        var (middle, up, far) = CardFromAbove(g.Kind, g.Hosted, Games.Cards.cardIsDealer ? -1 : g.SeatOf(Games.Cards.CardMe)); var table = CardTables.CardFrameOf(item.P); return (table.World(middle), table.Way(up), far);
+        var (middle, up, far) = CardFromAbove(g.Kind, g.Hosted, Games.Cards.cardIsDealer ? -1 : g.SeatOf(Games.Cards.CardMe)); var table = CardTables.CardFrameOf(item.P); return (table.World(middle), table.Way(up), far * table.Size);
     }
 
     /// <summary>(The UI, every frame) what the camera turns round, how far out it is.</summary>
@@ -31,7 +31,7 @@ internal sealed class CardCamera(GameParts parts, GameHub games) : Game(parts, g
         cardCamThird = false; if(cardAbove) { if(phone.IsOut || Client.IsGPosing || CardOverAt() is not { } from) CardCameraBack(); else CardCameraOver(from.To, from.Up, from.Far); return; } var board = Games.Boards.BoardSatAt(); if(board == null && (Games.Cards.cardMine.Length == 0 || !Games.Cards.cardSat) || phone.IsOut || Client.IsGPosing || SelfActor() is not { } me || !Games.Cards.Bodies.cardSits.TryGetValue(me.Address, out var s) || s.Eye == default || (board ?? Games.Cards.CardItem(Games.Cards.cardMine)) is not { } item) { CardCameraBack(); return; }
         var camera = GameCamera.Active(); if(camera == null) return; its.Camera.On();
         if(!cardEye) { CardCameraBack(); (cardCamera, cardCamAt, cardCamThird) = ((nint)camera, s.Eye, true); return; }
-        if(s.W < .75f) return; var size = MathF.Max(s.Body.Hips / .94f, .35f);
+        if(s.W < .75f) return; var size = MathF.Max(s.Body.Hips * item.P.Size / .94f, .35f);
         CardCameraTaken(camera); cardCamBack = Math.Clamp(.20f * size, .12f, .5f); cardCamAt = s.Eye; camera->DirVMin = -1.25f; camera->DirVMax = .55f;
         // (to begin with: over the table, a little down)
         if(cardCamTurns > 0 && --cardCamTurns % 3 == 0 && GameCamera.LookYaw() is { } looks) { var way = board != null ? Games.Boards.BoardAhead(item, s.Seat, s.High) : CardTables.CardFrameOf(item.P).Way(CardTableAt(s).Ahead); var by = WrapPi(MathF.Atan2(way.X, way.Z) - looks); if(MathF.Abs(by) < .004f) cardCamTurns = 0; else camera->DirH = WrapPi(camera->DirH + cameraTurnSign * by); camera->DirV = board != null ? -.66f : !Games.Cards.cardLives.TryGetValue(s.Key, out var at) || at.Game?.Kind != CardKind.Blackjack ? -.42f : -.54f; }

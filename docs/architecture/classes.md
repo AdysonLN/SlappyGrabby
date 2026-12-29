@@ -36,7 +36,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `CardCurve` | `CardCurve.cs` | Poker cards nobody can look at: not the dealer, not whoever's plugin runs the table, not somebody who changed theirs. |
 | `CardDebt` | `CardGame.cs` | Somebody owes somebody. |
 | `CardDebts` | `CardGame.cs` | Who owes whom at a table. |
-| `CardFrame` | `CardFrame.cs` | A table's own axes, in the world: metres over its cloth. |
+| `CardFrame` | `CardFrame.cs` | A table's own axes, in the world: metres over its cloth, as they are at a table of the usual size. |
 | `CardGame` | `CardGame.cs` | A card table's game as everybody at it knows it: the places, the cards, the chips, whose turn it is. |
 | `CardHeard` | `CardKeeper.cs` | The table's line, taken apart again. |
 | `CardHolder` | `CardHolder.cs` | A player's side of one pack: works out what's theirs to do, and gives a key only where the game says that card's to be seen. |
@@ -1559,6 +1559,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `StatusWindow` | `CharacterStatus.cs` | Popup window for picking or clearing the character status label shown over your nameplate to nearby pairs. |
 | `SupportSettings` | `SupportSettings.cs` | Which settings may be told in the support log and its export. |
 | `SwitchCommands` | `SwitchCommands.cs` | What's typed to turn the plugin, its log and the dev's tools on and off. |
+| `TableSizing` | `TableSizing.cs` | How big a card table, a wheel or a board of yours is: set in its menu, and the next one's as big. |
 | `TableStatus` | `TableStatus.cs` | Draws the expandable status strip for a seated card or roulette player. |
 | `TargetCircle` | `TargetCircle.cs` | Targeting a pair hidden behind their copy: the game's target circle / arrow off for the while (its own setting, as Simple Tweaks' "Hide Target Circle" does it) ... |
 | `TestCopyPage` | `TestCloneDev.cs` | The dev window's part on the test copy of you: made, put, moved, frozen, fought. |

@@ -36,7 +36,7 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
     /// <summary>All of them, to those who ask. (Once, as everything's there.)</summary>
     internal void Join() {
         var games = its.Props.Games;
-        games.Are(new PoolProps(its, this), new CardProps(this), new BoardProps(its, this), new RaceProps(its, this), new FireProps(its, this));
+        games.Are(new PoolProps(its, this), new CardProps(its, this), new BoardProps(its, this), new RaceProps(its, this), new FireProps(its, this));
         games.Do(this);
         its.Standing.Also(this);
         its.Effects.Also(() => Fire.rpTrails, Fire.RpFireTrails);

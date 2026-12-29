@@ -79,19 +79,28 @@ internal static class CardTable {
         internal static readonly Body Usual = new(.94f, .165f, .66f, .43f, .47f, .36f, .53f);
         internal Body Times(float k) => new(Hips * k, Elbow * k, Eyes * k, Thigh * k, Shin * k, Broad * k, Arm * k, Flesh * k, Wide * k);
     }
+    /// <summary>So far in from the soft edge's outer side, for a hand that lies on it: as far as it's a hand's, however big the table is. ahead: from the soft edge's inner side, at one of the usual size.</summary>
+    internal static float OnEdge(float ahead, float size) => (Rail + ahead) / size - Rail;
+    /// <summary>As near to there as they get, bent over for it, from their place at a table of that size: a hand that's told further than that hangs in the air.</summary>
+    internal static Vector2 Reached(in Place p, Vector2 at, float side, in Body b, float size) {
+        var from = p.On(side * .18f * b.Hips, OnEdge(-.20f, size)); var way = at - from; var most = .06f / size + .72f * b.Arm + .21f * b.Hips; var far = way.Length(); return far > most ? from + way * (most / far) : at;
+    }
     internal enum How { Stool, Cushion, Stands, Own, TooTall, TooSmall }   // (Own: sat, or standing, as they were)
     /// <param name="Seat">How high it is, what they sit on (or stand on).</param>
     /// <param name="Foot">Where their feet are: the bar of a tall one. 0: the floor.</param>
     /// <param name="Broad">How much wider than usual it's made for them.</param>
     /// <param name="Out">How far their middle is from the table's edge; Near: how far in they reach, a grown one's arms being 1.</param>
     internal readonly record struct Fit(How How, float Seat, float Foot, float Broad, float Out, float Near) { public bool Sits => How <= How.Own; }
+    internal const float Least = 1, Most = 2;                                       // (how big one may be: as they're made, or twice that)
     internal const float SeatLeast = .13f, SeatWide = .195f, StoolLeast = .24f, StoolMost = .80f, StepMost = .72f, Tallest = 4.0f, DealsTallest = 3.0f, Smallest = .42f;
 
-    internal static Fit FitOf(in Body b, CardKind kind, bool stands, float over = 0) {
-        var high = over > 0 || kind == CardKind.Board ? MathF.Max(over, 0) : HighOf(kind); var broad = Math.Clamp(MathF.Max(b.Broad / Body.Usual.Broad, b.Wide / SeatWide), .62f, 1.75f); var near = Math.Clamp((b.Arm - .10f) / .38f, .30f, 1); var out_ = Math.Clamp(.09f + .176f * b.Hips, .15f, .46f);
-        if(b.Tall < Smallest) return new(How.TooSmall, 0, 0, broad, out_, near); if(b.Tall > (stands ? DealsTallest : Tallest)) return new(How.TooTall, 0, 0, broad, out_, near);
+    /// <summary>...at a table of that size: all of it in the table's own metres again.</summary>
+    internal static Fit FitAt(float size, in Body b, CardKind kind, bool stands, float over = 0) => FitOf(b.Times(1 / size), kind, stands, over, size);
+    internal static Fit FitOf(in Body b, CardKind kind, bool stands, float over = 0, float size = 1) {
+        var high = over > 0 || kind == CardKind.Board ? MathF.Max(over, 0) : HighOf(kind); var broad = Math.Clamp(MathF.Max(b.Broad / Body.Usual.Broad, b.Wide / SeatWide), .62f, 1.75f); var near = Math.Clamp((b.Arm - .10f) / .38f, .30f, 1); var out_ = Math.Clamp(.09f / size + .176f * b.Hips, .15f / size, .46f);
+        if(b.Tall < Smallest / MathF.Sqrt(size)) return new(How.TooSmall, 0, 0, broad, out_, near); if(b.Tall > (stands ? DealsTallest : Tallest)) return new(How.TooTall, 0, 0, broad, out_, near);
         // (standing: the elbows a hand over it)
-        if(stands) return new(How.Stands, Math.Clamp(high + .10f * b.Hips - (b.Hips + b.Elbow), 0, StepMost), 0, broad, .12f + .10f * b.Hips, near);
+        if(stands) return new(How.Stands, Math.Clamp(high + .10f * b.Hips - (b.Hips + b.Elbow), 0, StepMost), 0, broad, .12f / size + .10f * b.Hips, near);
         // (the elbows to the top of it; with long legs higher than that, as far as they go under it)
         // (their hips as high as that has them, whatever they sit on: more of that, and it's the seat that's lower)
         float hips = Math.Min(MathF.Max(high - .045f * b.Hips - b.Elbow, .66f * b.Shin), high - Thick - .068f * b.Hips), usual = Math.Min(hips - b.Usually, StoolMost), seat = Math.Clamp(hips - b.Sinks, SeatLeast, StoolMost);

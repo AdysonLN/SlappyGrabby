@@ -35,6 +35,9 @@ internal sealed class BoardProps(GameParts its, GameHub Games) : TableGame {
         return false;
     }
     internal override string PutUpSays(string type) => "Shift + drag moves it. Click what's over it to sit down.";
+    internal override float Ahead => base.Ahead + .8f * (TableSizing.Fair(config.RpBoardSize) - 1);
+    internal override void PutUp(RpItem item) => item.P.Size = TableSizing.Fair(config.RpBoardSize);
+    internal override void MenuOfYours(RpItem item, nint me) => TableSizing.Menu(its, item, "Board", ref config.RpBoardSize);
     internal override (string[] Poses, string[] Tips, string[] Dyes, (string Name, string Dyes)[] Sets)? Words(string type) => (BoardTables.RpBoardGamePoses, BoardTables.RpBoardGameTips, BoardTables.RpBoardGameDyes, BoardTables.RpBoardGameSets);
     internal override bool Stirs(RpItem item) => Games.Boards.BoardStirs(item);
     internal override bool Played(RpItem item) => Games.Boards.BoardPlayed(item);

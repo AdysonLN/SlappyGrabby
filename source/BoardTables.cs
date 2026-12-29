@@ -24,14 +24,15 @@ internal sealed class BoardTables(GameParts parts, GameHub games) : Game(parts, 
 
     internal const float BoardJoins = 3.2f, BoardSees = 7f; internal const float BoardStays = 3.2f, GardenIs = 8f; internal const double BoardSays = .2;
     internal sealed class BoardLive {
-        public string Key = string.Empty, Line = string.Empty; public long Item; public int Seen; public double SeenAt, HeardAt; public BoardKeeper? Keep; public BoardGame? Game; public readonly BoardScene Scene = new(); public Part[]? Parts; public float Off = 99;
+        public string Key = string.Empty, Line = string.Empty; public long Item; public int Seen; public double SeenAt, HeardAt; public BoardKeeper? Keep; public BoardGame? Game; public readonly BoardScene Scene = new(); public Part[]? Parts; public float Off = 99, Size = 1;   // (Off: from its middle, in its own metres)
+       
         public readonly bool[] Hands = new bool[4]; public readonly float[] Offs = new float[4]; public readonly bool[] Far = new bool[2]; public readonly int[] Up = { -1, -1 }; public readonly CardTable.Fit[] Fits = new CardTable.Fit[2]; public readonly float[] Highs = { BoardScene.TableHigh, BoardScene.TableHigh }; public int EndSeen = -1, OwedFor = -1, SawOn = -1, Pose = -1, SeatsNow = -1; public string Me = string.Empty; public List<int>? Shown; public double WarnedAt = -9;
     }
     internal Dictionary<string, BoardLive> boardLives { get; } = new(); internal string boardMine { get; private set; } = string.Empty; private string boardSaid = string.Empty; internal BoardWish boardWish { get; private set; } = new(); internal bool boardSat { get; private set; } private bool boardWalked; private double boardSaidAt; private double boardAskedAt; private float boardAway, boardStill; private Vector3? boardRing; internal int boardPicked { get; private set; } = -1; private Vector3 boardWas; private float boardMoves;
 
     internal static bool BoardGarden(Prop p) => p.Pose == 2; internal static float BoardSize(Prop p) => BoardGarden(p) ? GardenIs : 1;
     /// <summary>The board's own axes in the world: metres on it, over its squares.</summary>
-    internal static CardFrame BoardFrameOf(Prop p) { var high = p.Pose == 0 ? BoardScene.TableHigh : 0; return new(p.Grip.At, p.Grip.Turn, high + BoardScene.High * BoardSize(p)); }
+    internal static CardFrame BoardFrameOf(Prop p) { var high = p.Pose == 0 ? BoardScene.TableHigh : 0; return new(p.Grip.At, p.Grip.Turn, high + BoardScene.High * BoardSize(p), p.Size); }
     internal RpItem? BoardItem(string key) { foreach(var i in props.All) if(i.P.Rig.Kind == "board" && !i.Going && PoolKey(i) == key) return i; return null; }
     internal bool BoardMineIs(RpItem item) => boardMine.Length > 0 && item.P.Rig.Kind == "board" && boardMine == PoolKey(item);
     /// <summary>Somebody's at it: it stays where it is.</summary>
@@ -48,7 +49,7 @@ internal sealed class BoardTables(GameParts parts, GameHub games) : Game(parts, 
     internal void BoardStep(float dt) {
         if(props.Count == 0 && boardLives.Count == 0) return; var now = RpClock; var frame = renderFrame; var me = SelfActor()?.Address ?? 0; Vector3 at = default; var there = me != 0 && Root(me, out at, out _, out _);
         foreach(var item in props.All) if(item.P.Rig.Kind == "board" && !item.Going && item.P.Placed) {
-            var key = PoolKey(item); if(!boardLives.TryGetValue(key, out var live)) boardLives[key] = live = new BoardLive { Key = key }; (live.Item, live.Seen, live.SeenAt) = (item.P.Id, frame, now); live.Off = there ? Vector3.Distance(at, item.P.Grip.At) : 99; if(live.Pose != item.P.Pose) { live.Pose = item.P.Pose; live.Scene.Anew(); }
+            var key = PoolKey(item); if(!boardLives.TryGetValue(key, out var live)) boardLives[key] = live = new BoardLive { Key = key }; (live.Item, live.Seen, live.SeenAt) = (item.P.Id, frame, now); live.Off = there ? Vector3.Distance(at, item.P.Grip.At) / item.P.Size : 99; if(live.Pose != item.P.Pose || live.Size != item.P.Size) { (live.Pose, live.Size) = (item.P.Pose, item.P.Size); live.Scene.Anew(); }
             if(item.From.Length == 0 && live.Keep == null) { live.Keep = new BoardKeeper(); live.Game = null; BoardSet(live); } else if(item.From.Length > 0 && live.Keep != null) { (live.Keep, live.Game, live.Line) = (null, null, string.Empty); }
         }
         BoardHears(now); List<string>? gone = null;
@@ -110,11 +111,11 @@ internal sealed class BoardTables(GameParts parts, GameHub games) : Game(parts, 
     /// <summary>The board you're sat at. Null: you aren't.</summary>
     internal RpItem? BoardSatAt() => boardMine.Length > 0 && boardSat && BoardItem(boardMine) is { } item && !BoardGarden(item.P) ? item : null;
     /// <summary>Straight across it, from that seat.</summary>
-    internal (Vector3 To, Vector3 Up, float Far)? BoardFromAbove() { if(BoardItem(boardMine) is not { } item || !(boardSat || BoardGarden(item.P)) || !boardLives.TryGetValue(boardMine, out var live) || live.Game?.SeatOf(Games.People.Me) is not (>= 0 and var seat)) return null; var f = BoardFrameOf(item.P); return (f.World(Vector2.Zero), f.Way(new Vector2(0, seat == 0 ? 1 : -1)), BoardAboveFar * BoardSize(item.P)); }
+    internal (Vector3 To, Vector3 Up, float Far)? BoardFromAbove() { if(BoardItem(boardMine) is not { } item || !(boardSat || BoardGarden(item.P)) || !boardLives.TryGetValue(boardMine, out var live) || live.Game?.SeatOf(Games.People.Me) is not (>= 0 and var seat)) return null; var f = BoardFrameOf(item.P); return (f.World(Vector2.Zero), f.Way(new Vector2(0, seat == 0 ? 1 : -1)), BoardAboveFar * BoardSize(item.P) * f.Size); }
     internal const float BoardAboveFar = .80f;   // (all of it, and some of what stands round it)
     internal Vector3 BoardAhead(RpItem item, int seat, float high) => BoardFrameOf(item.P).Way(BoardPlace(seat, high).Ahead);
     /// <summary>Where that seat is on the floor.</summary>
-    internal static Vector3 BoardSeat(RpItem item, int seat, float floor) { var f = BoardFrameOf(item.P); if(BoardGarden(item.P)) return f.Floor(new Vector2(0, (seat == 0 ? -1 : 1) * ((BoardScene.Half + BoardScene.Frame) * GardenIs + .55f))) with { Y = floor }; return f.Floor(BoardPlace(seat, item.P.Pose == 0 ? BoardScene.TableHigh : item.P.Grip.At.Y - floor).Seat) with { Y = floor }; }
+    internal static Vector3 BoardSeat(RpItem item, int seat, float floor) { var f = BoardFrameOf(item.P); if(BoardGarden(item.P)) return f.Floor(new Vector2(0, (seat == 0 ? -1 : 1) * ((BoardScene.Half + BoardScene.Frame) * GardenIs + .55f / f.Size))) with { Y = floor }; return f.Floor(BoardPlace(seat, item.P.Pose == 0 ? BoardScene.TableHigh : (item.P.Grip.At.Y - floor) / f.Size).Seat) with { Y = floor }; }
     /// <summary>...at the board: nearer to it on the floor than at a table.</summary>
     internal static CardTable.Place BoardPlace(int seat, float high) => CardTable.At(CardKind.Board, high < .28f, seat);
     /// <summary>On the way there by itself. Null: stays where it is.</summary>
@@ -137,7 +138,7 @@ internal sealed class BoardTables(GameParts parts, GameHub games) : Game(parts, 
         if(garden) return parts; live.SeatsNow = 0;
         for(var i = 0; i < 2; i++) {
             // (the board alone: only for whoever sits down to it without a seat of their own)
-            var who = live.Game?.Seats[i].Who ?? string.Empty; CardBodies.CardSitter? s = null; foreach(var o in Games.Cards.Bodies.cardSits.Values) if(o.Board == live && o.Seat == i) s = o; if(p.Pose == 1 && (s == null || s.Fit.How == CardTable.How.Own)) continue; if(s != null) (live.Fits[i], live.Highs[i]) = (s.Fit, s.High); else if(!(live.Fits[i].Sits && live.Fits[i].Seat > 0) || who.Length == 0) (live.Fits[i], live.Highs[i]) = (CardTable.FitOf(CardTable.Body.Usual, CardKind.Board, false, BoardScene.TableHigh), BoardScene.TableHigh); var fit = live.Fits[i]; if(fit.How == CardTable.How.Own) continue;
+            var who = live.Game?.Seats[i].Who ?? string.Empty; CardBodies.CardSitter? s = null; foreach(var o in Games.Cards.Bodies.cardSits.Values) if(o.Board == live && o.Seat == i) s = o; if(p.Pose == 1 && (s == null || s.Fit.How == CardTable.How.Own)) continue; if(s != null) (live.Fits[i], live.Highs[i]) = (s.Fit, s.High); else if(!(live.Fits[i].Sits && live.Fits[i].Seat > 0) || who.Length == 0) (live.Fits[i], live.Highs[i]) = (CardTable.FitAt(p.Size, CardTable.Body.Usual, CardKind.Board, false, BoardScene.TableHigh), BoardScene.TableHigh); var fit = live.Fits[i]; if(fit.How == CardTable.How.Own) continue;
             var place = BoardPlace(i, live.Highs[i]); var turn = CardSpin(place.Turn); var rest = BoardScene.ChairRest(i); var on = place.Edge + place.Away * fit.Out; var b = 65 + i * 5; var wide = fit.Broad; var low = high - live.Highs[i]; live.SeatsNow |= 1 << i;
             if(fit.How == CardTable.How.Cushion) { parts[b + 4] = Part.Map(BoardScene.CushionRest(i), new(on.X, on.Y, low + fit.Seat), turn, new(wide, wide, fit.Seat / .08f)); continue; }
             parts[b] = Part.Map(rest + new Vector3(0, 0, .50f), new(on.X, on.Y, low + fit.Seat), turn, new(wide, wide, 1)); parts[b + 1] = Part.Map(rest, new(on.X, on.Y, low), turn, new(1, 1, (fit.Seat - .05f) / .45f)); parts[b + 2] = Part.Map(rest, new(on.X, on.Y, low), turn, new(MathF.Max(1, wide * .9f), MathF.Max(1, wide * .9f), 1)); if(fit.Foot > 0) parts[b + 3] = Part.Map(rest + new Vector3(0, 0, .20f), new(on.X, on.Y, low + fit.Foot - .012f), turn, new(MathF.Min(wide, 1.1f), MathF.Min(wide, 1.1f), 1));

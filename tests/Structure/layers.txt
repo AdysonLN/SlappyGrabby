@@ -1184,6 +1184,7 @@
   SyncMessages
   SyncToolbar
   GameWindowTools
+  TableSizing
   TableStatus
   TargetCircle
   TestCopyPage

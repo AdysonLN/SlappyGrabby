@@ -23,7 +23,7 @@ internal sealed class CardBones(GameParts parts, GameHub games) : Game(parts, ga
     }
     /// <summary>Each chair for whoever sits there; a free one as most need it. The last one's the dealer's.</summary>
     private void Fits(CardTables.CardLive live, CardKind kind, CardGame? g) {
-        if(live.FitsFor != kind) { live.FitsFor = kind; Array.Fill(live.Fits, CardTable.FitOf(CardTable.Body.Usual, kind, false)); live.Fits[5] = kind != CardKind.Poker ? new(CardTable.How.Stands, 0, 0, 1, .21f, 1) : live.Fits[0]; }
+        if(live.FitsFor != kind || live.FitsAt != live.Size) { (live.FitsFor, live.FitsAt) = (kind, live.Size); Array.Fill(live.Fits, CardTable.FitAt(live.Size, CardTable.Body.Usual, kind, false)); live.Fits[5] = kind != CardKind.Poker ? new(CardTable.How.Stands, 0, 0, 1, .21f, 1) : live.Fits[0]; }
         foreach(var s in Games.Cards.Bodies.cardSits.Values) if(s.Key == live.Key && s.Fit.Sits) live.Fits[s.Seat < 0 ? 5 : Math.Min(s.Seat, 5)] = s.Fit;
     }
 }

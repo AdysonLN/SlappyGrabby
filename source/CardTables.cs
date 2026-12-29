@@ -40,7 +40,7 @@ internal sealed class CardTables(GameParts parts, GameHub games) : Game(parts, g
         public string Key = string.Empty; public long Item; public bool Mine, Dropped; public string Kept = string.Empty, BankWas = string.Empty; public readonly HashSet<string> Out = new(); public double CareAt;   // (Dropped: whoever's it was didn't come back; Kept, BankWas, Out: what's been said of who keeps it, whose bank it is, who's gone)
         public readonly CardScene Scene = new(); public int Seen; public double SeenAt; public Part[]? Parts; public bool Fair = true, Checked; public int CheckedRound = -1; public byte[]? Print;
         public readonly float[] Peeks = new float[6], Nears = { 1, 1, 1, 1, 1, 1 }; public CardGame? Game => Heard?.Game; public float Off = 99; public int DebtsSeen; public string Me = string.Empty;   // (Me: what you're known by there, while you're at it)
-        public readonly CardTable.Fit[] Fits = Enumerable.Repeat(CardTable.FitOf(CardTable.Body.Usual, CardKind.Poker, false), 6).ToArray(); public CardKind FitsFor = (CardKind)9;
+        public readonly CardTable.Fit[] Fits = Enumerable.Repeat(CardTable.FitOf(CardTable.Body.Usual, CardKind.Poker, false), 6).ToArray(); public float Size = 1, FitsAt = 1; public CardKind FitsFor = (CardKind)9;
     }
     internal Dictionary<string, CardLive> cardLives { get; } = new();
     internal CardPlayer? cardMe { get; private set; } internal string cardMine { get; private set; } = string.Empty; internal bool cardSat { get; private set; } internal bool cardIsDealer { get; private set; } private double cardAway; internal double cardAskedAt { get; private set; } internal string cardWarn { get; private set; } = string.Empty; internal double cardWarnAt { get; private set; } = -99;
@@ -48,7 +48,7 @@ internal sealed class CardTables(GameParts parts, GameHub games) : Game(parts, g
     internal static string CardKey(RpItem item) => item.Key.Length > 0 ? item.Key : "#" + item.P.Id.ToString(CultureInfo.InvariantCulture);
     internal RpItem? CardItem(string key) { foreach(var i in props.All) if(i.P.Rig.Kind == "cards" && !i.Going && CardKey(i) == key) return i; return null; }
     internal static CardKind CardKindOf(Prop p) => p.Rig.Kind == "board" ? CardKind.Board : p.Type == "rp_roulette" ? CardKind.Roulette : p.Pose == 1 ? CardKind.Blackjack : CardKind.Poker;
-    internal static CardFrame CardFrameOf(Prop p) => new(p.Grip.At, p.Grip.Turn, CardTable.HighOf(CardKindOf(p)));
+    internal static CardFrame CardFrameOf(Prop p) => new(p.Grip.At, p.Grip.Turn, CardTable.HighOf(CardKindOf(p)), p.Size);
     // (who's who there: TablePeople.cs)
     internal string CardMe => Games.People.Me; internal long CardGil() => Games.People.Gil();
     /// <summary>What you may bring to it: all you have on you - or as much as you like, where the chips only keep score.</summary>
@@ -66,7 +66,7 @@ internal sealed class CardTables(GameParts parts, GameHub games) : Game(parts, g
         // (what was still owed from before stays written down)
         if(live.Keep != null) g.Debts.AddRange(live.Keep.Game.Debts.Where(d => !d.Got));
         if(banked) { var least = CardBankLeast(g); var bank = Math.Min(config.RpCardBank > 0 ? config.RpCardBank : CardBankUsual(g), gil); if(bank < least) { CardWarns($"You need at least {CardRules.Short(least)} on you to be the bank at these stakes."); return; } g.BankIs(bank); }
-        if(hosted) { var fit = CardTable.FitOf(Bodies.CardBodyOf(SelfActor()?.Address ?? 0), kind, banked); if(!fit.Sits) { CardWarns(CardTooBig(fit, banked)); return; } }
+        if(hosted) { var fit = CardTable.FitAt(item.P.Size, Bodies.CardBodyOf(SelfActor()?.Address ?? 0), kind, banked); if(!fit.Sits) { CardWarns(CardTooBig(fit, banked)); return; } }
         live.Opens(g, hosted, CardMe); live.Keep!.Care.Extras.Agrees(g, CardTerms.Of(config)); live.Kept = CardMe; cardMe ??= new CardPlayer(CardMe); if(hosted) { if(cardMine.Length > 0 && cardMine != key) CardGetUp(); CardIsAt(key, true); }
         Wire.CardTells(live);
     }
@@ -81,9 +81,9 @@ internal sealed class CardTables(GameParts parts, GameHub games) : Game(parts, g
     /// <summary>Sits down there, with so much. What's said if they can't.</summary>
     internal void CardJoin(string key, int place, long money) {
         if(CardItem(key) is not { } item || CardLiveOf(key).Game is not { } g || SelfActor() is not { } me || !Root(me.Address, out var at, out _, out _)) return; var own = CardFrameOf(item.P).Own(at);
-        if(CardTable.Off(g.Kind, new(own.X, own.Y)) > CardJoins) { CardWarns("Come up to the table."); return; }
+        if(CardTable.Off(g.Kind, new(own.X, own.Y)) * item.P.Size > CardJoins) { CardWarns("Come up to the table."); return; }
         var watch = g.AutomaticWheel && g.Host == CardMe && !g.Closed;
-        var fit = CardTable.FitOf(Bodies.CardBodyOf(me.Address), g.Kind, watch); if(!fit.Sits) { CardWarns(CardTooBig(fit, watch)); return; }
+        var fit = CardTable.FitAt(item.P.Size, Bodies.CardBodyOf(me.Address), g.Kind, watch); if(!fit.Sits) { CardWarns(CardTooBig(fit, watch)); return; }
         if(Mounted(me.Address)) { CardWarns("Get off your mount first."); return; } if(CardBusy is { } busy) { CardWarns(busy); return; }
         // The bank can observe from the dealer spot without occupying a betting seat or enabling manual spins.
         if(watch) {
@@ -153,7 +153,7 @@ internal sealed class CardTables(GameParts parts, GameHub games) : Game(parts, g
     internal void CardStep(float dt) {
         if(props.Count == 0 && cardLives.Count == 0) { if(TableTops.All.Count > 0) CardTops(); if(cardMine.Length > 0) { CardNotAt(); } if(Bodies.cardSits.Count > 0) Bodies.CardSitters(SelfActor()?.Address ?? 0, dt, RpClock); return; } var now = RpClock; var frame = renderFrame; var me = SelfActor()?.Address ?? 0; Vector3 at = default; var there = me != 0 && Root(me, out at, out _, out _);
         foreach(var item in props.All) if(item.P.Rig.Kind == "cards" && !item.Going && item.P.Placed) {
-            var live = CardLiveOf(CardKey(item)); (live.Item, live.Seen, live.SeenAt, live.Mine) = (item.P.Id, frame, now, item.From.Length == 0); var own = CardFrameOf(item.P).Own(at); live.Off = there ? CardTable.Off(CardKindOf(item.P), new(own.X, own.Y)) : 99;
+            var live = CardLiveOf(CardKey(item)); (live.Item, live.Seen, live.SeenAt, live.Mine) = (item.P.Id, frame, now, item.From.Length == 0); var own = CardFrameOf(item.P).Own(at); live.Off = there ? CardTable.Off(CardKindOf(item.P), new(own.X, own.Y)) * item.P.Size : 99; if(live.Size != item.P.Size) { live.Size = item.P.Size; live.Scene.Anew(); }
             // (turned into the other kind, with nobody at it: closed till it's opened again)
             if(live.Keep is { } keep && keep.Game.Kind != CardKindOf(item.P)) { if(keep.Game.Taken == 0) { keep.Game.Closes(); Wire.CardTells(live); live.Shuts(); } }
         }

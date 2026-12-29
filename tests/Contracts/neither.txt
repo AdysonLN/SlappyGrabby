@@ -104,7 +104,7 @@ GposeAutoOpen GrabCrouchOn
 
 # The games: how you like to sit, look and be shown them, what a table's opened with, who owes whom.
 RpPoolEye RpPoolHides RpPoolWalks RpPoolLeft RpPoolAt RpCardHosted RpWheelHosted RpCardEye RpCardWalks RpCardMin RpCardMost RpCardBig
-RpCardBank RpCardSecs RpCardPace RpCardPlays RpCardDares RpJackSurrender RpJackInsure RpCardAt RpCardOwed RpBoardGame RpBoardRules RpBoardMinutes RpBoardPlus RpBoardStake RpBoardFlat RpBoardAbove RpCardAbove RpCardPlayers RpBoardEye RpBoardMustTake RpGameViews RpGameHelp RpKeysHidden RpJackSplit RpJackCharlie
+RpCardBank RpCardSecs RpCardPace RpCardPlays RpCardDares RpJackSurrender RpJackInsure RpCardSize RpBoardSize RpCardAt RpCardOwed RpBoardGame RpBoardRules RpBoardMinutes RpBoardPlus RpBoardStake RpBoardFlat RpBoardAbove RpCardAbove RpCardPlayers RpBoardEye RpBoardMustTake RpGameViews RpGameHelp RpKeysHidden RpJackSplit RpJackCharlie
 RpRaceLaps RpRacePace RpRaceKart RpRaceSeen RpRaceThings RpRaceHead RpRaceSize RpRaceLift RpRaceBests RpGameHidesHud
 RpFire RpFireLight RpFireSoft RpFireSets
 
