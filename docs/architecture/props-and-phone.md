@@ -322,7 +322,7 @@ What is played at a table, on the track or with a sparkler is a class of its own
 | `CardGame`, `BoardGame`, `PoolGame`, `RaceWorld` | the file of that name | The rules and the state alone, without the game around them. A rule is changed here. |
 | `CardKeeper` | `source/CardKeeper.cs` | Runs a card table for whoever put it up. |
 | `TablePeople`, `TableSeats`, `TableTops` | the file of that name | Who is at the tables, who sits, and what lies on the tops: asked by more than one game. |
-| `Owed` | `source/Owed.cs` | Who owes whom. Only on your own computer. |
+| `Owed` | `source/Owed.cs` | Who owes whom, each table's by itself. Only on your own computer. |
 | `BorrowedCamera` | `source/BorrowedCamera.cs` | The game's camera while a game turns it, and what it was before. |
 
 - A game takes the camera with `BorrowedCamera.Take` and gives it back with `Back`. It never keeps the camera's address itself: after a loading screen or a logout that camera is gone.
@@ -335,6 +335,7 @@ What is played at a table, on the track or with a sparkler is a class of its own
 - For dares alone the chips only keep score: `CardDebts.OnlyCounts`. Nobody has to have any gil on them there (`CardTables.CardPurse`). Whoever ends a table from what was last told has to say so again, it isn't in the game's own line. A dare's a text on the screen, and nothing else.
 - Surrendered is told as a fold, and the seat stays `In`: `CardPromise.Check` counts the cards of everybody who had some.
 - On a break (`CardStay.CardRest`) you've got up and keep your seat: `cp` is told on with that table's key, so whoever keeps it knows you're about, an older version too. You may be at another game meanwhile, and sit down again once you've left that (`CardTables.CardBusy`): one game at a time.
+- What's owed is written down by the table it's from (`CardOwe.Table`), so two tables with the same people are two debts. `cwt` tells somebody who wasn't there which is which, `cw` has all of it as one, for an older version.
 - A click is only the game's if nothing else has the mouse: ask `GamePanels.MouseTaken`, which knows of the panel with the keys, an open menu and any window over it.
 - Whoever looks on (`CardHud`) sees what everybody's told, and that never has a hidden card in it.
 - How a player's body does it is asked of APE: elbows and knees `TwoBone.Toward`, the bend over a shot `BodyReach.PitchForReach`, the fingers on the cloth `HandShapes.Lay`.

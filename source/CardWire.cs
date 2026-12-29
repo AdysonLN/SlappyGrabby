@@ -47,7 +47,7 @@ internal sealed class CardWire(GameParts parts, GameHub games) : Game(parts, gam
         return cardSaid = text.ToString();
     }
     internal static void CardHeardFrom(RemotePlayer remote, JsonElement d) {
-        remote.Games.CardTables = null; remote.Games.Cards = null; remote.Games.CardTick = Environment.TickCount64; (remote.Games.CardOwes, remote.Games.CardAcks) = (Owed.Read(d, "cw") ?? remote.Games.CardOwes, Owed.Read(d, "ck") ?? remote.Games.CardAcks);
+        remote.Games.CardTables = null; remote.Games.Cards = null; remote.Games.CardTick = Environment.TickCount64; (remote.Games.CardOwes, remote.Games.CardAcks) = (Owed.Read(d, "cw") ?? remote.Games.CardOwes, Owed.Read(d, "ck") ?? remote.Games.CardAcks); if(remote.Games.CardOwes != null) remote.Games.CardOwesAt = Owed.ReadTables(d) ?? remote.Games.CardOwesAt;
         if(d.TryGetProperty("ct", out var list) && list.ValueKind == JsonValueKind.Array) foreach(var one in list.EnumerateArray()) {
             if((remote.Games.CardTables?.Count ?? 0) >= 3) break;   // (one of each)
             if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() < 2 || one[0].ValueKind != JsonValueKind.String || one[1].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and < 24 } key || one[1].GetString() is not { Length: < 7000 } line) continue;

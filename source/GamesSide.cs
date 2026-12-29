@@ -13,7 +13,7 @@ internal sealed class GamesSide {
     internal CardPair? Cards;
     internal List<(string Key, string Line, string Care, string More)>? CardTables;
     internal long CardTick;
-    internal List<(string Who, long Much)>? CardOwes, CardAcks;
+    internal List<(string Who, long Much)>? CardOwes, CardAcks; internal List<(string Who, long Much, string Table)>? CardOwesAt;
     internal string CardLine = string.Empty;
     internal double CardLineAt = -9;
     // (at a chess board: BoardTables.cs)

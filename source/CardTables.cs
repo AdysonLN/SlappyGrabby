@@ -193,11 +193,11 @@ internal sealed class CardTables(GameParts parts, GameHub games) : Game(parts, g
 
     internal void CardOwes(CardLive live, CardGame g) {
         if(live.Off < 14 && renderFrame % 30 == 0) { if(g.Hosted || g.Kind == CardKind.Roulette) Games.People.Meets(g.Host); foreach(var q in g.Seats) if(q.There) Games.People.Meets(q.Who); }   // (while they're there: who it was, if they go)
-        if(g.No == live.DebtsSeen) return; live.DebtsSeen = g.No; var me = CardMe is { Length: > 0 } now ? now : live.Me; if(me.Length > 0) Games.Owes.Reads(g.Debts, me, live.Key == cardMine || live.Off < 12);
+        if(g.No == live.DebtsSeen) return; live.DebtsSeen = g.No; var me = CardMe is { Length: > 0 } now ? now : live.Me; if(me.Length > 0) Games.Owes.Reads(live.Key, g.Debts, me, live.Key == cardMine || live.Off < 12);
     }
-    /// <summary>Paid, or got: told the table if it's still there.</summary>
-    internal void CardPaid(string who, bool mine) {
-        foreach(var live in cardLives.Values) if(live.Game is { } g && g.Debts.Exists(d => !d.Got && (mine ? d.From == CardMe && d.To == who : d.To == CardMe && d.From == who))) {
+    /// <summary>Paid, or got: told the table it's from if that's still there.</summary>
+    internal void CardPaid(string who, bool mine, string table) {
+        foreach(var live in cardLives.Values) if((table.Length == 0 || live.Key == table) && live.Game is { } g && g.Debts.Exists(d => !d.Got && (mine ? d.From == CardMe && d.To == who : d.To == CardMe && d.From == who))) {
             if(cardMe?.Me != CardMe) cardMe = new CardPlayer(CardMe); var what = mine ? CardWant.Paid : CardWant.Got;
             if(live.Keep != null) { g = live.Keep.Game; g.Debts.Paid(CardMe, who, !mine); g.Changed(); Wire.CardTells(live); } else { cardMe!.Want(what, 0, 0, who); if(cardMine.Length == 0) (cardGoes, cardGoesTill) = (live.Key, RpClock + 10); }
         }

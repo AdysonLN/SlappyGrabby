@@ -43,7 +43,7 @@ internal sealed class CardDebts : List<CardDebt> {
     internal void Owes(string from, string to, long much) {
         if(from == to || noGil) return;
         // (what they owe each other already goes against it)
-        if(Find(d => d.From == to && d.To == from && !d.Sent) is { } back) { var off = Math.Min(back.Much, much); back.Much -= off; much -= off; if(back.Much == 0) Remove(back); }
+        if(Find(d => d.From == to && d.To == from && !d.Sent) is { } back) { var off = Math.Min(back.Much, much); back.Much -= off; much -= off; if(back.Much == 0) back.Sent = back.Got = true; }   // (even: said as that, so it's struck off wherever it's been written down)
         if(much <= 0) return; if(Find(d => d.From == from && d.To == to && !d.Sent) is { } had) had.Much += much; else Add(new CardDebt { From = from, To = to, Much = much });
         if(Count > 24) RemoveAll(d => d.Got);
     }

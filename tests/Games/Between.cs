@@ -56,4 +56,41 @@ internal static unsafe partial class Program {
         }
         io.MousePos = new(-50, -50); views.Remove("board"); games.Boards.BoardUp(); Gone(item); Check(Till(12, () => !AnyLeft()), "something's still on"); stands = Stood; Frames(3);
     }
+
+    /// <summary>Who owes whom, written down from more than one table: nothing of it gets lost, nothing's there twice.</summary>
+    private static class OwedCases {
+        private static dynamic Owes => games.Owes;
+        private static string All() => string.Join(" ", ((IEnumerable?)((h.Settings.GetType().GetField("RpCardOwed", Headless.Any)!.GetValue(h.Settings))) ?? Array.Empty<object>()).Cast<object>().Select(o => { var d = Open.Of(o); return $"{d.Table}:{((bool)d.Mine ? "-" : "+")}{d.Much}{((bool)d.Sent ? "s" : "")}"; }).OrderBy(s => s, StringComparer.Ordinal));
+        private static object Debts(params (string From, string To, long Much, int Flags)[] debts) {
+            var all = Activator.CreateInstance(Headless.Dll.GetType("SlappyProps.CardDebts")!, true)!; foreach(var (from, to, much, flags) in debts) { var d = Activator.CreateInstance(Headless.Dll.GetType("SlappyProps.CardDebt")!, true)!; Headless.Set(d, "From", from); Headless.Set(d, "To", to); Headless.Set(d, "Much", much); Headless.Set(d, "Sent", (flags & 1) != 0); Headless.Set(d, "Got", (flags & 2) != 0); ((IList)all).Add(d); } return all;
+        }
+        private static void Reads(string table, params (string From, string To, long Much, int Flags)[] debts) => ((object)((Open)Owes).It!).GetType().GetMethod("Reads", Headless.Any)!.Invoke(((Open)Owes).It, [table, Debts(debts), "me__", true]);
+        private static void Is(string want, string what) => Check(All() == want, what, All());
+
+        internal static void Run() {
+            h.Setting("RpCardOwed", null);
+            Reads("T1", ("me__", "mira", 100, 0)); Reads("T2", ("me__", "mira", 50, 0)); Is("T1:-100 T2:-50", "two tables: the second instead of the first"); Reads("T1", ("me__", "mira", 100, 0)); Reads("T2", ("me__", "mira", 70, 0)); Is("T1:-100 T2:-70", "one of them goes on"); var (mine, theirs) = ((long, long))((Open)Owes.Sums()).It!; Check((mine, theirs) == (170, 0), "all together", mine);
+            Owes.Lost(30L, true, "mira"); Reads("T1", ("me__", "mira", 100, 0)); Is("T1:-100 T2:-70 board:-30", "chess, and a table's changed after it"); Owes.Lost(45L, false, "mira"); Is("T1:-100 T2:-70 board:+15", "won back at chess: from what's owed at the cards"); Owes.Lost(15L, true, "mira"); Is("T1:-100 T2:-70", "even at chess");
+            // paid at one table; more lost at it since; that one's got; even
+            Reads("T1", ("me__", "mira", 100, 1)); Is("T1:-100s T2:-70", "paid: the wrong one"); Reads("T1", ("me__", "mira", 100, 1), ("me__", "mira", 20, 0)); Is("T1:-100s T1:-20 T2:-70", "paid, and lost more since"); Reads("T1", ("me__", "mira", 100, 1), ("me__", "mira", 20, 0)); Is("T1:-100s T1:-20 T2:-70", "...said again");
+            Reads("T1", ("me__", "mira", 100, 3), ("me__", "mira", 20, 0)); Is("T1:-20 T2:-70", "they've got it"); Reads("T1", ("me__", "mira", 100, 3), ("me__", "mira", 20, 3)); Is("T2:-70", "all of that table's settled"); Reads("T2"); Is("T2:-70", "a table that's been opened anew says nothing of it");
+            var debts = Open.Of(Activator.CreateInstance(Headless.Dll.GetType("SlappyProps.CardDebts")!, true)!); debts.Owes("me__", "mira", 70L); debts.Owes("mira", "me__", 70L); ((object)((Open)Owes).It!).GetType().GetMethod("Reads", Headless.Any)!.Invoke(((Open)Owes).It, ["T2", ((Open)debts).It, "me__", true]); Is("", "won back at the same table, and still written down");
+            debts.Owes("mira", "me__", 9L); ((object)((Open)Owes).It!).GetType().GetMethod("Reads", Headless.Any)!.Invoke(((Open)Owes).It, ["T2", ((Open)debts).It, "me__", true]); Is("T2:+9", "...and on from there");
+            // from before it was said which table
+            void Old(long much, double hours) { h.Setting("RpCardOwed", null); Owes.Lost(much, true, "mira"); var one = Open.Of(((IEnumerable)h.Settings.GetType().GetField("RpCardOwed", Headless.Any)!.GetValue(h.Settings)!).Cast<object>().Single()); one.Table = ""; one.When = DateTime.Now.AddHours(-hours); }
+            Old(100, 50); Reads("T3", ("me__", "mira", 100, 0)); Is("T3:-100", "an old one, as much: twice"); Old(100, 50); Reads("T3", ("me__", "mira", 40, 0)); Is(":-100 T3:-40", "an old one, of another day: gone"); Old(100, 1); Reads("T3", ("me__", "mira", 140, 0)); Is("T3:-140", "one of this evening's, still going on: twice");
+            // told somebody who wasn't there, and heard
+            string me = games.People.Me, them = Open.Kind("CardLetters").Ident((string)Open.Of(remote).Ident); Check(me.Length == 4 && them.Length == 4, "who's who", me + them); h.Setting("RpCardOwed", null); remote.GetType(); Headless.Set(remote, "Owner", pal); Open.Of(remote).Games.CardTick = Environment.TickCount64;
+            Reads2("T4", me, them, 60); Reads2("T5", me, them, 25); foreach(var o in ((IEnumerable)h.Settings.GetType().GetField("RpCardOwed", Headless.Any)!.GetValue(h.Settings)!).Cast<object>()) Headless.Set(o, "Apart", true);
+            string said = Owes.Say(5.0); Check(said.Contains($"\"cw\":[\"{them}\",-85]") && said.Contains($"\"{them}\",-60,\"T4\"") && said.Contains($"\"{them}\",-25,\"T5\""), "told", said);
+            // (as their plugin hears it, the same line the other way round; an older one says it as one)
+            var line = System.Text.Json.JsonDocument.Parse("{" + said[1..].Replace(them, me).Replace("-", "") + "}").RootElement; h.Setting("RpCardOwed", null); Reads2("T4", me, them, 10); Hears(line); Is("T4:-60 T5:-25", "heard: which table's what"); Hears(line); Is("T4:-60 T5:-25", "heard again");
+            var old = System.Text.Json.JsonDocument.Parse($"{{\"cw\":[\"{me}\",85]}}").RootElement; h.Setting("RpCardOwed", null); Owes.Lost(7L, true, them); Hears(old); Is(":-85 board:-7", "heard from an older plugin"); Check(((string)Owes.Say(6.0)).Contains($"\"ck\":[\"{them}\",85]"), "and answered", (string)Owes.Say(6.0));
+            // they've heard: not said any more
+            h.Setting("RpCardOwed", null); Reads2("T4", me, them, 60); Reads2("T5", me, them, 25); foreach(var o in ((IEnumerable)h.Settings.GetType().GetField("RpCardOwed", Headless.Any)!.GetValue(h.Settings)!).Cast<object>()) Headless.Set(o, "Apart", true); Hears(System.Text.Json.JsonDocument.Parse($"{{\"ck\":[\"{me}\",-85]}}").RootElement); Check(!((string)Owes.Say(7.0)).Contains("cw"), "they've heard, and it's said on", (string)Owes.Say(7.0));
+            h.Setting("RpCardOwed", null); games.Cards.Hud.cardOwesOpen = false; Frames(2);
+        }
+        private static void Reads2(string table, string me, string them, long much) => ((object)((Open)Owes).It!).GetType().GetMethod("Reads", Headless.Any)!.Invoke(((Open)Owes).It, [table, Debts((me, them, much, 0)), me, true]);
+        private static void Hears(System.Text.Json.JsonElement said) { Headless.Dll.GetType("GrabbySlappy.CardWire")!.GetMethod("CardHeardFrom", Headless.Any)!.Invoke(null, [remote, said]); ((object)((Open)Owes).It!).GetType().GetMethod("Hear", Headless.Any)!.Invoke(((Open)Owes).It, [remote, 5.0]); }
+    }
 }
