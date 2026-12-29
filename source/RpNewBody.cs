@@ -75,7 +75,7 @@ internal sealed partial class PropHands {
 
     // ---- the head as it's drawn
 
-    private readonly Dictionary<nint, (int Frame, int Bone, Rig Rig, Matrix4x4 Posed)> rpHeadPosed = ByAddress.Map<(int Frame, int Bone, Rig Rig, Matrix4x4 Posed)>();
+    private readonly Dictionary<nint, (int Frame, bool Face, int Bone, Rig Rig, Matrix4x4 Posed)> rpHeadPosed = ByAddress.Map<(int Frame, bool Face, int Bone, Rig Rig, Matrix4x4 Posed)>();
     private readonly Dictionary<nint, (int Frame, Matrix4x4 Shift)> rpHeadDrawn = ByAddress.Map<(int Frame, Matrix4x4 Shift)>();   // (against the head itself)
 
     internal static unsafe Matrix4x4? BoneMatrix(hkaPose* pose, int index) {
@@ -83,17 +83,28 @@ internal sealed partial class PropHands {
         return bone == null ? null : ToMatrix(ToVector(bone->Translation), TurnOf(*bone), ToVector(bone->Scale));
     }
 
+    /// <summary>The head's bone the mouth hangs on: the face's own, where it has a skeleton of its own. Customize+ takes a changed neck or chest on to
+    /// the body's head, but not over to the face: gone by the body's, a cigarette was up above the lips with it.</summary>
+    /// <param name="head">The body's, and the one found.</param>
+    private static unsafe hkaPose* RpHeadPose(nint who, hkaPose* pose, ref int head, out bool own) {
+        var face = FacePose(who);
+        own = face != null && FaceBone(face, "j_kao") is >= 0 and var its && its < face->ModelPose.Length;
+        if(own) head = FaceBone(face, "j_kao");
+        return own ? face : pose;
+    }
+
     /// <summary>(As the props go by it) a head as it is then: whatever moves it after - a knock on it, Customize+ - is measured from here.</summary>
     private unsafe void RpHeadIs(nint who, hkaPose* pose, int head) {
         ByAddress.MakeRoom(rpHeadPosed, 128, who);
-        if(BoneMatrix(pose, head) is { } posed) rpHeadPosed[who] = (renderFrame, head, Skeletons.Of(pose), posed);
+        pose = RpHeadPose(who, pose, ref head, out var own);
+        if(BoneMatrix(pose, head) is { } posed) rpHeadPosed[who] = (renderFrame, own, head, Skeletons.Of(pose), posed);
     }
 
     /// <summary>(After everyone else, Customize+ and all) ...and as they're drawn.</summary>
     internal unsafe void RecordRpHeads() {
         foreach(var (who, had) in rpHeadPosed) {
             if(had.Frame != renderFrame || !Presence.Has(who)) continue;
-            var pose = Pose(who, out _);
+            var pose = had.Face ? FacePose(who) : Pose(who, out _);
             if(pose == null || pose->ModelInSync == 0 || Skeletons.Of(pose) != had.Rig) continue;
             if(BoneMatrix(pose, had.Bone) is { } drawn && RpShiftOf(had.Posed, drawn) is { } shift) rpHeadDrawn[who] = (renderFrame, shift);
         }
@@ -106,6 +117,7 @@ internal sealed partial class PropHands {
     /// <summary>The change from the head as it's posed now to how it'll be drawn (model space). Null: not known.</summary>
     private unsafe Matrix4x4? RpHeadShiftNow(nint who, hkaPose* pose, int head) {
         if(!rpHeadDrawn.TryGetValue(who, out var known) || renderFrame - known.Frame > 5) return null;
+        pose = RpHeadPose(who, pose, ref head, out _);
         return BoneMatrix(pose, head) is { } now && Matrix4x4.Invert(now, out var undo) && undo * known.Shift * now is var shift && float.IsFinite(shift.M11) && float.IsFinite(shift.M41) ? shift : null;
     }
 }

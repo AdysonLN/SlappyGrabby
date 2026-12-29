@@ -690,6 +690,30 @@ internal static unsafe partial class Program {
             var (same, other) = (Known(false), Known(true));
             return (same && !other, $"{same} {other}");
         });
+        // (Customize+: a chest raised and a neck squeezed, both carried on to the bones above - which are the body's own. The face is another skeleton: it stays)
+        foreach(var (what, face, body, wants) in new[] {
+            ("a chest and neck changed under a face that stays: the mouth stays with the face", 0f, .01f, 0f),
+            ("the head itself moved, both of them: the mouth goes along", .02f, .02f, .02f), ("a face moved alone: with it", .015f, 0f, .015f) })
+            Case($"the head for the props, {what}", () => {
+                Bone[] chest = Chain(1, 0, "j_sebo_c", "j_kao"), skull = Chain(1, 0, "j_kao", "j_f_ago");
+                var (p, its) = (new Place(2).Make(chest), new Place(2).Make(skull));
+                var who = Drawn(p, its, 1);
+                static void Up(Place at, int bone, float by, float wide = 1) { ref var b = ref at.Pose->ModelPose.Data[bone]; b.Translation.Y += by; b.Scale.X *= wide; }
+                Phase();
+                h["inBoneUpdate"] = true;
+                Call("BoneUpdate");
+                Call("propHands.RpHeadIs", who, Ptr(p), 1);
+                Up(p, 1, body, .76f);
+                Up(its, 0, face);
+                Up(its, 1, face);
+                Call("propHands.RecordRpHeads");
+                (p, its) = (p.Make(chest), its.Make(skull));   // (the next frame, as the game poses them)
+                var shift = (Matrix4x4?)Call("propHands.RpHeadShiftNow", who, Ptr(p), 1);
+                h["inBoneUpdate"] = false;
+                var lips = new Vector3(.02f, 1.5f, .09f);
+                var gone = shift is { } by ? Vector3.Transform(lips, by) - lips : new(float.NaN);
+                return (Vector3.Distance(gone, new(0, wants, 0)) < 1e-4f, gone);
+            });
         Case("...and a body made for the arms: another skeleton's isn't taken for it", () => {
             var (_, p, _, _) = Skinned();
             var made = Headless.New("ArmBody", ("Rig", Rig(p)), ("Main", 2));

@@ -415,8 +415,8 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         // one between the lips then stayed where the head had been)
         var measured = RpHeadShiftNow(who, pose, head);
         if(posing) RpHeadIs(who, pose, head);
-        var shift = measured ?? DeltaOf(BodyFor(who), head);
-        if(measured == null && shift.IsIdentity) shift = faces.HeadShift(who);
+        // (what's known of the body's head isn't the face's: only for one without a face of its own)
+        var shift = measured ?? (FacePose(who) == null ? DeltaOf(BodyFor(who), head) : faces.HeadShift(who));
         if(!float.IsFinite(shift.M11) || !float.IsFinite(shift.M41) || shift.Translation.Length() > .3f || Vector3.Distance(Vector3.Transform(lips, shift), lips) > .15f) shift = Matrix4x4.Identity;
         return propFaces.Mouths.Measured(who, lips, seam, hang, face, shift, measured != null, drawn, lastDt);
     }
