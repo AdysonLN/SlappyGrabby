@@ -39,7 +39,7 @@ internal sealed class RaceRiders(GameParts parts, GameHub games) : Game(parts, g
         if(raceActs.Count == 0 || !config.Enabled || Client.IsGPosing) return;
         foreach(var (who, act) in raceActs) {
             if(!ObjectAlive(who) || !Games.Races.raceLives.TryGetValue(act.Key, out var live) || !props.Find(live.Item, out var item) || act.Kart < 0) continue; var pose = Pose(who, out var skeleton); if(pose == null || skeleton == null) continue;
-            var seat = RaceSeatOf(pose); if(!seat.Good) continue; var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->DrawObject; if(draw == null) continue; var k = live.World.Karts[act.Kart]; var p = item.P; var w = SmoothStep(act.In); var sits = SmoothStep(Math.Clamp(act.In * 1.6f, 0, 1));
+            var seat = RaceSeatOf(pose); if(!seat.Good) continue; var draw = DrawnObject(who); if(draw == null) continue; var k = live.World.Karts[act.Kart]; var p = item.P; var w = SmoothStep(act.In); var sits = SmoothStep(Math.Clamp(act.In * 1.6f, 0, 1));
             var stands = act.Step >= 0; RacePoses(who, skeleton, pose, seat, k.Steer, act.Cheer, stands ? 0 : sits, 1 + (MathF.Max(1, config.RpRaceHead) - 1) * seat.Grows * sits, stands ? act.Step == 0 ? 1 : SmoothStep(.5f + .5f * MathF.Sin((float)(Games.Races.RaceNow % 100) * 2.6f + act.Step * 2.2f)) : 0, RacePodium.RaceDizzy(act.Dizzy, Games.Races.RaceNow));
             // where to: from where they stand, up and over, into the seat; smaller by as much every moment
             ref var o = ref draw->Object; ref var bones = ref skeleton->Transform; var was = new RaceWas { Object = (nint)draw, Skeleton = (nint)skeleton, At = o.Position, Size = o.Scale, Turn = o.Rotation, BonesAt = bones.Position, BonesSize = bones.Scale, BonesTurn = bones.Rotation }; if(!float.IsFinite(was.At.LengthSquared() + was.Size.LengthSquared())) continue;
@@ -49,14 +49,14 @@ internal sealed class RaceRiders(GameParts parts, GameHub games) : Game(parts, g
             var reach = 1.2f; if(SelfActor()?.Address == who && CameraPosition(out var eye)) reach = Math.Clamp(Vector3.Distance(eye, at) + .6f, reach, 12); was.PutSight = new(at, reach); was.Round = Sights.SightRound((nint)draw, at, reach, out was.Sight);
             (o.Position, o.Scale, o.Rotation) = (at, was.PutSize, spun); (bones.Position, bones.Scale, bones.Rotation) = (at, was.PutSize, spun); raceSmall.Add((who, was)); RaceWatches(who, draw, was, at);
             // (what's hung on them, a sword or a pair of wings, would stay as big as it is: out of sight)
-            if(act.In > .25f) lock(Games.Pool.Hide.poolLow) { WeaponFollow.WeaponsOf(who, raceHung); foreach(var model in raceHung) if(!Games.Pool.Hide.poolLow.ContainsKey(model) && PoolHide.PoolLowered((CharacterBase*)model) is { } low) { Games.Pool.Hide.poolLow[model] = low; Games.Pool.Hide.poolLowered.Add((who, model)); } }
+            if(act.In > .25f) lock(Games.Pool.Hide.poolLow) { WeaponFollow.WeaponsOf(who, raceHung); foreach(var model in raceHung) if(!Games.Pool.Hide.poolLow.ContainsKey(model) && PoolHide.PoolLowered(model) is { } low) { Games.Pool.Hide.poolLow[model] = low; Games.Pool.Hide.poolLowered.Add((who, model)); } }
         }
     }
     /// <summary>(Before anything looks at them) as they were. What's been put somewhere else since, or somebody who's gone: left alone.</summary>
     internal unsafe void RaceGrows() {
         if(raceSmall.Count == 0 && raceBones.Count == 0) return; nint had = 0; var there = false; FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton* skeleton = null;
         foreach(var (who, was) in raceSmall) {
-            if(!ObjectAlive(who) || Pose(who, out var sk) == null || (nint)sk != was.Skeleton) continue; var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->DrawObject; if((nint)draw != was.Object) continue; ref var o = ref draw->Object; ref var bones = ref sk->Transform;
+            if(!ObjectAlive(who) || Pose(who, out var sk) == null || (nint)sk != was.Skeleton) continue; var draw = DrawnObject(who); if((nint)draw != was.Object) continue; ref var o = ref draw->Object; ref var bones = ref sk->Transform;
             if((Vector3)o.Position == was.PutAt) o.Position = was.At; if((Vector3)o.Scale == was.PutSize) o.Scale = was.Size; if((Quaternion)o.Rotation == was.PutTurn) o.Rotation = was.Turn; if((Vector3)bones.Position == was.PutAt) bones.Position = was.BonesAt; if((Vector3)bones.Scale == was.PutSize) bones.Scale = was.BonesSize; if((Quaternion)bones.Rotation == was.PutTurn) bones.Rotation = was.BonesTurn; if(LoggingOn && SelfActor()?.Address == who) RaceDrawn(was.Round, was.PutSight); if(was.Round) Sights.SightBack((nint)draw, was.PutSight, was.Sight);
         }
         hkaPose* pose = null; var partial = -1;
@@ -74,7 +74,7 @@ internal sealed class RaceRiders(GameParts parts, GameHub games) : Game(parts, g
     private double raceWatchedAt = -9; private string raceWatched = string.Empty;
     /// <summary>(Debug logging on) you, in a kart: what the game makes of you, whenever that's another.</summary>
     private unsafe void RaceWatches(nint who, DrawObject* draw, in RaceWas was, Vector3 at) {
-        if(!LoggingOn || SelfActor()?.Address != who || Games.Races.RaceNow - raceWatchedAt is >= 0 and < .5) return; raceWatchedAt = Games.Races.RaceNow; var c = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)who; var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance(); var camera = manager != null ? manager->GetActiveCamera() : null;
+        if(!LoggingOn || SelfActor()?.Address != who || Games.Races.RaceNow - raceWatchedAt is >= 0 and < .5) return; raceWatchedAt = Games.Races.RaceNow; var c = CharacterAt(who); if(c == null) return; var camera = GameCamera.Active();
         var now = FormattableString.Invariant($"flags {draw->Flags:X2}, round {(was.Round ? 1 : 0)}, alpha {c->Alpha:0.00}, through {((CharacterBase*)draw)->GetTransparency():0.00}, hidden {(int)c->GameObject.RenderFlags:X}, zoom {(camera != null ? *(int*)&camera->ZoomMode : -1)}"); if(now == raceWatched) return; raceWatched = now; CameraPosition(out var eye); Log.Warning($"[race] you in a kart: {now}; the camera {Vector3.Distance(eye, at):0.00} m from there, {Vector3.Distance(eye, was.At):0.00} from your own feet");
     }
 

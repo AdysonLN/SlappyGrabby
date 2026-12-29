@@ -50,8 +50,8 @@ internal sealed class PoolHide(GameParts parts, GameHub games) : Game(parts, gam
         if(!config.Enabled || poolHidden.Length == 0) return;
         lock(poolLow) foreach(var who in poolHidden) {
             if(!ObjectAlive(who) || Pose(who, out _) == null) continue;
-            WeaponFollow.WeaponsOf(who, poolHung); poolHung.Add((nint)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->DrawObject);
-            foreach(var model in poolHung) if(!poolLow.ContainsKey(model) && PoolLowered((CharacterBase*)model) is { } low) { poolLow[model] = low; poolLowered.Add((who, model)); }
+            WeaponFollow.WeaponsOf(who, poolHung); poolHung.Add(DrawOf(who));
+            foreach(var model in poolHung) if(!poolLow.ContainsKey(model) && PoolLowered(model) is { } low) { poolLow[model] = low; poolLowered.Add((who, model)); }
         }
     }
     /// <summary>(Before anything looks at them: the drawing, the next bone update) where they were. One that's gone, or been put somewhere since: left alone.</summary>
@@ -61,21 +61,22 @@ internal sealed class PoolHide(GameParts parts, GameHub games) : Game(parts, gam
         if(poolLow.Count == 0) return;
         nint had = 0; var there = false;
         foreach(var (who, model) in poolLowered) {
-            if(who != had) { (had, there) = (who, ObjectAlive(who)); if(there) { WeaponFollow.WeaponsOf(who, poolHung); poolHung.Add((nint)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->DrawObject); } }
-            if(there && model != 0 && poolHung.Contains(model)) PoolRaised((CharacterBase*)model, poolLow[model]);
+            if(who != had) { (had, there) = (who, ObjectAlive(who)); if(there) { WeaponFollow.WeaponsOf(who, poolHung); poolHung.Add(DrawOf(who)); } }
+            if(there && model != 0 && poolHung.Contains(model)) PoolRaised(model, poolLow[model]);
         }
         poolLow.Clear(); poolLowered.Clear();
         }
     }
 
-    internal static unsafe PoolLow? PoolLowered(CharacterBase* model) {
-        if(model == null || model->Skeleton == null) return null;
+    private static unsafe CharacterBase* Model(nint at) => (CharacterBase*)at;
+    internal static unsafe PoolLow? PoolLowered(nint of) {
+        var model = Model(of); if(model == null || model->Skeleton == null) return null;
         ref var at = ref model->DrawObject.Object.Position; ref var bones = ref model->Skeleton->Transform.Position; float a = at.Y, b = bones.Y;
         if(!float.IsFinite(a + b)) return null;
         at.Y = a - PoolFarDown; bones.Y = b - PoolFarDown; return new(a, b, at.Y, bones.Y);
     }
-    internal static unsafe void PoolRaised(CharacterBase* model, in PoolLow low) {
-        if(model == null || model->Skeleton == null) return;
+    internal static unsafe void PoolRaised(nint at, in PoolLow low) {
+        var model = Model(at); if(model == null || model->Skeleton == null) return;
         if(model->DrawObject.Object.Position.Y == low.ObjectPut) model->DrawObject.Object.Position.Y = low.Object;
         if(model->Skeleton->Transform.Position.Y == low.BonesPut) model->Skeleton->Transform.Position.Y = low.Bones;
     }

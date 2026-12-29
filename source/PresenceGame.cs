@@ -44,13 +44,16 @@ internal static class PresenceGame {
     internal static unsafe GameObjectStruct* ObjectAt(nint address, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") =>
         Presence.Has(address, reader) && !LooseModels.Refuses(address, reader) ? (GameObjectStruct*)address : null;
 
+    /// <summary>The same of a character: somebody with a mode, animations, a mount.</summary>
+    internal static unsafe CharacterStruct* CharacterAt(nint address, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") => Presence.Has(address, reader) ? (CharacterStruct*)address : null;
+
     internal static unsafe Vector3 ActorAt(nint actor) => (Vector3)((GameObjectStruct*)actor)->Position;
 
     /// <summary>A player on a mount.</summary>
     internal static unsafe bool Mounted(nint actor) {
         if(actor == 0) return false;
-        var obj = (GameObjectStruct*)actor;
-        return obj->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc && ((CharacterStruct*)actor)->Mount.MountId != 0;
+        var who = (CharacterStruct*)actor;
+        return who->GameObject.ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc && who->Mount.MountId != 0;
     }
 
     /// <summary>You on a mount.</summary>

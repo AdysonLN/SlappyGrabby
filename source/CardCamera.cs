@@ -29,7 +29,7 @@ internal sealed class CardCamera(GameParts parts, GameHub games) : Game(parts, g
     /// <summary>(The UI, every frame) what the camera turns round, how far out it is.</summary>
     internal unsafe void CardCameraHeld() {
         cardCamThird = false; if(cardAbove) { if(phone.IsOut || Client.IsGPosing || CardOverAt() is not { } from) CardCameraBack(); else CardCameraOver(from.To, from.Up, from.Far); return; } var board = Games.Boards.BoardSatAt(); if(board == null && (Games.Cards.cardMine.Length == 0 || !Games.Cards.cardSat) || phone.IsOut || Client.IsGPosing || SelfActor() is not { } me || !Games.Cards.Bodies.cardSits.TryGetValue(me.Address, out var s) || s.Eye == default || (board ?? Games.Cards.CardItem(Games.Cards.cardMine)) is not { } item) { CardCameraBack(); return; }
-        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance(); var camera = manager != null ? manager->GetActiveCamera() : null; if(camera == null) return; its.Camera.On();
+        var camera = GameCamera.Active(); if(camera == null) return; its.Camera.On();
         if(!cardEye) { CardCameraBack(); (cardCamera, cardCamAt, cardCamThird) = ((nint)camera, s.Eye, true); return; }
         if(s.W < .75f) return; var size = MathF.Max(s.Body.Hips / .94f, .35f);
         CardCameraTaken(camera); cardCamBack = Math.Clamp(.20f * size, .12f, .5f); cardCamAt = s.Eye; camera->DirVMin = -1.25f; camera->DirVMax = .55f;
@@ -39,7 +39,7 @@ internal sealed class CardCamera(GameParts parts, GameHub games) : Game(parts, g
     }
     /// <summary>Straight above it, looking down: held there, the wheel brings it nearer and further off, and it's turned as you like once it's come round.</summary>
     private unsafe void CardCameraOver(Vector3 to, Vector3 up, float far) {
-        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance(); var camera = manager != null ? manager->GetActiveCamera() : null; if(camera == null) return; its.Camera.On();
+        var camera = GameCamera.Active(); if(camera == null) return; its.Camera.On();
         CardCameraTaken(camera); (cardCamBack, cardCamAt) = (0, to); camera->DirVMin = camera->DirVMax = camera->DirV = -1.50f; (camera->MinDistance, camera->MaxDistance) = (far * .45f, far * 1.4f); if(cardCamFirst > 0) { cardCamFirst--; camera->Distance = camera->InterpDistance = far; }
         if(cardCamTurns > 0 && --cardCamTurns % 3 == 0 && GameCamera.LookYaw() is { } looks) { var by = WrapPi(MathF.Atan2(up.X, up.Z) - looks); if(MathF.Abs(by) < .004f) cardCamTurns = 0; else camera->DirH = WrapPi(camera->DirH + cameraTurnSign * by); }
     }

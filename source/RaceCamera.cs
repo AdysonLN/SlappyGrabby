@@ -24,7 +24,7 @@ internal sealed class RaceCamera(GameParts parts, GameHub games) : Game(parts, g
     private float RaceTurnsAs(Prop p) { var o = Races.RaceAt(p, Vector3.Zero); Vector3 a = Races.RaceAt(p, Vector3.UnitX) - o, b = Races.RaceAt(p, new Vector3(.98f, .2f, 0)) - o; return WrapPi(MathF.Atan2(b.X, b.Z) - MathF.Atan2(a.X, a.Z)) < 0 ? -1 : 1; }
     /// <summary>(Every frame.)</summary>
     internal unsafe void RaceCameraHeld() {
-        if(Games.Races.RaceYours(out var item, out var kart) is not { } live || kart < 0 || phone.IsOut || SelfActor() is not { } me || !Games.Races.Podium.RacePodiumOn(live) && !(Games.Races.Riders.raceActs.TryGetValue(me.Address, out var act) && act.In >= .35f)) { RaceCameraBack(); return; } var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance(); var camera = manager != null ? manager->GetActiveCamera() : null; if(camera == null) return; its.Camera.On(); its.Eye.On(true);
+        if(Games.Races.RaceYours(out var item, out var kart) is not { } live || kart < 0 || phone.IsOut || SelfActor() is not { } me || !Games.Races.Podium.RacePodiumOn(live) && !(Games.Races.Riders.raceActs.TryGetValue(me.Address, out var act) && act.In >= .35f)) { RaceCameraBack(); return; } var camera = GameCamera.Active(); if(camera == null) return; its.Camera.On(); its.Eye.On(true);
         var p = item.P; var dt = Math.Clamp(lastDt, 0, .1f); if(*(int*)&camera->ZoomMode == 0) *(int*)&camera->ZoomMode = 1;   // (never through your own eyes: you wouldn't be drawn)
         var first = !raceCam.Is((nint)camera); if(first) { RaceCameraBack(); raceCam.Take(camera); (raceCamFov, raceCamAt, raceCamWide, raceCamFor) = (camera->FoV, default, 0, 0); }
         // (turned round with the mouse: seen from there, and back behind the kart once it's been left alone for a while)
@@ -57,7 +57,7 @@ internal sealed class RaceCamera(GameParts parts, GameHub games) : Game(parts, g
     /// <summary>(Right before the game works out what's seen from where, for the very next picture - PhoneFlipCamera.cs) from exactly there, that way.</summary>
     internal unsafe void RaceEyeSets(nint sceneCamera) {
         if(!raceEyeOn || Client.IsGPosing) return; var front = GameCamera.Active(); if(!raceCam.Is((nint)front) || sceneCamera != (nint)(&front->CameraBase.SceneCamera)) return;
-        var scene = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Camera*)sceneCamera; ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object*)scene)->Position = raceEye; scene->LookAtVector = raceEyeLook;
+        var scene = &front->CameraBase.SceneCamera; ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object*)scene)->Position = raceEye; scene->LookAtVector = raceEyeLook;
     }
     /// <summary>The way from the world to in front of our eye, made the way the game's is. Null: it's not made the way we know.</summary>
     private unsafe Matrix4x4? RaceView(RenderCamera* render) => RaceViewOf(render->ViewMatrix, render->Origin, raceEye, raceEyeLook);

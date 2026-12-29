@@ -9,12 +9,13 @@ namespace GrabbySlappy;
 /// <summary>Somebody as the game draws them this moment: their model, the animations on it, where their bones are. Asked each time, nothing kept.</summary>
 internal static class DrawnNow {
     /// <summary>Their model drawn now (0: none).</summary>
-    internal static unsafe nint DrawOf(nint actor) => actor == 0 ? 0 : (nint)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->DrawObject;
+    internal static unsafe nint DrawOf(nint actor) => (nint)DrawnObject(actor);
+    internal static unsafe DrawObject* DrawnObject(nint actor) => actor == 0 ? null : ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->DrawObject;
 
     internal static unsafe List<nint> AnimationControls(nint actor, bool includeEasedOut = false) {
         var result = new List<nint>();
         if(actor == 0) return result;
-        var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
+        var draw = DrawnObject(actor);
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return result;
         var skeleton = ((CharacterBase*)draw)->Skeleton;
         if(skeleton == null || skeleton->PartialSkeletons == null || skeleton->PartialSkeletonCount > 64) return result;
@@ -37,7 +38,7 @@ internal static class DrawnNow {
         center = Vector3.Zero;
         yaw = 0;
         if(actor == 0) return false;
-        var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
+        var draw = DrawnObject(actor);
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return false;
         var skeleton = ((CharacterBase*)draw)->Skeleton;
         if(skeleton == null || skeleton->PartialSkeletons == null || skeleton->PartialSkeletonCount > 64) return false;

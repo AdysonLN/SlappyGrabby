@@ -49,7 +49,7 @@ internal sealed class PoolCamera(GameParts parts, GameHub games) : Game(parts, g
     /// <summary>(Every frame) what it turns round, how far out it is. As the phone's camera's held: PhoneCamera.cs.</summary>
     internal unsafe void PoolCameraHeld() {
         if(Games.Pool.poolMine.Length == 0 || poolEye == PoolAim.PoolEye.Plan || phone.IsOut || Games.Pool.PoolItem(Games.Pool.poolMine) is not { } item || SelfActor() is not { } me || !Games.Pool.Bodies.poolActs.TryGetValue(me.Address, out var act)) { PoolCameraBack(); return; }
-        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance(); var camera = manager != null ? manager->GetActiveCamera() : null; if(camera == null) return;
+        var camera = GameCamera.Active(); if(camera == null) return;
         its.Camera.On();
         if(poolCam.Take(camera)) poolCamAt = default;
         var table = PoolBodies.PoolFrameOf(item.P); var size = item.P.Size; float far;

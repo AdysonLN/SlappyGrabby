@@ -161,12 +161,11 @@ internal sealed class CardBodies(GameParts parts, GameHub games) : Game(parts, g
 
     /// <summary>The game's own way of sitting on a chair (on the floor, for somebody too tall for one), on their own body: here only.</summary>
     private unsafe void CardAnim(nint who, CardSitter s) {
-        var want = s.Wants && s.W > 0 && s.Fit.How is not (CardTable.How.Stands or CardTable.How.Own) ? CardSitsBy(s.Fit.How == CardTable.How.Cushion) : (ushort)0; if(want == 0 && s.Anim == 0) return; var c = (CharacterStruct*)who;
+        var want = s.Wants && s.W > 0 && s.Fit.How is not (CardTable.How.Stands or CardTable.How.Own) ? CardSitsBy(s.Fit.How == CardTable.How.Cushion) : (ushort)0; if(want == 0 && s.Anim == 0) return; var c = CharacterAt(who); if(c == null) return;
         if(s.Anim != 0 && (want != s.Anim || c->Timeline.BaseOverride != s.Anim)) { if(c->Timeline.BaseOverride == s.Anim) { c->Timeline.BaseOverride = 0; if(c->Timeline.TimelineSequencer.GetSlotTimeline(0) == s.Anim) c->Timeline.TimelineSequencer.PlayTimeline(LedAnimation.Idle); } s.Anim = 0; }
-        if(want == 0 || s.Anim != 0 || c->Timeline.BaseOverride != 0 || Seated0(who)) return;   // (sat already, by themselves; or something else has them)
+        if(want == 0 || s.Anim != 0 || c->Timeline.BaseOverride != 0 || SeatedByGame(who)) return;   // (sat already, by themselves; or something else has them)
         c->Timeline.BaseOverride = want; c->Timeline.TimelineSequencer.PlayTimeline(want); s.Anim = want;
     }
-    internal static unsafe bool Seated0(nint actor) => ((CharacterStruct*)actor)->Mode == FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.InPositionLoop;
     private ushort? cardChairAnim, cardFloorAnim;
     internal static readonly string[] CardChairKeys = { "event_base/event_base_chair_sit", "emote/s_pose01_loop", "emote/sit_loop" }, CardFloorKeys = { "event_base/event_base_ground_sit", "emote/j_pose01_loop", "emote/jmn_loop" };
     private ushort CardSitsBy(bool floor) {

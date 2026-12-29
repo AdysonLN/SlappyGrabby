@@ -14,13 +14,14 @@ internal static class Sights {
 
     /// <summary>In sight from here on whenever any of this round is. was: the round it had. False: not known where this game keeps it, nothing's changed.</summary>
     internal static unsafe bool SightRound(nint model, Vector3 at, float reach, out Vector4 was) {
-        was = default; if(sightLost || model == 0 || *(nint*)(model + SightSlot) == 0 || !float.IsFinite(at.LengthSquared() + reach)) return false; var draw = (DrawObject*)model; var told = default(SphereBounds); draw->ComputeSphereBounds(&told);
+        was = default; if(sightLost || model == 0 || *(nint*)(model + SightSlot) == 0 || !float.IsFinite(at.LengthSquared() + reach)) return false; var draw = Model(model); var told = default(SphereBounds); draw->ComputeSphereBounds(&told);
         // (the game's own answer has to be what's lying there: after a patch it may be somewhere else)
         var mine = (Vector4*)(model + SightAt); was = *mine; if(*(Vector4*)&told != was) { sightLost = true; Log?.Warning("[sight] the round a model's looked for by isn't where it was: left alone"); return false; }
         var put = new Vector4(at, reach); if(put != was) { *mine = put; draw->UpdateCulling(); } return true;
     }
     /// <summary>As it was, if it's still ours.</summary>
-    internal static unsafe void SightBack(nint model, Vector4 put, Vector4 was) { if(sightLost || *(nint*)(model + SightSlot) == 0) return; var mine = (Vector4*)(model + SightAt); if(*mine != put) return; *mine = was; ((DrawObject*)model)->UpdateCulling(); }
+    internal static unsafe void SightBack(nint model, Vector4 put, Vector4 was) { if(sightLost || *(nint*)(model + SightSlot) == 0) return; var mine = (Vector4*)(model + SightAt); if(*mine != put) return; *mine = was; Model(model)->UpdateCulling(); }
+    private static unsafe DrawObject* Model(nint at) => (DrawObject*)at;
 
     // (whether it drew one can't be read back afterwards: the game empties its list of them again for every few views it draws, and what's left at the end is some other view's)
 }

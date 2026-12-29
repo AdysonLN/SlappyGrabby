@@ -25,5 +25,5 @@ internal sealed class GameScreen(Settings config, Phone phone) {
         foreach(var name in Bars) { var root = Bar(name); if(root == null || !root->IsVisible()) continue; root->ToggleVisibility(false); gone.Add(name); }
     }
     internal unsafe void Back() { foreach(var name in gone) { var root = Bar(name); if(root != null && !root->IsVisible()) root->ToggleVisibility(true); } gone.Clear(); }
-    internal static unsafe AtkResNode* Bar(string name) { var addon = (AtkUnitBase*)GameGui.GetAddonByName(name).Address; return addon == null || !addon->IsReady ? null : addon->RootNode; }
+    internal static unsafe AtkResNode* Bar(string name) { var addon = GameGui.GetAddonByName<AtkUnitBase>(name); return addon == null || !addon->IsReady ? null : addon->RootNode; }
 }
