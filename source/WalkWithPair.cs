@@ -49,6 +49,10 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
     internal StandardWhy StandardWhyNow(bool phoneUp, bool fighting) =>
         (Active ? StandardWhy.Following : 0) | (carrying.CarryingNow ? StandardWhy.Carrying : 0) | (phoneUp ? StandardWhy.Phone : 0) | (fighting ? StandardWhy.Fight : 0);
 
+    /// <summary>You walk with somebody, whoever leads, or we have you walk, turn or stay: the camera isn't to go after every bit of that (StillCamera.cs).
+    /// All the while hands are held: with each change of who leads it'd swing round.</summary>
+    internal bool MovesTogether => Active || walker.HasYou || statHoldingHand || holdHandsKey.Down || statOnLeash || leading.Any || carrying.CarryingNow || carrying.CarriedBy != 0 || leashes.Reaching != 0;
+
     private bool VanillaFollowOn => config.VanillaFollow && people.DevKey.IsDev();
     private bool statOnLeash, statHoldingHand;
     private DateTime notWalkedSince;       // (on a leash or carried, but you can't be walked: since when)

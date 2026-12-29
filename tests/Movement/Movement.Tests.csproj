@@ -17,6 +17,8 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<Compile Include="..\..\source\StandardMovement.cs" Link="StandardMovement.cs"/>
+		<Compile Include="..\..\source\LentSetting.cs" Link="LentSetting.cs"/>
+		<Compile Include="..\..\source\StillCamera.cs" Link="StillCamera.cs"/>
 		<Compile Include="..\Contracts\Headless.cs" Link="Headless.cs"/>
 		<Compile Include="..\Contracts\StandIn.cs" Link="StandIn.cs"/>
 		<Reference Include="Dalamud"><HintPath>$(DalamudLibPath)Dalamud.dll</HintPath><Private>false</Private></Reference>

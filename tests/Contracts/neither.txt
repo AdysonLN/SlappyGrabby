@@ -72,7 +72,7 @@ ToysRemoteStrength ToysWandTaken ToysWandGiven ToysWandStrength RemoteToys Remot
 RemoteToyShakeStrength
 
 # Movement, carrying, kissing and leash settings apply outside DPS.
-LegacyWasOn LegacyWasOnOf LeadStrangersTest HoldHandsToggle LeadByHand ClickMoveTest VanillaFollow WalkWithPair
+LegacyWasOn LegacyWasOnOf CameraFollowWas LeadStrangersTest HoldHandsToggle LeadByHand ClickMoveTest VanillaFollow WalkWithPair
 LeadTrail LeadStart LeadSettle DelayedFollowDrawn KissToggle LipKissToggle KissCrouch KissSounds
 CarryNudges CarryTurns HoldNudges DelayedFollowSeconds DelayedFollowing LeashChainScale LeashClearance LeashClipForward
 LeashClipDown LeashSize LeashThickness LeashPull LeashSpotAngle LeashSpotDistance LeashFrontAngle LeashFrontDistance

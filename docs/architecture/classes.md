@@ -1147,6 +1147,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `Leaning` | `Leaning.cs` | Bringing a mouth to a spot: where somebody's lips are, and the back, the neck and the head bent till they're where they're wanted - a kiss, a mouth's own DPS, two at a pair emote. |
 | `LegHandles` | `LegHandle.cs` | Your legs posed by hand, where you've stepped up to something (SurfaceBody.cs): a foot taken hold of as a sign's hand is, moved over the floor, lifted, turned ... |
 | `LegPose` | `LegHandle.cs` | A leg as it's been put: the foot off where it'd stand (the way they face; of a body that size, metres), turned out, toes down (degrees), the knee swung round (radians, outward). |
+| `LentSetting` | `LentSetting.cs` | One of the game's own settings, on something else while there's a reason, and put back once there's none. |
 | `LetGoOfAll` | `LetGoOfAll.cs` | Everything let go of at once: the let go key, /slappy stop, STOP ALL, turned off, logged out. |
 | `LineUps` | `LineUp.cs` | You put where the two meet, before a DPS: what's asked of SimpleHeels, both held still meanwhile, and your nudge on top. |
 | `LookMaterials` | `LookMaterials.cs` | What a look is made of: how each skin shines as it comes, its material (.mtrl) and the pictures of a liquid, byte by byte. |
@@ -1216,6 +1217,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `StandardWhy` | `StandardMovement.cs` | What the game's "standard" movement is needed for just now. |
 | `StatCounts` | `StatCounts.cs` | The statistics: counted into your settings, and written to a file of their own (CountsFile) now and then. |
 | `StatTitle` | `StatTitle.cs` | The title for Honorific, made of what you typed for a stat: {count} in it is its number. |
+| `StillCamera` | `StillCamera.cs` | The game's "Standard Type Camera Auto-adjustment" on Never while something of ours has you walk or turn, and yours back after. |
 | `StringPhysics` | `StringDrip.cs` | Provides Verlet integration and distance-constraint helpers for simulating hanging fluid strings. |
 | `Strings` | `StringDrip.cs` | The stringy drip (Cum settings: Stringy drip test): something thick hanging out of the hole - a bead at the opening that grows heavy, sags ... |
 | `StrokeFollow` | `StrokeFollow.cs` | Adjusts held shafts and gripping arms during climax leans so hands stay locked onto the moving shaft. |

@@ -9,6 +9,7 @@ namespace GrabbySlappy {
     internal sealed class Settings {
         public bool LegacyWasOn;
         public List<ulong> LegacyWasOnOf = new();
+        public Dictionary<ulong, uint> CameraFollowWas = new();
     }
 }
 
@@ -30,6 +31,7 @@ namespace GrabbySlappy.Tests {
             Alone();
             Closed();
             Characters();
+            Cameras();
             Built();
             Reasons();
             PendingJump();
@@ -153,7 +155,90 @@ namespace GrabbySlappy.Tests {
             Check("...put back by an older version, which left whose: not again", g is { Mode: 0, Set.Count: 0 }, g.Is);
         }
 
+        // ---- the camera
+
+        /// <summary>The camera's setting, the keyboard's and the gamepad's.</summary>
+        private sealed class View {
+            public readonly uint?[] Is = [StillCamera.Always, StillCamera.OnlyMoving];
+            public int Pad;
+            public ulong Who = 1;
+            public double Now = 100;
+            public int Set, Saves;
+            public readonly Settings Settings;
+            private readonly StillCamera camera;
+            public View(Settings? kept = null) {
+                Settings = kept ?? new();
+                camera = new(Settings, () => Saves++, () => Who, new(() => Pad == 1, () => Is[Pad], how => { Set++; Is[Pad] = how; }));
+            }
+            public View For(double seconds, bool moved = false) {
+                for(var till = Now + seconds; Now < till; Now += 1 / 60.0) camera.Tick(Now, moved);
+                return this;
+            }
+            public void GiveBack() => camera.GiveBack();
+            public bool Said(uint keyboard, uint gamepad, int kept) => Is[0] == keyboard && Is[1] == gamepad && Settings.CameraFollowWas.Count == kept;
+            public string How => $"keyboard {Is[0]}, gamepad {Is[1]}, kept {string.Join(",", Settings.CameraFollowWas)}, set {Set}, saved {Saves}";
+        }
+
+        private static void Cameras() {
+            var v = new View().For(10);
+            Check("the camera, nobody moved: not touched", v.Said(1, 0, 0) && v is { Set: 0, Saves: 0 }, v.How);
+            v.For(10, true);
+            Check("moved: on Never, once, and written down", v.Said(2, 0, 1) && v is { Set: 1, Saves: 1 }, v.How);
+            for(var i = 0; i < 10; i++) v.For(1).For(.1, true);
+            Check("the lead swapped back and forth: it stays", v.Said(2, 0, 1) && v.Set == 1, v.How);
+            v.For(5);
+            Check("not any more: Always again", v.Said(1, 0, 0) && v.Set == 2, v.How);
+            foreach(var own in new[] { StillCamera.OnlyMoving, StillCamera.Always, StillCamera.Never }) {
+                v = new View();
+                v.Is[0] = own;
+                v.For(5, true);
+                var during = v.Is[0];
+                v.For(5);
+                Check($"yours on {own}: Never meanwhile, and yours again", during == 2 && v.Said(own, 0, 0) && v.Set == (own == 2 ? 0 : 2), v.How);
+            }
+            v = new View().For(5, true);
+            v.Is[0] = StillCamera.OnlyMoving;
+            v.For(5, true);
+            var left = v.Is[0];
+            v.For(5);
+            Check("changed by yourself meanwhile: left so, then too", left == 0 && v.Said(0, 0, 0) && v.Set == 1, v.How);
+            v = new View();
+            v.Is[0] = 7;
+            v.For(5, true).For(5);
+            Check("something a patch brought: not touched", v.Is[0] == 7 && v is { Set: 0, Settings.CameraFollowWas.Count: 0 }, v.How);
+            v = new View();
+            v.Is[0] = null;
+            v.For(5, true).For(5);
+            Check("not to be read: not touched", v.Set == 0, v.How);
+
+            // the game closed on it
+            v = new View(new View().For(5, true).Settings) { Who = 0 }.For(60);
+            Check("closed meanwhile, at the title screen: still written down", v is { Set: 0, Settings.CameraFollowWas.Count: 1 }, v.How);
+            (v.Who, v.Is[0]) = (2, 2);
+            v.For(10);
+            Check("...another character: theirs isn't touched", v is { Set: 0, Settings.CameraFollowWas.Count: 1 }, v.How);
+            v.Who = 1;
+            v.For(5);
+            Check("...yours back once you're there", v.Said(1, 0, 0), v.How);
+
+            // a gamepad, taken up in the middle of it
+            v = new View().For(5, true);
+            v.Pad = 1;
+            v.For(5, true);
+            Check("a gamepad taken up: its own on Never too", v.Said(2, 2, 2), v.How);
+            v.For(5);
+            Check("...and back, the keyboard's when that's used again", v.Said(2, 0, 1), v.How);
+            v.Pad = 0;
+            v.For(5);
+            Check("...then", v.Said(1, 0, 0), v.How);
+
+            v = new View().For(5, true);
+            v.GiveBack();
+            Check("turned off: back at once", v.Said(1, 0, 0), v.How);
+        }
+
         // ---- the built one
+
 
         /// <summary>At the title screen nothing is put back, whatever is still to be.</summary>
         private static void Built() {
@@ -161,7 +246,7 @@ namespace GrabbySlappy.Tests {
             Headless.Answer("IClientState.IsLoggedIn", _ => false);
             var h = Headless.Start();
             h["LegacyWasOn"] = true;
-            foreach(var call in new[] { "walker.LegacyMovementOff", "walker.LegacyMovementBack" }) h.Call(call);
+            foreach(var call in new[] { "walker.GameSettingsOff", "walker.GameSettingsBack" }) h.Call(call);
             Check("built, nobody logged in: still written down", (bool)Headless.Field(Headless.SettingsType, "LegacyWasOn")!.GetValue(h.Settings)!);
         }
 
@@ -179,6 +264,18 @@ namespace GrabbySlappy.Tests {
             h["fightOn"] = h["followingPair|following.followingPair"] = false;
             h.Put("carries|carrying.carries", Headless.New("CarryOne", ("On", true)));
             Check("...carrying alone", Now() == "Carrying", Now());
+            // (all that has the camera keep still)
+            h = Headless.Start();
+            bool Still() => (bool)h.Call("following.get_MovesTogether")! || (bool)h.Call("games.get_HasYou")!;
+            Check("built, the camera: nobody moves you", !Still());
+            void One(string what, string name, object on, object? off) { h[name] = on; var now = Still(); h[name] = off; Check($"...{what}", now && !Still()); }
+            One("walked somewhere: to a seat, round a table, over for a grab", "walker.walkTarget", Vector3.One, null);
+            One("on their leash", "walker.leashedByPair", true, false);
+            One("carried", "walker.carriedLocked", true, false);
+            One("hands held, whoever leads", "following.statHoldingHand", true, false);
+            One("following", "followingPair|following.followingPair", true, false);
+            h.Put("carries|carrying.carries", Headless.New("CarryOne", ("On", true)));
+            Check("...carrying", Still());
         }
 
         private static void PendingJump() {

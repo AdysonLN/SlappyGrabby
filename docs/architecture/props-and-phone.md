@@ -51,7 +51,7 @@ Props and phone steps are wired into `Frame.cs`, `Unload.cs` and `StateTable.cs`
 | `Bones` | `loose models unposed` | `looseModels.LooseUnposed` | Hides loose models that were not placed this frame. |
 | `Drawn` | `prop hands as drawn` | `propHands.RecordRpHeads(); propHands.RecordRpHands();` | Samples heads and hands after Customize+, for the next frame. |
 | `UiOn` | `phone crowd` | `phoneCrowd.Find(phone.IsOut)` | Looks for nearby actors to pose as a crowd. |
-| `UiOn` | `standard movement` | `walker.StandardMovementTick(...)` | Forces standard movement while the phone is out. |
+| `UiOn` | `standard movement` | `walker.GameSettingsTick(...)` | Forces standard movement while the phone is out, and keeps the game's camera from swinging round after you. |
 | `UiOn` | `phone` | `phone.Update` | Applies a wished mode, the camera state and sync. |
 | `UiOn` | `rp props` | `propWords.UpdateRpPairs`, `propDoings.RpLetUp`, `propsFrame.Update`, `propBench.UpdateRpTest` | Calls `props.Clear` on an unhandled error. |
 | `UiOn` | `rp tumble` | `throwing.UpdateRpTumble` | Kept apart from `rp props`; calls `throwing.RpTumbleClear` on error. |

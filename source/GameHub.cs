@@ -84,6 +84,8 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
         Pool.Walk.PoolSetsOff(to);
         return to;
     }
+    /// <summary>You're in a kart, sat at a table or at pool: the game has you, or the camera.</summary>
+    internal bool HasYou => GameOnScreen || GameSat || Pool.Walk.PoolHolds;
     /// <summary>Through your own eyes, at a card table: your head's out of the way.</summary>
     internal bool InHead() => Cards.Camera.CardInHead;
     /// <summary>How they look, sat at a table. Null: as they do else.</summary>

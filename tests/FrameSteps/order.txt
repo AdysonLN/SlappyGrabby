@@ -145,7 +145,7 @@ UiTurnOff | turn off | endings.TurnOffEverything
 UiTurnOff | restore DPS speed | () => dpsSpeeds.Restore(mainConfig)
 UiOff | sync while off | () => { if(frames.OffFor < 1.5) serverLink.UpdateSync(); else if(serverLink.Active) serverLink.StopSync(); }
 UiOff | gpose settings over | () => { if(! Client.IsGPosing) gposeSession.UpdateGposeProfiles(); }
-UiOff | legacy movement back | walker.LegacyMovementOff
+UiOff | legacy movement back | walker.GameSettingsOff
 UiOn | sync | serverLink.UpdateSync
 UiOn | hand consent | handAsking.Update
 UiOn | pair emotes | pairEmotes.UpdateDuo
@@ -217,7 +217,7 @@ UiOn | actors kept | ownActors.UpdateActors
 UiOn | guest actors | ownActors.Guests.Update
 UiOn | phone crowd | () => phoneCrowd.Find(phone.IsOut)
 UiOn | scene align | () => sceneAligns.Update(externalTiming.TimingIsTheirs)
-UiOn | standard movement | () => walker.StandardMovementTick(following.StandardWhyNow(phone.IsOut, fight.Active))
+UiOn | standard movement | () => walker.GameSettingsTick(following.StandardWhyNow(phone.IsOut, fight.Active), following.MovesTogether || games.HasYou || phone.IsOut || fight.Active)
 UiOn | phone | phone.Update
 UiOn | toybox | () => toybox.UpdateToybox(mouseOwner.Dragging is MouseOwner.Kind.Toy or MouseOwner.Kind.Elbow)
 UiOn | game bars | games.Bars | games.Bars

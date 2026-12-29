@@ -44,6 +44,8 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
     internal bool Pressing => userInputWas || additiveWas;
     internal bool CarryLocked => carriedLocked;
     internal bool OnLeash => onPairLeash || leashedByPair;
+    /// <summary>It's us who have you walk or stay just now, not your keys.</summary>
+    internal bool HasYou => walkTarget != null || OnLeash || carriedLocked;
     internal void ResetArrival() => Arrived = false;
     private bool steerSaid, blockedSaid, userInputWas;
     private DateTime userInputFrom;
@@ -287,9 +289,20 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
     private StandardMovement Movement => standardMovement ??= new(mainConfig, save, () => WorldSteady() ? LocalCharacterId() : 0,
         MoveMode, mode => GameConfig.UiControl.Set("MoveMode", mode), line => Log.Warning($"{new OurText(line)}"));
 
-    internal void StandardMovementTick(StandardWhy why) => Movement.Tick(clock.Elapsed.TotalSeconds, why);
-    internal void LegacyMovementOff() => Movement.Tick(clock.Elapsed.TotalSeconds, StandardWhy.None);
-    internal void LegacyMovementBack() => Movement.GiveBack();
+    // ---- ...and the camera not swinging round after you (StillCamera.cs)
+    private StillCamera? stillCamera;
+    private StillCamera Camera => stillCamera ??= new(mainConfig, save, () => WorldSteady() ? LocalCharacterId() : 0,
+        new(() => GameConfig.UiConfig.TryGet("PadMode", out bool pad) && pad, () => GameConfig.UiControl.TryGet(StillCamera.Name, out uint how) ? how : null, how => GameConfig.UiControl.Set(StillCamera.Name, how)));
+
+    /// <param name="moved">You're moved, or walk with somebody: the camera keeps still for it.</param>
+    internal void GameSettingsTick(StandardWhy why, bool moved) {
+        Movement.Tick(clock.Elapsed.TotalSeconds, why);
+        Camera.Tick(clock.Elapsed.TotalSeconds, moved);
+    }
+    internal void GameSettingsOff() => GameSettingsTick(StandardWhy.None, false);
+    internal void GameSettingsBack() {
+        try { Movement.GiveBack(); } finally { Camera.GiveBack(); }
+    }
 
     private static uint? MoveMode() => GameConfig.UiControl.TryGet("MoveMode", out uint mode) ? mode : null;
 

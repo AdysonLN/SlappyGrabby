@@ -26,6 +26,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool PerfLog;                        // (dev) the time each step takes, logged every few seconds
     public bool LegacyWasOn;                    // (legacy movement switched to standard while following - to put back)
     public List<ulong> LegacyWasOnOf = new();   // (...whose: each character's content id. Empty with it on: an older version's, it didn't say)
+    public Dictionary<ulong, uint> CameraFollowWas = new();   // ("Standard Type Camera Auto-adjustment" on Never while we move you - yours, to put back, by character)
     public bool LeadStrangersTest;             // (test, dev only) another player who isn't synced: led / leashed on your screen too, held and placed like a real pair
     public bool RealPairs = true;               // a pair walking with you: their real character held and placed by us (else a copy)
     public bool HoldHandsToggle;                // the hold hands key: pressed once on / once off (else held)

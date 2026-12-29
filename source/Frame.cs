@@ -195,7 +195,7 @@ public sealed partial class Plugin {
             UiOff: List(CrashNote.Phase.Ui, false,
                 new("sync while off", () => { if(frames.OffFor < 1.5) serverLink.UpdateSync(); else if(serverLink.Active) serverLink.StopSync(); }),   // (the let go sent first)
                 new("gpose settings over", () => { if(!Client.IsGPosing) gposeSession.UpdateGposeProfiles(); }),   // (turned off in GPose: yours back coming out of it all the same)
-                new("legacy movement back", walker.LegacyMovementOff)),   // (turned off between areas: put back once you're there)
+                new("legacy movement back", walker.GameSettingsOff)),   // (turned off between areas: put back once you're there)
             UiOn: List(CrashNote.Phase.Ui, false,
                 new("sync", serverLink.UpdateSync),
                 new("hand consent", handAsking.Update),
@@ -271,7 +271,7 @@ public sealed partial class Plugin {
                 new("guest actors", ownActors.Guests.Update),
                 new("phone crowd", () => phoneCrowd.Find(phone.IsOut)),
                 new("scene align", () => sceneAligns.Update(externalTiming.TimingIsTheirs)),        // (the actors of your own - Actors.cs)
-                new("standard movement", () => walker.StandardMovementTick(following.StandardWhyNow(phone.IsOut, fight.Active))),   // (legacy movement: standard while you follow, carry, fight or have the phone out - StandardMovement.cs)
+                new("standard movement", () => walker.GameSettingsTick(following.StandardWhyNow(phone.IsOut, fight.Active), following.MovesTogether || games.HasYou || phone.IsOut || fight.Active)),   // (legacy movement: standard while you follow, carry, fight or have the phone out - StandardMovement.cs. The camera doesn't swing round after you meanwhile - StillCamera.cs)
                 new("phone", phone.Update),
                 new("toybox", () => toybox.UpdateToybox(mouseOwner.Dragging is MouseOwner.Kind.Toy or MouseOwner.Kind.Elbow)),
                 new("game bars", games.Bars, games.Bars),
