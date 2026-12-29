@@ -1111,6 +1111,7 @@
   PoolCamera
   PoolHide
   PoolHud
+  PoolNear
   PoolProps
   PoolStance
   PoolTables

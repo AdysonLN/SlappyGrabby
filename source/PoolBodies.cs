@@ -32,6 +32,7 @@ internal sealed class PoolBodies(GameParts parts, GameHub games) : Game(parts, g
         public Vector3 Tip, Points = Vector3.UnitY;              // (the cue as it's drawn: its tip, the way that looks)
         public bool Shown;
         public int Seed;
+        internal PoolSaid Said => new(Key, Seat, Hand, Down, Way, Ball, Pull, Tilt);
     }
     internal Dictionary<nint, PoolAct> poolActs { get; } = ByAddress.Map<PoolAct>();
 

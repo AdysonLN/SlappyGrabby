@@ -322,6 +322,7 @@ What is played at a table, on the track or with a sparkler is a class of its own
 | `CardGame`, `BoardGame`, `PoolGame`, `RaceWorld` | the file of that name | The rules and the state alone, without the game around them. A rule is changed here. |
 | `CardKeeper` | `source/CardKeeper.cs` | Runs a card table for whoever put it up. |
 | `TablePeople`, `TableSeats`, `TableTops` | the file of that name | Who is at the tables, who sits, and what lies on the tops: asked by more than one game. |
+| `PoolNear` | `source/PoolNear.cs` | Looking on at pool from within 4 m: the cue by quick messages between those who are close. The balls are worked out there too (`PoolTables`). |
 | `Owed` | `source/Owed.cs` | Who owes whom, each table's by itself. Only on your own computer. |
 | `BorrowedCamera` | `source/BorrowedCamera.cs` | The game's camera while a game turns it, and what it was before. |
 

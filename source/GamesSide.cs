@@ -6,7 +6,8 @@ namespace GrabbySlappy;
 /// <summary>A pair at one of the games, as they say (TableGame.cs).</summary>
 internal sealed class GamesSide {
     // (at a pool table: PoolTables.cs)
-    internal PoolSaid? Pool;
+    internal PoolSaid? Pool, PoolQuick;
+    internal double PoolQuickAt;
     internal List<(string Key, PoolGame Game)>? PoolGames;
     internal Dictionary<string, (string Line, PoolGame Game)> PoolLines { get; } = new();
     // (at a card table: CardTables.cs)

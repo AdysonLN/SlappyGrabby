@@ -1390,6 +1390,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `PoolCamera` | `PoolCamera.cs` | The camera while it's your shot: down along the cue, or from above. |
 | `PoolHide` | `PoolHide.cs` | Whoever's in the way of your shot, out of the picture for as long as that takes. |
 | `PoolHud` | `PoolHud.cs` | What's on the screen of a game of pool: the panel, the cue ball from above, the lines on the cloth. |
+| `PoolNear` | `PoolNear.cs` | The cue as it's aimed, told right away between those who are close to the table. |
 | `PoolProps` | `PoolProps.cs` | What the props ask of a pool table. |
 | `PoolStance` | `PoolStance.cs` | Where one stands for a shot, how the cue lies then, and the stroke. |
 | `PoolTables` | `PoolTables.cs` | The pool tables: who's at one, the shots, the balls as they roll. |

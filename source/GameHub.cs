@@ -47,6 +47,7 @@ internal sealed class GameHub : IEveryGame, IPlayersStand {
         }
         its.Eye.Also(Races.Camera.RaceEyeSets);
         its.Server.Quick += Races.RaceQuick;
+        its.Server.Quick += Pool.Near.Hears;
         its.Server.Moved += People.WentOff;
     }
     bool IEveryGame.Any() => GamesOn || Fire.RpSkyAny;

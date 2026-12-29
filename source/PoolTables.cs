@@ -13,8 +13,8 @@ using static GrabbySlappy.CardTables;
 namespace GrabbySlappy;
 
 // Pool, in the game: a table that stands there or lies on another one, whoever joins it, the shots. The table's game (PoolGame) is one line of letters:
-// whoever has the newest of it passes it on. A shot is only told as what the white one's hit with; those who play work out all of it for themselves (PoolRun)
-// and see the balls go. For anybody else near by the balls lie as they lay, and lie elsewhere once it's over: nothing's worked out, nothing moves.
+// whoever has the newest of it passes it on. A shot is only told as what the white one's hit with; those who play, and whoever's close enough to look on
+// (PoolNear), work out all of it for themselves (PoolRun) and see the balls go. For anybody further off they lie as they lay, and lie elsewhere once it's over.
 /// <summary>The pool tables: who's at one, the shots, the balls as they roll.</summary>
 internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, games) {
     internal PoolBodies Bodies { get; } = new(parts, games);
@@ -23,6 +23,7 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
     internal PoolAim Aim { get; } = new(parts, games);
     internal PoolCamera Camera { get; } = new(parts, games);
     internal PoolWalk Walk { get; } = new(parts, games);
+    internal PoolNear Near { get; } = new(parts, games);
 
     /// <summary>The table you're in a game at. Empty: none.</summary>
     internal string Mine => poolMine;
@@ -42,7 +43,7 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
         public readonly Quaternion[] Rolls = new Quaternion[PoolTable.Balls];
         public readonly Vector3[] On = new Vector3[PoolTable.Balls];     // (as drawn: x, y, over the cloth)
         public readonly float[] Drops = new float[PoolTable.Balls];      // (since it fell in, seconds; below 0: it's on the table)
-        public int Knock, Seen, PutFor = -1;                     // (PutFor: the shot the white one's been heard put down for)
+        public int Knock, Seen, PutFor = -1, Works = -1;         // (PutFor: the shot the white one's been heard put down for; Works: the one that's been worked out here)
         public double Bursts = -1, Hush;                         // (the break that's been heard, and no clicks till then)
         public bool Stirs = true;                                // (something on it isn't where it was: its bones again)
         public Part[]? Parts;
@@ -112,7 +113,7 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
 
     private PoolBodies.PoolAct? PoolActOf(string who) { foreach(var (actor, act) in Bodies.poolActs) if(PoolGame.Ident(IdentOf(actor)) == who) return act; return null; }
 
-    /// <summary>One's been hit - yours, or told. Whoever's in the game works it out; for the rest it's enough to know how it ends, once they're told.</summary>
+    /// <summary>One's been hit - yours, or told. Whoever's in the game or looks on works it out; for the rest it's enough to know how it ends, once they're told.</summary>
     private void PoolBegins(PoolLive live, PoolGame g, PoolShot shot) {
         live.Shown = g; live.Stirs = true; live.Since = RpClock;
         var act = PoolActOf(g.Who[g.Turn]); live.Waits = 0;
@@ -120,9 +121,20 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
         // (someone else's, and they aren't down on it here yet: hit once they are)
         if(act is { Still: <= .1f } && g.Who[g.Turn] != PoolMe) { (act.Down, act.Waits, live.Waits, live.Began) = (true, true, RpClock + PoolTheirs, double.MaxValue); act.Pull = PoolPullOf(shot.Speed) * .5f; }
         else PoolStrikes(live, act, shot);
-        if(poolMine.Length == 0 || PoolItem(poolMine) is not { } item || item.P.Id != live.Item) return;
-        var balls = (PoolBall[])g.Balls.Clone(); live.Work = Background.Run("a shot worked out", _ => PoolRun.Of(balls, shot));
+        live.Works = -1; PoolWorks(live, shot);
+    }
+    /// <summary>Whether you see all that's done at it: you're in the game, or close enough to look on.</summary>
+    private bool PoolSees(RpItem item) => PoolMineIs(item) || SelfActor() is { } me && PoolNear.Sees(item, me.Address);
+    /// <summary>The shot that's on, worked out once: as it's hit, or as you come up while it rolls.</summary>
+    private void PoolWorks(PoolLive live, PoolShot shot) {
+        if(live.Works == live.Shown.Shots || !props.Find(live.Item, out var item) || !PoolSees(item)) return;
+        live.Works = live.Shown.Shots; var balls = (PoolBall[])live.Shown.Balls.Clone(); live.Work = Background.Run("a shot worked out", _ => PoolRun.Of(balls, shot));
         Array.Clear(live.At); live.Knock = 0;
+    }
+    /// <summary>Come up to it as it rolls: what's gone by isn't heard any more, and what's in a pocket is.</summary>
+    private static void PoolCatchesUp(PoolLive live, PoolRun run, float t) {
+        while(live.Knock < run.Knocks.Count && run.Knocks[live.Knock].T < t) live.Knock++;
+        for(var i = 0; i < PoolTable.Balls; i++) if(!run.At(i, t, ref live.At[i], out _, out _, out _, out _, out _)) live.Drops[i] = 1;
     }
     internal static void PoolStrikes(PoolLive live, PoolBodies.PoolAct? act, PoolShot shot) {
         var pull = PoolPullOf(shot.Speed); live.Waits = 0; if(act != null) (act.StruckPull, act.StruckFor, act.Waits) = (pull, 0, false);
@@ -166,12 +178,12 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
     private void PoolYours(nint me, PoolLive live, RpItem on, string mine) {
         if(!Bodies.poolActs.TryGetValue(me, out var act)) Bodies.poolActs[me] = act = new PoolBodies.PoolAct { Seed = 1, Hand = config.RpPoolLeft ? 0 : 1 };
         (act.Key, act.Item, act.Seat, act.Frame) = (poolMine, on.P.Id, live.Game.SeatOf(mine), renderFrame); if(act.StruckFor < 0) act.Hand = config.RpPoolLeft ? 0 : 1;
-        Aim.PoolPlays(me, live, on, act);
+        Aim.PoolPlays(me, live, on, act); Near.Step(on, act);
     }
 
     /// <summary>The balls on their way, then lying where they come to rest - and whose shot it is then.</summary>
     private void PoolGoes(PoolLive live, double now, float dt, bool mine) {
-        if(live.Work is { IsCompleted: true } done) { live.Work = null; if(done.IsCompletedSuccessfully) live.Run = done.Result; }
+        if(live.Work is { IsCompleted: true } done) { live.Work = null; if(done.IsCompletedSuccessfully) { live.Run = done.Result; if(now - live.Began > .3) PoolCatchesUp(live, live.Run, (float)(now - live.Began)); } }
         if(live.Waits > 0 && live.Game.Shot is { } waits && PoolActOf(live.Game.Who[live.Game.Turn]) is var whose && (whose is not { Still: <= .1f } || now > live.Waits)) PoolStrikes(live, whose, waits);
         if(live.Waits > 0 && live.Game.Shot == null) { live.Waits = 0; foreach(var act in Bodies.poolActs.Values) if(act.Item == live.Item) act.Waits = false; }   // (over by now, as they tell it)
         if(live.Run is { } run) {
@@ -188,8 +200,8 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
                 var next = live.Next is { } n && n.Newer(after) ? n : after; live.Next = null; poolSaidAt = 0; PoolPut(live, next);
             }
         }
-        // (nobody who's not playing works anything out: a shot that's never followed by anything is only waited for)
-        else if(live.Work == null && live.Game.Shot != null && now - live.Since > 30) live.Game = live.Game.Copy();
+        // (nobody further off works anything out: a shot that's never followed by anything is only waited for)
+        else if(live.Work == null && live.Game.Shot is { } shot) { if(now - live.Since > 30) live.Game = live.Game.Copy(); else PoolWorks(live, shot); }
         PoolBalls(live, now, dt);
     }
 
@@ -276,7 +288,7 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
         }
         if(any) text.Append(']');
         if(poolMine.Length > 0 && SelfActor() is { } me && Bodies.poolActs.TryGetValue(me.Address, out var act))
-            text.Append(FormattableString.Invariant($",\"pa\":[\"{poolMine}\",{act.Seat},{act.Hand},{(act.Down ? 1 : 0)},{MathF.Round(MathF.Atan2(act.Way.Y, act.Way.X), 3):0.###},{act.Ball.X:0.###},{act.Ball.Y:0.###},{act.Pull:0.##},{act.Tilt.X:0.##},{act.Tilt.Y:0.##}]"));
+            text.Append(",\"pa\":[\"").Append(poolMine).Append("\",").Append(act.Said.Says()).Append(']');
         return poolSaid = text.ToString();
     }
     internal static void PoolHeardFrom(RemotePlayer remote, JsonElement d) {
@@ -290,20 +302,19 @@ internal sealed class PoolTables(GameParts parts, GameHub games) : Game(parts, g
             remote.Games.PoolLines[key] = (line, game); (remote.Games.PoolGames ??= new()).Add((key, game));
         }
         if(!d.TryGetProperty("pa", out var at) || at.ValueKind != JsonValueKind.Array || at.GetArrayLength() < 10 || at[0].ValueKind != JsonValueKind.String || at[0].GetString() is not { Length: > 0 and < 24 } table) return;
-        Span<float> v = stackalloc float[9]; for(var i = 0; i < 9; i++) if(!at[i + 1].NumSingle(out v[i]) || !float.IsFinite(v[i])) return;
-        var (sin, cos) = MathF.SinCos(v[3]); const float x = (float)PoolTable.Length / 2, y = (float)PoolTable.Width / 2;
-        remote.Games.Pool = new(table, Math.Clamp((int)v[0], 0, 3), v[1] == 0 ? 0 : 1, v[2] != 0, new(cos, sin), new(Math.Clamp(v[4], -x, x), Math.Clamp(v[5], -y, y)), Math.Clamp(v[6], 0, 1), Vector2.Clamp(new(v[7], v[8]), new(-.5f), new(.5f)));
+        Span<float> v = stackalloc float[PoolSaid.Numbers]; for(var i = 0; i < v.Length; i++) if(!at[i + 1].NumSingle(out v[i])) return;
+        remote.Games.Pool = PoolSaid.Of(table, v);
     }
     /// <summary>What pairs say of the tables here, and of themselves at them.</summary>
     private void PoolHears() {
         foreach(var remote in pairs.All) {
             if(remote.Games.PoolGames is { } games) foreach(var (key, g) in games) if(poolLives.TryGetValue(key, out var live) && live.Seen == renderFrame && (live.Next == null || g.Newer(live.Next)) && g.Newer(live.Game)) PoolPut(live, g);
             if(remote.Owner == 0) continue;
-            if(remote.Games.Pool is not { } said || PoolItem(said.Key) is not { } item || !ObjectAlive(remote.Owner)) { Bodies.poolActs.Remove(remote.Owner); continue; }
+            if(PoolNear.CueOf(remote.Games) is not { } said || PoolItem(said.Key) is not { } item || !ObjectAlive(remote.Owner)) { Bodies.poolActs.Remove(remote.Owner); continue; }
             if(!Bodies.poolActs.TryGetValue(remote.Owner, out var act)) Bodies.poolActs[remote.Owner] = act = new PoolBodies.PoolAct { Seed = remote.Uid.Length > 0 ? remote.Uid[0] : 3, WayShown = said.Way, BallShown = said.Ball };
             (act.Key, act.Item, act.Seat, act.Hand, act.Frame) = (said.Key, item.P.Id, said.Seat, said.Hand, renderFrame);
             if(act.Waits) continue;
-            if(said.Down && !act.Down && said.Key == poolMine && poolLives.TryGetValue(said.Key, out var table) && table.Game is { Hand: true, Shot: null, Winner: < 0 } g_ && g_.Turn == said.Seat) PoolPutDown(table, said.Ball);
+            if(said.Down && !act.Down && PoolSees(item) && poolLives.TryGetValue(said.Key, out var table) && table.Game is { Hand: true, Shot: null, Winner: < 0 } g_ && g_.Turn == said.Seat) PoolPutDown(table, said.Ball);
             act.Down = said.Down;
             if(act.StruckFor < 0) (act.Way, act.Ball, act.Pull, act.Tilt) = (said.Way, said.Ball, said.Pull, said.Tilt);
         }
