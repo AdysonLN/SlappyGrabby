@@ -194,6 +194,8 @@ internal static class GamePanels {
     private static float KeyWide(string key, float size) => Wide(key, size) + size * .68f;
     private static (string First, string Second) KeyPair(string keys) => keys switch {
         "A D" => ("A", "D"),
+        "Q D" => ("Q", "D"),
+        "A E" => ("A", "E"),
         "Q E" => ("Q", "E"),
         _ => (keys, "")
     };

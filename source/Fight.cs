@@ -135,9 +135,14 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
                 if(i == FightBlock) fightBlockKey = down;
                 if(Services.Keys.IsVirtualKeyValid(FightKeys[i]) && Services.Keys[FightKeys[i]]) Services.Keys[FightKeys[i]] = false;
             }
-            if(FightCantAct)
-                foreach(var key in FightMoveKeys)
+            if(FightCantAct) {
+                var layout = GameKeyboard.Current(config.RpGameKeyboard);
+                // A and Q trade places, so only the forward key changes in this set.
+                foreach(var movement in FightMoveKeys) {
+                    var key = movement == VirtualKey.W ? layout.Forward : movement;
                     if(Services.Keys.IsVirtualKeyValid(key) && Services.Keys[key]) Services.Keys[key] = false;
+                }
+            }
         } catch(Exception ex) {
             Log.Warning($"[fight] keys: {ex}");
         }

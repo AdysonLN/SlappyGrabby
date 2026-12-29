@@ -105,6 +105,15 @@ A page that can't be a list of options is a class of its own, shown with `Contro
 
 If pairs have to know of it, go on with "How to add a word to the state" in [pairs.md](pairs.md).
 
+### Minigame keyboard layout
+
+Under Interface, Game interface, Auto checks the game's active Windows layout on input ticks.
+`GameKeyboard` recognises AZERTY by the Z, Q and A keys in the US W, A and Q positions.
+Other layouts use QWERTY. Either layout can be forced locally.
+`RaceKeys` shares its selection with `RaceHud` for steering, item slots and hints.
+In Auto on QWERTY the game's walking bindings still drive when available.
+During a knockdown or stagger, `Fight` blocks the selected forward key along with the other movement keys.
+
 ## The 18+ switch
 
 `AdultOptions.AdultShown` answers whether 18+ options are shown (`Settings.ShowNsfwOptions`). It is only about what is in sight:

@@ -79,9 +79,10 @@ internal sealed class RaceHud(GameParts parts, GameHub games) : Game(parts, game
     private void RaceDuring(ImDrawListPtr draw, ImGuiViewportPtr view, Races.RaceLive live, RpItem item, float k, float dt) {
         var w = live.World; var g = w.Told; var now = Games.Races.RaceNow; var clock = w.Clock(now); var mine = w.Karts[w.Mine]; var order = w.Order(); var place = Array.IndexOf(order, w.Mine) + 1; var a = SmoothStep(raceIn); var over = g.Phase == RacePhase.Over; var (vp, vs) = GameScreen.Area(view.Pos, view.Size); var mid = vp + vs / 2;
         Games.Races.Signs.RaceFinishes(w, now); if(RacePodiumShown(live)) { RaceOnPodium(draw, view, live, item, k, a); if(RaceLeaves(draw, vp, vs, k, a)) Games.Races.RaceLeave(); return; }
+        var keyboard = Games.Races.Keys.Keyboard;
         if(!mine.Done && !over) GamePanels.Controls(draw, raceHelp, config, its.Save, GameRoom.Of(view.Pos, view.Size),
-            "Race controls", k, a, "", ("W", "Accelerate"), ("S", "Brake / reverse"), ("A D", "Steer"),
-            ("Space", "Drift / jump trick"), ("Shift", "Nitro"), (g.Things ? "Q E" : "", "Use items"));
+            "Race controls", k, a, "", (keyboard.GasLabel, "Accelerate"), ("S", "Brake / reverse"), (keyboard.SteerLabel, "Steer"),
+            ("Space", "Drift / jump trick"), ("Shift", "Nitro"), (g.Things ? keyboard.ItemsLabel : "", "Use items"));
         raceOver |= GamePanels.MouseTaken;
         // pushed along: the edges rush by
         var rush = MathF.Max(Games.Races.Camera.raceCamWide * .9f, Math.Clamp((Games.Races.Camera.raceCamFast - .82f) * 1.1f, 0, .22f)); if(rush > .03f) for(var i = 0; i < 34; i++) { var life = (float)((now * 2.6 + i * .381966) % 1); var ang = i * 2.39996f; var dir = new Vector2(MathF.Cos(ang) * view.Size.X * .62f, MathF.Sin(ang) * view.Size.Y * .66f); var c = view.Pos + view.Size / 2; Vector2 p0 = c + dir * (.62f + .34f * life), p1 = c + dir * (.74f + .42f * life); draw.AddLine(p0, p1, ImGui.GetColorU32((mine.Burns ? RaceBlue : new Vector4(1, 1, 1, 1)) with { W = .40f * rush * MathF.Sin(MathF.PI * life) }), 2.4f * k); }
@@ -98,7 +99,7 @@ internal sealed class RaceHud(GameParts parts, GameHub games) : Game(parts, game
         var left_ = (float)(g.Start - clock); var lights = g.Phase == RacePhase.Lights;
         // what you've got, what's in the tank: beside your kart, a little under the middle
         if(!mine.Done && mine.Car is { } car) {
-            var hub = new Vector2(mid.X + vs.Y * .235f, vp.Y + vs.Y * .615f); var small = 27 * k; if(g.Things) { RaceSlot(draw, w, 0, hub - new Vector2(31 * k, 6 * k), small, "Q", now, k, a); RaceSlot(draw, w, 1, hub + new Vector2(31 * k, -6 * k), small, "E", now, k, a); }
+            var hub = new Vector2(mid.X + vs.Y * .235f, vp.Y + vs.Y * .615f); var small = 27 * k; if(g.Things) { RaceSlot(draw, w, 0, hub - new Vector2(31 * k, 6 * k), small, keyboard.ItemLabel, now, k, a); RaceSlot(draw, w, 1, hub + new Vector2(31 * k, -6 * k), small, "E", now, k, a); }
             // (filling up it's gold, enough for a go and it's blue, lit up as it burns)
             raceTank += (car.Nitro - raceTank) * (1 - MathF.Exp(-dt * 14)); raceTankLit += ((car.Burns ? 1 : 0) - raceTankLit) * (1 - MathF.Exp(-dt * 12)); var bar = hub + new Vector2(-59 * k, 34 * k); var wide = 118 * k; var high = 10 * k; GamePanels.Panel(draw, bar, new(wide, high), k, a, corner: 3); var can = car.Slide == 0 && (car.Nitro > RaceCar.NitroLeast || car.Burns); var ink = can ? RaceBlue : RaceWarm; if(raceTank > .02f) { draw.AddRectFilled(bar + new Vector2(1.5f, 1.5f) * k, bar + new Vector2(MathF.Max(high, wide * raceTank) - 1.5f * k, high - 1.5f * k), ImGui.GetColorU32(Vector4.Lerp(ink, new(1, 1, 1, 1), .35f * raceTankLit * (.6f + .4f * MathF.Sin((float)(now % 100) * 30))) with { W = a }), high / 2); }
             draw.AddRect(bar, bar + new Vector2(wide, high), ImGui.GetColorU32(new Vector4(1, 1, 1, (.45f + .4f * raceTankLit) * a)), high / 2, ImDrawFlags.None, 1.3f * k); GamePanels.KeyLine(draw, bar + new Vector2(wide / 2, high + 18 * k), 11.5f * k, k, can ? a : .65f * a, ("Shift", "Nitro"));

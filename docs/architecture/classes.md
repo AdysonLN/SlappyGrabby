@@ -624,6 +624,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 
 | Class | File | What it is for |
 |---|---|---|
+| `GameKeyboard` | `GameKeyboard.cs` | Maps the movement and item keys of minigames to the selected keyboard layout. |
 | `GameList` | `GameList.cs` | Whom the props ask: every game there is. |
 | `GameRoom` | `GamePanels.cs` | Where a game's things may be on the screen: 16 to 9, in the middle of it, however wide it is. |
 | `GameScreen` | `GameScreen.cs` | The screen while a game's on: its middle, and the game's own bars out of the way. |

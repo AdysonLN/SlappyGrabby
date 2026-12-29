@@ -235,11 +235,37 @@ internal static unsafe partial class Program {
 
     /// <summary>The panel with a game's keys: every game has one, its cross puts it away and it stays away, a race's isn't moved.</summary>
     private static void Keys() {
+        var keyboard = Open.Kind("GameKeyboard");
+        foreach(var (mode, positions, expected) in new[] {
+            (0, "WAQ", "WAQ"), (0, "ZQA", "ZQA"), (0, "ZAQ", "WAQ"),
+            (1, "ZQA", "WAQ"), (2, "WAQ", "ZQA"), (0, "???", "WAQ")
+        }) {
+            var layout = keyboard.Select(mode, (uint)positions[0], (uint)positions[1], (uint)positions[2]);
+            Check($"{layout.Forward}{layout.Left}{layout.Item}" == expected, $"bindings {mode} {positions}");
+            Check(layout.GasLabel == expected[..1] && layout.SteerLabel == expected[1] + " D"
+                && layout.ItemLabel == expected[2..] && layout.ItemsLabel == expected[2] + " E", $"hints {mode} {positions}");
+        }
         var io = ImGui.GetIO(); var panels = Open.Kind("GamePanels"); var on = Open.Of(h.Settings); var all = ((IEnumerable)((Open)panels.AllControls).It!).Cast<string>().ToList(); Check(all.Distinct().Count() == all.Count, "two games with one name", string.Join(' ', all));
         foreach(var (name, type, pose, id) in new[] { ("chess", "rp_chess", 0, "chesshelp"), ("race", "rp_race_mountain", 0, "racehelp"), ("poker", "rp_cardtable", 0, "pokerhelp") }) {
             var item = Up(type, Stood + new Vector3(0, 0, 3), pose: pose); Frames(5); string key = item.Key; Check((string)Open.Kind("Game").KeysOf(item.P) == id && all.Contains(id), name + ": whose keys", Open.Kind("Game").KeysOf(item.P));
             if(name == "chess") games.Boards.BoardJoin(key, 0); else if(name == "race") { games.Races.RaceJoin(key); Frames(60); games.Races.raceWish.Ready = true; Till(12, () => games.Races.raceLives[key].World.Told.Phase.ToString() is "Lights" or "Races"); } else { var seat = Seat(item, name); stands = new(seat.X, Stood.Y, seat.Z); games.Cards.CardOpen(key); Frames(3); Join(games.Cards, key, name); Till(6, () => (bool)games.Cards.cardSat); }
             Frames(40); Check((bool)panels.ControlsShown(h.Settings, id), name + ": not there to begin with");
+            if(name == "race") {
+                var controls = games.Races.Keys;
+                try {
+                    foreach(var (mode, items) in new[] { (2, "A E"), (1, "Q E") }) {
+                        h.Setting("RpGameKeyboard", mode);
+                        controls.RaceKeysTick();
+                        Frame();
+                        Check(controls.Keyboard.ItemsLabel == items, $"race: switch layout to {items}");
+                        Check(!(bool)controls.raceUse[0], "race: switching layout did not use an item");
+                    }
+                } finally {
+                    h.Setting("RpGameKeyboard", 0);
+                    controls.RaceKeysTick();
+                }
+                Check(controls.Keyboard.GasLabel == keyboard.Current(0).GasLabel, "race: back to Auto");
+            }
             if(name == "chess") {
                 for(var y = 720; y >= 480; y -= 12) {
                     io.MousePos = new(96, y);

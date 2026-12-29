@@ -525,6 +525,7 @@
   FluidTypes
   Following
   FxKey
+  GameKeyboard
   GameList
   GameRoom
   GameScreen
