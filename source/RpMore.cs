@@ -303,7 +303,7 @@ internal sealed partial class PropWords {
         if(props.Scene?.DragOf(p.Id) is { Seed: > 0 } drag) Add('R', string.Create(CultureInfo.InvariantCulture, $"{(int)MathF.Round(drag.Pull * 100)}:{drag.Times}:{drag.Seed}"));
         if(props.Scene?.TopOf(p.Id) is { } top) Add('p', ((int)top).ToString(CultureInfo.InvariantCulture));
         // (as big as whoever put it there has it: not as big as it'd be for whoever's it is now, or for how they look here)
-        if(p.Placed && (!PropScene.Fixture(p.Rig.Kind) || p.Size != 1)) Add('S', N(p.Size));   // (a race track, a pool table: only if it isn't as big as it's made)
+        if(item.SizeSaid()) Add('S', N(p.Size));
         throwing.RpTumbleSay(item, Add);                       // (fallen: how it lies, how it got there)
         return text.ToString();
     }
@@ -366,12 +366,14 @@ internal sealed partial class PropOwners {
 }
 
 internal sealed partial class PropWords {
+    /// <summary>How big they have it. A table, a track they say nothing of: as it's made. 0: they don't say.</summary>
+    private static float SizeTold(Prop p, in RpMoreSaid said) => said.Size > 0 ? said.Size : PropScene.Fixture(p.Rig.Kind) ? 1 : 0;
     /// <summary>A pair's, not at anything: as they've said it is.</summary>
     private void RpHearMore(RpItem item, PropMessages.Heard history, in RpMoreSaid said) {
         if(item.P.Rig.Zones.Length == 4) item.Dyes = said.Dyes;
         if(said.Game.Set is { Length: > 0 } game) props.Games.Of(item)?.Hears(item, said.Game.More is { Length: > 0 } more ? game + "|" + more : game);
         if(props.Scene is not { } scene || item.P.Busy) return;
-        if(said.Size > 0 && item.P.Placed && MathF.Abs(item.P.Size - said.Size) > .002f) item.P.Size = said.Size;
+        if(SizeTold(item.P, said) is var size && size > 0 && item.P.Placed && MathF.Abs(item.P.Size - size) > .002f) item.P.Size = size;
         // (only what's new: what's been seen done here since is ahead of what was said)
         if(history.NewMore()) scene.SetMore(item.P.Id, said.Fill, said.Count, said.Cut, said.Ash, said.Ends);
         var on = owners.RpByKey(said.On);

@@ -249,6 +249,9 @@ internal sealed class RpItem {
     public float There;                                // (there to be seen: from nothing as it's taken up, to nothing as it's put away)
     public float Idle = 1;                             // (not doing anything: turned as you've set it)
     public float Life = 1;                             // (a pair's: how much it moves by itself, as they've set it)
+    private bool sized;
+    /// <summary>(To pairs, now) whether its size is said: put down, anything's is. A table's, a track's only if it isn't as big as it's made - and from then on, else one that's back to that would stay as it was for them.</summary>
+    internal bool SizeSaid() { if(!P.Placed) return false; if(!PropScene.Fixture(P.Rig.Kind)) return true; sized |= P.Size != 1; return sized; }
     public bool Resize;                                // (its holder's another body: as big as that has it)
 
     /// <summary>All of how it is that its own moving parts don't tell.</summary>

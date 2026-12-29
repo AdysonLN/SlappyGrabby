@@ -281,7 +281,7 @@ internal sealed partial class PropWords {
     private bool Move(PropScene scene, RpItem item, RemotePlayer remote, in RpSaid said, Vector3 theirsAt, in RpMoreSaid tells) {
         var p = item.P;
         // (put down: as big as they have it. Taken up again by somebody: as big as it is for them)
-        if(said.Side < 0 && tells.Size > 0 && MathF.Abs(p.Size - tells.Size) > .002f) { p.Size = tells.Size; if(p.Placed && p.Lies == null && p.PutAt != Vector3.Zero) scene.Put(p.Id, p.PutAt, p.PutYaw); }
+        if(said.Side < 0 && SizeTold(p, tells) is var size && size > 0 && MathF.Abs(p.Size - size) > .002f) { p.Size = size; if(p.Placed && p.Lies == null && p.PutAt != Vector3.Zero) scene.Put(p.Id, p.PutAt, p.PutYaw); }
         if(said.Side is 0 or 1 && p.Placed && p.PutAt != Vector3.Zero && tells.Gripped == null) item.Resize = true;
         if(said.Side < 0) {
             if(Vector3.Distance(said.At, theirsAt) > PlacedProps.RpPlacedFar + 4) return false;
