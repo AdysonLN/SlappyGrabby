@@ -250,6 +250,17 @@ internal static partial class Program {
             Check($"wheel to {level} at 60 fps", there && jump <= .04f, $"worst step {jump * 1000:F1} mm at {where}");
         }
 
+        // Risen as far as the thighs go, and sat back again: a thigh straight up has no direction for its knee.
+        foreach(var level in new[] { 2.26f, 1.4f }) {
+            var (jump, where) = (0f, "");
+            for(var frame = 1; frame <= WheelUpFrames; frame++) {
+                was = watch.Select(two.Mine.At).ToArray();
+                Height(level, 1);
+                for(var j = 0; j < watch.Length; j++) if(Vector3.Distance(was[j], two.Mine.At(watch[j])) is var step && !(step <= jump)) (jump, where) = (step, $"{watch[j]} frame {frame}");
+            }
+            Check($"on the knees, the wheel to {level}: no jump", jump <= .04f, $"worst step {jump * 1000:F1} mm at {where}");
+        }
+
         Height(2.26f);
         h.Call("crouching.Turn", 1f);
         var notch = (float)h.Call("crouching.Level", Me.Address)!;
@@ -694,7 +705,7 @@ internal static partial class Program {
         foreach(var (what, level, wanted) in new[] { ("sat on the heels", 2f, .255f), ("risen", 2.26f, .17f), ("up again", 0f, 0f) }) {
             Crouch(level);
             var way = Moves(wheel, watch, 160, _ => uneven, _ => h.Call("stances.LegsByHand", Me.Address, level, false));
-            Check($"the wheel on uneven hips, {what}: the knees as far apart as asked", way.Step <= .04f && (wanted == 0f || MathF.Abs(Apart(wheel) - wanted) < .004f),
+            Check($"the wheel on uneven hips, {what}: the knees as far apart as asked", way.Step <= .04f && (wanted == 0f || MathF.Abs(Apart(wheel) - wanted) < .002f),
                 $"{Apart(wheel) * 1000:F1} mm apart for {wanted * 1000:F1}, worst step {way.Step * 1000:F1} mm");
         }
     }
@@ -770,9 +781,15 @@ internal static partial class Program {
         if(progress == 0) return false;
         var knees = manual ? StanceValue(f.Address, "Transfer") >= .5f : glide.Posture.Sit.HasValue && progress >= .5f;
         var unit = (two.Standing[(f, "n_hara")].Y - Here.Y) / .95f;
-        // (by the wheel, the feet go along with the rest from the start)
+        // (by the wheel, the feet go along with the rest from the start: over the floor, and no further than they've to go)
         var onTheWay = manual && !knees && StanceValue(f.Address, "Transfer") > 0f;
-        if(!onTheWay) foreach(var side in new[] { "l", "r" }) {
+        foreach(var side in new[] { "l", "r" }) {
+            if(onTheWay) {
+                Vector3 ankle = f.At("j_asi_d_" + side), ball = f.At("j_asi_e_" + side), stood = two.Standing[(f, "j_asi_d_" + side)];
+                Held($"{what}, {side}: the foot on its way over the floor", MathF.Min(ankle.Y, ball.Y) - Here.Y > .014f * unit && ankle.Z < stood.Z + .001f && Vector2.Distance(new(ankle.X, ankle.Z), new(stood.X, stood.Z)) < .2f * unit,
+                    $"ankle {N(ankle - Here)}, ball {N(ball - Here)}");
+                continue;
+            }
             var foot = (glide.Posture.Rise > 0 ? "j_asi_e_" : "j_asi_d_") + side;
             var error = knees ? MathF.Abs(f.At("j_asi_b_" + side).Y - Here.Y - .055f * unit) : Vector3.Distance(f.At(foot), two.Standing[(f, foot)]);
             Held($"{what}, {side}: {(knees ? "knee on the floor" : "foot planted")}", error < (knees ? .002f : .001f), $"{error * 1000:0.00} mm");

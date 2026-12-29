@@ -96,7 +96,7 @@ The members below are the ones to ask. The last column names the classes that as
 | What you want | What APE has for it | Who asks |
 |---|---|---|
 | the mouth or a hand brought to a spot by the whole body | `BodyReach.Solve`, `BodyReach.SolvePosture`, `BodyReach.Glide`, `ReachGlide`, `ReachBounds`, `ReachGoal`, `ReachRig.Prepare` | `Stances`, `LeanMath`, `StanceReach` |
-| squatting, kneeling, tiptoes, sitting on a height | `BodyReach.Squat`, `BodyReach.Kneel`, `BodyReach.Tiptoe`, `BodyReach.SitForHeight`, `BodyReach.SeatForHeight`, `KneelTarget`, `HipsLevel.Of` | `Stances`, `LeanMath`, `StandingBody` |
+| squatting, kneeling, tiptoes, sitting on a height | `BodyReach.Squat`, `BodyReach.Kneel`, `BodyReach.Tiptoe`, `BodyReach.GlideStance`, `BodyReach.SitForHeight`, `BodyReach.SeatForHeight`, `KneelTarget`, `HipsLevel.Of` | `Stances`, `LeanMath`, `StandingBody` |
 | hips moved with the feet kept | `BodyReach.PlaceHips`, `BodyReach.KeepStance`, `BodyReach.LiftHeel` | `Stances`, `PhonePoser`, `StandingBody`, `StanceReach` |
 | the back bent, turned, nodded, rocked | `BodyReach.BendBack`, `BodyReach.BendToward`, `BodyReach.TurnBack`, `BodyReach.TurnFor`, `BodyReach.PitchForReach` | `Leaning`, `LeanMath`, `StanceReach`, `HandPoser`, `LeashArms` |
 | what of the pose is put back after a reach, hips let down again | `BodyReach.RestoreArms`, `BodyReach.RestoreHead`, `BodyReach.RestoreNeck`, `BodyReach.Settle` | `Leaning`, `Stances`, `StandingBody` |
@@ -263,7 +263,7 @@ A hand is rarely enough. What goes along:
 - **The head and torso.** `HandPoser.HandsTwist` turns the upper body toward what the hands hold to the side or behind, shared over three spine joints, eased per person. `HandPoser.KeepHeadOnTarget` gives the head back its aim (`HeadSolver.Keep`).
 - **The collarbones** move with the reach (`ArmPlacer.Follow`, `CollarRule`).
 - **The legs.** `Stances` keeps who stands how and `KissLegs` asks APE for the legs: a small step down, a squat, a kneel, a rise on the toes. `HandsLegs` and `LeanLegs` are the hands' and the lean's asks.
-- **Crouching.** `Crouching` keeps how far down each person is, from the key and the mouse wheel, and `CrouchFrame` poses it before and after hands and kisses. `WheelLegs` says where the hips, the knees and the feet are on the way: all of them glide there at once, and back up the same way. APE puts the legs there (`BodyReach.PlaceHips`).
+- **Crouching.** `Crouching` keeps how far down each person is, from the key and the mouse wheel, and `CrouchFrame` poses it before and after hands and kisses. The legs glide there with the hips, the knees and the feet all at once, and back up the same way (`BodyReach.GlideStance`). `Stances` says how far down and how fast.
 - **Standing bodies.** `StandingBody` handles standing for a reach and drunk swaying, before the hands (`StandingBody.PoseBeforeHands`) and late (`StandingBody.PoseLate`).
 
 **The feet stay where the animation has them.** A leg is bent to keep the foot, because a foot that slides over the floor is seen at once.

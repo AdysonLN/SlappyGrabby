@@ -237,7 +237,6 @@
   Scene
   Stroke
   Strokes
-  WheelLegs
 3 Body:
   ArmJoints
   ArmNeeds
