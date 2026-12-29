@@ -31,7 +31,7 @@ internal sealed unsafe class PovHead(Settings settings, Func<nint> self) {
         hkaPose* body = null;
         if((settings.PovHead || sat()) && settings.Enabled && me != 0 && (body = Pose(me, out skeleton)) != null) {
             var head = BoneIndex(BodyFor(me), body, "j_kao");
-            if(head >= 0 && head < body->ModelPose.Length) inHead = GameCamera.FirstPerson() || sat();   // (the game's own only - a camera zoomed in close isn't it)
+            if(head >= 0 && head < body->ModelPose.Length) inHead = sat() || GameCamera.FirstPerson() && Seen(me, body, head);   // (the game's own only - a camera zoomed in close isn't it)
         }
         Said(inHead);
         if(!inHead || skeleton == null) { Back(); return; }
@@ -61,6 +61,14 @@ internal sealed unsafe class PovHead(Settings settings, Func<nint> self) {
             }
         }
         HiddenHead.Only(done);   // (a skeleton gone or swapped: forgotten)
+    }
+
+    private const float Near = 2.5f;   // (metres from the head, for somebody as tall as most: lain down, the game's own is still that far over it)
+    /// <summary>Whether the picture's really from your head. The game's camera stays in first person while a cutscene, or somebody you talk to, is shown by another.</summary>
+    private static bool Seen(nint me, hkaPose* body, int head) {
+        if(InCutscene && !Client.IsGPosing) return false;   // (GPose counts as one)
+        if(!GameCamera.CameraPosition(out var from) || !Root(me, out var at, out var turn, out var scale) || !PeekModel(body, head, out var bone)) return true;
+        return Vector3.Distance(from, at + Vector3.Transform(ToVector(bone.Translation) * scale, turn)) < Near * MathF.Max(1, scale.Y);
     }
 
     /// <summary>The head bone and all under it, in this skeleton (none: it hasn't the head).</summary>

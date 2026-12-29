@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using Dalamud.Game.ClientState.Conditions;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Render;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
@@ -77,6 +78,10 @@ internal static unsafe partial class Program {
         var h = Headless.Start();
         Cameras();
         Fresh();
+        var scenes = Zeros<FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager>();
+        var kept = Zeros<nint>();   // (where the game has the address of it)
+        *kept = (nint)scenes;
+        Headless.Asked(typeof(FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager), "Instance", (nint)kept);
         var its = Headless.Dll.GetType("GrabbySlappy.PovHead") != null;   // (not: a build from before it was a class)
         h["PovHead"] = true;
         h["PovHeadSink"] = 15f;
@@ -136,5 +141,45 @@ internal static unsafe partial class Program {
         Frame();
         Check("another camera in front, that isn't in your head: not hidden for it", Same(Bones(body), bodyWas) && Same(Bones(face), faceWas), At(Bones(face)[1]));
         manager->ActiveCameraIndex = 0;
+
+        // shown by another camera, with the game's own still in first person: a cutscene, somebody talked to
+        bool Whole() => Same(Bones(body), bodyWas) && Same(Bones(face), faceWas);
+        var (cutscene, posing) = ((ConditionFlag?)null, false);
+        Headless.Answer("ICondition.Item", args => cutscene == (ConditionFlag)args[0]!);
+        Headless.Answer("IClientState.IsGPosing", _ => posing);
+        var copy = Headless.Someone("Testa Probe", 201, default);   // (you, in GPose)
+        ((GameObject*)copy.Address)->DrawObject = ((GameObject*)me.Address)->DrawObject;
+        foreach(var flag in new[] { ConditionFlag.OccupiedInCutSceneEvent, ConditionFlag.WatchingCutscene, ConditionFlag.WatchingCutscene78 }) {
+            (cutscene, posing) = (null, false);
+            Headless.Around(me);
+            Frame();
+            var before = Whole();
+            cutscene = flag;
+            Frame();
+            Check($"a cutscene begins in first person ({flag}): your head's back", !before && Whole(), $"{before} {At(Bones(face)[1])}");
+            posing = true;
+            Headless.Around(me, copy);
+            Frame();
+            Check("...in GPose, which counts as one: hidden", !Whole());
+            (cutscene, posing) = (null, false);
+            Frame();   // (out of it, your copy still there)
+        }
+        (cutscene, posing) = (null, false);
+        Headless.Around(me);
+        Frame();
+        Check("the cutscene's over: hidden again", !Whole());
+
+        var shows = Zeros<FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Camera>();
+        scenes->Cameras[0] = shows;
+        foreach(var tall in new[] { 1f, .5f, 3f }) {
+            draw->Skeleton->Transform.Position = new Vector3(10, 2, -4);
+            draw->Skeleton->Transform.Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, 1);
+            draw->Skeleton->Transform.Scale = new Vector3(tall);
+            var eyes = new Vector3(10, 2 + 1.5f * tall, -4);
+            bool Hides(Vector3 from) { ((SceneObject*)shows)->Position = from; Frame(); return !Whole(); }
+            Check($"seen from your head, {tall} as tall: hidden", Hides(eyes) && Hides(eyes + new Vector3(0, 1.2f, 0)));
+            Check("...from further off: not", !Hides(eyes + new Vector3(0, 0, 2.7f * MathF.Max(1, tall))));
+            Check("...and from your head again", Hides(eyes));
+        }
     }
 }

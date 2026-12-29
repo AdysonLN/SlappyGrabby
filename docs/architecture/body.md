@@ -313,7 +313,7 @@ Several things want the head. Who has it, in order of the frame:
 4. **A prop** turns it to what it looks at, unless the phone or somebody else has it (`PropHeads.Tilt`, called with `busy` and `looks`). The neck and head take a share of the way, the eyes the rest.
 5. **Facing held** by a lock is written again just before drawing (`HeldPlayers.HoldHeldFacing`), because the game writes the facing too.
 
-In first person, `PovHead` shrinks your own head and moves it into the neck, on your screen only, so that the view shows the body.
+In first person, `PovHead` shrinks your own head and moves it into the neck, on your screen only, so that the view shows the body. Not in a cutscene, nor while the picture is taken from further off: the game's own camera stays in first person meanwhile.
 
 ## 8. Loose limbs, carried and fallen bodies, whole poses
 
