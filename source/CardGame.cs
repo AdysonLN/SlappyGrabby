@@ -38,8 +38,10 @@ internal sealed class CardDebt { public string From = string.Empty, To = string.
 
 /// <summary>Who owes whom at a table.</summary>
 internal sealed class CardDebts : List<CardDebt> {
+    /// <summary>What's won and lost at it is only kept count of: nobody owes anybody.</summary>
+    internal void OnlyCounts(bool so) => noGil = so; private bool noGil;
     internal void Owes(string from, string to, long much) {
-        if(from == to) return;
+        if(from == to || noGil) return;
         // (what they owe each other already goes against it)
         if(Find(d => d.From == to && d.To == from && !d.Sent) is { } back) { var off = Math.Min(back.Much, much); back.Much -= off; much -= off; if(back.Much == 0) Remove(back); }
         if(much <= 0) return; if(Find(d => d.From == from && d.To == to && !d.Sent) is { } had) had.Much += much; else Add(new CardDebt { From = from, To = to, Much = much });
@@ -62,20 +64,20 @@ internal sealed class CardGame {
     public List<int> Table { get; } = new();                     // (poker: the cards in the middle; blackjack: the dealer's)
     public CardSeat[] Seats { get; private set; } = Array.Empty<CardSeat>();
     public CardDebts Debts { get; } = new();
-    internal const int BlackjackSeconds = 45;
-    public int Secs { get; private set; } = 30;                                        // (to think)
+    internal const int LeastSeconds = 15, UsualSeconds = 30, MostSeconds = 45, NoLimit = 600;             // (the most an older plugin still reads: there it's ten minutes, here it never runs out)
+    public int Secs { get; private set; } = UsualSeconds; internal bool Timed => Secs < NoLimit; // (to think)
     private int House;                                            // (blackjack: what may be split - 0 whatever's worth the same, 1 the same card only, 2 nothing; and four times how many cards win if they aren't over, 0: never)
     internal int Splits { get => House & 3; set => House = House & ~3 | Math.Clamp(value, 0, 2); }
     internal int Charlie { get => House >> 2; set => House = House & 3 | (value is >= 5 and <= 7 ? value : 0) << 2; }
     public bool Closed { get; private set; }                                          // (its owner's gone from it: only what's owed is left of it)
 
-    internal static CardGame Make(CardKind kind, bool hosted, long min, long most, long big = 0) {
+    internal static CardGame Make(CardKind kind, bool hosted, long min, long most, long big = 0, int secs = 0) {
         var g = new CardGame { Kind = kind, Hosted = hosted || kind == CardKind.Blackjack, Seats = Enumerable.Range(0, kind == CardKind.Poker ? hosted ? PokerSeats - 1 : PokerSeats : JackSeats).Select(_ => new CardSeat()).ToArray() };
-        if(kind == CardKind.Blackjack) g.Secs = BlackjackSeconds;
-        g.Stakes(min, most, big); return g;
+        g.Stakes(min, most, big, secs); return g;
     }
-    /// <summary>What it's played for: at poker the blinds go by the least somebody comes with (a fiftieth), at blackjack the least to bet (a twentieth).</summary>
-    internal void Stakes(long min, long most, long big = 0) {
+    /// <summary>What it's played for, and how long everybody gets: at poker the blinds go by the least somebody comes with (a fiftieth), at blackjack the least to bet (a twentieth).</summary>
+    internal void Stakes(long min, long most, long big = 0, int secs = 0) {
+        Secs = secs <= 0 ? Kind == CardKind.Blackjack ? MostSeconds : UsualSeconds : secs > MostSeconds ? NoLimit : Math.Max(secs, LeastSeconds);
         Min = Math.Clamp(min, 1000, CardRules.MostGil); Most = most <= 0 ? 0 : Math.Clamp(most, Min, CardRules.MostGil);
         Big = Math.Clamp(big > 0 ? big : CardRules.Round(Min / (Kind == CardKind.Poker ? 50.0 : Kind == CardKind.Roulette ? 100.0 : 20.0)), 20, Math.Max(20, Min / 2)); Big -= Big % 2; Small = Kind == CardKind.Roulette ? Big : Math.Max(1, Big / 2);
         Top = Kind == CardKind.Blackjack ? Math.Max(Big, CardRules.Round(Min)) : Kind == CardKind.Roulette ? Math.Max(Big, CardRules.Round(Min / 20.0) / Small * Small) : 0; Min = (Min + Small - 1) / Small * Small; if(Most > 0) Most = Most / Small * Small;

@@ -11,7 +11,7 @@ internal sealed class GamesSide {
     internal Dictionary<string, (string Line, PoolGame Game)> PoolLines { get; } = new();
     // (at a card table: CardTables.cs)
     internal CardPair? Cards;
-    internal List<(string Key, string Line, string Care)>? CardTables;
+    internal List<(string Key, string Line, string Care, string More)>? CardTables;
     internal long CardTick;
     internal List<(string Who, long Much)>? CardOwes, CardAcks;
     internal string CardLine = string.Empty;

@@ -44,9 +44,11 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `CardKind` | `CardGame.cs` | A card table's game as everybody sees it: who sits where, with how much, what's been bet, what lies open, whose turn it is, who owes whom. |
 | `CardLetters` | `CardLetters.cs` | The table's game as one line of letters, and read back: a pair's plugin takes it as it is, or leaves it. |
 | `CardLocks` | `CardLocks.cs` | What one player does for one hand's cards: their locks, their keys. |
+| `CardLosers` | `CardLosers.cs` | Whose the dare is once a round's been paid: whoever lost the most in it. |
 | `CardNoise` | `CardScene.cs` | What lies on a card table and how it gets there: each card on its way out of the deck, turned up, thrown away; the chips pushed out, into the middle, to whoever's won them. |
 | `CardPair` | `CardPair.cs` | A pair at a card table, as they say: where, how they sit and look, what they've heard from whom. |
 | `CardPaper` | `CardScene.cs` | A card on its way over a table. |
+| `CardPatience` | `CardPatience.cs` | How long a table waits for those sat at it: the time they've got, and whoever it's gone on without. |
 | `CardPile` | `CardScene.cs` | A pile of chips on its way over a table. |
 | `CardPlayer` | `CardPlayer.cs` | Yourself at a table: what you'd like to do, till it's been seen to, and your part of the cards. |
 | `CardPromise` | `CardPromise.cs` | What a round against the bank comes from: a number whose print's told before the bets, and everybody's part, asked for after them. |
@@ -60,6 +62,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `CardSide` | `CardCare.cs` | One plugin's side of a table: what it's heard of it last and from whom, whether it keeps it itself - and when it's to. |
 | `CardStage` | `CardGame.cs` | How far a hand has got. |
 | `CardTable` | `CardTable.cs` | A card table's measures, at its own axes: x along it, y across, its middle at 0; the dealer sits (or stands) at -y. |
+| `CardTerms` | `CardTerms.cs` | The terms you put a card table up with, as you've set them. |
 | `CardWait` | `CardCare.cs` | Somebody who's being waited for. |
 | `CardWant` | `CardKeeper.cs` | Whoever put the table up runs it: takes what everybody wants, sees that it's allowed, keeps the time, goes on with the hand. |
 | `CardWish` | `CardKeeper.cs` | What a player asks of whoever runs the table. |
@@ -164,6 +167,16 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `SyncEndpoint` | `SyncEndpoint.cs` | Validates and parses the sync relay WebSocket URL, deriving its HTTPS health endpoint and HTTP handler. |
 | `SyncPair` | `Sync.cs` | Someone you added by their sync code. |
 
+### Table
+
+| Class | File | What it is for |
+|---|---|---|
+| `CardPace` | `TableTerms.cs` | How quickly a table goes on between two hands. |
+| `TableExtras` | `TableExtras.cs` | What's told of a table beside its game and who keeps it: its terms, the last dare, who's insured. |
+| `TableSeats` | `TableSeats.cs` | Who sits at a card table or a board of ours: the game doesn't know them for sat. |
+| `TableTerms` | `TableTerms.cs` | What whoever puts a card table up decides for it: what for, how fast, by which of the rules that can be chosen. |
+| `TableTops` | `TableTops.cs` | The tops of the card tables that are out, for whatever's put down or thrown: none of them is the game's own. |
+
 ### Others
 
 | Class | File | What it is for |
@@ -247,8 +260,6 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `SignPlace` | `HandSigns.cs` | Where a sign's held (the flex: Side - out along the upper arm, Up - up along the forearm, Dist - forward). |
 | `Spare` | `Spare.cs` | Lists, sets, maps and arrays lent for the length of a block, empty, and lent again after it: what's worked out every frame needs them for a moment only ... |
 | `SupportLog` | `SupportLog.cs` | What happened in the last sessions, always kept, for a bug report: a file for each time the plugin is loaded or a character logs in, the newest three. |
-| `TableSeats` | `TableSeats.cs` | Who sits at a card table or a board of ours: the game doesn't know them for sat. |
-| `TableTops` | `TableTops.cs` | The tops of the card tables that are out, for whatever's put down or thrown: none of them is the game's own. |
 | `TipSettings` | `TipSync.cs` | The shaft's tip as its owner set it up (sent to pairs): the clicked tip (erect, soft), where the fluid comes out and which way it shoots (erect, soft) ... |
 | `ToyRoute` | `ToyLink.cs` | (Settings.ToysRoutes, by the device's name) what one device takes of the Devices tab's rows - a device with none: all of it. |
 | `Turns` | `LessGarbage.cs` | A few arrays taken in turn: what was given out the last few times is left as it is (last frame's is still read while this frame's is written), an older one is written over. |
@@ -1254,6 +1265,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `CardBones` | `CardBones.cs` | What a card table shows with its bones: the cards and chips on it, and a chair as high as whoever sits there needs it. |
 | `CardButtons` | `CardButtons.cs` | What's clicked on at a table's edge: buttons, sliders, a card's face, the text on them. |
 | `CardCamera` | `CardCamera.cs` | The camera at a card table: through your own eyes, or straight down on it. |
+| `CardExtrasHud` | `CardExtrasHud.cs` | What's shown of a card table's terms while it's played: the dare somebody's got, whether you'd insure your bet, that they've changed. |
 | `CardHud` | `CardHud.cs` | What's on the screen of a card table: what's over it to click, the names, the strip along the bottom, what's owed. |
 | `CardMenuWindow` | `CardMenuWindow.cs` | A card table or a wheel: what it's opened with, and what's to be known before you sit down at one. |
 | `CardMoves` | `CardMoves.cs` | What you do when it's your turn at a card table: the bets, the cards you ask for, the dealer's buttons. |

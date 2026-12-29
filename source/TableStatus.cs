@@ -11,12 +11,12 @@ internal sealed class TableStatus {
     private readonly string[] dealLabels = MakeDealLabels();
 
     private static string[] MakeDealLabels() {
-        var labels = new string[CardGame.BlackjackSeconds + 1];
+        var labels = new string[CardGame.MostSeconds + 1];
         for(var i = 0; i < labels.Length; i++) labels[i] = $"Auto-deal in {i}s";
         return labels;
     }
 
-    internal string DealCountdown(double left) => dealLabels[Math.Clamp((int)Math.Ceiling(left), 0, dealLabels.Length - 1)];
+    internal string DealCountdown(double left) => double.IsPositiveInfinity(left) ? "No time limit" : dealLabels[Math.Clamp((int)Math.Ceiling(left), 0, dealLabels.Length - 1)];
 
     private bool expanded;
     private int frame = -1;

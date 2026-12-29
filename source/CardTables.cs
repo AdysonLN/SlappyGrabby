@@ -25,6 +25,7 @@ internal sealed class CardTables(GameParts parts, GameHub games) : Game(parts, g
     internal CardButtons Buttons { get; } = new(parts, games);
     internal CardPanel Panel { get; } = new(parts, games);
     internal CardMoves Moves { get; } = new(parts, games);
+    internal CardExtrasHud ExtrasHud { get; } = new(parts, games);
     internal CardStayHud StayHud { get; } = new(parts, games);
     internal CardStay Stay { get; } = new(parts, games);
     internal CardHud Hud { get; } = new(parts, games);
@@ -58,12 +59,12 @@ internal sealed class CardTables(GameParts parts, GameHub games) : Game(parts, g
     /// <summary>(Its owner) Open for whoever wants to play: what's played, with a dealer or by itself, for how much.</summary>
     internal void CardOpen(string key) {
         if(CardItem(key) is not { } item || item.From.Length > 0) return; var live = CardLiveOf(key); var kind = CardKindOf(item.P); var hosted = kind == CardKind.Blackjack || (kind == CardKind.Roulette ? config.RpWheelHosted : config.RpCardHosted); if(hosted && Games.Pool.poolMine.Length > 0) { CardWarns("You're in a game of pool. Leave that first."); return; } if(hosted && Games.Boards.boardMine.Length > 0) { CardWarns("You're at a board. Get up from that first."); return; } if(hosted && Games.Races.raceMine.Length > 0) { CardWarns("You're in a race. Get out of the kart first."); return; } var banked = kind != CardKind.Poker;
-        var g = CardGame.Make(kind, hosted, config.RpCardMin, config.RpCardMost, config.RpCardBig); g.Opens(live.Keep?.Game.No + 1 ?? 1, CardMe, CardGil()); (g.Splits, g.Charlie) = (config.RpJackSplit, config.RpJackCharlie);
+        var g = CardGame.Make(kind, hosted, config.RpCardMin, config.RpCardMost, config.RpCardBig, config.RpCardSecs); g.Opens(live.Keep?.Game.No + 1 ?? 1, CardMe, CardGil()); if(Stay.cardRests.Length > 0 && Stay.cardRests != key && hosted) { CardWarns("You're on a break from another table. Settle up there first."); return; }
         // (what was still owed from before stays written down)
         if(live.Keep != null) g.Debts.AddRange(live.Keep.Game.Debts.Where(d => !d.Got));
         if(banked) { var least = CardBankLeast(g); var bank = Math.Min(config.RpCardBank > 0 ? config.RpCardBank : CardBankUsual(g), CardGil()); if(bank < least) { CardWarns($"You need at least {CardRules.Short(least)} on you to be the bank at these stakes."); return; } g.BankIs(bank); }
         if(hosted) { var fit = CardTable.FitOf(Bodies.CardBodyOf(SelfActor()?.Address ?? 0), kind, banked); if(!fit.Sits) { CardWarns(CardTooBig(fit, banked)); return; } }
-        live.Opens(g, hosted, CardMe); live.Kept = CardMe; cardMe ??= new CardPlayer(CardMe); if(hosted) { if(cardMine.Length > 0 && cardMine != key) CardGetUp(); CardIsAt(key, true); }
+        live.Opens(g, hosted, CardMe); live.Keep!.Care.Extras.Agrees(g, CardTerms.Of(config)); live.Kept = CardMe; cardMe ??= new CardPlayer(CardMe); if(hosted) { if(cardMine.Length > 0 && cardMine != key) CardGetUp(); CardIsAt(key, true); }
         Wire.CardTells(live);
     }
     /// <summary>What whoever's played against has to have on them, at least and as a rule: three of the highest bets at blackjack; at roulette what the highest on a number pays.</summary>
@@ -86,6 +87,7 @@ internal sealed class CardTables(GameParts parts, GameHub games) : Game(parts, g
             CardIsAt(key, true); Hud.CardLeavesNot();
             return;
         }
+        if(Stay.cardRests == key) { Stay.CardSitsAgain(CardLiveOf(key), g.SeatOf(CardMe)); return; } if(Stay.cardRests.Length > 0) { CardWarns("You're on a break from another table. Settle up there first."); return; }
         if(CardGil() < money) { CardWarns("You don't have that much on you."); return; } if(money < g.Min) { CardWarns($"You need at least {CardRules.Short(g.Min)}."); return; }
         if(cardMine.Length > 0 && cardMine != key) CardGetUp(); if(cardMe?.Me != CardMe) cardMe = new CardPlayer(CardMe);
         // (nearest of the free ones, if none's been picked)
@@ -131,11 +133,11 @@ internal sealed class CardTables(GameParts parts, GameHub games) : Game(parts, g
     internal const double CardLost = 20;                          // (seconds: not there any more)
     /// <summary>A table that's gone while you were at it - whoever put it up left, crashed, went elsewhere. Everybody works out for themselves what it came to, from what they heard last: all the same.</summary>
     internal void CardOrphaned(CardLive live) {
-        var mine = live.Key == cardMine || live.Key == cardGoes; CardGame? g = null;
+        var mine = live.Key == cardMine || live.Key == cardGoes || live.Key == Stay.cardRests; if(live.Key == Stay.cardRests) Stay.CardRestsNoMore(); CardGame? g = null;
         // (somebody's still there who keeps it on: it isn't over, only you aren't at it any more)
         if(mine && !live.Dropped && Stay.CardLeftThem(live)) { if(live.Key == cardMine) { CardNotAt(); } if(live.Key == cardGoes) cardGoes = string.Empty; return; }
         if(live.Keep is { Game.Closed: false } keep) { CardCloses(live, keep); g = live.Game; }
-        else if(mine && live.Me.Length > 0 && CardHeard.Of(live.Line)?.Game is { Closed: false } last && last.SeatOf(live.Me) >= 0) { CardEnds(last); g = last; }
+        else if(mine && live.Me.Length > 0 && CardHeard.Of(live.Line)?.Game is { Closed: false } last && last.SeatOf(live.Me) >= 0) { last.Debts.OnlyCounts(live.Care?.Extras.Terms.NoGil ?? false); CardEnds(last); g = last; }
         if(g != null) { if(g.No == live.DebtsSeen) g.Changed(); CardOwes(live, g); CardWarns(live.Keep != null ? "Your table's gone, so it's closed. What it came to is written down." : "The table's gone: whoever put it up isn't here any more. A hand that was on doesn't count, the rest is written down."); }
         if(live.Key == cardMine) { CardNotAt(); } if(live.Key == cardGoes) cardGoes = string.Empty;
     }
@@ -153,7 +155,7 @@ internal sealed class CardTables(GameParts parts, GameHub games) : Game(parts, g
         CardTops(); Wire.CardHears(now); List<string>? gone = null;
         foreach(var (key, live) in cardLives) {
             if(now - live.SeenAt > (live.Dropped ? .5 : live.Mine ? 4 : CardLost)) { (gone ??= new()).Add(key); continue; } if(live.Seen != frame || !props.Find(live.Item, out var on)) continue;   // (gone, in a loading screen: no bone update that'd count on)
-            if(live.Keep is { } keep && !keep.Game.Closed) { if(now - live.CareAt > .25) keep.Hears(CardMe, Wire.CardHeardHere(key)); keep.Step(now, who => Stay.CardIsThere(who, key, keep.Game), Stay.CardOnline(keep.Game), Games.People.Elsewhere); if(keep.Game.No != live.Game?.No || live.Line.Length == 0 || now - live.CareAt > .25 && keep.SayCare(now) != live.CareLine) Wire.CardTells(live); else if(now - live.CareAt > .25) live.CareAt = now; if(on is { Whose.Caught: > 0 }) Stay.CardMinds(on, keep.Care.First == CardMe ? string.Empty : keep.Care.First); }
+            if(live.Keep is { } keep && !keep.Game.Closed) { if(now - live.CareAt > .25) keep.Hears(CardMe, Wire.CardHeardHere(key)); keep.Step(now, who => Stay.CardIsThere(who, key, keep.Game), Stay.CardOnline(keep.Game), Games.People.Elsewhere, Games.People.Afk); if(keep.Game.No != live.Game?.No || live.Line.Length == 0 || now - live.CareAt > .25 && keep.SayCare(now) != live.CareLine) Wire.CardTells(live); else if(now - live.CareAt > .25) live.CareAt = now; if(on is { Whose.Caught: > 0 }) Stay.CardMinds(on, keep.Care.First == CardMe ? string.Empty : keep.Care.First); }
             else if(on != null && live.Game is { } its) Stay.CardNext(live, on, its, now);
             // (whoever put it up has it again: theirs to move and to put away)
             if(on is { From.Length: > 0, Whose.Caught: 0 } && live.Care is { } care && care.First == CardMe && care.Keeper != CardMe && live.Off < 14 && now - live.HeardAt < 5) Stay.CardMinds(on, string.Empty);
