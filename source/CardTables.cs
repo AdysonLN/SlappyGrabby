@@ -50,7 +50,10 @@ internal sealed class CardTables(GameParts parts, GameHub games) : Game(parts, g
     internal static CardKind CardKindOf(Prop p) => p.Rig.Kind == "board" ? CardKind.Board : p.Type == "rp_roulette" ? CardKind.Roulette : p.Pose == 1 ? CardKind.Blackjack : CardKind.Poker;
     internal static CardFrame CardFrameOf(Prop p) => new(p.Grip.At, p.Grip.Turn, CardTable.HighOf(CardKindOf(p)));
     // (who's who there: TablePeople.cs)
-    internal string CardMe => Games.People.Me; internal long CardGil() => Games.People.Gil(); internal bool CardAround(string who) => Games.People.Around(who);
+    internal string CardMe => Games.People.Me; internal long CardGil() => Games.People.Gil();
+    /// <summary>What you may bring to it: all you have on you - or as much as you like, where the chips only keep score.</summary>
+    internal long CardPurse(CardLive live) => live.Care?.Extras.Terms.NoGil == true ? CardRules.MostGil : CardGil();
+    internal bool CardAround(string who) => Games.People.Around(who);
     private string CardName(string who, bool whole = false) => Games.People.Name(who, whole); internal string CardNamed(string who) => Games.People.Named(who);
     internal void CardWarns(string what) => (cardWarn, cardWarnAt) = (what, RpClock);
 
@@ -58,11 +61,11 @@ internal sealed class CardTables(GameParts parts, GameHub games) : Game(parts, g
 
     /// <summary>(Its owner) Open for whoever wants to play: what's played, with a dealer or by itself, for how much.</summary>
     internal void CardOpen(string key) {
-        if(CardItem(key) is not { } item || item.From.Length > 0) return; var live = CardLiveOf(key); var kind = CardKindOf(item.P); var hosted = kind == CardKind.Blackjack || (kind == CardKind.Roulette ? config.RpWheelHosted : config.RpCardHosted); if(hosted && Games.Pool.poolMine.Length > 0) { CardWarns("You're in a game of pool. Leave that first."); return; } if(hosted && Games.Boards.boardMine.Length > 0) { CardWarns("You're at a board. Get up from that first."); return; } if(hosted && Games.Races.raceMine.Length > 0) { CardWarns("You're in a race. Get out of the kart first."); return; } var banked = kind != CardKind.Poker;
-        var g = CardGame.Make(kind, hosted, config.RpCardMin, config.RpCardMost, config.RpCardBig, config.RpCardSecs); g.Opens(live.Keep?.Game.No + 1 ?? 1, CardMe, CardGil()); if(Stay.cardRests.Length > 0 && Stay.cardRests != key && hosted) { CardWarns("You're on a break from another table. Settle up there first."); return; }
+        if(CardItem(key) is not { } item || item.From.Length > 0) return; var live = CardLiveOf(key); var kind = CardKindOf(item.P); var hosted = kind == CardKind.Blackjack || (kind == CardKind.Roulette ? config.RpWheelHosted : config.RpCardHosted); if(hosted && CardBusy is { } busy) { CardWarns(busy); return; } var banked = kind != CardKind.Poker;
+        var g = CardGame.Make(kind, hosted, config.RpCardMin, config.RpCardMost, config.RpCardBig, config.RpCardSecs); var gil = config.RpCardPlays == CardTerms.OnlyDares ? CardRules.MostGil : CardGil(); g.Opens(live.Keep?.Game.No + 1 ?? 1, CardMe, gil); if(Stay.cardRests.Length > 0 && Stay.cardRests != key && hosted) { CardWarns("You're on a break from another table. Settle up there first."); return; }
         // (what was still owed from before stays written down)
         if(live.Keep != null) g.Debts.AddRange(live.Keep.Game.Debts.Where(d => !d.Got));
-        if(banked) { var least = CardBankLeast(g); var bank = Math.Min(config.RpCardBank > 0 ? config.RpCardBank : CardBankUsual(g), CardGil()); if(bank < least) { CardWarns($"You need at least {CardRules.Short(least)} on you to be the bank at these stakes."); return; } g.BankIs(bank); }
+        if(banked) { var least = CardBankLeast(g); var bank = Math.Min(config.RpCardBank > 0 ? config.RpCardBank : CardBankUsual(g), gil); if(bank < least) { CardWarns($"You need at least {CardRules.Short(least)} on you to be the bank at these stakes."); return; } g.BankIs(bank); }
         if(hosted) { var fit = CardTable.FitOf(Bodies.CardBodyOf(SelfActor()?.Address ?? 0), kind, banked); if(!fit.Sits) { CardWarns(CardTooBig(fit, banked)); return; } }
         live.Opens(g, hosted, CardMe); live.Keep!.Care.Extras.Agrees(g, CardTerms.Of(config)); live.Kept = CardMe; cardMe ??= new CardPlayer(CardMe); if(hosted) { if(cardMine.Length > 0 && cardMine != key) CardGetUp(); CardIsAt(key, true); }
         Wire.CardTells(live);
@@ -73,13 +76,15 @@ internal sealed class CardTables(GameParts parts, GameHub games) : Game(parts, g
     internal static string CardTooBig(CardTable.Fit fit, bool deals) => fit.How == CardTable.How.TooSmall ? "You're too small for this table: you wouldn't see over it, not even on the tallest stool." : deals ? "You're too tall to deal at this table." : "You're too tall for this table, even sat on the floor.";
     internal CardLive CardLiveOf(string key) => cardLives.TryGetValue(key, out var live) ? live : cardLives[key] = new CardLive { Key = key };
 
+    /// <summary>One game at a time: what you've to leave first. Null: nothing.</summary>
+    internal string? CardBusy => Games.Pool.poolMine.Length > 0 ? "You're in a game of pool. Leave that first." : Games.Boards.boardMine.Length > 0 ? "You're at a board. Get up from that first." : Games.Races.raceMine.Length > 0 ? "You're in a race. Get out of the kart first." : null;
     /// <summary>Sits down there, with so much. What's said if they can't.</summary>
     internal void CardJoin(string key, int place, long money) {
         if(CardItem(key) is not { } item || CardLiveOf(key).Game is not { } g || SelfActor() is not { } me || !Root(me.Address, out var at, out _, out _)) return; var own = CardFrameOf(item.P).Own(at);
         if(CardTable.Off(g.Kind, new(own.X, own.Y)) > CardJoins) { CardWarns("Come up to the table."); return; }
         var watch = g.AutomaticWheel && g.Host == CardMe && !g.Closed;
         var fit = CardTable.FitOf(Bodies.CardBodyOf(me.Address), g.Kind, watch); if(!fit.Sits) { CardWarns(CardTooBig(fit, watch)); return; }
-        if(Mounted(me.Address)) { CardWarns("Get off your mount first."); return; } if(Games.Pool.poolMine.Length > 0) { CardWarns("You're in a game of pool. Leave that first."); return; } if(Games.Boards.boardMine.Length > 0) { CardWarns("You're at a board. Get up from that first."); return; } if(Games.Races.raceMine.Length > 0) { CardWarns("You're in a race. Get out of the kart first."); return; }
+        if(Mounted(me.Address)) { CardWarns("Get off your mount first."); return; } if(CardBusy is { } busy) { CardWarns(busy); return; }
         // The bank can observe from the dealer spot without occupying a betting seat or enabling manual spins.
         if(watch) {
             if(cardMine.Length != 0) return;
@@ -88,7 +93,7 @@ internal sealed class CardTables(GameParts parts, GameHub games) : Game(parts, g
             return;
         }
         if(Stay.cardRests == key) { Stay.CardSitsAgain(CardLiveOf(key), g.SeatOf(CardMe)); return; } if(Stay.cardRests.Length > 0) { CardWarns("You're on a break from another table. Settle up there first."); return; }
-        if(CardGil() < money) { CardWarns("You don't have that much on you."); return; } if(money < g.Min) { CardWarns($"You need at least {CardRules.Short(g.Min)}."); return; }
+        if(CardPurse(CardLiveOf(key)) < money) { CardWarns("You don't have that much on you."); return; } if(money < g.Min) { CardWarns($"You need at least {CardRules.Short(g.Min)}."); return; }
         if(cardMine.Length > 0 && cardMine != key) CardGetUp(); if(cardMe?.Me != CardMe) cardMe = new CardPlayer(CardMe);
         // (nearest of the free ones, if none's been picked)
         if(place < 0) { var least = 99f; for(var i = 0; i < g.Seats.Length; i++) if(!g.Seats[i].There && Vector2.Distance(CardTable.At(g.Kind, g.Hosted, i).Seat, new(own.X, own.Y)) is var far && far < least) (least, place) = (far, i); }

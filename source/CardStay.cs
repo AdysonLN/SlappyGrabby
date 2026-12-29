@@ -98,9 +98,10 @@ internal sealed class CardStay(GameParts parts, GameHub games) : Game(parts, gam
         if(seat < 0 && !bank) { if(cardBackAsk == live.Key && !cardBankAsk) cardBackAsk = string.Empty; if(g.Banked && live.Keep == null && live.Care?.First == me && live.Off < CardTables.CardSees && cardBackNo != live.Key + g.Host) (cardBackAsk, cardBankAsk) = (live.Key, true); return; } if(seat >= 0 && g.Seats[seat].Leaves) return;
         if(CardWasThere(me) is { } was && was.Key == live.Key) { if(CardPlayer.Kept(was.Player) is { } mine && mine.Me == me) Games.Cards.CardWere(mine); if(was.Bank.Length > 0) live.Banks(was.Bank); foreach(var (who, name) in was.Names) Games.People.Remember(who, name); cardSaved = null; }
         if(seat < 0 && !g.Hosted) return;                        // (a wheel that spins by itself, your bank: you needn't be at it. It's given back by itself)
-        if(live.Care?.Of(me) != null && live.Off < 8 || seat < 0) CardSitsAgain(live, seat); else if(live.Off < 14) (cardBackAsk, cardBankAsk) = (live.Key, false);
+        if(seat < 0 && Games.Cards.CardBusy != null) return; if(live.Care?.Of(me) != null && live.Off < 8 && Games.Cards.CardBusy == null || seat < 0) CardSitsAgain(live, seat); else if(live.Off < 14) (cardBackAsk, cardBankAsk) = (live.Key, false);
     }
     internal void CardSitsAgain(CardTables.CardLive live, int seat) {
+        if(Games.Cards.CardBusy is { } busy) { Games.Cards.CardWarns(busy); return; }
         var you = Games.Cards.CardYou(); if(cardRests == live.Key) { you.Want(CardWant.Away, 0); CardRestsNoMore(); } Games.Cards.CardWaitsFor(live.Key, seat < 0); Games.Cards.Wire.Soon(); CardAsksNoMore(); live.Me = Games.Cards.CardMe; CardNews(seat < 0 ? "You're back. They kept the table for you." : "You're back. Your seat's still yours.");
     }
     private CardWas? CardWasThere(string me) {

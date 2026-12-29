@@ -227,6 +227,9 @@ internal static class GamePanels {
     // HUDs use raw mouse coordinates, so a drag on the help panel must not also hit a game underneath.
     private static int controlsFrame = -1;
     internal static bool ControlsOver => controlsFrame == ImGui.GetFrameCount();
+    /// <summary>A click there isn't the game's: it's on that panel, on somebody's window, or there's a menu open that it's for.</summary>
+    internal static bool MouseTaken => ControlsOver || MenuOpen || ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+    internal static bool MenuOpen => ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
 
     /// <summary>Every game's, as they're kept: which are put away (Settings.RpKeysHidden), where they've been moved to (RpGameViews).</summary>
     internal static readonly string[] AllControls = ["racehelp", "poolhelp", "pokerhelp", "blackjackhelp", "roulettehelp", "chesshelp", "checkershelp", "ballhelp", "darthelp", "fighthelp"];
@@ -281,12 +284,11 @@ internal static class GamePanels {
             draw.AddLine(new(left, y), new(right, y), Ink(Edge, a));
             Lines(draw, tip, new(left, y + 7 * unit), right - left, size, Dim, a);
         }
-        if(!panel.Held && ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel)) {
+        if(!panel.Held && MenuOpen) {
             if(panel.ResetMenu(views, false)) save();
             return;
         }
-        if(!panel.Held && (ControlsOver || ImGui.IsMouseDown(ImGuiMouseButton.Left) && !ImGui.IsMouseClicked(ImGuiMouseButton.Left) || ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow) ||
-            ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel))) return;
+        if(!panel.Held && (ControlsOver || ImGui.IsMouseDown(ImGuiMouseButton.Left) && !ImGui.IsMouseClicked(ImGuiMouseButton.Left) || ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow))) return;
         var over = onCross;
         if(panel.Stays && GameWindowTools.Zoom(views, panel.Id, min, min + whole * by, by, ImGui.IsMouseHoveringRect(min, min + whole * by, false))) save();
         if(!panel.Stays) { if(panel.Pulled(draw, views, view.Pos, view.Size, whole, min, by, !onCross, k, a, out over)) save(); }
@@ -319,7 +321,7 @@ internal sealed class GameSpot(string id) {
     }
     /// <summary>The mouse on it (min to max). free: not at one of its buttons. True: let go of. A double click: back where it was to begin with.</summary>
     internal bool Pulled(Dictionary<string, Vector3> saved, GameRoom view, Vector2 at, Vector2 min, Vector2 max, bool free, out bool over) {
-        var mouse = ImGui.GetMousePos(); over = holds || !GamePanels.ControlsOver && mouse.X > min.X && mouse.Y > min.Y && mouse.X < max.X && mouse.Y < max.Y;
+        var mouse = ImGui.GetMousePos(); over = holds || !GamePanels.MouseTaken && mouse.X > min.X && mouse.Y > min.Y && mouse.X < max.X && mouse.Y < max.Y;
         if(GameWindowTools.Zoom(saved, id, min, max, GameWindowTools.Scale(saved, id), over && !holds) ||
             id != "boardtop" && GameWindowTools.ResetMenu(id, over && !holds && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) && GameWindowTools.Reset(saved, id)) {
             Moved = true;
@@ -352,9 +354,9 @@ internal sealed class GameView(string id, bool stays = false) {
     }
     /// <summary>The mouse on it. free: nothing else is meant by a click there, so it's pulled about. drawn: as much of it as there is just now. over: it's on it. True: let go of, to be saved.</summary>
     internal bool Pulled(ImDrawListPtr draw, Dictionary<string, Vector3> saved, Vector2 pos, Vector2 view, Vector2 size, Vector2 min, float scale, bool free, float k, float a, out bool over, Vector2? drawn = null) {
-        var mouse = ImGui.GetMousePos(); var is_ = drawn ?? size; var max = min + is_ * scale; var corner = 17 * k; over = Held || !GamePanels.ControlsOver && mouse.X > min.X && mouse.Y > min.Y && mouse.X < max.X + 4 * k && mouse.Y < max.Y + 4 * k; var end = stays ? min : max; var side = stays ? 1 : -1; var onCorner = over && !moves && (mouse.X - end.X) * side < corner && (mouse.Y - end.Y) * side < corner;
+        var mouse = ImGui.GetMousePos(); var is_ = drawn ?? size; var max = min + is_ * scale; var corner = 17 * k; over = Held || !GamePanels.MouseTaken && mouse.X > min.X && mouse.Y > min.Y && mouse.X < max.X + 4 * k && mouse.Y < max.Y + 4 * k; var end = stays ? min : max; var side = stays ? 1 : -1; var onCorner = over && !moves && (mouse.X - end.X) * side < corner && (mouse.Y - end.Y) * side < corner;
         if(GameWindowTools.Zoom(saved, id, min, max, scale, over && !Held, size)) return true;
-        if(ResetMenu(saved, over && !Held && (id != "wheelplan" || free) && ImGui.IsMouseClicked(ImGuiMouseButton.Right))) return true;
+        if(ResetMenu(saved, over && !Held && (id is not ("wheelplan" or "pool") || free) && ImGui.IsMouseClicked(ImGuiMouseButton.Right))) return true;
         if(over) for(var i = 0; i < 3; i++) { var by = (4 + i * 4.5f) * k * side; draw.AddLine(new(end.X + by, end.Y + 3 * k * side), new(end.X + 3 * k * side, end.Y + by), ImGui.GetColorU32(new Vector4(1, 1, 1, (onCorner || sizes ? .95f : .5f) * a)), 1.6f * k); }
         if(!Held && !ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow) && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) { if(onCorner) (sizes, grab, was) = (true, mouse, scale); else if(over && free && !stays) (moves, grab) = (true, mouse - min); }
         if(!Held) return false; if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) { moves = sizes = false; return true; }

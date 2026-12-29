@@ -30,7 +30,7 @@ internal sealed class RaceHud(GameParts parts, GameHub games) : Game(parts, game
         if(raceOver) ImGui.SetNextFrameWantCaptureMouse(true);
     }
     internal static void RaceText_(ImDrawListPtr draw, string text, Vector2 at, float size, Vector4 ink, int side = 0) => PoolHud.PoolText(draw, text, at, size, ink, side);
-    private bool RaceHit(Vector2 at, Vector2 half, out bool over) { var mouse = ImGui.GetMousePos(); over = !GamePanels.ControlsOver && MathF.Abs(mouse.X - at.X) < half.X && MathF.Abs(mouse.Y - at.Y) < half.Y; raceOver |= over; return over && ImGui.IsMouseClicked(ImGuiMouseButton.Left); }
+    private bool RaceHit(Vector2 at, Vector2 half, out bool over) { var mouse = ImGui.GetMousePos(); over = !GamePanels.MouseTaken && MathF.Abs(mouse.X - at.X) < half.X && MathF.Abs(mouse.Y - at.Y) < half.Y; raceOver |= over; return over && ImGui.IsMouseClicked(ImGuiMouseButton.Left); }
     private bool RacePill(ImDrawListPtr draw, string says, Vector2 at, float size, float a, Vector4 ink, float wide = 0, bool can = true) { var half = new Vector2(MathF.Max(wide, GamePanels.Wide(says, size) + size * 2.2f), size * 2.05f) / 2; var pressed = RaceHit(at, half, out var over) && can; GamePanels.Action(draw, at, half, size / 15f, a, over && can); RaceText_(draw, says, at, size, ink with { W = ink.W * a * (can ? 1 : .5f) }); return pressed; }
     internal string RaceNamed(Races.RaceLive live, int kart) => live.World.Told.Who[kart].TrimStart(RaceTold.Left) is var who && who == Games.Races.raceMe ? "You" : (live.Who[kart] != 0 ? live.Who[kart] : Games.Races.RaceWho(who)) is var a && a != 0 && pairs.NameOf(a) is { Length: > 0 } name ? name.Split(' ')[0] : "Somebody";
     internal static string RaceTime(double t) => t < 0 ? "not in" : $"{(int)(t / 60)}:{t % 60:00.00}";
@@ -82,7 +82,7 @@ internal sealed class RaceHud(GameParts parts, GameHub games) : Game(parts, game
         if(!mine.Done && !over) GamePanels.Controls(draw, raceHelp, config, its.Save, GameRoom.Of(view.Pos, view.Size),
             "Race controls", k, a, "", ("W", "Accelerate"), ("S", "Brake / reverse"), ("A D", "Steer"),
             ("Space", "Drift / jump trick"), ("Shift", "Nitro"), (g.Things ? "Q E" : "", "Use items"));
-        raceOver |= GamePanels.ControlsOver;
+        raceOver |= GamePanels.MouseTaken;
         // pushed along: the edges rush by
         var rush = MathF.Max(Games.Races.Camera.raceCamWide * .9f, Math.Clamp((Games.Races.Camera.raceCamFast - .82f) * 1.1f, 0, .22f)); if(rush > .03f) for(var i = 0; i < 34; i++) { var life = (float)((now * 2.6 + i * .381966) % 1); var ang = i * 2.39996f; var dir = new Vector2(MathF.Cos(ang) * view.Size.X * .62f, MathF.Sin(ang) * view.Size.Y * .66f); var c = view.Pos + view.Size / 2; Vector2 p0 = c + dir * (.62f + .34f * life), p1 = c + dir * (.74f + .42f * life); draw.AddLine(p0, p1, ImGui.GetColorU32((mine.Burns ? RaceBlue : new Vector4(1, 1, 1, 1)) with { W = .40f * rush * MathF.Sin(MathF.PI * life) }), 2.4f * k); }
         // who's who, over their heads

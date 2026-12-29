@@ -21,7 +21,7 @@ namespace GrabbySlappy.Tests;
 // rules, the physics, how an evening of cards goes on when people drop out: worked out in files without a game in them, the same as in the builds before the refactor and tested there.
 //   dotnet run          today's Debug build
 //   dotnet run -- one   only the cases with that in their name
-internal static unsafe class Program {
+internal static unsafe partial class Program {
     private static readonly Vector3 Stood = new(100, 5, 80), There = new(101.5f, 5, 80);
     private static Headless h = null!;
     private static dynamic games = null!, props = null!, scene = null!;
@@ -45,7 +45,7 @@ internal static unsafe class Program {
     }
     private static int Run(string[] args) {
         Start();
-        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("keys", Keys), ("starts", Starts), ("codes", Codes), ("rests", Rests), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("roulette-auto", AutoWheel), ("timer", Clock), ("skips", Skipped), ("break", Rested), ("extras", Extras), ("terms", () => TableCases.Run((right, what, saw) => Check(right, what, saw))), ("pool", Pool), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner) }) {
+        foreach(var (name, part) in new (string, Action)[] { ("loading", Loading), ("keys", Keys), ("starts", Starts), ("codes", Codes), ("rests", Rests), ("chess", () => Table("chess", "rp_chess", 0)), ("checkers", () => Table("checkers", "rp_chess", 1)), ("poker", () => Table("poker", "rp_cardtable", 0)), ("blackjack", () => Table("blackjack", "rp_cardtable", 1)), ("roulette", () => Table("roulette", "rp_roulette", 0)), ("roulette-auto", AutoWheel), ("timer", Clock), ("skips", Skipped), ("break", Rested), ("extras", Extras), ("terms", () => TableCases.Run((right, what, saw) => Check(right, what, saw))), ("pool", Pool), ("pool-told", PoolTold), ("busy", Busy), ("score", ScoreOnly), ("menu-over", MenuOver), ("race", Race), ("fire", Fire), ("menus", Menus), ("words", Words), ("walk", Walk), ("windows", Windows), ("one", One), ("owner", Owner) }) {
             if(args.Length > 0 && !name.Contains(args[0])) continue;
             var (was, since) = (failed, Stopwatch.StartNew());
             try { part(); } catch(Exception ex) { Check(false, name, Short(ex)); try { ImGui.EndFrame(); } catch(Exception) { } }
@@ -62,7 +62,7 @@ internal static unsafe class Program {
 
     private static readonly nint eye = (nint)NativeMemory.AllocZeroed(0x4000);   // (the game's own camera)
     [UnmanagedCallersOnly] private static nint Eye(nint _) => eye;
-    [UnmanagedCallersOnly] private static uint Gil(nint _) => 60_000_000;
+    [UnmanagedCallersOnly] private static uint Gil(nint _) => hasGil;
     [UnmanagedCallersOnly] private static nint Nothing(nint a, nint b, nint c, nint d) => 0;
     private static void Start() {
         NativeLibrary.Load(Path.Combine(Headless.Meta("Dalamud"), "cimgui.dll"));

@@ -42,7 +42,7 @@ internal sealed class PoolHud(GameParts parts, GameHub games) : Game(parts, game
 
     /// <summary>One of its buttons: the mouse on it, pressed.</summary>
     private bool PoolButton(Vector2 at, Vector2 half, bool can, out bool over) {
-        var mouse = ImGui.GetMousePos(); over = !GamePanels.ControlsOver && MathF.Abs(mouse.X - at.X) < half.X && MathF.Abs(mouse.Y - at.Y) < half.Y && !Games.Pool.Aim.poolHeld; Games.Pool.Aim.PoolOver(over);
+        var mouse = ImGui.GetMousePos(); over = !GamePanels.MouseTaken && MathF.Abs(mouse.X - at.X) < half.X && MathF.Abs(mouse.Y - at.Y) < half.Y && !Games.Pool.Aim.poolHeld; Games.Pool.Aim.PoolOver(over);
         return over && can && ImGui.IsMouseClicked(ImGuiMouseButton.Left);
     }
 
@@ -90,8 +90,7 @@ internal sealed class PoolHud(GameParts parts, GameHub games) : Game(parts, game
         float wide = (g.Free ? 224 : 326) * k, high = 48 * k;
         // (where it was left; else up on the left, the table in the middle to be seen past it)
         var at = config.RpPoolAt.X < 0 ? view.Pos + new Vector2(MathF.Max(view.Size.X * .24f, wide / 2 + 72 * k), 74 * k) : view.At(config.RpPoolAt, new(wide / 2, high));
-        var min = at - new Vector2(wide, high) / 2; var mouse = ImGui.GetMousePos(); var over = !GamePanels.ControlsOver && mouse.X > min.X && mouse.X < min.X + wide && mouse.Y > min.Y && mouse.Y < min.Y + high && !Games.Pool.Aim.poolHeld; Games.Pool.Aim.PoolOver(over || poolBoardDrag);
-        over &= !ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow);
+        var min = at - new Vector2(wide, high) / 2; var mouse = ImGui.GetMousePos(); var over = !GamePanels.MouseTaken && mouse.X > min.X && mouse.X < min.X + wide && mouse.Y > min.Y && mouse.Y < min.Y + high && !Games.Pool.Aim.poolHeld; Games.Pool.Aim.PoolOver(over || poolBoardDrag);
         if(GameWindowTools.Zoom(views, "poolscore", min, min + new Vector2(wide, high), zoom, over && !poolBoardDrag)) Save();
         if(GameWindowTools.ResetMenu("poolscore", over && !poolBoardDrag && ImGui.IsMouseClicked(ImGuiMouseButton.Right), out var options)) {
             config.RpPoolAt = new(-1, -1);
@@ -159,7 +158,7 @@ internal sealed class PoolHud(GameParts parts, GameHub games) : Game(parts, game
             (Games.Pool.Aim.poolHeld ? "RMB" : "", "Cancel shot"),
             ("LMB", "Switch view on scoreboard"),
             ("RMB", "Options on scoreboard"));
-        Games.Pool.Aim.PoolOver(GamePanels.ControlsOver && !Games.Pool.Aim.poolHeld);
+        Games.Pool.Aim.PoolOver(GamePanels.MouseTaken && !Games.Pool.Aim.poolHeld);
     }
     private static readonly GameView poolHelpView = new("poolhelp"), poolPlanView = new("pool");
     private void PoolPlan(ImDrawListPtr draw, GameRoom view, Vector2 top, Vector2 beside, PoolTables.PoolLive live, RpItem on, nint me, float k, float a, bool turnMine) {

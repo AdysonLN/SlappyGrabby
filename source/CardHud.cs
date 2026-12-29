@@ -40,7 +40,7 @@ internal sealed class CardHud(GameParts parts, GameHub games) : Game(parts, game
             (wheel ? "RMB" : "", "Remove chip"),
             (wheel || Games.Cards.cardIsDealer ? "" : "Scroll", "Adjust bet on slider"),
             ("RMB", "Options on status bar"));
-        Games.Cards.Buttons.Over(GamePanels.ControlsOver);
+        Games.Cards.Buttons.Over(GamePanels.MouseTaken);
     }
 
     // ---- drawn
@@ -157,7 +157,7 @@ internal sealed class CardHud(GameParts parts, GameHub games) : Game(parts, game
         var extra = (tableStatus.ExtraHeight + (says.Length > 0 ? 26 : 0)) * k;
         var at = config.RpCardAt.X < 0 ? view.Pos + new Vector2(view.Size.X / 2, 46 * k) : view.At(config.RpCardAt, new(wide / 2 + 32 * k, high / 2 + extra)); at.X = MathF.Max(at.X, view.Pos.X + MathF.Min(wide / 2 + 164 * k, view.Size.X / 2 + 90 * k)); var mouse = ImGui.GetMousePos(); var toggle = at + new Vector2(wide / 2 - 16 * k, 0);
         var expand = Games.Cards.Buttons.CardHit(toggle, new(12 * k), true, out var hover);
-        var over = !GamePanels.ControlsOver && !ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow) && MathF.Abs(mouse.X - at.X) < wide / 2 && mouse.Y > at.Y - high / 2 && mouse.Y < at.Y + high / 2 + extra && Games.Cards.Buttons.cardHeldSlider == 0; Games.Cards.Buttons.Over(over || cardStripDrag);
+        var over = !GamePanels.MouseTaken && MathF.Abs(mouse.X - at.X) < wide / 2 && mouse.Y > at.Y - high / 2 && mouse.Y < at.Y + high / 2 + extra && Games.Cards.Buttons.cardHeldSlider == 0; Games.Cards.Buttons.Over(over || cardStripDrag);
         var corner = at - new Vector2(wide, high) / 2;
         if(GameWindowTools.Zoom(views, "cardstrip", corner, corner + new Vector2(wide, high + extra), zoom, over && !cardStripDrag)) Save();
         if(over && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) its.Handles.OpenFor(live.Item); if(over && !hover && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) (cardStripDrag, cardStripGrab) = (true, at - mouse); if(cardStripDrag) { if(ImGui.IsMouseDown(ImGuiMouseButton.Left)) config.RpCardAt = mouse + cardStripGrab - view.From; else { cardStripDrag = false; Save(); } }
@@ -180,7 +180,7 @@ internal sealed class CardHud(GameParts parts, GameHub games) : Game(parts, game
         if(live.Keep is { } keeps && (Games.Cards.cardIsDealer || keeps.Care.First == Games.Cards.CardMe) && Games.Cards.Buttons.CardSmall(draw, Next(), FontAwesomeIcon.Cog, "Change the rules", k, a)) (cardAsks, cardOpens) = (live.Key, true);
         if(g.Kind != CardKind.Blackjack && Games.Cards.Buttons.CardSmall(draw, Next(), FontAwesomeIcon.Users, config.RpCardPlayers ? "Hide players" : "Show players", k, a, config.RpCardPlayers)) { config.RpCardPlayers ^= true; Save(); }
         if(g.Kind == CardKind.Poker && Games.Cards.Buttons.CardSmall(draw, Next(), FontAwesomeIcon.Question, Games.Cards.Panel.cardHands ? "Hide hand rankings" : "Show hand rankings", k, a, Games.Cards.Panel.cardHands)) Games.Cards.Panel.CardHandsShown();
-        if(seat >= 0) { var s = g.Seats[seat]; if(g.Quiet && Games.Cards.CardGil() > s.Money && (g.Most == 0 || s.Money < g.Most) && Games.Cards.Buttons.CardSmall(draw, Next(), FontAwesomeIcon.Plus, "Bring " + CardRules.Short(CardMoves.CardTopUp(g, s)) + " more", k, a)) Games.Cards.cardMe?.Want(CardWant.More, CardMoves.CardTopUp(g, s)); }
+        if(seat >= 0) { var s = g.Seats[seat]; if(g.Quiet && Games.Cards.CardPurse(live) > s.Money && (g.Most == 0 || s.Money < g.Most) && Games.Cards.Buttons.CardSmall(draw, Next(), FontAwesomeIcon.Plus, "Bring " + CardRules.Short(CardMoves.CardTopUp(g, s)) + " more", k, a)) Games.Cards.cardMe?.Want(CardWant.More, CardMoves.CardTopUp(g, s)); }
         var under = 14 + (says.Length > 0 ? 26 : 0) + tableStatus.ExtraHeight; if(g.Kind == CardKind.Roulette && g.Past.Count > 0) { CardWheel.WheelPast(draw, at + new Vector2(0, high / 2 + (under + 4) * k), g, k, a); under += 26; }
         if(g.Banked && live.Checked) { var by = at + new Vector2(0, high / 2 + under * k); GamePanels.Nameplate(draw, by, live.Fair ? "Last round verified" : "Last round failed verification", 12 * k, k, a, live.Fair ? CardGood : CardBad); }
     }

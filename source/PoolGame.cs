@@ -153,7 +153,7 @@ internal sealed class PoolGame {
     internal static PoolGame? Hear(string t) {
         if(t.Length is < 16 or > 200 || t[0] != '1') return null;
         var at = 1; var g = new PoolGame();
-        if(!Get(t, ref at, 3, out var shots) || !Get(t, ref at, 2, out var seq) || !Get(t, ref at, 1, out var flags) || !Get(t, ref at, 1, out var turn) || !Get(t, ref at, 1, out var news) || !Get(t, ref at, 1, out g.Won[0]) || !Get(t, ref at, 1, out g.Won[1]) || !Get(t, ref at, 1, out var there)) return null;
+        if(!Get(t, ref at, 3, out var shots) || !Get(t, ref at, 2, out var seq) || !Get(t, ref at, 1, out var flags) || !Get(t, ref at, 1, out var turn) || !Get(t, ref at, 1, out var news) || !Get(t, ref at, 1, out g.Won[0]) || !Get(t, ref at, 1, out g.Won[1]) || !Get(t, ref at, 1, out var there)) return null; (g.Shots, g.Seq) = (shots, seq);
         (g.Free, g.Doubles, g.Hand, g.Broken, g.Winner) = ((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0, (flags & 8) != 0, (flags >> 4) - 1);
         (g.Turn, g.Group, g.Last[0], g.Last[1], g.News) = (turn & 3, (turn >> 2 & 3) - 1, (turn & 16) != 0 ? 2 : 0, (turn & 32) != 0 ? 3 : 1, (PoolNews)news);
         if(g.Winner > 1 || g.Group > 1 || news > (int)PoolNews.Skipped || there > 15) return null;

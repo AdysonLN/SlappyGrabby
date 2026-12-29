@@ -64,9 +64,10 @@ internal sealed class CardKeeper {
 
     /// <summary>What one of them says. (Theirs too who keeps it: the same way.)</summary>
     internal void Take(string who, CardSaid said, double now) {
-        last[who] = now; if(Game.Banked && !Care.Frozen && Game.Stage == CardStage.Shuffle) promise.Hears(who, said.Seed); var i = Game.SeatOf(who); if(i >= 0 && Math.Abs(Game.Seats[i].Gil - said.Gil) >= 1000) { Game.Seats[i].Gil = said.Gil; New(); } if(who == Game.Host && Math.Abs(Game.HostGil - said.Gil) >= 1000) { Game.HostHas(said.Gil); New(); }
+        var gil = Extras.Terms.NoGil ? CardRules.MostGil : said.Gil;   // (only keeping score: nobody has to have it on them, whatever an older plugin says)
+        last[who] = now; if(Game.Banked && !Care.Frozen && Game.Stage == CardStage.Shuffle) promise.Hears(who, said.Seed); var i = Game.SeatOf(who); if(i >= 0 && Math.Abs(Game.Seats[i].Gil - gil) >= 1000) { Game.Seats[i].Gil = gil; New(); } if(who == Game.Host && Math.Abs(Game.HostGil - gil) >= 1000) { Game.HostHas(gil); New(); }
         foreach(var w in said.Wishes.OrderBy(w => w.N)) {
-            if(heard.TryGetValue(who, out var had) && w.N <= had) continue; heard[who] = w.N; if(Care.Frozen && w.What is CardWant.Do or CardWant.Bet or CardWant.Deal) continue; Wish(who, w, said.Gil, now); i = Game.SeatOf(who); if(i >= 0) Game.Seats[i].Heard = w.N; New();
+            if(heard.TryGetValue(who, out var had) && w.N <= had) continue; heard[who] = w.N; if(Care.Frozen && w.What is CardWant.Do or CardWant.Bet or CardWant.Deal) continue; Wish(who, w, gil, now); i = Game.SeatOf(who); if(i >= 0) Game.Seats[i].Heard = w.N; New();
         }
         if(Game.Kind == CardKind.Roulette && !Care.Frozen && said.LayRound == Game.Round && Game.Stage == CardStage.Bets && (i = Game.SeatOf(who)) >= 0) {
             var s = Game.Seats[i]; laid.Clear(); foreach(var b in said.Lays) laid.Add(b with { Much = b.Much * Game.Small }); if((s.Done[0] != said.LayReady || !s.Lays.SequenceEqual(laid)) && Game.WheelLay(who, laid, said.LayReady)) New();
@@ -78,8 +79,8 @@ internal sealed class CardKeeper {
         switch(w.What) {
             case CardWant.Sit: var why = who == g.Host && g.Hosted ? "You're the dealer." : who == g.Host && g.Banked ? "It's your bank they play against." : g.Sit(who, (int)Math.Min(w.A, 99), w.B, gil); if(why == CardGame.Full && g.Room > 0) { Frees(); why = g.Sit(who, -1, w.B, gil); if(why == CardGame.Full) why = "There's a seat for you as soon as this hand's over."; } if(!string.IsNullOrEmpty(why)) refused = (who, w.N, why); if(g.Kind == CardKind.Poker) Next = null; break;
             case CardWant.Leave: if(Care.Frozen) g.LeaveNow(who); else g.Leave(who); Drop(who); break;
-            // (whoever deals needn't ask anybody, nor wait till they've had their time)
-            case CardWant.Without when w.A != 0 && who == g.Host && g.Hosted && g.Banked && g.SeatOf(w.Who) is >= 0 and var o: Drop(w.Who); Skips(g.Seats[o]); break;
+            // (whoever's bank it is needn't ask anybody, nor wait till they've had their time)
+            case CardWant.Without when w.A != 0 && who == g.Host && g.Banked && g.SeatOf(w.Who) is >= 0 and var o: Drop(w.Who); Skips(g.Seats[o]); break;
             case CardWant.Without: if(who != w.Who && Care.Of(w.Who) is { Asked: true } asks) asks.Says[who] = w.A != 0; break;
             case CardWant.Bank: if(Care.Waits.Find(q => q.Bank && q.Asked) is { } bank && who != bank.Who && w.B >= g.Small && w.B <= gil) Takes(who, w.B, gil, now); else if(who == Care.First && who != g.Host && g.Banked && w.B >= g.Small && w.B <= gil) wants = (who, w.B, gil); break;
             case CardWant.More: g.More(who, w.A); break;
@@ -187,7 +188,7 @@ internal sealed class CardKeeper {
         var g = Game; for(var n = Care.Waits.Count - 1; n >= 0; n--) {
             var w = Care.Waits[n]; if(!w.Asked) { if(now >= w.Till && g.Kind == CardKind.Poker) GoesOn(n); else if(now >= w.Till) { (w.Asked, w.AskedAt, w.Till) = (true, now, now + Alone); w.Says.Clear(); New(); } continue; }
             int here = 0, goes = 0, stays = 0, goesBits = 0, staysBits = 0; void Says(string who, int bit) { here++; if(!w.Says.TryGetValue(who, out var go)) return; if(go) { goes++; goesBits |= 1 << bit; } else { stays++; staysBits |= 1 << bit; } }
-            for(var i = 0; i < g.Seats.Length; i++) if(g.Seats[i] is { There: true, Gone: false, Leaves: false } s) Says(s.Who, i); if(g.Hosted && g.Host != w.Who && Care.Of(g.Host) == null && !hostOut) Says(g.Host, 6);
+            for(var i = 0; i < g.Seats.Length; i++) if(g.Seats[i] is { There: true, Gone: false, Leaves: false } s) Says(s.Who, i); if((g.Hosted || w.Says.ContainsKey(g.Host)) && g.Host != w.Who && Care.Of(g.Host) == null && !hostOut) Says(g.Host, 6);   // (a wheel that spins itself: only if they've looked on, and said something)
             if((w.Goes, w.Stays) != (goesBits, staysBits)) { (w.Goes, w.Stays) = (goesBits, staysBits); New(); } var late = now - w.AskedAt > Quiet;
             // (the bank: only once somebody else would be it)
             if(!w.Bank && (goes > 0 && (goes * 2 >= here || late && goes > stays) || goes + stays == 0 && now >= w.Till)) { GoesOn(n); continue; }

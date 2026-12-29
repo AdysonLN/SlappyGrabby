@@ -15,9 +15,9 @@ internal sealed class CardMenuWindow(GameParts parts, CardTables cards, TablePeo
     protected override void Body(float width) { if(cards.Games.Cards.Hud.cardOpens) Opening(width); else Joining(width); }
 
     private void Opening(float width) {
-        if(!cards.cardLives.TryGetValue(cards.Games.Cards.Hud.cardAsks, out var live) || cards.CardItem(cards.Games.Cards.Hud.cardAsks) is not { } item || live.Off > CardTables.CardJoins + 1.5f) { cards.Games.Cards.Hud.CardAsksNoMore(); return; } var jack = CardTables.CardKindOf(item.P) == CardKind.Blackjack; var wheel = CardTables.CardKindOf(item.P) == CardKind.Roulette; var gil = people.Gil();
+        if(!cards.cardLives.TryGetValue(cards.Games.Cards.Hud.cardAsks, out var live) || cards.CardItem(cards.Games.Cards.Hud.cardAsks) is not { } item || live.Off > CardTables.CardJoins + 1.5f) { cards.Games.Cards.Hud.CardAsksNoMore(); return; } var jack = CardTables.CardKindOf(item.P) == CardKind.Blackjack; var wheel = CardTables.CardKindOf(item.P) == CardKind.Roulette;
         // (somebody's at it: what can be changed without closing it, from the next round on)
-        var on = live.Keep is { Game: { Closed: false } its } && (its.Hosted || its.Taken > 0) ? live.Keep : null; var name = wheel ? "roulette" : jack ? "blackjack" : "poker";
+        var on = live.Keep is { Game: { Closed: false } its } && (its.Hosted || its.Taken > 0) ? live.Keep : null; var score = on?.Care.Extras.Terms.NoGil ?? config.RpCardPlays == CardTerms.OnlyDares; var gil = score ? CardRules.MostGil : people.Gil(); var name = wheel ? "roulette" : jack ? "blackjack" : "poker";
         Look.PanelHeading(on != null ? $"Change the {name} rules" : $"Open a {name} table", FontAwesomeIcon.Coins, width);
         if(on != null) Note("Changes start with the next round.");
         else if(wheel) { var by = Picks("by", new[] { "Automatic", "Manual spin" }, config.RpWheelHosted ? 1 : 0, width) == 1; if(by != config.RpWheelHosted) { config.RpWheelHosted = by; live.Scene.Anew(); Save(); } Note(by ? "Spin the wheel for up to five players. You fund the bank." : "The wheel spins automatically. You fund the bank for up to five players."); }
@@ -31,7 +31,7 @@ internal sealed class CardMenuWindow(GameParts parts, CardTables cards, TablePeo
         if(least != config.RpCardMin) config.RpCardBig = 0; if(most > 0 && most < least) most = least; if((least, most, bank) != (config.RpCardMin, config.RpCardMost, config.RpCardBank)) { (config.RpCardMin, config.RpCardMost, config.RpCardBank) = (least, most, bank); Save(); }
         var stakes = CardHud.CardStakes(made); var small = made.Banked ? 0 : 3.4f * Em; ImGui.AlignTextToFramePadding(); ImGui.TextUnformatted(char.ToUpperInvariant(stakes[0]) + stakes[1..]); if(!made.Banked) { ImGui.SameLine(ImGui.GetStyle().WindowPadding.X + width - 2 * small - Gap); if(Step("\u00bd", small, made.Big > 40, "Half the blinds")) config.RpCardBig = CardRules.Round(made.Big / 2.0); ImGui.SameLine(); if(Step("\u00d72", small, made.Big * 2 <= made.Min / 4, "Twice the blinds")) config.RpCardBig = CardRules.Round(made.Big * 2.0); }
         ImGui.Spacing(); Timer(made, width); Pace(hosted, width); ImGui.Spacing(); PlaysFor(on, width); ImGui.Spacing();
-        if((on?.Care.Extras.Terms.NoGil ?? config.RpCardPlays == CardTerms.OnlyDares)) Look.ExpressionNotice(width, "No gil", "The chips only keep score, nobody owes anybody. Older clients don't show the dares."); else Look.ExpressionNotice(width, "Manual settlement", "Settle debts by trade. The plugin never transfers gil. Older clients may show your gil balance.");
+        if(score) Look.ExpressionNotice(width, "No gil", "The chips only keep score, nobody owes anybody. Older clients don't show the dares."); else Look.ExpressionNotice(width, "Manual settlement", "Settle debts by trade. The plugin never transfers gil. Older clients may show your gil balance.");
         if(on != null) {
             var poor = made.Banked && on.Game.Bank < CardTables.CardBankLeast(made); if(poor) Bad($"The bank would need at least {CardRules.Short(CardTables.CardBankLeast(made))} for that.");
             if(Button("Save the rules", FontAwesomeIcon.Check, width, Look.Teal, !poor)) { on.Wants(CardTerms.Of(config, on.Care.Extras.Terms)); cards.Games.Cards.Hud.CardAsksNoMore(); }
@@ -73,7 +73,7 @@ internal sealed class CardMenuWindow(GameParts parts, CardTables cards, TablePeo
     private static string Lasts(bool timed, int secs) => timed ? $"{secs} s" : "No limit";
 
     private void Joining(float width) {
-        if(!cards.cardLives.TryGetValue(cards.Games.Cards.Hud.cardAsks, out var live) || live.Game is not { Closed: false } g || live.Off > CardTables.CardJoins + 1.5f || cards.cardMine.Length > 0) { cards.Games.Cards.Hud.CardAsksNoMore(); return; } var gil = people.Gil(); var fit = CardTable.FitOf(SelfActor() is { } me ? cards.Games.Cards.Bodies.CardBodyOf(me.Address) : CardTable.Body.Usual, g.Kind, false);
+        if(!cards.cardLives.TryGetValue(cards.Games.Cards.Hud.cardAsks, out var live) || live.Game is not { Closed: false } g || live.Off > CardTables.CardJoins + 1.5f || cards.cardMine.Length > 0) { cards.Games.Cards.Hud.CardAsksNoMore(); return; } var gil = cards.CardPurse(live); var fit = CardTable.FitOf(SelfActor() is { } me ? cards.Games.Cards.Bodies.CardBodyOf(me.Address) : CardTable.Body.Usual, g.Kind, false);
         Look.PanelHeading(g.Kind == CardKind.Roulette ? "Play roulette" : g.Kind == CardKind.Blackjack ? "Play blackjack" : "Play poker", FontAwesomeIcon.Coins, width);
         var host = g.Hosted || g.Banked ? people.Named(g.Host) : "";
         ImGui.TextUnformatted(CardHud.CardStakes(g));
