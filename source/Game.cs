@@ -58,6 +58,14 @@ internal abstract class Game(GameParts parts, GameHub games) {
     protected static float Air(float from, float to) => from + (to - from) * rpAir.NextSingle();
 
     /// <summary>What it's called everywhere: one that's nobody else's to know has a number of its own.</summary>
+    /// <summary>A small message that isn't to wait for the next state (only while the server passes them on: Quicker). to: as WhoeverIsAbout has it.</summary>
+    protected void Quickly(string to, string what) => its.Server.Send("{\"t\":\"quick\",\"to\":[" + to + "],\"d\":\"" + what + "\"}");
+    /// <summary>The pairs that are here, for Quickly. only: those of them it's for.</summary>
+    protected string WhoeverIsAbout(Func<RemotePlayer, bool>? only = null) {
+        var t = new System.Text.StringBuilder(); var n = 0;
+        foreach(var (uid, r) in pairs.ByCode) if(r.Owner != 0 && n < 40 && (only == null || only(r))) t.Append(n++ > 0 ? ",\"" : "\"").Append(uid).Append('"');
+        return t.ToString();
+    }
     internal static string PoolKey(RpItem item) => item.Key.Length > 0 ? item.Key : "#" + item.P.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>Whose keys those are (GamePanels.AllControls), by what it's played on.</summary>

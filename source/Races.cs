@@ -89,8 +89,8 @@ internal sealed class Races(GameParts parts, GameHub games) : Game(parts, games)
         // told on: by whoever runs it all of them, by the others their own
         if(world.Told.Phase != RacePhase.Waits && now - live.ToldAt >= RaceTells) {
             live.ToldAt = now - live.ToldAt < .5 ? live.ToldAt + RaceTells : now;
-            if(live.Keep is { } all) { if(syncQuick) { var to = RaceTo(); if(to.Length > 0) RaceQuickly(to, live.Key + "|" + all.SayAll(now)); } }
-            else if(world.Mine >= 0 && syncQuick && item.From.Length > 0) RaceQuickly("\"" + item.From + "\"", live.Key + "|" + world.SayMine(now));
+            if(live.Keep is { } all) { if(syncQuick) { var to = WhoeverIsAbout(); if(to.Length > 0) Quickly(to, live.Key + "|" + all.SayAll(now)); } }
+            else if(world.Mine >= 0 && syncQuick && item.From.Length > 0) Quickly("\"" + item.From + "\"", live.Key + "|" + world.SayMine(now));
         }
         RaceTurns(live, item.P, dt); Sounds.RaceHeardOf(live, item, now);
     }
@@ -148,9 +148,6 @@ internal sealed class Races(GameParts parts, GameHub games) : Game(parts, games)
     // ---- told
 
     private bool syncQuick => its.Server.Quicker;                                       // (the server passes quick little messages on, besides everybody's state: only then more than six of you)
-    /// <summary>Whoever's about: all of them that see the track.</summary>
-    private string RaceTo() { var t = new StringBuilder(); var n = 0; foreach(var (uid, r) in pairs.ByCode) if(r.Owner != 0 && n < 40) { t.Append(n++ > 0 ? ",\"" : "\"").Append(uid).Append('"'); } return t.ToString(); }
-    private void RaceQuickly(string to, string what) => its.Server.Send("{\"t\":\"quick\",\"to\":[" + to + "],\"d\":\"" + what + "\"}");
     /// <summary>(One of those, from a pair.)</summary>
     internal void RaceQuick(string uid, string text) { if(pairs.ByCode.TryGetValue(uid, out var r) && r.Owner != 0) RaceStreamed(uid, r, text, RaceNow); }
     private void RaceStreamed(string uid, RemotePlayer r, string text, double now) {
