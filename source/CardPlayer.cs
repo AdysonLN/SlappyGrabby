@@ -6,7 +6,7 @@ namespace SlappyProps;
 
 /// <summary>Yourself at a table: what you'd like to do, till it's been seen to, and your part of the cards. The only place your two are known.</summary>
 internal sealed class CardPlayer {
-    internal readonly string Me; private readonly List<CardWish> wishes = new(); private int n; private readonly Dictionary<int, CardHolder> holds = new(); private byte[] own = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
+    internal string Me { get; } private readonly List<CardWish> wishes = new(); private int n; private readonly Dictionary<int, CardHolder> holds = new(); private byte[] own = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
     /// <summary>What you add to that round's cards, or its number.</summary>
     internal string Part(byte[]? print) => CardShoe.Part(own, print);
     internal CardPlayer(string me) { Me = me; n = (int)((DateTime.UtcNow - new DateTime(2026, 1, 1)).TotalSeconds) & 0x3FFFFFF; }   // (more than whatever was asked before a crash)
@@ -18,7 +18,7 @@ internal sealed class CardPlayer {
     internal int[]? Cards(CardHeard t) => t.Now != null && holds.TryGetValue(t.Now.Id, out var h) && h.Cards[0] >= 0 && h.Cards[1] >= 0 ? h.Cards : null;
 
     internal CardSaid Step(CardHeard t, long gil, CardCare? care = null) {
-        var g = t.Game; var said = new CardSaid { Gil = Math.Clamp(gil, 0, CardRules.MostGil), Seed = g.Banked && g.Stage != CardStage.Shuffle ? CardKeeper.NoPart : Part(t.Print) }; var i = g.SeatOf(Me);
+        var g = t.Game; var said = new CardSaid { Gil = Math.Clamp(gil, 0, CardRules.MostGil), Seed = g.Banked && g.Stage != CardStage.Shuffle ? CardPromise.NoPart : Part(t.Print) }; var i = g.SeatOf(Me);
         if(i >= 0) { n = Math.Max(n, g.Seats[i].Heard); wishes.RemoveAll(w => w.N <= g.Seats[i].Heard); } else if(t.Refused == Me) wishes.RemoveAll(w => w.N <= t.RefusedN);
         // (what's not for a table I'm not at: gone after I've got up)
         said.Wishes.AddRange(wishes.TakeLast(8));
@@ -39,7 +39,7 @@ internal sealed class CardPlayer {
     internal string Keep() => Me + ";" + CardLetters.Of(own) + ";" + string.Join(";", holds.Values.Select(h => h.Keep()).Where(h => h != null));
     internal static CardPlayer? Kept(string t) { var p = t.Split(';'); if(p.Length < 2 || p[0].Length != 4 || CardLetters.Bytes(p[1]) is not { Length: 16 } own) return null; var c = new CardPlayer(p[0]) { own = own }; foreach(var one in p.Skip(2).Take(4)) if(CardHolder.Kept(one) is { } h) c.holds[h.Id] = h; return c; }
     // ---- roulette: what you bet this round, all of it told each time till it's been heard
-    internal readonly List<WheelBet> Lays = new(), Last = new(); internal int LayRound = -1; internal bool Ready;
+    internal List<WheelBet> Lays { get; } = new(); internal List<WheelBet> Last { get; } = new(); private int LayRound = -1; internal bool Ready { get; private set; } internal void Readies() => Ready = true;
     /// <summary>So much more on that (or less). What's wrong with it, else null.</summary>
     internal string? Lay(CardGame g, int on, long more) {
         var i = g.SeatOf(Me); if(i < 0 || g.Kind != CardKind.Roulette || g.Stage != CardStage.Bets || on < 0 || on >= Wheel.Spots.Length) return "No more bets."; var had = Lays.Find(b => b.On == on); var much = had.Much + more; var next = Lays.FindAll(b => b.On != on || b.Much == 0); next.RemoveAll(b => b.On == on);

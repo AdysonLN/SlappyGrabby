@@ -309,6 +309,30 @@ Hitting a consenting person (`IPropConsent.MayHit`) knocks them back (`LeashYank
 
 **Test suites:** `Tumble`, `Props`, `Contracts`, `OwnObjects`.
 
+### Cards, boards, pool, the race and fireworks
+
+What is played at a table, on the track or with a sparkler is a class of its own. The props know none of them: they ask `GameList` for whoever has a thing of that sort.
+
+| Class | File | What |
+|---|---|---|
+| `TableGame` | `source/TableGame.cs` | What the props ask of a game: putting up, bones, menu, hands, what pairs are told of the thing. |
+| `Game` | `source/Game.cs` | The base of each game, with the rest of the plugin (`GameParts`) under short names. |
+| `GameHub` | `source/GameHub.cs` | Makes the games and joins them to the frame, the cameras, the walking, the windows and pair sync. |
+| `CardTables`, `BoardTables`, `PoolTables`, `Races`, `Fireworks` | the file of that name and its other parts (`...Hud`, `...Body` and so on) | The games, with your place in each. |
+| `CardGame`, `BoardGame`, `PoolGame`, `RaceWorld` | the file of that name | The rules and the state alone, without the game around them. A rule is changed here. |
+| `CardKeeper` | `source/CardKeeper.cs` | Runs a card table for whoever put it up. |
+| `TablePeople`, `TableSeats`, `TableTops` | the file of that name | Who is at the tables, who sits, and what lies on the tops: asked by more than one game. |
+| `Owed` | `source/Owed.cs` | Who owes whom. Only on your own computer. |
+| `BorrowedCamera` | `source/BorrowedCamera.cs` | The game's camera while a game turns it, and what it was before. |
+
+- A game takes the camera with `BorrowedCamera.Take` and gives it back with `Back`. It never keeps the camera's address itself: after a loading screen or a logout that camera is gone.
+- The layer below asks every game at once through an interface that `GameHub` answers: `IEveryGame` (the frame, the bones, the mouse) and `IPlayersStand` (how a player stands, for `StandingBody`).
+- What the rules of each card game do is beside `CardGame`: `PokerPots`, `BlackjackRules`, `RouletteRules`.
+- How a player's body does it is asked of APE: elbows and knees `TwoBone.Toward`, the bend over a shot `BodyReach.PitchForReach`, the fingers on the cloth `HandShapes.Lay`.
+- A new game is a class that inherits `Game`, a field and a place in `Join`, `Step`, `Off`, `Say` and `Hear` of `GameHub`, and a suite of checks in `tests/Games`.
+
+**Test suites:** `Games`, `Camera`, `StopAll`, `Contracts`.
+
 ---
 
 ## 6. Drinking, Eating, Smoking, and Pair Sharing

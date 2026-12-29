@@ -154,7 +154,7 @@ internal static partial class Program {
 
         var asks = new Dictionary<string, string> {
             ["HandPreviewNative.cs"] = "Preview", ["HandleGhost.cs"] = "Preview", ["RpGhost.cs"] = "Preview",
-            ["PropSmoke.cs"] = "Effect", ["PropPours.cs"] = "Effect", ["RpMood.cs"] = "Effect", ["RpSurface.cs"] = "Look", ["LeanPicker.cs"] = "Look", ["RpFireworks.cs"] = "Effect",
+            ["PropSmoke.cs"] = "Effect", ["PropPours.cs"] = "Effect", ["RpMood.cs"] = "Effect", ["RpSurface.cs"] = "Look", ["LeanPicker.cs"] = "Look", ["Fireworks.cs"] = "Effect",
         };
         var folder = Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "source");
         var found = Directory.GetFiles(folder, "*.cs").SelectMany(path => Regex.Matches(File.ReadAllText(path), @"(?<!bool )GhostHostReady\((.*?)\)")

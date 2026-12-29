@@ -18,8 +18,11 @@ function Save-Asset([string] $folder, [string] $name, [IO.Stream] $from) {
 $got = [ordered]@{ Sounds = 0; LeashFiles = 0; HeartUi = 0; RpProps = 0 }
 $zip = [IO.Compression.ZipFile]::OpenRead((Join-Path $root 'latest.zip'))
 try {
-    $pack = $zip.GetEntry('GrabbySlappy.RpProps.zip').Open()
-    try { Save-Asset 'RpProps' 'RpProps.zip' $pack } finally { $pack.Dispose() }
+    # (one pack, whatever it's called: GrabbySlappy.csproj puts every *.pack there beside the plugin under one name)
+    if (-not (Test-Path (Join-Path $source 'RpProps\*.pack'))) {
+        $pack = $zip.GetEntry('GrabbySlappy.RpProps.pack').Open()
+        try { Save-Asset 'RpProps' 'RpProps.pack' $pack } finally { $pack.Dispose() }
+    }
     $dll = [IO.MemoryStream]::new()
     $packed = $zip.GetEntry('GrabbySlappy.dll').Open()
     try { $packed.CopyTo($dll) } finally { $packed.Dispose() }

@@ -9,12 +9,8 @@ namespace GrabbySlappy;
 // The camera a moment of smoke belongs to. The card draws it while the game's already on to the next moment: with the camera as
 // it's then, whoever walks or runs left the glow on their cigarette a frame behind - ten centimetres, running.
 internal static class PictureView {
-    /// <summary>In a race it's seen through a camera of our own (RpRacesEye.cs). Null: the game's.</summary>
-    internal static Matrix4x4? Own { get; set; }
-
     /// <summary>The camera's matrix as this moment's picture has it. Null: it can't be told.</summary>
     internal static unsafe Matrix4x4? SmokeView() {
-        if(Own is { } own) return own;
         var control = GameControl.Instance();
         var manager = SceneCameraManager.Instance();
         if(control == null || manager == null || manager->CurrentCamera == null) return null;
@@ -31,7 +27,7 @@ internal static class PictureView {
         if(overlay.Up && overlay.Wanted && OverlayView() is { } through && CameraPosition(out var eye)) overlay.SeenThrough(through, eye);
     }
 
-    internal static unsafe Matrix4x4? RpViewNow() { if(Own is { } own) return own; var control = GameControl.Instance(); return control == null ? null : control->ViewProjectionMatrix; }
+    internal static unsafe Matrix4x4? RpViewNow() { var control = GameControl.Instance(); return control == null ? null : control->ViewProjectionMatrix; }
 
     /// <summary>A camera's matrix with its eye there, looking at that: its lens and all the rest as it was.</summary>
     internal static Matrix4x4? ViewFrom(Matrix4x4 m, Vector3 eye, Vector3 at) {

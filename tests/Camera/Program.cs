@@ -30,6 +30,7 @@ internal static unsafe partial class Program {
             Rules();
             Held(h);
             PutBack();
+            Borrowed();
             Way();
             FreeCam();
         }
@@ -170,6 +171,38 @@ internal static unsafe partial class Program {
         Do(zoom, "Forget");
         Do(zoom, "Turned");
         Check("nothing kept, nothing put back", world->Distance == 8, Says(world));
+    }
+
+    // ---- a game's: BorrowedCamera
+
+    private static bool Take(object on, GameCamera* camera) => (bool)on.GetType().GetMethod("Take", Headless.Any)!.Invoke(on, [Pointer.Box(camera, typeof(GameCamera*))])!;
+    private static void Borrowed() {
+        Fresh();
+        var its = Activator.CreateInstance(Of("BorrowedCamera"), true)!;
+        (world->DirH, world->DirV, world->DirVMin, world->DirVMax) = (1.2f, -.3f, -1.4f, .8f);
+        bool Moved() {
+            var fresh = Take(its, world);
+            (world->DirH, world->DirV, world->DirVMin, world->DirVMax) = (-2, -1.5f, -1.5f, -1.5f);
+            world->MinDistance = world->MaxDistance = world->Distance = world->InterpDistance = .2f;
+            return fresh;
+        }
+        string Way(GameCamera* camera) => FormattableString.Invariant($"{camera->DirH} {camera->DirV} ({camera->DirVMin} to {camera->DirVMax})");
+        Check("a game's camera: only now taken, then held", Moved() && !Moved());
+        Do(its, "Back");
+        Check("...done with, it's as it was: how far, which way, and what the wheel and the mouse may", Says(world) == "6 6 (1.5 to 20), 0.78 (0.69 to 0.78)" && Way(world) == "1.2 -0.3 (-1.4 to 0.8)", $"{Says(world)}, {Way(world)}");
+        Moved();
+        Take(its, other);
+        Check("...another one in front: the first's given back", world->Distance == 6 && world->DirH == 1.2f, $"{Says(world)}, {Way(world)}");
+        Do(its, "Back");
+        Moved();
+        manager->Cameras[0] = null;
+        Do(its, "Back");
+        Check("...one the game hasn't got any more isn't written to", world->Distance == .2f && world->DirH == -2, $"{Says(world)}, {Way(world)}");
+        manager->Cameras[0] = world;
+        Check("...and it can be taken again", Moved());
+        manager->Cameras[0] = null;
+        Do(its, "Turn", 1f);
+        Check("...nor turned", world->DirH == -2, Way(world));
     }
 
     // ---- which way it looks

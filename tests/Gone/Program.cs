@@ -410,7 +410,7 @@ internal static class Program {
                     if(get(field.Name) is { } owner && seen.Add(owner)) Look(owner.GetType(), name => owner.GetType().GetField(name, Headless.Any)!.GetValue(owner));
                     continue;
                 }
-                var name = $"{of.Name.Split('`')[0]}.{field.Name}";   // (as the list has it, a WrittenOn<T> too)
+                var name = $"{of.Name.Split('`')[0]}.{field.Name.Replace("<", "").Replace(">k__BackingField", "")}";   // (as the list has it, a WrittenOn<T> too, and a property that keeps it itself)
                 if(listed.Contains(name)) { if(get(field.Name) is { } its) known.Add(its); continue; }
                 if(!type.IsGenericType || type.GetGenericTypeDefinition().Name is not ("Dictionary`2" or "ConcurrentDictionary`2" or "HashSet`1")) continue;
                 var key = type.GetGenericArguments()[0];

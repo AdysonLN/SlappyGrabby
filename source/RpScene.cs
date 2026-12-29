@@ -7,6 +7,7 @@ using System.Linq;
 using System.Numerics;
 using Ape.Posing;
 using static SlappyProps.PropTurns;
+using static SlappyProps.SceneMath;
 
 namespace SlappyProps;
 
@@ -43,6 +44,9 @@ public readonly record struct Request(long Actor,long Item,Use Action,long Targe
 /// <summary>Live runtime state of one RP prop instance, including its owner, fill, heat, and pose.</summary>
 public sealed partial class Prop
 {
+    /// <summary>(A firework, a sparkler, whatever lights one) what it's set to do, what it's at.</summary>
+    internal FireState Blaze {get;}=new();
+    public FireSet Fire=>Blaze.Set;
     internal Prop(long id,string type,PropRig rig,long owner,Hand hand,float size,float fill)
     {
         Parts=new Part[rig.Kind=="book"?PropScene.BookBones:16];Id=id; Type=type; Like=PropScene.LikeOf(type); Rig=rig; Owner=owner; Side=hand; Size=size; Fill=fill;
@@ -274,16 +278,6 @@ public sealed partial class PropScene
     public event Action<Request,string> Ended;
     public string Reason {get;private set;}="";
     bool Reject(string why){Reason=why;return false;}
-    static bool Finite(Vector3 v)=>float.IsFinite(v.LengthSquared());
-    static Vector3 Y=>Vector3.UnitY;
-    static Vector3 Z=>Vector3.UnitZ;
-    static Vector3 X=>Vector3.UnitX;
-    static Quaternion Rot(Vector3 axis,float angle)=>Quaternion.CreateFromAxisAngle(axis,angle);
-    static Vector3 Flat(Vector3 v)=>new(v.X,0,v.Z);
-    static Vector3 Unit(Vector3 v,Vector3 fallback)=>v.LengthSquared()<1e-8f?fallback:Vector3.Normalize(v);
-    static Quaternion Facing(Vector3 forward)=>Rot(Y,MathF.Atan2(forward.X,forward.Z));
-    static float Ease(float x){x=Math.Clamp(x,0,1);return x*x*(3-2*x);}
-    static float Sign(Hand? h)=>h==Hand.Left?-1:1;
     public void Track(long actor,ActorPose pose)
     {
         if(actor<=0 || !Finite(pose.Lips.At) || !Finite(pose.LeftGrip)||!Finite(pose.RightGrip)||
@@ -409,7 +403,7 @@ public sealed partial class PropScene
     void Light(Prop p,bool on)
     {
         if(p.Lit==on)return;
-        p.Lit=on;p.LitAt=clock;p.LitSerial=++serial;p.Ahead=0;
+        p.Lit=on;p.LitAt=clock;p.LitSerial=++serial;p.Blaze.HadGone(0);
     }
     public bool SetFizz(long actor,long id,bool on)
     {
@@ -488,7 +482,7 @@ public sealed partial class PropScene
     void RestBy(Prop p)
     {
         p.Open=p.Uncapped?1:0;p.CapTurn=p.CapUp=0;p.CapHeld=false;p.Action=0;p.Flame=0;p.Second=false;p.OtherWay=null;p.AtLips=false;p.Lipped=false;p.Placing=false;p.Away=0;p.HandWay=null;p.ToBe=null;
-        p.Goal=null;p.Reaching=false;p.Above=false;p.Leaving=false;p.Turning=0;p.Blows=0;p.WandOut=false;p.AirAt=0;p.Arm=null;p.Lays=p.Dabs=0;p.Fanning=false;p.Drawing=false;p.Out=0;p.ByTop=false;p.Show=p.Brought||p.Spent||p.Smashed?0:1;p.HoldOpen=0;p.Offered=false;p.Taste=0;p.Stirred=0;p.Haze=0;p.Bead=0;if(!p.Busy)p.Glow=0;
+        p.Goal=null;p.Reaching=false;p.Above=false;p.Leaving=false;p.Turning=0;p.Blows=0;p.WandOut=false;p.AirAt=0;p.Arm=null;p.Lays=p.Dabs=0;p.Fanning=false;p.Blaze.Draws(false);p.Out=0;p.ByTop=false;p.Show=p.Brought||p.Spent||p.Smashed?0:1;p.HoldOpen=0;p.Offered=false;p.Taste=0;p.Stirred=0;p.Haze=0;p.Bead=0;if(!p.Busy)p.Glow=0;
         if(p.Rig.Kind=="match"&&p.Lit)p.Flame=Ease((float)(clock-p.LitAt)/.10f)*Ease(p.Fill/.05f);
         if(p.Pack!=null){p.Rise=0;p.Grip=InPack(p,p.Pack.Grip);return;}
         if(p.Placed){if(p.Fly!=null)p.Grip=FlyGrip(p);else if(p.On!=null&&p.Rig.Kind=="smoke"&&!p.Busy)p.Grip=InNotch(p,p.On,p.Notch);return;}

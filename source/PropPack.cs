@@ -57,9 +57,9 @@ internal sealed class PropPack(Func<string, Dictionary<string, string>?> baked, 
     /// <summary>The props' pack: beside the plugin. (Inside it, it was in memory all the time, twice while loading - or if it's still in there, that.)</summary>
     internal static Stream? Open() {
         var beside = Interface.AssemblyLocation.DirectoryName ?? string.Empty;
-        var file = Path.Combine(beside, "GrabbySlappy.RpProps.pack");   // (RpPacked.cs. A zip, from a version before it: as good)
+        var file = Path.Combine(beside, "GrabbySlappy.RpProps.pack");   // (PackedProps.cs. A zip, from a version before it: as good)
         if(!File.Exists(file)) file = Path.Combine(beside, "GrabbySlappy.RpProps.zip");
-        return File.Exists(file) ? File.OpenRead(file) : typeof(Plugin).Assembly.GetManifestResourceStream("GrabbySlappy.RpProps.zip");
+        return File.Exists(file) ? File.OpenRead(file) : typeof(PropPack).Assembly.GetManifestResourceStream("GrabbySlappy.RpProps.zip");
     }
 
     /// <summary>(Off the game's thread, one after another: FilesAhead) the files a prop's stand-in's drawn with - null: not one of these.</summary>

@@ -87,8 +87,8 @@ public sealed class Settings : IPluginConfiguration {
     public float RpBurnsFor = 6, RpTossStays = 6;  // (smokes that burn down: how long, in minutes; how long a tossed one lies there. RpTossing.cs)
     public bool RpTossSpent, RpRealSmokes;         // (...tossed by itself once it's burnt down; the ones out of a pack too)
     public bool RpShare = true;                   // (what you put down: your pairs may take it up)
-    public int RpPoolEye;                         // (pool: 1 along the cue, 2 from above, 3 on the plan; 0, never picked: from above. RpPoolPlay.cs)
-    public bool RpPoolHides = true;               // (whoever isn't in the game and walks into the table: not seen. PoolHide.cs)
+    public int RpPoolEye;                         // (pool: 1 along the cue, 2 from above, 3 on the plan; 0, never picked: from above. PoolTablesPlay.cs)
+    public bool RpPoolHides = true;               // (whoever isn't in the game and walks into the table: not seen. PoolTablesHide.cs)
     public bool RpPoolWalks = true, RpPoolLeft;   // (...round the table to your shot by itself; left-handed)
     public System.Numerics.Vector2 RpPoolAt = new(-1, -1);
     public bool RpCardHosted, RpWheelHosted, RpCardEye, RpCardAbove, RpCardWalks = true, RpCardPlayers = true;   // (card tables: you deal at poker; through your own eyes; to your seat by itself)

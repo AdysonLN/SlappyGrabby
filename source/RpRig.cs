@@ -129,7 +129,7 @@ public sealed class PropRig
     // ---- balls, darts, what they're thrown at (RpBalls.cs)
     public float[] Ball { get; set; } = [];        // how big (half), how springy
     public float[] Heights { get; set; } = [];     // a hoop: how much lower its top is, each way it can be
-    // ---- a pool table (RpPool.cs)
+    // ---- a pool table (PoolTables.cs)
     public float[] Rest { get; set; } = [];        // its balls as they're made: where the first is, how far apart, how high
     public float[] Cue { get; set; } = [];         // its cues: where the first one's tip is, how far apart they are, how high; how long
     // ---- fireworks (RpSparks.cs)

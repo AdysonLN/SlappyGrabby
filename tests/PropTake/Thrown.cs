@@ -20,7 +20,7 @@ internal static class Thrown {
         return by > far ? null : (from + way * by, Vector3.UnitY);
     }
 
-    private static object Of(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on)!;
+    private static object Of(object on, string name) => Headless.PairValue(on, name)!;
 
     internal static void Look(Headless h, nint me, Action<bool, string> check) {
         float[]? Toss(string text) => (float[]?)Of(h.Call("propWords.RpReadMore", text)!, "Toss");

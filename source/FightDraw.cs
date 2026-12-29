@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
+using Dalamud.Interface;
 
 namespace GrabbySlappy;
 
@@ -129,6 +130,9 @@ internal sealed class FightWindow(Fight fight, Consents consents, Settings confi
 
     private void DrawFightBar(double now) {
         var viewport = ImGui.GetMainViewport();
+        var views = config.RpGameViews ??= new();
+        var zoom = GameWindowTools.Scale(views, "fightbar");
+        using var scaled = new WindowScale.WindowZoom(zoom);
         var scale = UiScale;
         var style = ImGui.GetStyle();
         var button = new Vector2(62, 62) * scale;
@@ -145,6 +149,13 @@ internal sealed class FightWindow(Fight fight, Consents consents, Settings confi
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 10 * scale);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 8 * scale);
         if(ImGui.Begin("##slappyfight", flags)) {
+            var over = fightBarDrag == null && ImGui.IsWindowHovered();
+            if(GameWindowTools.Zoom(views, "fightbar", barAt, barAt + bar, zoom, over, window: true)) Save();
+            if(GameWindowTools.ResetMenu("fightbar", over && ImGui.IsMouseClicked(ImGuiMouseButton.Right))) {
+                config.FightBarAt = null;
+                Save();
+            }
+            using var fonts = SharpFonts.Begin(zoom);
             GamePanels.Panel(ImGui.GetWindowDrawList(), ImGui.GetWindowPos(), bar, scale, 1);
             // the handle: drag it to move the bar (double-click: back to where it starts)
             using(SharpFonts.Icon()) ImGui.Button(DragButton, small);
@@ -168,8 +179,8 @@ internal sealed class FightWindow(Fight fight, Consents consents, Settings confi
             fight.BlockButton(blockHeld);
 
             ImGui.SameLine();
-            if(ImGui.Button("X##fightleave", small)) fight.FightEnd("You left the fight.");
-            if(ImGui.IsItemHovered()) PluginTip.Text("Leave the fight (or use /slappy fight leave).");
+            if(Look.ActionButton("##fightleave", FontAwesomeIcon.Times, null, small, false, Look.Coral, Look.ActionBackground)) fight.FightEnd("You left the fight.");
+            if(ImGui.IsItemHovered()) PluginTip.Action("Leave fight");
         }
         ImGui.End();
         ImGui.PopStyleVar(2);
@@ -258,16 +269,18 @@ internal sealed class FightWindow(Fight fight, Consents consents, Settings confi
         var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
                     ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
         if(!ImGui.Begin("##fightdown", flags)) { ImGui.End(); return; }
-        ImGui.TextColored(new Vector4(1f, 0.35f, 0.35f, 1f), "Knocked out!");
-        ImGui.TextUnformatted("Getting up ends the fight for you.");
-        ImGui.Spacing();
-        var wait = fight.ReviveAt - now;
-        var width = 200 * UiScale;
-        if(wait > 0) {
-            ImGui.BeginDisabled();
-            ImGui.Button($"Get up ({Math.Ceiling(wait):0})###fightrevive", new Vector2(width, 0));
-            ImGui.EndDisabled();
-        } else if(ImGui.Button("Get up###fightrevive", new Vector2(width, 0))) fight.FightRevive();
-        ImGui.End();
+        try {
+            var width = 242 * UiScale;
+            Look.PanelHeading("Knocked out", FontAwesomeIcon.Flag, width);
+            ImGui.TextDisabled("Getting up ends your fight.");
+            ImGui.Spacing();
+            var wait = fight.ReviveAt - now;
+            ImGui.BeginDisabled(wait > 0);
+            try {
+                var label = wait > 0 ? $"Get up in {Math.Ceiling(wait)}s" : "Get up";
+                if(Look.ActionButton("##fightrevive", FontAwesomeIcon.ArrowUp, label, new(width, ImGui.GetFrameHeight() * 1.4f),
+                    false, Look.Teal, Look.ActionBackground) && wait <= 0) fight.FightRevive();
+            } finally { ImGui.EndDisabled(); }
+        } finally { ImGui.End(); }
     }
 }

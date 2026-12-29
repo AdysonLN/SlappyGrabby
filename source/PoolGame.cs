@@ -11,14 +11,14 @@ internal enum PoolNews : byte { None, Break, Potted, Missed, White, Wrong, Nothi
 // of it is worked out by each - so what's told is always all there is to know, and can be told again. Eight-ball by the rules they play it by in a bar.
 internal sealed class PoolGame {
     internal const int Seats = 4;                                // (0 and 2 against 1 and 3)
-    public int Shots, Seq;                                       // (how many have been played on it; changed otherwise since that many times)
-    public bool Free, Doubles, Hand, Broken;                     // (no rules, just playing; two against two; the white one's to be put down; the break's been played)
-    public int Winner = -1, Turn, Group = -1;                    // (Group: what side 0 has: 0 the full ones, 1 the striped. -1: nobody knows yet)
-    public readonly int[] Won = new int[2], Last = { 0, 1 };     // (Last: which of a side had its last turn. As it's heard: 0 for the second side too, whoever hit it and those told had two games)
-    public readonly string[] Who = { "", "", "", "" };
-    public PoolNews News;
-    public PoolBall[] Balls = new PoolBall[PoolTable.Balls];
-    public PoolShot? Shot;                                       // (on its way: Balls are as they lay before it)
+    public int Shots { get; private set; } public int Seq { get; private set; }                                      // (how many have been played on it; changed otherwise since that many times)
+    public bool Free { get; private set; } public bool Doubles { get; private set; } public bool Hand { get; private set; } public bool Broken { get; private set; }                     // (no rules, just playing; two against two; the white one's to be put down; the break's been played)
+    public int Winner { get; private set; } = -1; public int Turn { get; private set; } private int Group = -1;                    // (Group: what side 0 has: 0 the full ones, 1 the striped. -1: nobody knows yet)
+    public int[] Won { get; } = new int[2]; private readonly int[] Last = { 0, 1 };     // (Last: which of a side had its last turn. As it's heard: 0 for the second side too, whoever hit it and those told had two games)
+    public string[] Who { get; } = { "", "", "", "" };
+    public PoolNews News { get; private set; }
+    public PoolBall[] Balls { get; private set; } = new PoolBall[PoolTable.Balls];
+    public PoolShot? Shot { get; private set; }                                       // (on its way: Balls are as they lay before it)
 
     internal static PoolGame Fresh(uint seed) { var g = new PoolGame(); g.Rack(seed); return g; }
     private void Rack(uint seed) { PoolTable.Rack(Balls, seed); (Hand, Broken, Winner, Group, Shot) = (true, false, -1, -1, null); }
@@ -153,7 +153,7 @@ internal sealed class PoolGame {
     internal static PoolGame? Hear(string t) {
         if(t.Length is < 16 or > 200 || t[0] != '1') return null;
         var at = 1; var g = new PoolGame();
-        if(!Get(t, ref at, 3, out g.Shots) || !Get(t, ref at, 2, out g.Seq) || !Get(t, ref at, 1, out var flags) || !Get(t, ref at, 1, out var turn) || !Get(t, ref at, 1, out var news) || !Get(t, ref at, 1, out g.Won[0]) || !Get(t, ref at, 1, out g.Won[1]) || !Get(t, ref at, 1, out var there)) return null;
+        if(!Get(t, ref at, 3, out var shots) || !Get(t, ref at, 2, out var seq) || !Get(t, ref at, 1, out var flags) || !Get(t, ref at, 1, out var turn) || !Get(t, ref at, 1, out var news) || !Get(t, ref at, 1, out g.Won[0]) || !Get(t, ref at, 1, out g.Won[1]) || !Get(t, ref at, 1, out var there)) return null;
         (g.Free, g.Doubles, g.Hand, g.Broken, g.Winner) = ((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0, (flags & 8) != 0, (flags >> 4) - 1);
         (g.Turn, g.Group, g.Last[0], g.Last[1], g.News) = (turn & 3, (turn >> 2 & 3) - 1, (turn & 16) != 0 ? 2 : 0, (turn & 32) != 0 ? 3 : 1, (PoolNews)news);
         if(g.Winner > 1 || g.Group > 1 || news > (int)PoolNews.Skipped || there > 15) return null;

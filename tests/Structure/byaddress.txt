@@ -28,8 +28,8 @@ filled anew each frame, or each time it's worked out:
   Stances.legMeasure
   LeashArms.leashCancelled
   LeashArms.leashFistPosed
-  CardTables.cardSeated
-  PoolTables.poolLow
+  TableSeats.taken
+  PoolHide.poolLow
   HeldStandIns.held
   MeasuredBodies.measuredUsed
   Oral.oralPosedOn

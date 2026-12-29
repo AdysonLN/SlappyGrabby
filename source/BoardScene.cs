@@ -4,6 +4,7 @@ using System.Numerics;
 
 namespace SlappyProps;
 
+/// <summary>What's heard of a board.</summary>
 internal enum BoardNoise : byte { Down, Take, Slide }
 
 // What's seen on a board: every piece where it stands, on its way in somebody's hand, or put aside. Metres on the board: x along it to the right of whoever sits at
@@ -13,8 +14,8 @@ internal sealed class BoardScene {
     internal static readonly float[] Tall = { 0, .050f, .066f, .074f, .057f, .088f, .100f };
     internal sealed class Piece { public int Bone, Kind, Side, On = -1, Slot = -1; public Vector3 At, Came; public float Turn, Flip, Size = 1, Up; public double Goes = -9, Picked = -9; public float Waits; public bool Man, Spare; public Vector3 Rest; public float Head => Man ? ManHigh * .62f : Tall[Kind] * .90f; }   // (Slot: put aside, as the so-manieth; Up: lifted off its square; Goes: since when it's been on its way by itself)
     private sealed class Leg { public Piece P = null!; public Vector3 From, To; public Vector3[]? Via; public double T0, T1; public float Lift; public int Seat, Hand; public bool Turns, Done, Began, Shows, Hides; public BoardNoise Noise; public float Waits; }
-    private readonly List<Leg> legs = new(); internal readonly List<Piece> All = new(); private BoardRules? view; private int round = -1, shown; private int[] told = Array.Empty<int>(); internal double Busy = -9; internal int First; internal readonly List<(BoardNoise What, Vector3 At, float Loud)> Noises = new(); internal bool Stirs = true;
-    internal int From = -1, To = -1; internal int[]? Path; internal BoardRules? View => view;   // (the last move that's been shown)
+    private readonly List<Leg> legs = new(); internal List<Piece> All { get; } = new(); private BoardRules? view; private int round = -1, shown; private int[] told = Array.Empty<int>(); private double Busy = -9; internal int First { get; private set; } internal List<(BoardNoise What, Vector3 At, float Loud)> Noises { get; } = new(); internal bool Stirs { get; private set; } = true; internal void Anew() => Stirs = true; internal void Settled() => Stirs = false;
+    internal int From { get; private set; } = -1; internal int To { get; private set; } = -1; private int[]? Path; internal BoardRules? View => view;   // (the last move that's been shown)
 
     internal static Vector3 PieceRest(int i) => new((i % 10 - 4.5f) * .075f, -.62f - i / 10 * .075f, 1.20f); internal static Vector3 ManRest(int i) => new((i % 12 - 5.5f) * .060f, .60f + i / 12 * .060f, 1.20f); internal static Vector3 ChairRest(int s) => new((s - .5f) * .70f, -1.45f, 0); internal static Vector3 CushionRest(int s) => new((s - .5f) * .70f, -2.05f, .08f);
     private static readonly int[] order = { 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6 }, spare = { 5, 5, 2, -5, -5, -2 };

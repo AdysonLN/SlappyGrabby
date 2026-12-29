@@ -39,7 +39,7 @@ internal sealed partial class PropWords(Settings config, Props props, PropPack p
         // (GPose: they're held by you as you stand there, not by the copy)
         var mine = me.Address;
         if(Client.IsGPosing && Objects.LocalPlayer is { } real && !props.All.Any(i => i.P.Owner == mine)) mine = real.Address;
-        if(!props.All.Any(i => i.P.Owner == mine && !i.Test && i.Caught == 0)) return string.Empty;   // (a table that's only held up for a moment isn't yours: CardStay.cs)
+        if(!props.All.Any(i => i.P.Owner == mine && !i.Test && i.Whose.Caught == 0)) return string.Empty;   // (a table that's only held up for a moment isn't yours: CardTablesStay.cs)
         if(without >= StateOut.Props) return ",\"rpk\":1";   // (said, so they stay as they were there)
         return RpTellAll(scene, mine);
     }
@@ -254,7 +254,7 @@ internal sealed partial class PropWords {
         if(said.Side < 0 && Vector3.Distance(said.At, theirsAt) > PlacedProps.RpPlacedFar + 4) return null;
         item = props.Games.KeptFor(remote, said) ?? props.Equip(remote.Owner, said.Side, said.Type, said.Fill, out _);
         if(item == null) return null;
-        item.BelongsTo(remote.Uid, said.Number);
+        item.Whose.Is(remote.Uid, said.Number);
         messages.HeardOf(item.P.Id).Arrived(said);
         item.P.Liquid = said.Liquid;
         if(item.P.Rig.Kind == "book") item.P.Fill = said.Fill;   // (where they've got to in it)

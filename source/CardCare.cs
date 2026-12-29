@@ -8,7 +8,7 @@ namespace SlappyProps;
 
 // Somebody drops out in the middle of it - a crash, the line gone -, whoever keeps the table too. Their seat, their chips, their name stay. Everybody sees who's
 // being waited for and how long yet; then they're asked: on without them, or wait. The table's never without somebody who keeps it: who'd be next is told
-// all the time, and takes it from what was told last as soon as the one who had it isn't there. (What's done about it in the game itself: CardStay.cs)
+// all the time, and takes it from what was told last as soon as the one who had it isn't there. (What's done about it in the game itself: CardTablesStay.cs)
 
 /// <summary>Somebody who's being waited for.</summary>
 internal sealed class CardWait {
@@ -22,8 +22,8 @@ internal sealed class CardWait {
 internal sealed class CardCare {
     public int Reign; public string Keeper = string.Empty, First = string.Empty, Give = string.Empty;   // (Reign: how manyth to keep it - of two who say they do it's the later one. First: whoever put it up. Give: they're to have it back)
     public bool Needs, Frozen;                                   // (whoever keeps it now hasn't got the pack themselves; it stands still till the bank's back, or somebody else is)
-    public readonly int[] Need = new int[CardGame.PokerSeats]; public string Shares = string.Empty;   // (of whoever's all in: who has a part of the key to their cards, once they all have it; those parts on their way, each locked for one)
-    public readonly List<string> Next = new(); public readonly List<CardWait> Waits = new();
+    public int[] Need { get; } = new int[CardGame.PokerSeats]; public string Shares = string.Empty;   // (of whoever's all in: who has a part of the key to their cards, once they all have it; those parts on their way, each locked for one)
+    public List<string> Next { get; } = new(); public List<CardWait> Waits { get; } = new();
     internal CardWait? Of(string who) { foreach(var w in Waits) if(w.Who == who) return w; return null; }
 
     internal string Say(double now) {
@@ -54,9 +54,18 @@ internal sealed class CardBankKeeps {
 
 /// <summary>One plugin's side of a table: what it's heard of it last and from whom, whether it keeps it itself - and when it's to.</summary>
 internal class CardSide {
-    public CardKeeper? Keep; public CardHeard? Heard; public string Line = string.Empty, CareLine = string.Empty; public CardCare? Care; public CardBankKeeps? Bank;
-    public double HeardAt = -99, LostAt;                         // (LostAt: since when whoever keeps it isn't heard; 0: they are)
+    public CardKeeper? Keep { get; private set; } public CardHeard? Heard { get; private set; } public string Line { get; private set; } = string.Empty; public string CareLine { get; private set; } = string.Empty; public CardCare? Care { get; private set; } private CardBankKeeps? Bank;
+    public double HeardAt { get; private set; } = -99; public double LostAt { get; private set; }                         // (LostAt: since when whoever keeps it isn't heard; 0: they are)
     internal const double Silent = 11, Blink = 2, Each = 3;      // (seconds without a word: gone too; just off the line for a moment; till the next one after me would)
+    /// <summary>(Yours) opened, and you keep it.</summary>
+    internal void Opens(CardGame g, bool hosted, string me) { var reign = (Keep?.Care.Reign ?? Care?.Reign ?? 0) + 1; Keep = new CardKeeper(g) { HostClicks = hosted, Me = me }; (Keep.Care.Reign, Keep.Care.First, LostAt) = (reign, me, 0); }
+    internal void Shuts() => Keep = null;
+    /// <summary>(Yours to keep) how it stands, as everybody's told.</summary>
+    internal void Tells(double now) { if(Keep == null) return; (CareLine, Care) = (Keep.SayCare(now), Keep.Care); Line = Keep.Say(); Heard = CardHeard.Of(Line); }
+    /// <summary>Told again, and nothing's new.</summary>
+    internal void Still(double heard) => HeardAt = Math.Max(HeardAt, heard);
+    /// <summary>What you knew as the bank, before the game went.</summary>
+    internal void Banks(string kept) => Bank ??= CardBankKeeps.Hear(kept);
     /// <summary>What somebody tells of it. True: that's how it is now. owns: the table itself is theirs.</summary>
     internal bool Hears(string from, bool owns, string line, string said, double now) {
         var care = said.Length > 0 ? CardCare.Hear(said, now) : null; if(said.Length > 0 && (care == null || care.Keeper != from)) return false;

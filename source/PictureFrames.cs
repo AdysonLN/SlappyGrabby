@@ -27,7 +27,7 @@ internal sealed record SmokeFrame(SmokePuff[] Puffs, int Count, Vector3 Anchor, 
 internal sealed record PourFrame(LiquidPiece[] Pieces, int Count, Vector3 Anchor, float Time, long At, Matrix4x4? Through) : IOverlayFrame {
     IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through };
 }
-/// <summary>Fireworks and sparklers: every burst and stream there is, the lights they cast (Fireworks, RpFireworks.cs).</summary>
+/// <summary>Fireworks and sparklers: every burst and stream there is, the lights they cast (Fireworks, Fireworks.cs).</summary>
 internal sealed record SkyFrame(SlappyProps.FireEmitter[] Bursts, int Count, SlappyProps.FireLight[] Lights, int LightCount, Vector2[][] Forms, Vector3 Anchor, float Time, long At, Matrix4x4? Through) : IOverlayFrame {
     IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through };
 }

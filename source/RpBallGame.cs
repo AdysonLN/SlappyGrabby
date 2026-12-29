@@ -45,7 +45,7 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         else propDoings.Say(game?.PutUpSays(type) ?? (type == "rp_hoop" ? "Shift + drag moves it. Right-click for its height." : "Shift + drag moves it. Near a wall it hangs itself up."));
     }
     /// <summary>A game you've put up yourself. (Not a card table you only mind for somebody who's gone; fireworks are none.)</summary>
-    private bool YourGame(RpItem item) => item.From.Length == 0 && item.Minds.Length == 0 && !item.Test && !item.Going && item.P.Placed && PropScene.Fixture(item.P.Rig.Kind) && props.Games.Of(item)?.Several != true;
+    private bool YourGame(RpItem item) => item.From.Length == 0 && item.Whose.Minds.Length == 0 && !item.Test && !item.Going && item.P.Placed && PropScene.Fixture(item.P.Rig.Kind) && props.Games.Of(item)?.Several != true;
     private string NotNow(RpItem had, bool same) => (props.Games.Played(had), same) switch {
         (true, true) => "There's a game on at yours.",
         (true, false) => $"One game at a time: there's one on at yours ({RpName(had.P)}).",
@@ -109,14 +109,6 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
             foreach(var (name, dyes) in words.Sets) if(ImGui.MenuItem(name, string.Empty, item.Dyes == dyes) && propOwners.RpAdopt(item)) { item.Dyes = dyes; (config.RpDyes ??= new())[p.Type] = dyes; Save(); }
             ImGui.EndMenu();
         }
-    }
-
-    private readonly GameView dartHelp = new("darthelp"), ballHelp = new("ballhelp");
-
-    internal bool PlayControls(bool dart, bool shoot, string title, string? why, float scale) {
-        GamePanels.Controls(ImGui.GetBackgroundDrawList(), dart ? dartHelp : ballHelp, config, Save, GameRoom.Now,
-            title, scale, 1, why ?? "", ("LMB", shoot ? "Shoot" : "Throw"), ("RMB", "Cancel"));
-        return GamePanels.ControlsOver;
     }
 
     // ---- where to

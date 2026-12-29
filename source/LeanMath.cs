@@ -29,12 +29,22 @@ internal static class LeanMath {
     /// so far ahead (at size one). A shot at a pool table.</summary>
     internal static LeanBend LeanBowed(float over, float down, float ahead = 0) {
         Quaternion X(float share) => Quaternion.CreateFromAxisAngle(Vector3.UnitX, over * share * MathF.PI / 180);
-        return new(down, Shift: new(0, ahead - .05f * MathF.Sin(over * MathF.PI / 180) - .06f * down), Pelvis: X(.56f), Waist: X(.18f), Chest: X(.11f), Top: X(.15f), Head: X(-.72f));
+        return new(down, Shift: new(0, ahead - .05f * MathF.Sin(over * MathF.PI / 180) - .06f * down), Pelvis: X(BowShare[0]), Waist: X(BowShare[1]), Chest: X(BowShare[2]), Top: X(BowShare[3]), Head: X(-.72f));
+    }
+    private static readonly float[] BowShare = { .56f, .18f, .11f, .15f };
+    /// <summary>How far over (degrees, so much at most) brings that shoulder down to so high, the hips so far down already.</summary>
+    internal static float LeanBowFor(in LeanBase from, int side, float high, float down, float most) {
+        // (APE bends till it's near enough to a point: one far under them, and all that's near enough to it is as good as under a level)
+        const float deep = 100; var shoulder = from.Shoulder(side); var to = shoulder with { Y = high + down * from.Unit - deep };
+        return ApeReach.PitchForReach([from.Hips, from.Waist, from.Chest, from.Top], BowShare, Vector3.UnitX, shoulder, to, deep, most * MathF.PI / 180) * 180 / MathF.PI;
     }
 
-    /// <summary>What says where to stand and how bent, whatever the hands are at: down on a shot (PoolBody.cs). Look: the head round from the chest, degrees. Rise: up on
+    /// <summary>What says where to stand and how bent, whatever the hands are at: down on a shot (PoolTablesBody.cs). Look: the head round from the chest, degrees. Rise: up on
     /// something so high, the model's metres.</summary>
     internal readonly record struct LeanShot(LeanStance Stands, LeanBend Bend, float Look, LegPose Left, LegPose Right, float Rise);
+
+    /// <summary>How they stand now, for whoever poses them besides. Rise, Rises: up on something, so high, so far onto it. ToGo: metres, till they're there. Fast: how fast the game moves them. On: not as the game has them.</summary>
+    internal readonly record struct LeanNow(LeanBase Base, LeanStance Stands, LeanBend Bend, float Rise, float Rises, float ToGo, float Fast, bool On);
 
     /// <summary>Where it stands, off the game's own place: so far along its own x and z (of a body that size, metres), turned so much (degrees).</summary>
     internal readonly record struct LeanStance(Vector2 Step, float Yaw) {

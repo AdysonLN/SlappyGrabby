@@ -3,6 +3,7 @@ using GrabbySlappy;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using static SlappyProps.SceneMath;
 
 namespace SlappyProps;
 

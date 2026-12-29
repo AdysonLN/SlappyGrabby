@@ -175,7 +175,7 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
         });
     }
 
-    /// <summary>Fireworks, sparklers (RpFireworks.cs).</summary>
+    /// <summary>Fireworks, sparklers (Fireworks.cs).</summary>
     public bool DrawSky(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, SkyFrame frame) {
         if(frame.Through is not { } through) return false;
         if(fire == null && !makingFire.TryTake(out fire)) {

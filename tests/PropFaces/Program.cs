@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Numerics;
 using System.Reflection;
@@ -146,7 +145,7 @@ internal static unsafe class Program {
         Headless.Around(who);
         Headless.Answer("IClientState.IsLoggedIn", _ => true);
         Body.Give(me, Stood);
-        using(var zip = ZipFile.OpenRead(Path.Combine(Path.GetDirectoryName(Headless.Dll.Location)!, "GrabbySlappy.RpProps.zip"))) zip.GetEntry("catalog.json")!.ExtractToFile(Path.Combine(h.Folder, "catalog.json"), true);
+        Headless.PropCatalog(h.Folder);
         Headless.Set(h.Its("propPack"), "rigs", Headless.Dll.GetType("SlappyProps.PropRig")!.GetMethod("Load", Headless.Any)!.Invoke(null, [Path.Combine(h.Folder, "catalog.json")]));
         var takes = h.Its("props").GetType().GetMethod("Equip", Headless.Any)!;
         object?[] a = [me, 0, "rp_cigarette", 1f, null, (nint)0];

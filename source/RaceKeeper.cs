@@ -8,7 +8,7 @@ namespace SlappyProps;
 // Runs the race, where the track's from: who sits in which kart, the lights, what lies on the road, the times. Everybody tells it where they are, it tells everybody where all of them are.
 public sealed class RaceKeeper {
     public const double Gone = 12, LightsFor = 4.2, Waits = 45, CountsFor = 10;   // (CountsFor: from when it's started till the lights, for the others to get in)
-    public readonly RaceTold Told = new(); public readonly RaceWorld World; private readonly Random any; private int id;
+    public RaceTold Told { get; } = new(); public RaceWorld World { get; } private readonly Random any; private int id;
     private sealed class Racer { public double At; public bool Ready; public int Since; public int Throws = -1, Takes = -1, Hits = -1, Race = -1; public bool Asked; public int AskedRace; }
     private readonly Dictionary<string, Racer> racers = new(); private double first = -1, overAt, satAt = -99, startsAt = -1; private int sat; private bool changed = true;
     public RaceKeeper(RaceTrack track, int seed) { any = new Random(seed); World = new RaceWorld(track, seed + 1); World.OwnClock(); }
@@ -17,7 +17,7 @@ public sealed class RaceKeeper {
     public bool Running => Told.Phase is RacePhase.Lights or RacePhase.Races;
 
     /// <summary>Whoever put it up. Theirs to start while they're in it.</summary>
-    public string Owner = string.Empty;
+    private string Owner = string.Empty; internal void Owned(string by) => Owner = by;
     /// <summary>Whose it is to start: the owner's, else whoever's been in it the longest. Empty: nobody's in it.</summary>
     public string Starter { get { if(Told.Of(Owner) >= 0 && Owner.Length > 0) return Owner; var (who, since) = (string.Empty, int.MaxValue); foreach(var (one, r) in racers) if(Told.Of(one) >= 0 && r.Since < since) (who, since) = (one, r.Since); return who; } }
     /// <summary>Seconds till the lights. Below nothing: it hasn't been started.</summary>
@@ -69,7 +69,7 @@ public sealed class RaceKeeper {
     /// <summary>A frame. me: you, if you're in it (the owner's own kart's driven in its world); there: whether somebody's still about.</summary>
     public void Step(double now, string me, Func<string, bool> there) {
         foreach(var (who, r) in racers) if(who != me && (now - r.At > Gone || !there(who))) (left_ ??= new()).Add(who); if(left_ != null) { foreach(var who in left_) { if(Told.Of(who) is >= 0 and var i) Leaves(i); racers.Remove(who); } left_ = null; }
-        if(me.Length > 0 && Told.Of(me) is >= 0 and var own && World.Karts[own].Car is { } car) { if(!racers.TryGetValue(me, out var r)) racers[me] = r = new(); r.At = now; if(own == World.Mine) Did(r, own, World.Throws % 91, World.Threw, World.ThrewS, World.ThrewOff, World.Takes % 91, World.TookBox, World.Hits % 91, World.HitId, car.Done ? car.DoneAt : 0, now); }
+        if(me.Length > 0 && Told.Of(me) is >= 0 and var own && World.Karts[own].Car is { } car) { if(!racers.TryGetValue(me, out var r)) racers[me] = r = new(); r.At = now; if(own == World.Mine) Did(r, own, World.Threw.Nr % 91, World.Threw.What, World.Threw.S, World.Threw.Off, World.Takes % 91, World.TookBox, World.Hits % 91, World.HitId, car.Done ? car.DoneAt : 0, now); }
         if(!Running && Told.People > 0) Counts(now);
         if(Told.Phase == RacePhase.Lights && now >= Told.Start) { Told.Phase = RacePhase.Races; changed = true; }
         if(Told.People == 0) { Stop(); return; }   // (nobody left in it, over or not: all eight stand on the line again)

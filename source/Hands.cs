@@ -523,7 +523,8 @@ internal sealed class HandHold {
     private bool away;
     /// <summary>Held, but not posed: out of reach for now (takes hold again when back in reach), or it waits for a yes.</summary>
     public bool Away { get => away || Waits; set => away = value; }
-    internal bool Waits;                // (on a pair's hand, and they haven't said yes: asked and sent, not shown - Consents.HandWaits)
+    internal bool Waits { get; private set; }   // (on a pair's hand, and they haven't said yes: asked and sent, not shown - Consents.HandWaits)
+    internal void AwaitsYes(bool on) => Waits = on;
     internal bool OwnerOut;             // (whose hand it is has passed out: it holds nothing till they wake - set as it's posed, not the ghost's)
     internal bool GoesBack => Releasing || Away || OwnerOut;
     public bool Leash;                  // the hand holds a leash on them (/slappy leash: Leash.cs) - a fist, no reaching

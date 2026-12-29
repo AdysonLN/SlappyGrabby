@@ -12,7 +12,7 @@
 		<Compile Include="..\..\source\Background.cs" Link="Background.cs"/>
 		<Compile Include="..\..\source\FilesAhead.cs" Link="FilesAhead.cs"/>
 		<Compile Include="..\..\source\PackFolder.cs" Link="PackFolder.cs"/>
-		<Compile Include="..\..\source\RpPacked.cs" Link="RpPacked.cs"/>
+		<Compile Include="..\..\source\PackedProps.cs" Link="PackedProps.cs"/>
 		<Compile Include="..\..\source\Retry.cs" Link="Retry.cs"/>
 		<Compile Include="..\..\source\ModPaths.cs" Link="ModPaths.cs"/>
 		<Compile Include="..\..\source\WrittenFiles.cs" Link="WrittenFiles.cs"/>

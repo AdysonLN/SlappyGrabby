@@ -4,6 +4,7 @@ using System.Numerics;
 
 namespace SlappyProps;
 
+/// <summary>What's played on a board.</summary>
 internal enum BoardKind : byte { Chess, Checkers }
 /// <summary>How it ended. (Mate, Out: whoever's turn it is has lost; the rest of them say it themselves.)</summary>
 internal enum BoardEnd : byte { None, Mate, Out, Stale, Thrice, Dull, Bare, GaveUp, Time, Agreed, Left }
@@ -13,12 +14,14 @@ internal sealed record BoardMove(int Raw, int From, int To, int[] Path, int[] Ta
 
 /// <summary>A game on 64 squares, by its rules. Whoever starts has the numbers above 0 and sits at the first row. a1 is 0, h1 7, a8 56.</summary>
 internal abstract class BoardRules {
-    internal abstract BoardKind Kind { get; } internal readonly sbyte[] At = new sbyte[64];
+    internal abstract BoardKind Kind { get; } internal sbyte[] At { get; } = new sbyte[64];
     /// <summary>Whose turn it is: 1, or -1.</summary>
-    internal int Turn { get; private protected set; } = 1; internal int Ply { get; private protected set; } internal BoardEnd End { get; private protected set; }
+    internal int Turn { get; private set; } = 1; internal int Ply { get; private set; } internal BoardEnd End { get; private set; }
+    private protected void Sides(int turn) => Turn = turn;
     /// <summary>Everything that may be done, always in the same order: a move's told as its number in here.</summary>
-    internal IReadOnlyList<BoardMove> Moves => moves; private protected readonly List<BoardMove> moves = new();
-    private readonly Dictionary<ulong, int> seen = new(); private protected int dull;
+    internal IReadOnlyList<BoardMove> Moves => moves; protected List<BoardMove> moves { get; } = new();
+    private readonly Dictionary<ulong, int> seen = new(); private protected int Dull { get; private set; }   // (moves without anything taken, or a pawn)
+    private protected void IsDull(int moves) => Dull = moves;
     internal BoardMove? Last { get; private set; } internal abstract bool Checked { get; }
     internal void Do(int number) { var m = moves[number]; Play(m); Last = m; Ply++; Turn = -Turn; Known(); }
     private protected abstract void Play(BoardMove m); private protected abstract void List(); private protected abstract ulong Print(); private protected abstract BoardEnd Over();
@@ -37,11 +40,11 @@ internal abstract class BoardRules {
 /// <summary>Chess, all of it: castling, en passant, a pawn at the far end, mate and stalemate; drawn after three times the same, fifty moves without a pawn or anything taken, or with too little left to mate.</summary>
 internal sealed class Chess : BoardRules {
     internal const int Pawn = 1, Knight = 2, Bishop = 3, Rook = 4, Queen = 5, King = 6;
-    internal override BoardKind Kind => BoardKind.Chess; internal readonly ChessSpot Spot = new(); private readonly int[] raw = new int[256];
+    internal override BoardKind Kind => BoardKind.Chess; private readonly ChessSpot Spot = new(); private readonly int[] raw = new int[256];
     internal Chess() { Spot.Start(); Copies(); Known(); }
     /// <summary>(The tests) from a position written the usual way.</summary>
-    internal Chess(string fen) { Spot.Read(fen); Copies(); Turn = Spot.Turn; Known(); }
-    private void Copies() { for(var i = 0; i < 64; i++) At[i] = Spot.At[ChessSpot.In(i)]; dull = Spot.Dull; }
+    internal Chess(string fen) { Spot.Read(fen); Copies(); Sides(Spot.Turn); Known(); }
+    private void Copies() { for(var i = 0; i < 64; i++) At[i] = Spot.At[ChessSpot.In(i)]; IsDull(Spot.Dull); }
     internal override bool Checked => Spot.Hit(Spot.KingAt(Spot.Turn), -Spot.Turn);
     private protected override void Play(BoardMove m) { Spot.Do(m.Raw, out _); Copies(); }
     private protected override void List() {
@@ -69,7 +72,7 @@ internal sealed class Chess : BoardRules {
         return (rights & 1) != 0 && Free(5, 6) || (rights & 2) != 0 && Free(1, 3) ? "No castling now: the king would pass a square that's attacked." : "Castling: once nothing stands between your king and a rook.";
     }
     private protected override BoardEnd Over() {
-        if(moves.Count == 0) return Checked ? BoardEnd.Mate : BoardEnd.Stale; if(dull >= 100) return BoardEnd.Dull;
+        if(moves.Count == 0) return Checked ? BoardEnd.Mate : BoardEnd.Stale; if(Dull >= 100) return BoardEnd.Dull;
         // (kings alone; one knight or bishop more; bishops only, all on the same colour)
         int small = 0, knights = 0, light = 0, dark = 0; for(var i = 0; i < 64; i++) switch(Math.Abs(At[i])) { case 0 or King: break; case Knight: small++; knights++; break; case Bishop: small++; if((((i >> 3) + i) & 1) == 0) dark++; else light++; break; default: return BoardEnd.None; }
         return small <= 1 || knights == 0 && (light == 0 || dark == 0) ? BoardEnd.Bare : BoardEnd.None;
@@ -87,7 +90,7 @@ internal sealed class Chess : BoardRules {
 
 /// <summary>A chess position to work with fast: ten wide, twelve high, so what's off the board is found by looking. A move: from, to (7 bits each), what a pawn turns into (3).</summary>
 internal sealed class ChessSpot {
-    internal readonly sbyte[] At = new sbyte[120]; internal int Turn = 1, Rights, Past, Dull; internal ulong Key; private readonly int[] king = new int[3];   // (Rights: 1 2 white short, long; 4 8 black's. Past: the square just jumped over by a pawn)
+    internal sbyte[] At { get; } = new sbyte[120]; internal int Turn { get; private set; } = 1; internal int Rights { get; private set; } private int Past; internal int Dull { get; private set; } internal ulong Key { get; private set; } private readonly int[] king = new int[3];   // (Rights: 1 2 white short, long; 4 8 black's. Past: the square just jumped over by a pawn)
     internal const sbyte Off = 99; private static readonly int[] Knights = { -21, -19, -12, -8, 8, 12, 19, 21 }, Ways = { -11, -9, 9, 11, -10, -1, 1, 10 };
     private static readonly ulong[] keys = Keys(); private static ulong[] Keys() { var k = new ulong[13 * 120 + 16 + 120 + 1]; var h = 0x9E3779B97F4A7C15UL; for(var i = 0; i < k.Length; i++) { h ^= h << 13; h ^= h >> 7; h ^= h << 17; k[i] = h; } return k; }
     private static ulong KeyOf(int piece, int at) => keys[(piece + 6) * 120 + at];
@@ -145,19 +148,21 @@ internal sealed class ChessSpot {
 
 /// <summary>Checkers, on the dark squares. Rules: 1 a king goes as far as it likes; 2 men take backwards too, and go on as a king if they get there on the way; 4 nobody has to take.</summary>
 internal sealed class Checkers : BoardRules {
-    internal const int Long = 1, Back = 2, Free = 4; internal const int Man = 1, King = 2; internal override BoardKind Kind => BoardKind.Checkers; private readonly int rules; internal int Rules => rules; internal override bool Checked => false; internal CheckSpot Spot; private readonly CheckMove[] raw = new CheckMove[256];
+    internal const int Long = 1, Back = 2, Free = 4; internal const int Man = 1, King = 2; internal override BoardKind Kind => BoardKind.Checkers; private readonly int rules; internal int Rules => rules; internal override bool Checked => false; private CheckSpot Spot; private readonly CheckMove[] raw = new CheckMove[256];
     internal Checkers(int rules) { this.rules = rules; Spot = CheckSpot.Start; Copies(); Known(); }
-    internal Checkers(int rules, CheckSpot from, int turn) { this.rules = rules; Spot = from; Turn = turn; Copies(); Known(); }
+    internal Checkers(int rules, CheckSpot from, int turn) { this.rules = rules; Spot = from; Sides(turn); Copies(); Known(); }
     private void Copies() { for(var i = 0; i < 64; i++) { var b = 1UL << i; At[i] = (sbyte)((Spot.Mine & b) != 0 ? (Spot.Kings & b) != 0 ? 2 : 1 : (Spot.Theirs & b) != 0 ? (Spot.Kings & b) != 0 ? -2 : -1 : 0); } if(Turn < 0) for(var i = 0; i < 64; i++) At[i] = (sbyte)-At[i]; }
     private protected override void List() { var n = Spot.All(raw, Turn, rules); for(var i = 0; i < n; i++) { ref var m = ref raw[i]; var path = new int[m.Count]; for(var k = 0; k < m.Count; k++) path[k] = (int)(m.Path >> k * 6 & 63); var takes = new int[m.TakeCount]; for(var k = 0; k < takes.Length; k++) takes[k] = (int)(m.TakeAt >> k * 6 & 63); moves.Add(new BoardMove(i, m.From, m.To, path, takes, m.Crowns ? King : 0)); } }
-    private protected override void Play(BoardMove m) { dull = m.Takes.Length > 0 || (Spot.Kings >> m.From & 1) == 0 ? 0 : dull + 1; Spot = Spot.After(raw[m.Raw]); Turn = -Turn; Copies(); Turn = -Turn; }
+    private protected override void Play(BoardMove m) { IsDull(m.Takes.Length > 0 || (Spot.Kings >> m.From & 1) == 0 ? 0 : Dull + 1); Spot = Spot.After(raw[m.Raw]); Sides(-Turn); Copies(); Sides(-Turn); }
     private protected override ulong Print() => Mix(Spot.Mine * 3 + 1) ^ Mix(Spot.Theirs * 5 + 2) ^ Mix(Spot.Kings * 7 + 3) ^ (Turn > 0 ? 0 : 0x5555UL);
-    private protected override BoardEnd Over() => moves.Count == 0 ? BoardEnd.Out : dull >= 80 ? BoardEnd.Dull : BoardEnd.None;
+    private protected override BoardEnd Over() => moves.Count == 0 ? BoardEnd.Out : Dull >= 80 ? BoardEnd.Dull : BoardEnd.None;
     // (their squares have numbers: 1 to 32, from the top as whoever starts sees it at the bottom... so as it's written everywhere)
     private static int Number(int at) => (at >> 3) * 4 + (at & 7) / 2 + 1;
     internal override (string Why, int[] Not) Stuck(int from) { if(At[from] * Turn <= 0) return (string.Empty, []); foreach(var m in moves) if(m.From == from) return (string.Empty, []); return (moves.Count > 0 && moves[0].Takes.Length > 0 && (rules & Free) == 0 ? "Another one of yours has to take first." : "There's nowhere for it to go.", []); }
     internal override string Says(int number) { var m = moves[number]; return Number(m.From) + (m.Takes.Length > 0 ? "x" : "-") + Number(m.To); }
 }
+
+/// <summary>A move at checkers while they're being looked for: the squares it goes over, what it takes.</summary>
 internal struct CheckMove { public int From, To, Count, TakeCount; public UInt128 Path, TakeAt; public ulong Takes; public bool Crowns; }
 /// <summary>A checkers position: whose turn it is, theirs, which of them are kings.</summary>
 internal readonly record struct CheckSpot(ulong Mine, ulong Theirs, ulong Kings) {

@@ -11,12 +11,11 @@ internal sealed record GameParts(Settings Config, Action Save, Props Props, Prop
     Sounds Sounds, SoundEngine Engine, Phone Phone, PhoneCamera Camera, PhoneFlipCamera Eye, Walker Walker, StandingBody Standing, LeanView View, Tipsiness Tipsy, Crouching Crouching, KissBones KissBones, Scene Scene,
     Leashes Leashes, Fight Fight, LedAnimation Timelines, Overlay Overlay, GhostPicture Ghosts, QuickBar QuickBar, Keys Pressed);
 
-/// <summary>A game: what it's played at, and the rest of the plugin under the names it's had from the start - the games' files are the same as in the builds before
-/// the refactor, and what's mended in one goes into the other.</summary>
-internal abstract class Game(GameParts parts) : TableGame {
-    protected readonly GameParts its = parts;
+/// <summary>A game: what it's played at, and the rest of the plugin under short names.</summary>
+internal abstract class Game(GameParts parts, GameHub games) {
+    protected GameParts its { get; } = parts;
     /// <summary>The other games there are.</summary>
-    internal GameHub Games { get; set; } = null!;
+    internal GameHub Games { get; } = games;
 
     protected Settings config => its.Config;
     protected void Save() => its.Save();
@@ -39,7 +38,7 @@ internal abstract class Game(GameParts parts) : TableGame {
     protected bool RpMoving => its.Placed.IsPlacing || its.Placed.IsSliding;
     /// <summary>What's kept of a chair, of what's under a cloth: how the hand's round it.</summary>
     protected RpGripped RpGripFor(in RpHow how, RpHandForm hand, float palm, float size, float spot) => its.Grips.For(how, hand, palm, size, spot);
-    protected static (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward)? LeanArm(nint who, int side, PropHands.RpArm arm) => LeanPoses.LeanArm(who, side, arm.View);
+    protected static (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward)? LeanArm(nint who, int side, in RpArmView arm) => LeanPoses.LeanArm(who, side, arm);
 
     // ---- the body
     protected const float LeanStepMost = 1.05f;            // (metres, of a body that size: further off than that they walk)
@@ -60,26 +59,7 @@ internal abstract class Game(GameParts parts) : TableGame {
 
     /// <summary>What it's called everywhere: one that's nobody else's to know has a number of its own.</summary>
     internal static string PoolKey(RpItem item) => item.Key.Length > 0 ? item.Key : "#" + item.P.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
-}
 
-/// <summary>All of them, for one another, and what they have in common: their menus (GameMenus.cs), the window they're started from (GamesWindow.cs), the game's
-/// own bars out of the way (GameScreen.cs), sat still at a table (GamesHold.cs).</summary>
-internal sealed partial class GameHub {
-    private readonly GameParts its;
-    internal PoolTables Pool { get; }
-    internal CardTables Cards { get; }
-    internal BoardTables Boards { get; }
-    internal Races Races { get; }
-    internal Fireworks Fire { get; }
-
-    internal GameHub(GameParts parts) {
-        its = parts;
-        (Pool, Cards, Boards, Races, Fire) = (new(parts), new(parts), new(parts), new(parts), new(parts));
-        foreach(var game in new Game[] { Pool, Cards, Boards, Races, Fire }) game.Games = this;
-    }
-
-    private Settings config => its.Config;
-    private void Save() => its.Save();
-    private Phone phone => its.Phone;
-    private Props props => its.Props;
+    /// <summary>Whose keys those are (GamePanels.AllControls), by what it's played on.</summary>
+    internal static string KeysOf(Prop p) => p.Rig.Kind switch { "race" => "racehelp", "pool" => "poolhelp", "hoop" => "ballhelp", "dartboard" => "darthelp", "board" => p.Pose == 1 ? "checkershelp" : "chesshelp", _ => CardTables.CardKindOf(p) switch { CardKind.Roulette => "roulettehelp", CardKind.Blackjack => "blackjackhelp", _ => "pokerhelp" } };
 }

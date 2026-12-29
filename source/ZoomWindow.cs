@@ -52,9 +52,9 @@ internal static unsafe class ZoomDrag {
     public static float Snap(float zoom) => MathF.Abs(zoom - 1f) < Catch ? 1f : zoom;
 
     /// <summary>Ctrl + the mouse wheel over the window: a notch a tenth bigger or smaller, landing on whole tenths.</summary>
-    public static bool Wheel(ref float zoom, float least, float most) {
+    public static bool Wheel(ref float zoom, float least, float most, bool? hovered = null) {
         var io = ImGui.GetIO();
-        if(!io.KeyCtrl || io.MouseWheel == 0 || !ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows)) return false;
+        if(!io.KeyCtrl || io.MouseWheel == 0 || !(hovered ?? ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows))) return false;
         var tenths = io.MouseWheel > 0 ? MathF.Floor(zoom * 10f + 0.01f) + 1f : MathF.Ceiling(zoom * 10f - 0.01f) - 1f;
         var next = Math.Clamp(tenths / 10f, least, most);
         if(MathF.Abs(next - zoom) < 0.001f) return false;

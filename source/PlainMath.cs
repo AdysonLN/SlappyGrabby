@@ -101,6 +101,13 @@ internal static class PlainMath {
         // TwoBone takes the same side at a half turn. Right on the cutoff we still want the short arc.
         return dot < -0.99999f ? TwoBone.Between(from, to) : PinSolver.Between(from, to);
     }
+    /// <summary>Two bones so long, from there to a point as far as they go (never quite straight), the joint between them out that way: where that is, and where they end.</summary>
+    internal static (Vector3 Joint, Vector3 End) Bent(Vector3 from, Vector3 to, float first, float second, Vector3 pole, float most = .995f) {
+        var mid = from + Vector3.UnitX * first;
+        var far = Vector3.Distance(from, to); if(far > (first + second) * most) to = from + (to - from) * ((first + second) * most / far);
+        TwoBone.Toward(from, mid, mid + Vector3.UnitX * second, to, pole, out var upper, out var joint, out var lower);
+        return (joint, joint + Vector3.Transform(Vector3.Transform(Vector3.UnitX * second, upper), lower));
+    }
 
     /// <summary>The turn taking one frame (fingers, palm facing) onto another - both at once.</summary>
     internal static Quaternion TurnFrame(Vector3 fromFingers, Vector3 fromFacing, Vector3 toFingers, Vector3 toFacing) {

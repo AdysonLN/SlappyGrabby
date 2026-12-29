@@ -146,7 +146,7 @@ internal sealed class PropSmoke(PropsSeen seen, PropPicture picture, SmokeAir ai
         public int Compare(SmokePuff a, SmokePuff b) => Vector3.DistanceSquared(b.At, Eye).CompareTo(Vector3.DistanceSquared(a.At, Eye));
     }
 
-    /// <summary>Glows where it burns. (Sparks have a light of their own: RpFireworks.cs)</summary>
+    /// <summary>Glows where it burns. (Sparks have a light of their own: Fireworks.cs)</summary>
     private static bool Embers(Prop p) => p.Lit && p.Rig.Kind is not ("firework" or "sparkler");
 
     // (what somebody else has in it: a sparkler's trail, bubbles over a kart)

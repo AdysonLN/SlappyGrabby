@@ -34,8 +34,9 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
     Leading leading, Leading.People people, Companions companions, Carrying carrying, Leashes leashes,
     Grabbing grabbing, Names names, Consents consents, LetGoOfAll letGo, StatCounts statCounts, Action saveStats) {
     private HandSlots hands => holds.ActingNow.Hands;
-    /// <summary>Where a game you're at wants you (Games.cs). Null: nowhere.</summary>
-    internal Func<Vector3?> Seat { get; set; } = static () => null;
+    /// <summary>Where a game you're at wants you (TableGame.cs). Null: nowhere.</summary>
+    private Func<Vector3?> seat = static () => null;
+    internal void Also(Func<Vector3?> asked) => seat = asked;
     internal bool Active => followingPair;
     internal nint Owner => followingPair ? followedOwner : 0;
 
@@ -79,7 +80,7 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
             var whyNot = !config.WalkWithPair ? "off in settings" : !walker.IsOn ? "no movement hook" : "gpose / riding / not logged in";
             if(followingPair) Finish(whyNot);
             WalkWhy(whyNot);
-            if(walker.IsOn && !Client.IsGPosing && Seat() is { } place) { pace = WalkPace.Walk; Go(place); } else Go();
+            if(walker.IsOn && !Client.IsGPosing && seat() is { } place) { pace = WalkPace.Walk; Go(place); } else Go();
             return;
         }
         PutTargetBack();
@@ -114,7 +115,7 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
         }
         Finish(why);
         // (to your shot round a pool table, to your seat: by itself)
-        if(Seat() is { } seat) { pace = WalkPace.Walk; Go(seat); WalkWhy("to your place at a table"); return; }
+        if(seat() is { } there) { pace = WalkPace.Walk; Go(there); WalkWhy("to your place at a table"); return; }
         Go();
         WalkWhy(why);
     }
@@ -236,7 +237,7 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
         WalkWhy("walking with them");
         // ("Delayed random following": what they sent a moment ago - all of it - FollowNatural.cs)
         var late = FollowLateOn(leashed);
-        if(late) lead = LateLead(remote.Owner, lead);
+        if(late) lead = lateLead.Of(remote.Owner, lead);
         if(!followingPair || remote.Walk.ClaimAt > followingSince) followingSince = remote.Walk.ClaimAt == default ? DateTime.UtcNow : remote.Walk.ClaimAt;
         followingPair = true;
         followedOwner = remote.Owner;

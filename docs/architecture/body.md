@@ -68,7 +68,7 @@ The members below are the ones to ask. The last column names the classes that as
 | a swing that no joint is strained by, a hand kept in reach | `ArmPlacer.ComfortableSwing`, `ArmPlacer.EdgeSwing`, `ArmPlacer.Prefer`, `ArmPlacer.Adjust`, `ArmPlacer.KeepInReach` | `PhonePoser`, `LeanPoses`, `Arms`, `BoneShape` |
 | a goal brought to where the arm's reach ends | `ArmPlacer.Within` | `PlacedHands`, `Signs`, `PropHands`, `PropScene`, `ToyPosing`, `LeanPlans` |
 | a hand kept out of the trunk or out of the camera's sight | `ArmPlacer.Outside`, `ArmPlacer.OutsideView`, `ViewVolume`, `ArmHang`, `ArmViewHistory` | `PhonePoser`, `Arms` |
-| the elbow bent for a target, nothing else | `ArmPlacer.Bend`, `ArmPlacer.ReachPalm`, `ArmTurns`, `TwoBone.Toward`, `TwoBone.Between` | `Arms`, `CarryPoser`, `Tits`, `Fight`, `PropScene`, `LooseChains` |
+| the elbow bent for a target, nothing else | `ArmPlacer.Bend`, `ArmPlacer.ReachPalm`, `ArmTurns`, `TwoBone.Toward`, `TwoBone.Between` | `Arms`, `CarryPoser`, `Tits`, `Fight`, `PropScene`, `LooseChains`, `CardBodies`, `RaceSeat`, `Fireworks` (by `PlainMath.Bent`) |
 | a slap that lands and goes back | `ArmStrike`, `ArmPlacer.Strike`, `ArmPlacer.StrikeMoves` | `SlapSwing` |
 | a hand shown toward the camera | `ArmPlacer.Present`, `ArmPlacer.Presentation` | `Arms` |
 | an arm after a learned example, followed over frames | `ArmGuide`, `ArmGuideDriver`, `ArmGuideSearch`, `ArmGuideFit`, `ArmGuideWay`, `ArmGuide.Easiest`, `ArmGuide.Hold` | `HandPlace`, `PlacedHands`, `PropHands`, `LeanPlans` |
@@ -86,7 +86,7 @@ The members below are the ones to ask. The last column names the classes that as
 | a hand's turn taken round toward a way | `HandWay` | `HandPoser`, `PropScene`, `LeanHand` |
 | a grip round a handle or a bar | `ArmPlacer.Grip`, `ArmPlacer.GripFrame`, `GripArc`, `AxialSurface`, `ProfileSurface`, `RoundedBar` | `HandPoser`, `GripWork`, `ToyPosing`, `GrabRules` |
 | fingers laid across a palm | `ArmPlacer.FingersAcrossPalm` | `HandPoser` |
-| fingers shaped, curled, closed until they touch | `HandShapes`, `FingerBend`, `FingerLay`, `FingerMeasure`, `FingerSample.FromModel`, `FingerClosing`, `FingerConstraint`, `HandPatch`, `IPointGap` | `GripWork`, `HandPoser`, `ToyPosing`, `LeanHand`, `Contact` |
+| fingers shaped, curled, closed until they touch | `HandShapes`, `FingerBend`, `FingerLay`, `FingerMeasure`, `FingerSample.FromModel`, `FingerClosing`, `FingerConstraint`, `HandPatch`, `IPointGap` | `GripWork`, `HandPoser`, `ToyPosing`, `LeanHand`, `PoolBodies`, `Contact` |
 | an open hand lying on something flat | `FlatHand.On`, `SeenPoints` | `LeanFingers`, `LeanHand` |
 | a tube or an opening held by its shape | `ArmGrasp`, `ArmGrasp.Build`, `ArmGrasp.Ease`, `GraspTube`, `BodyData.Shaft`, `BodyData.ArmRegions` | `Arms` |
 | a palm seated on the skin round it | `HandSeat` | `SkinLanding`, `HandPoser`, `HoleFits`, `Contact` |
@@ -98,7 +98,7 @@ The members below are the ones to ask. The last column names the classes that as
 | the mouth or a hand brought to a spot by the whole body | `BodyReach.Solve`, `BodyReach.SolvePosture`, `BodyReach.Glide`, `ReachGlide`, `ReachBounds`, `ReachGoal`, `ReachRig.Prepare` | `Stances`, `LeanMath`, `StanceReach` |
 | squatting, kneeling, tiptoes, sitting on a height | `BodyReach.Squat`, `BodyReach.Kneel`, `BodyReach.Tiptoe`, `BodyReach.SitForHeight`, `BodyReach.SeatForHeight`, `KneelTarget`, `HipsLevel.Of` | `Stances`, `LeanMath`, `StandingBody` |
 | hips moved with the feet kept | `BodyReach.PlaceHips`, `BodyReach.KeepStance`, `BodyReach.LiftHeel` | `Stances`, `PhonePoser`, `StandingBody`, `StanceReach` |
-| the back bent, turned, nodded, rocked | `BodyReach.BendBack`, `BodyReach.BendToward`, `BodyReach.TurnBack`, `BodyReach.TurnFor`, `BodyReach.PitchForReach` | `Leaning`, `StanceReach`, `HandPoser`, `LeashArms` |
+| the back bent, turned, nodded, rocked | `BodyReach.BendBack`, `BodyReach.BendToward`, `BodyReach.TurnBack`, `BodyReach.TurnFor`, `BodyReach.PitchForReach` | `Leaning`, `LeanMath`, `StanceReach`, `HandPoser`, `LeashArms` |
 | what of the pose is put back after a reach, hips let down again | `BodyReach.RestoreArms`, `BodyReach.RestoreHead`, `BodyReach.RestoreNeck`, `BodyReach.Settle` | `Leaning`, `Stances`, `StandingBody` |
 | a place to stand for a lean, a step taken there | `StandBody`, `BodyReach.StandFor`, `BodyReach.Step`, `BodyReach.HipsBetween` | `LeanMath`, `StandingBody` |
 | two mouths meeting, both bodies bending for it | `BodyReach.Meet`, `MeetingSearch`, `ReachStay` | `Kissing`, `Stances` |

@@ -36,7 +36,6 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Frames frames;
     private readonly Endings endings;
     private readonly FrameStart frameStart;
-    private readonly DrawnDeltas drawnDeltas = new();
     // Whether anything may be drawn in the game's picture, and what went wrong with it (OverlayGate.cs). And all that's drawn there (Overlay.cs).
     private readonly OverlayGate picture = new();
     private readonly Overlay overlay;
@@ -153,7 +152,6 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PropWaits propWaits = new();
     private readonly PropDoings propDoings;
     private readonly PropOwners propOwners;
-    private readonly PropMakers propMakers;
     private readonly PropSharing propSharing;
     private readonly FlameDrag flameDrag = new();
     private readonly PropOffers propOffers;
@@ -805,9 +803,10 @@ public sealed partial class Plugin : IDalamudPlugin {
             pairs, consents, map);
         ballGame = new BallGame(mainConfig, props, propPack, propDoings, propOwners, propMessages, tipsiness, soundPlayer, tumbling, pairs, Save, map);
         throwing = new Throwing(mainConfig, props, propHands, propDoings, propWaits, propSharing, propMessages, propFaces, placedProps, propGhost,
-            mouseOwner, soundPlayer, tumbling, ballGame, wrecks, propPack, propEffects, companions, consents, participants, map);
+            mouseOwner, soundPlayer, tumbling, ballGame, new BallKeys(mainConfig, Save), wrecks, propPack, propEffects, companions, consents, participants, map);
+        var propMakers = new PropMakers(props, pairs);
         propWords = new PropWords(mainConfig, props, propPack, propHands, drinkColour, propOwners, propSharing, propMessages, pairs, pairRoster,
-            placedProps, tumbling, throwing, propMakers = new PropMakers(props, pairs));
+            placedProps, tumbling, throwing, propMakers);
         plainModels = new PlainModels(mainConfig, props, propPack, propModels, looseModels, ownObjects, standInLooks, propMessages, placedProps);
         // (a kiss, a mouth that's busy, someone being carried: the head's theirs. And whom a phone has turned to its lens)
         propsFrame = new PropsFrame(props, mainConfig, propModels, looseModels, propFaces, propEffects, drinkColour,
@@ -815,7 +814,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(heldThings, ballGame), new(props, propPack, drinkColour, who => propHands.RpTrack(who), side => toybox.HeldIn(side) >= 0, propDoings));
         propBench = new PropBench(mainConfig, props, propPack, propModels, looseModels, ownObjects, propsFrame, plainModels, SelfActor, devKey, Save,
             RpGroups.Select(g => (g.Tab.ToString(), g.Title, g.Props)), RpName, map.Hits, p => Tumbling.RpShape(p));
-        HearProps();
+        HearProps(propMakers);
         unsafe {
             passedOut = new PassedOut(mainConfig, tipsiness, pairs.ByCode, new(() => SelfActor()?.Address ?? 0, pairs, () => tipsiness.Off || InDuty || Client.IsGPosing || fight.Down || animationSync.AnimHeld(SelfActor()?.Address ?? 0)),
                 new(who => (Seated(who), standing!.Leant(who)), fight.FightSkeletonOf, kissBones.KissDone), [
@@ -874,10 +873,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         leanHandles = new LeanHandles(config, leans, leanPicker, standing, propHands, mouseOwner, grabbing, handleGhost, legHandles, keys, () => UiScale, PluginTip.Show);
         leanFrame = new LeanFrame(config, leans, leanAgain, leanPicker, leanPoses, standing, propPack, props, propHands, mouseOwner, pairs.All);
         propOffers = new PropOffers(mainConfig, props, propDoings, propSharing, propHands, standing, tipsyScreen, flameDrag, mouseOwner.BlockGrab, Image);
-        var propMenus = new PropMenus(props, propDoings, propOwners);
+        var propMenus = new PropMenus(props, propDoings, propOwners, propMakers);
         propHandles = new PropHandles(config, props, placedProps, propGhost, propModels, propDoings, propOwners, propFaces, mouseOwner, surfaceLook, tipsyScreen,
             propHands, handleGhost, handleScreen, grabbing, propOffers, overlay, Save, leanView,
-            propMenus, ballGame, tumbling, throwing, propMakers);
+            propMenus, ballGame, tumbling, throwing);
         passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
 
         // ---- what was kept from last time
@@ -1073,15 +1072,15 @@ public sealed partial class Plugin : IDalamudPlugin {
             stateIn, stateOut, endpoint, remoteHands, pairEmotes, holds);
         onlineCount = new OnlineCount(serverLink);
 
-        // ---- what there is to play (GamesFrame.cs: where it comes in)
+        // ---- what there is to play (GameHub.cs: where it comes in)
         games = new GameHub(new(mainConfig, Save, props, propPack, propModels, propDoings, propWaits, propOwners, propKeys, placedProps, propHandles, propSharing, propHands, propFaces, propEffects, looseModels, grips,
             ballGame, pairs, pairRoster, pairSounds, serverLink, soundPlayer, sounds, phone, phoneCamera, phoneFlipCamera, walker, standing, leanView, tipsiness, crouching, kissBones, scene, leashes, fight, ledAnimation,
             overlay, Ghosts, quickBar, keys));
         games.Join();
-        povHead.InHead = games.InHead;
-        following.Seat = games.Walks;
-        idleWearers.AtTable = games.FaceFor;
-        passedOut.Stood = (stances.HeelsLiftModel, who => standing.SwayOf(who).Much > 0);
+        povHead.Also(games.InHead);
+        following.Also(games.Walks);
+        idleWearers.AtTables(games.FaceFor);
+        passedOut.Stands(stances.HeelsLiftModel, who => standing.SwayOf(who).Much > 0);
         games.AddWindows(windows);
         serverInfoBar = new ServerInfoBar(mainConfig, serverLink, pairRoster, new NearbyPairs(pairs), settingsWindow, optionsWindow);
         pairListView = new PairListView(mainConfig, pairRoster, pairList, autoPairs, pairSounds, serverLink, pairs.ByIdent, pairMenu,
@@ -1092,8 +1091,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         // ---- the Quick Bar and the last windows
         honorificTitle = new HonorificTitle(mainConfig, pluginLinks.HonorificRuns, () => SelfLalafell);
         windows.AddWindow(rpWindow = new PropsWindow(mainConfig, propPack, props, propDoings, heldThings, placedProps, propOffers, propMenus, toybox, tipsiness,
-            devKey, Save, phone, quickBar, ballGame, throwing, tumbling) { SparkHues = games.Fire.RpSparkHues });
-        propBubbles = new PropBubbles(mainConfig, props, propDoings, placedProps, propOffers, propSharing, rpWindow, propMenus, Save, throwing, phone, propMakers);
+            devKey, Save, phone, quickBar, ballGame, throwing, tumbling));
+        propBubbles = new PropBubbles(mainConfig, props, propDoings, placedProps, propOffers, propSharing, rpWindow, propMenus, Save, throwing, phone);
         quickTiles = MakeTiles();
         // (what can go on the Quick Bar, in the picker's order)
         quickCatalog.Add(new QuickTiles(mainConfig, quickTiles).Sources);
@@ -1185,7 +1184,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         NamePlates.OnNamePlateUpdate += characterStatus.Write;   // (first: a hidden one shows none)
         hiddenNamePlates.Listen();
         targetCircle.Listen();
-        frames.Start(MakeFrameLists(slapsFelt));   // (last: from here on the frame runs)
+        frames.Start(MakeFrameLists(slapsFelt, new DrawnDeltas()));   // (last: from here on the frame runs)
     }
 
     // ---- where somebody's spot is (HoleSpots.cs)
@@ -1226,7 +1225,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     /// <summary>Who keeps something by the prop, or by who has it.</summary>
-    private void HearProps() {
+    private void HearProps(PropMakers propMakers) {
         propDoings.Begun += propMessages.Began;
         propOwners.Passed += propMessages.Passed;
         propOwners.TakenElsewhere += propSharing.TakenElsewhere;

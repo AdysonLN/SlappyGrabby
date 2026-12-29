@@ -106,7 +106,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
     internal void PoseBeforeHands() {
         LeanBodiesRead();
         // (someone leaning on something: as a drunk is posed, with no drink in it)
-        foreach(var (who, body) in leanBodies) if(!swaying.ContainsKey(who) && (body.On || body.Stays || around.Pairs.For(who) is { } pair && (pair.Standing.Stance != null || pair.Standing.Legs != null) || leans.At(who, 0) != null || leans.At(who, 1) != null || Plays(who) || Squats(who))) swaying[who] = new() { Weight = body.On ? 1 : 0 };
+        foreach(var (who, body) in leanBodies) if(!swaying.ContainsKey(who) && (body.On || body.Stays || around.Pairs.For(who) is { } pair && (pair.Standing.Stance != null || pair.Standing.Legs != null) || leans.At(who, 0) != null || leans.At(who, 1) != null || players?.Plays(who) == true || players?.Squats(who) == true)) swaying[who] = new() { Weight = body.On ? 1 : 0 };
         if(swaying.Count == 0) return;
         foreach(var (who, t) in swaying) {
             // (passed out: the sway goes as they do, it was gone at once)
@@ -318,7 +318,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         var toModel = Quaternion.Inverse(b.RootTurn);
         var hips = b.Leant == null ? b.Hips : b.Stands.Out(b.Hips, b.Leant.Base.Pivot, b.Unit);
         hips += sway.Hips * (b.Unit * (walk.HipShare * b.W)) + Vector3.Transform(walk.Hips, toModel) * (b.W / b.Scale)
-            + Vector3.Transform(b.Lean.Hips * b.Unit, b.Faces) + Vector3.UnitY * ((b.Leant?.Rise ?? 0) * b.W);
+            + Vector3.Transform(b.Lean.Hips * b.Unit, b.Faces) + Vector3.UnitY * ((b.Leant?.Hop.Rise ?? 0) * b.W);
         for(var side = 0; side < 2; side++) Pin(b, side, t, wired, toModel);
         // Seated, only the restless heel has a target. Leave the seat and the other leg alone.
         var reach = StanceReach.Read(b.Body, b.Pose, ref legModel);
@@ -366,7 +366,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         if(b.Leant is { } body) {
             var foot = body.Feet[side];
             var step = LeanStance.Between(default, foot.At, b.StepWeight);
-            at = step.Out(at, body.Base.Pivot, b.Unit) + Vector3.UnitY * ((foot.Lift * b.Unit + body.Rise) * b.StepWeight);
+            at = step.Out(at, body.Base.Pivot, b.Unit) + Vector3.UnitY * ((foot.Lift * b.Unit + body.Hop.Rise) * b.StepWeight);
             (leg.Stood, leg.Step) = (at + off, step.Turn);
             leg.Pin = b.Put(side).Target(leg.Stood, turn, leg.Step, b.Unit, b.W);
             return;
@@ -415,7 +415,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         // (leant over, the head comes up again: looking where it was)
         var up = Quaternion.Slerp(Quaternion.Identity, LeanBend.Turn(lean.Head), .5f);
         // (down on a shot: round to where it goes, half in the neck)
-        if(b.Leant is { Look: not 0 } shot) up = LeanY(shot.Look * .5f * b.W) * up;
+        if(b.Leant is { Hop.Look: not 0 } shot) up = LeanY(shot.Hop.Look * .5f * b.W) * up;
         // (something at the mouth: the head where it was, the neck gives a little)
         if(b.Held > 0) {
             var now = StanceReach.Read(b.Body, b.Pose, ref legModel);

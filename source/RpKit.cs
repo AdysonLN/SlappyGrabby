@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static SlappyProps.SceneMath;
 
 namespace SlappyProps;
 
@@ -51,14 +52,12 @@ public sealed partial class PropScene
         var r=p.Rig;
         if(r.Burns.Length==3)return new(0,0,r.Burns[1]+(r.Burns[0]-r.Burns[1])*p.Fill+p.Pushed);
         if(r.Kind=="match"){var (x,z)=Burnt(p);return new(x*.6f,0,MathF.Min(z+.013f,r.Tip[2]-.002f*(1-p.Fill)));}
-        if(r.Kind=="sparkler")return new(0,0,SparkZ(p));
+        if(r.Kind=="sparkler")return new(0,0,Sparks.EndOf(p));
         return r.Tip.Length==3?new(r.Tip):default;
     }
     // (a match: how far down it's charred, and how far over what's charred has bent)
     static (float X,float Z) Burnt(Prop p){var b=p.Rig.Burn;float gone=1-p.Fill;return (.0042f*gone*gone,b[2]+(b[1]-.0016f-b[2])*p.Fill);}
 
-    static readonly Vector3 None=new(.0001f);
-    static Part Gone(Vector3 at)=>Part.Map(at,at,Quaternion.Identity,None);
     // (a lid in the other hand: where that has it by now)
     static Vector3 LidOff(Prop p){float o=Ease(p.Open);return new(p.LidBy*.060f*o*o,0,(.045f+.35f*p.Rig.Lid[2])*o);}
     /// <summary>What of it moves, over what its rig does by itself.</summary>
@@ -84,7 +83,7 @@ public sealed partial class PropScene
                 else{b[5]=Part.Move(by+fell);b[6]=Part.Move(by+fell-Z*(full*(1-MathF.Max(ash,.05f))));}
                 break;
             }
-            case "firework" or "sparkler":SampleFire(p);break;
+            case "firework" or "sparkler":Sparks.Sample(p,FireAge(p),FuseLeft(p));break;
             case "hoop":SampleHoop(p);break;
             case "dartboard":SampleBoard(p);break;
             case "match":
@@ -181,11 +180,11 @@ public sealed partial class PropScene
     // ---- where two hands do something: the spot they meet at (off the middle of the shoulders, the chest's way), how each thing's turned there and
     // which side of it its hand's on. Looked for offline: the easiest for both arms. The one's hand x to its own side.
     internal readonly record struct Meet(Vector3 At,Quaternion One,Vector3 OneSide,Quaternion Two,Vector3 TwoSide);
-    static Vector3 Mir(Vector3 v,float s)=>v with {X=v.X*s};
-    static Quaternion Mir(Quaternion q,float s)=>s>0?q:new(q.X,-q.Y,-q.Z,q.W);
     readonly record struct Front(Quaternion Chest,Vector3 Middle,float Size,float S)
     {
         public Vector3 Way(Vector3 v)=>Vector3.Transform(Mir(v,S),Chest);
+        /// <summary>A way of the world's, in their own frame.</summary>
+        public Vector3 Own(Vector3 way)=>Mir(Vector3.Transform(way,Quaternion.Inverse(Chest)),S);
         public Vector3 At(Vector3 v)=>Middle+Way(v)*Size;
         public Quaternion Turn(Quaternion q)=>Quaternion.Normalize(Chest*Mir(q,S));
     }
@@ -313,7 +312,6 @@ public sealed partial class PropScene
         return age>=leaves+go?"complete":null;
     }
     static float Hang(Prop p)=>p.Rig.Burns.Length==3?p.Rig.Burns[2]*p.Ash:0;
-    static float Bumped(float t,float at)=>Ease((t-at)/.05f)*(1-Ease((t-at-.05f)/.11f));
     /// <summary>So much ash knocked off one: (as it happens) its end, how much.</summary>
     public event Action<Prop,float> Fell_;
     string RunStub(Job j,ActorPose a,float age)

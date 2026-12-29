@@ -137,7 +137,7 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
     /// <summary>Sat down - on the ground or a chair (the game's sitting): their legs stay as they are - nothing crouches or
     /// kneels for a kiss or a grab; the back and the head still turn to it.</summary>
     internal static unsafe bool Seated(nint actor) =>
-        actor != 0 && ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->Mode == FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.InPositionLoop || CardTables.CardSeated(actor);   // (at a table of ours: RpCardsBody.cs)
+        actor != 0 && ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->Mode == FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.InPositionLoop || TableSeats.Has(actor);   // (at a table of ours: CardTablesBody.cs)
 
     internal static float KissUnit(Body body, hkaPose* pose, int count) {
         var hara = BoneIndex(body, pose, "n_hara");

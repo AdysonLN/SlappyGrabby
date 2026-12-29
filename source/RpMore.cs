@@ -261,7 +261,7 @@ internal sealed class PropGround {
 }
 
 /// <summary>Decoded extended prop sync fields covering fills, counts, dyes, feeding, tossing, and breaking.</summary>
-internal readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", float Size = 0, bool Lets = false, int Fed = 0, int FedSo = -1, string With = "", float Lasts = 0, float Wakes = 0, DragSaid Drag = default, float[]? Toss = null, string Lies = "", string Flies = "", bool Winds = false, bool Swings = false, Vector2 Aims = default, string Broke = "", string Hits = "", string Via = "", string Game = "", string GameMore = "", string By = "");
+internal readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", float Size = 0, bool Lets = false, int Fed = 0, int FedSo = -1, string With = "", float Lasts = 0, float Wakes = 0, DragSaid Drag = default, float[]? Toss = null, string Lies = "", string Flies = "", bool Winds = false, bool Swings = false, Vector2 Aims = default, string Broke = "", string Hits = "", string Via = "", (string? Set, string? More) Game = default, string By = "");
 
 /// <summary>Encodes and decodes extended RP prop state fields and applies received updates from paired players.</summary>
 internal sealed partial class PropWords {
@@ -278,7 +278,7 @@ internal sealed partial class PropWords {
             if(p.Ash > .05f) Add('a', N(MathF.Round(p.Ash * 5) / 5));
             if(p.Ends.Length > 0) Add('e', p.Ends);
             if(p.Rig.Zones.Length == 4 && item.Dyes.Length > 0) Add('k', item.Dyes);
-            if(props.Games.Of(item)?.Says(item) is { Length: > 0 } set) { Add('W', set); if(props.Games.Of(item)!.SaysMore(item) is { Length: > 0 } more) Add('Z', more); }   // (a firework: how it's set, since when it's going - RpFireworks.cs)
+            if(props.Games.Of(item)?.Says(item) is { Length: > 0 } set) { Add('W', set); if(props.Games.Of(item)!.SaysMore(item) is { Length: > 0 } more) Add('Z', more); }   // (a firework: how it's set, since when it's going - Fireworks.cs)
             throwing.RpTossSay(item, Add);
         }
         if(p.Wakes > 0) Add('Y', N(MathF.Round(p.Wakes * 100) / 100));
@@ -330,8 +330,8 @@ internal sealed partial class PropWords {
                 case 's': said = said with { Back = true }; break;
                 case 'S' when is_: said = said with { Size = Math.Clamp(n, .2f, 2f) }; break;
                 case 'k' when PropDyes.RpDyesFit(v): said = said with { Dyes = v }; break;
-                case 'W' when v.Length < 120: said = said with { Game = v }; break;
-                case 'Z' when v.Length < 60: said = said with { GameMore = v }; break;
+                case 'W' when v.Length < 120: said = said with { Game = (v, said.Game.More) }; break;
+                case 'Z' when v.Length < 60: said = said with { Game = (said.Game.Set, v) }; break;
                 case 'b' when is_: said = said with { Made = Math.Clamp((int)n, 0, 2) }; break;
                 case 'g' when is_: said = said with { Gripped = SwingWrap(n) }; break;
                 case 'h' when RpRecipes.Things.ContainsKey(v): said = said with { Of = v }; break;
@@ -369,7 +369,7 @@ internal sealed partial class PropWords {
     /// <summary>A pair's, not at anything: as they've said it is.</summary>
     private void RpHearMore(RpItem item, PropMessages.Heard history, in RpMoreSaid said) {
         if(item.P.Rig.Zones.Length == 4) item.Dyes = said.Dyes;
-        if(said.Game.Length > 0) props.Games.Of(item)?.Hears(item, said.GameMore.Length > 0 ? said.Game + "|" + said.GameMore : said.Game);
+        if(said.Game.Set is { Length: > 0 } game) props.Games.Of(item)?.Hears(item, said.Game.More is { Length: > 0 } more ? game + "|" + more : game);
         if(props.Scene is not { } scene || item.P.Busy) return;
         if(said.Size > 0 && item.P.Placed && MathF.Abs(item.P.Size - said.Size) > .002f) item.P.Size = said.Size;
         // (only what's new: what's been seen done here since is ahead of what was said)

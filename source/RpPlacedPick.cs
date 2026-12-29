@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace GrabbySlappy;
 
@@ -31,5 +33,26 @@ internal static class RpPlacedPick {
             if(score < least) { least = score; best = i; }
         }
         return best;
+    }
+}
+
+/// <summary>The boxes there are this frame, and which of them the mouse is on: looked for anew only when they or the mouse have moved.</summary>
+internal sealed class PlacedBoxes {
+    private List<RpPlacedPick.Box> boxes = new(), last = new();
+    private (Vector3 From, Vector3 Way, float Pixel) ray;
+    private int picked = -1;
+
+    internal void Clear() => boxes.Clear();
+    internal void Add(in RpPlacedPick.Box box) => boxes.Add(box);
+    /// <returns>Which, in the order they were added, or -1.</returns>
+    internal int On(Vector3 from, Vector3 way, float pixel) {
+        // (the same boxes in the same order give the same index, even if it's another glass there now)
+        var all = CollectionsMarshal.AsSpan(boxes);
+        if(ray != (from, way, pixel) || !all.SequenceEqual(CollectionsMarshal.AsSpan(last))) {
+            picked = RpPlacedPick.On(from, way, pixel, all);
+            ray = (from, way, pixel);
+            (boxes, last) = (last, boxes);
+        }
+        return picked;
     }
 }

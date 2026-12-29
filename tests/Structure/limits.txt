@@ -15,8 +15,8 @@ casts of an address: 298
 uses of old.: 0
 static members of Plugin used outside it: 0
 uses of Plugin by the classes in it: 0
-fields that aren't private: 741
-fields used by another class: 523
+fields that aren't private: 735
+fields used by another class: 522
 the game's structs in windows: 66
 methods over 300 lines: 4
 functions handed to a constructor beyond three: 87

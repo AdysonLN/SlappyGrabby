@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -127,7 +127,7 @@ internal sealed class HandAsking(Settings config, Pairs pairs, PairRoster roster
     internal void WaitForYes() {
         var self = SelfActor()?.Address ?? 0;
         foreach(var hold in hands)
-            if(hold is { Releasing: false, Leash: false } && hold.Actor != self && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand) hold.Waits = !Client.IsGPosing && consents.HandWaits(hold);
+            if(hold is { Releasing: false, Leash: false } && hold.Actor != self && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand) hold.AwaitsYes(!Client.IsGPosing && consents.HandWaits(hold));
     }
 
     /// <summary>Every frame: who's asking (a pair's hand on yours, not agreed yet), "once" ending as hands part, the prompt.</summary>

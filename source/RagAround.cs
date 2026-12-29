@@ -16,7 +16,7 @@ internal static unsafe class RagAround {
     internal static (int Colliders, int Near, int Triangles) Last;
 
     internal static (Vector3 At, Vector3 Normal)? RpHits(Vector3 from, Vector3 way, float far) =>
-        CardTables.CardFlat(from, way, far, out var top) && !(BGCollisionModule.RaycastMaterialFilter(from, way, out var first, far) && Vector3.Distance(from, first.Point) < Vector3.Distance(from, top)) ? (top, Vector3.UnitY) :   // (a card table's top isn't the game's own)
+        TableTops.Hit(from, way, far, out var top) && !(BGCollisionModule.RaycastMaterialFilter(from, way, out var first, far) && Vector3.Distance(from, first.Point) < Vector3.Distance(from, top)) ? (top, Vector3.UnitY) :   // (a card table's top isn't the game's own)
         BGCollisionModule.RaycastMaterialFilter(from, way, out var hit, far) ? (hit.Point, PropGhost.RpNormal(hit, way)) : null;
 
     internal static void Look(RagWorld world, Vector3 at, float reach) {

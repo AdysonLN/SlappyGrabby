@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using GrabbySlappy;
+using static SlappyProps.SceneMath;
 
 namespace SlappyProps;
 
@@ -131,11 +132,6 @@ public sealed partial class PropScene
     static float KeptIn(float drew)=>.34f+.08f*MathF.Min(drew,4);
     float Breath(Feeding f)=>double.IsNaN(f.Drawn)?0:KeptIn(f.Long)+BreathLong(f.Long)+.15f-(float)(clock-f.Drawn);
 
-    static void Eases(ref float x,ref float by,float to,float stiff,float dt)
-    {
-        float gap=x-to,push=(by+gap*stiff)*dt,left=MathF.Exp(-stiff*dt);(x,by)=(to+(gap+push)*left,(by-push*stiff)*left);
-        if(MathF.Abs(x-to)<.0005f&&MathF.Abs(by)<.01f)(x,by)=(to,0);
-    }
 
     // Which part of it goes to their lips, seen that way: a glass's rim on their side of it, the middle of a bottle's mouth, a straw's end.
     static Vector3 DrunkFrom(Prop p,Quaternion turn,Vector3 toLips)
@@ -153,7 +149,6 @@ public sealed partial class PropScene
     internal Func<Prop,Pose,Vector3,bool,(float Cost,Vector3 Wrist,Vector3 Fingers,Vector3 Palm)?> Strain;
     internal Func<Prop,bool> FeedReady {private get;set;}
 
-    static float Beside(Vector3 p,Vector3 a,Vector3 b){var d=b-a;return Vector3.Distance(p,a+d*Math.Clamp(Vector3.Dot(p-a,d)/MathF.Max(d.LengthSquared(),1e-6f),0,1));}
     float FeedCost(Prop p,ActorPose a,ActorPose b,int pick,float to,float tilt,bool rough)
     {
         var (goal,_,_,way)=ToTheirs(p,a,b,to,tilt,PickOf(pick),0);
@@ -168,7 +163,7 @@ public sealed partial class PropScene
         {
             // (its burning end away from that hand, and from the face behind it)
             var tip=EffectCues.Socket(p.Rig,goal.At,goal.Turn,p.Size,TipOf(p));
-            cost+=1500*MathF.Max(0,.032f-MathF.Min(Beside(tip,s.Wrist,ends),Vector3.Distance(tip,ends+s.Palm*(.02f*hand))))+300*MathF.Max(0,.14f-Vector3.Distance(tip,a.Lips.At));
+            cost+=1500*MathF.Max(0,.032f-MathF.Min(SceneMath.Beside(tip,s.Wrist,ends),Vector3.Distance(tip,ends+s.Palm*(.02f*hand))))+300*MathF.Max(0,.14f-Vector3.Distance(tip,a.Lips.At));
         }
         return cost;
     }

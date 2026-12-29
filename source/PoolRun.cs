@@ -13,14 +13,14 @@ internal sealed class PoolRun {
     /// <summary>Something to hear: when, what, how hard (m/s), where; which ball, what of it (the pocket, the other ball).</summary>
     internal readonly record struct Knock(float T, Sort What, float Hard, float X, float Y, int Ball, int Of);
 
-    internal readonly List<Knot>[] Path = new List<Knot>[PoolTable.Balls];
-    internal readonly List<Knock> Knocks = new();
-    internal readonly PoolBall[] Ends = new PoolBall[PoolTable.Balls];
-    internal readonly List<(int Ball, int Hole)> In = new();
-    internal int First = -1;                                     // (the first one the white one touches)
-    internal bool Rails;                                         // (a cushion after that)
-    internal float Lasts;
-    internal int Steps;
+    private readonly List<Knot>[] Path = new List<Knot>[PoolTable.Balls];
+    internal List<Knock> Knocks { get; } = new();
+    internal PoolBall[] Ends { get; } = new PoolBall[PoolTable.Balls];
+    internal List<(int Ball, int Hole)> In { get; } = new();
+    internal int First { get; private set; } = -1;                                     // (the first one the white one touches)
+    private bool Rails;                                         // (a cushion after that)
+    internal float Lasts { get; private set; }
+    private int Steps;
 
     private const double G = 9.81, Slides = .20, Rolls = .0110, Twists = 10, Bounce = .960, Rub = .050, Bite = .15, R = PoolTable.Ball, D2 = 4 * R * R;
     private const double Dt = 1.0 / 1000, Marks = .040, Longest = 24;
