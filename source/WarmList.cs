@@ -6,7 +6,7 @@ namespace GrabbySlappy;
 
 /// <summary>What there is to compile ahead (Warm.cs): ours, and a library's.</summary>
 internal static class WarmList {
-    /// <summary>Every method of an assembly, and what it uses of generic ones made with structs (List&lt;Target&gt;.Add): no assembly has those compiled.</summary>
+    /// <summary>Methods worth compiling ahead, including generics made with structs.</summary>
     /// <returns>With the types a generic one is made with.</returns>
     internal static List<(MethodBase Method, RuntimeTypeHandle[]? With)> WarmMethods(Assembly of) {
         var found = new List<(MethodBase Method, RuntimeTypeHandle[]? With, int Size)>();
@@ -14,8 +14,13 @@ internal static class WarmList {
         foreach(var type in of.GetTypes()) {
             if(type.ContainsGenericParameters) continue;
             foreach(var member in type.GetMembers(all))
-                if(member is MethodBase { IsAbstract: false, ContainsGenericParameters: false } method && method.GetMethodBody()?.GetILAsByteArray() is { } code)
+                if(member is MethodBase { IsAbstract: false, ContainsGenericParameters: false } method && method.GetMethodBody()?.GetILAsByteArray() is { } code) {
+                    // Tiny field accessors normally inline. Record formatting and copies are often never called.
+                    if(method.IsSpecialName && code.Length <= 8 && (method.Name.StartsWith("get_", StringComparison.Ordinal) || method.Name.StartsWith("set_", StringComparison.Ordinal))) continue;
+                    if(method.Name is "PrintMembers" or "ToString" or "<Clone>$" or "Deconstruct" &&
+                       method.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false)) continue;
                     found.Add((method, null, code.Length));
+                }
         }
         static bool Struct(Type t) => t.IsValueType;
         var generic = new HashSet<Type>();

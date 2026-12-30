@@ -7,6 +7,7 @@
 		<LangVersion>latest</LangVersion>
 		<RootNamespace>GrabbySlappy.Tests</RootNamespace>
 		<AssemblyName>Background.Tests</AssemblyName>
+		<DefineConstants Condition="'$(CtrlBurst)' == 'true'">$(DefineConstants);SLAPPY_CTRL_BURST</DefineConstants>
 	</PropertyGroup>
 	<ItemGroup>
 		<Compile Include="..\..\source\Background.cs" Link="Background.cs"/>

@@ -24,6 +24,17 @@ internal static class Background {
     /// <summary>For what's running: unloading has begun.</summary>
     internal static CancellationToken Stopping => stop.Token;
 
+    /// <summary>Worker limit per CPU-intensive batch while the game is running, including its calling worker.</summary>
+    internal static int BatchWorkers(int logicalProcessors, bool layout = false) {
+#if SLAPPY_CTRL_BURST
+        // Round down in the burst build to leave headroom on small machines.
+        // The layout spent more CPU time beyond eight workers without finishing sooner.
+        return Math.Clamp((int)(logicalProcessors * 2L / 3), 1, layout ? 8 : 16);
+#else
+        return Math.Clamp(1 + (logicalProcessors - 1) / 3, 1, 8);
+#endif
+    }
+
     /// <summary>Begun on another thread. Asked for once it's unloading, or not begun by then: never done, and the task is a cancelled one - so whoever
     /// reads what came of it asks first whether it did (IsCompletedSuccessfully).</summary>
     /// <param name="after">Only once this has ended, whichever way.</param>

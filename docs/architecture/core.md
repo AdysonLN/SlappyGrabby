@@ -59,7 +59,9 @@ Two nested types stay public in `Plugin`, `Plugin.LeashSkinLook` and `Plugin.RpK
 
 ### Starting up
 
-`WarmUp` (`Warm.cs`, `WarmList.cs`) compiles the plugin's methods on low-priority threads, reads game tables, opens short sounds and calls each library once. `Frames` runs nothing of ours until `WarmUp.CodeReady` is true, which is when compiling is done or has taken too long. `WarmUp.LibrariesReady` comes later and is asked by whoever starts heavy library work.
+`WarmUp` (`Warm.cs`, `WarmList.cs`) compiles code on low-priority threads, reads game tables and opens short sounds. Tiny property accessors and generated record formatting, cloning and deconstruction methods are left for first use. Startup compilation and each APE point layout use `Background.BatchWorkers` independently, including the worker that starts the batch. The default build uses one third of the logical processors available to .NET, rounded up and capped at eight. The experimental `-p:CtrlBurst=true` build uses two thirds, rounded down, with a minimum of one. Startup compilation uses up to sixteen workers and each point layout uses up to eight. Pass the same property to the Background tests.
+
+`WarmLibraries` prepares Aftertouch.Render and APE on one of those threads. The first local arm scene exercises a practice hold without scanning APE again. `Frames` runs nothing of ours until `WarmUp.CodeReady` is true, which is when compiling is done or has taken too long. `WarmUp.LibrariesReady` comes later and is asked by whoever starts heavy library work.
 
 The reason is hitches: a method's first call compiles it, and a few hundred first calls in one frame stop the game visibly. If a first use of yours would hold a frame up and can be done off the game's thread, add it to `WarmUp`. The suite FirstUse checks what a first use costs.
 

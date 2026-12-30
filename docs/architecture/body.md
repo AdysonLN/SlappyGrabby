@@ -207,6 +207,8 @@ An arm search takes milliseconds, and frames have none to spare. So an arm on me
 
 `ArmsAhead.UpdateArmBody` runs every frame on the UI side and gets ready what the search needs before the first reach, also in GPose where there is no measured body.
 
+Building a body can take seconds. `Arms.ArmFewCores` sets APE's point layout parallelism from `Background.BatchWorkers`. A body is made only for you, for those your hands are on, and for the one the mouse has been on for a moment **while the grab keys are held**. What is made for the mouse alone is stopped when the keys go up or the mouse has gone to somebody else. A finished one is kept as long as the surface it was made of (`SkinLibrary.SurfaceIdle`, `SurfacesKept`).
+
 ## 3. Placed arms and hands
 
 A placed arm is one that is put somewhere and turned some way, with no skin to lie on: a sign, something held up, a phone, a toy.
@@ -242,7 +244,7 @@ The tables stay in the plugin: every sign's angles and spots, the grips by size,
 | `SkinCloud` | sampled skin points, rest transforms, patches, the hand's mesh and the built surface of one person |
 | `MeasuredBodies` | the parts of a measured body: openings, mouth, shafts, breasts; `MeasuredBodies.MeasuredFor` asks |
 | `SkinNow` | where any skin point is at this moment (`SkinNow.SkinPointNow`) |
-| `SkinPicker` | where on whose skin the mouse points |
+| `SkinPicker` | where on whose skin the mouse points. Mesh picking checks visibility and cursor distance before requesting a skin. |
 | `SurfaceLanding`, `SkinLanding` | how a hand lands there and stays: which surface, how deep, which way the palm lies |
 | `Contact` | the patch of skin a hand is touching, so that the fingers can close on it |
 

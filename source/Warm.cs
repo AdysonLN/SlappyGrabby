@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // The plugin's code compiled ahead, on a few quiet threads as it loads: .NET compiles a method the first time it's run -
 // left to that, the first frame froze the game for up to half a second, and the first use of anything else (a window, a
 // kiss, a cigarette...) again. The game's tables looked things up in are read in then too. Our part of the frame waits
-// until it's all there (a second or two). A plugin's code is compiled whole the first time, so what's made here is what
+// until it's all there or the startup timeout expires. A plugin's code is compiled whole the first time, so what's made here is what
 // runs. Nothing is run, only compiled (but for the tables, the settings' text, the gates to other plugins and the short sounds); one that can't be is left for its
 // first use, as before. (By AdysonLN)
 // What the parts of the frame set up when they first run is spread over frames: FirstRuns, FrameSteps.cs.
@@ -45,7 +45,8 @@ internal sealed class WarmUp(Settings mainConfig, SettingsStore store, SoundEngi
                     for(int i; !warmStop && (i = Interlocked.Increment(ref next)) < methods.Count;)
                         try { RuntimeHelpers.PrepareMethod(methods[i].Method.MethodHandle, methods[i].With); } catch(Exception) { Interlocked.Increment(ref failed); }
                 }
-                var others = new Thread[Math.Clamp(Environment.ProcessorCount / 2, 1, 4) - 1];
+                // This thread also compiles once the tables and gates are ready.
+                var others = new Thread[Background.BatchWorkers(Environment.ProcessorCount) - 1];
                 for(var i = 0; i < others.Length; i++) others[i] = Quiet(Compile);
                 _ = HandPlace.Guide;
                 WarmTables();

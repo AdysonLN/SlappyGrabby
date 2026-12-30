@@ -10,12 +10,13 @@ internal sealed class ArmsAhead(Settings config, Holds holds, HoldPoses holdPose
     private readonly List<(nint Who, bool Skin)> armBodiesWanted = new();   // (made anew every frame)
 
     /// <summary>(Every frame, UI) the arms' bodies.</summary>
-    internal void UpdateArmBody() {
+    /// <param name="grabKeys">The grab keys are held, the mouse on the world.</param>
+    internal void UpdateArmBody(bool grabKeys) {
         PreparePlacedArms();
         var me = Client.IsGPosing ? 0 : Objects.LocalPlayer?.Address ?? 0;
         armBodiesWanted.Clear();
         if(me != 0) WantArmBodies(me);
-        arms.UpdateArmBodies(me, armBodiesWanted, grabMesh.PickedWithin(ArmPointIdle)?.Actor ?? 0);
+        arms.UpdateArmBodies(me, armBodiesWanted, grabMesh.PickedWithin(ArmPointIdle)?.Actor ?? 0, grabKeys);
         for(var side = 0; side < 2; side++) arms.PrepareGrasp(side, me != 0 ? hands[side] : null, config.MeasuredSpots);
     }
 

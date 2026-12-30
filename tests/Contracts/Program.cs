@@ -94,6 +94,7 @@ internal static class Program {
         else Console.WriteLine("     (stand-ins' looks not tried: source/LeashFiles is missing)");
         Clothes.Run(Check);
         ArmAnew.Run(Check);
+        ArmBodiesStop.Run(Check);
         Tried();
         Named();
         Commands();

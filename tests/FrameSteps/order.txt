@@ -200,7 +200,7 @@ UiOn | watching pairs | leading.UpdateWatchers
 UiOn | target circle | targetCircle.Update
 UiOn | C+ undo (draw) | drawnDeltas.Update
 UiOn | refresh hands | () => { holds.DropGoneHolds(); liveHands.RefreshHands(); gposeHandPoser.RefreshGposeHands(); }
-UiOn | arm body | armsAhead.UpdateArmBody
+UiOn | arm body | () => armsAhead.UpdateArmBody(interaction.OverlayUp)
 UiOn | leash reach | leashReach.UpdateLeashReach
 UiOn | leash window | leashCommands.UpdateLeashWindow
 UiOn | rope grounds | leashRopes.UpdateRopeGrounds

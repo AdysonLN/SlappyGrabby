@@ -2,6 +2,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<AssemblyName>GrabbySlappy</AssemblyName>
+		<DefineConstants Condition="'$(CtrlBurst)' == 'true'">$(DefineConstants);SLAPPY_CTRL_BURST</DefineConstants>
 		<Authors>CandyApple</Authors>
 		<Product>Slappy &amp; Grabby</Product>
 		<Title>Slappy &amp; Grabby</Title>

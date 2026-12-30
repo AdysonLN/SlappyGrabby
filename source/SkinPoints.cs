@@ -530,11 +530,7 @@ internal sealed partial class SkinPicker(Settings config, SkinNow skinNow, HandD
         var pickSelf = near.Self;
         pickNoLoose = !pickNoHair && grabbing.SlidesOnSelf(pickSelf) ? pickSelf : 0;
         foreach(var who in actors) {
-            if(!near.Has(who)) continue;
-            RequestSkin(who);
-            if(Skin(who) is not { } cloud || !Root(who, out var at, out var turn, out var scale)) continue;
-            // (its surface once for this pick - built in the background, dropped on the UI side: either may happen meanwhile)
-            var surface = wantSurface ? cloud.Surface : null;
+            if(!near.Has(who) || !Root(who, out var at, out var turn, out var scale)) continue;
             // (nowhere near the mouse: not looked at at all - every one of their skin points worked out and put on the
             // screen, for everyone in reach, was most of what a held grab key cost in a crowd. All of a body's within
             // this far of its hips, whatever its pose; hips or that edge off the screen - a close-up: looked at as ever)
@@ -548,6 +544,11 @@ internal sealed partial class SkinPicker(Settings config, SkinNow skinNow, HandD
                 if(projection.TryProject(hips, out var hipsScreen) && projection.TryProject(hips + sideways * around, out var edgeScreen) &&
                    Vector2.Distance(mouse, hipsScreen) > Vector2.Distance(hipsScreen, edgeScreen) + wide + cell * 2) continue;
             }
+            // A cold pick must not queue model reads for people both tests above can already rule out.
+            RequestSkin(who);
+            if(Skin(who) is not { } cloud) continue;
+            // (its surface once for this pick - built in the background, dropped on the UI side: either may happen meanwhile)
+            var surface = wantSurface ? cloud.Surface : null;
             // (and of the one under the mouse, only the skin round the bones that are near it: each bone on the screen
             // with how far its skin reaches from it - the rest of the body's points not worked out at all)
             if(cloud.Patches == null) MakePatches(cloud);

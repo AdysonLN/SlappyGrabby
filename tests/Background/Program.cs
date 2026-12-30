@@ -22,6 +22,17 @@ internal static class Program {
     private static bool Ended(Task task) { try { return task.Wait(Long); } catch(AggregateException) { return true; } }
 
     private static int Main() {
+        foreach(var (logical, third, burst) in new[] { (1, 1, 1), (2, 1, 1), (4, 2, 2), (6, 2, 4), (8, 3, 5), (12, 4, 8), (16, 6, 10), (20, 7, 13), (24, 8, 16), (32, 8, 16), (64, 8, 16) }) {
+#if SLAPPY_CTRL_BURST
+            var expected = burst;
+#else
+            var expected = third;
+#endif
+            var actual = Background.BatchWorkers(logical);
+            Check($"{logical} logical processors allow {expected} workers per batch", actual == expected, actual);
+            var layout = Background.BatchWorkers(logical, layout: true);
+            Check($"{logical} logical processors cap body layouts at {Math.Min(expected, 8)}", layout == Math.Min(expected, 8), layout);
+        }
         var said = new ConcurrentQueue<string>();
         Background.Failed = (name, ex) => said.Enqueue($"{name}: {ex.Message}");
         Before(said);

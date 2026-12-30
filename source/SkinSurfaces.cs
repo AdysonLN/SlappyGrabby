@@ -14,9 +14,9 @@ namespace GrabbySlappy;
 internal static unsafe partial class SkinLibrary {
     private const float SurfaceCell = 0.006f;            // (m: the decimation's cube)
     private const float SurfaceHairCell = 0.012f;        // (m: the hair's - a sheet of many cards, most of a character's vertices)
-    private const int SurfacesKept = 6;                  // (others' surfaces at once, besides yours: past that, the one asked for longest ago is dropped)
+    internal const int SurfacesKept = 6;                 // (others' surfaces at once, besides yours: past that, the one asked for longest ago is dropped)
     private const long SurfaceRetry = 30_000;            // (ms: after a failed build, not tried again for this long)
-    private const long SurfaceIdle = 120_000;            // (ms: not asked for this long - dropped, but never yours)
+    internal const long SurfaceIdle = 600_000;           // (ms: not asked for this long - dropped, but never yours. An arm's body is made of it, which is seconds of work - ArmHold.cs)
     private const float SurfacePointNear = 0.025f;       // (m: a surface vertex stands for the nearest kept point of its kind this near, at rest)
     private const float SurfaceOfPointNear = 0.01f;      // (m: a kept point's surface vertex: the nearest of its kind this near, at rest)
 
@@ -27,7 +27,7 @@ internal static unsafe partial class SkinLibrary {
     /// Asks for a character's surface (main thread): built in the background if it isn't there, isn't being built and
     /// didn't fail just now - and only with the setting on and the skin read. One is built at a time: while another is,
     /// this one waits for a later call (the callers ask every frame) - but yours and a hold's target never wait (they're
-    /// few). Every call keeps it from being dropped; once a second, the others not asked for in two minutes are dropped,
+    /// few). Every call keeps it from being dropped; once a second, the others not asked for in SurfaceIdle are dropped,
     /// and the ones asked for longest ago past SurfacesKept (never yours).
     /// </summary>
     internal static void RequestSurface(nint actor) {
@@ -107,7 +107,7 @@ internal static unsafe partial class SkinLibrary {
         var self = YourBody();
         foreach(var (who, other) in skins.All) {
             if(who == self || other.Surface == null || now - other.SurfaceUsedAt < SurfaceIdle) continue;
-            DropSurface(other, "surface: dropped (not asked for in two minutes)");
+            DropSurface(other, $"surface: dropped (not asked for in {SurfaceIdle / 60_000} minutes)");
         }
         TrimSurfaces(now, self);
     }

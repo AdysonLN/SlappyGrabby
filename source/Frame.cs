@@ -254,7 +254,7 @@ public sealed partial class Plugin {
                 new("target circle", targetCircle.Update),
                 new("C+ undo (draw)", drawnDeltas.Update),
                 new("refresh hands", () => { holds.DropGoneHolds(); liveHands.RefreshHands(); gposeHandPoser.RefreshGposeHands(); }),
-                new("arm body", armsAhead.UpdateArmBody),
+                new("arm body", () => armsAhead.UpdateArmBody(interaction.OverlayUp)),
                 new("leash reach", leashReach.UpdateLeashReach),
                 new("leash window", leashCommands.UpdateLeashWindow),
                 new("rope grounds", leashRopes.UpdateRopeGrounds),
