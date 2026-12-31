@@ -207,7 +207,9 @@ An arm search takes milliseconds, and frames have none to spare. So an arm on me
 
 `ArmsAhead.UpdateArmBody` runs every frame on the UI side and gets ready what the search needs before the first reach, also in GPose where there is no measured body.
 
-Building a body can take seconds. `Arms.ArmFewCores` sets APE's point layout parallelism from `Background.BatchWorkers`. A body is made only for you, for those your hands are on, and for the one the mouse has been on for a moment **while the grab keys are held**. What is made for the mouse alone is stopped when the keys go up or the mouse has gone to somebody else. A finished one is kept as long as the surface it was made of (`SkinLibrary.SurfaceIdle`, `SurfacesKept`).
+The hand queue merges requests for the same actor in first-request order, keeping any request for skin. It feeds the skin queue even while the arm builder is busy. Hover has one replaceable slot. A hand with a surface ready but no current scene preempts work for hover alone. A hand on that same actor keeps the running job. Both queues share one arm builder.
+
+Building a body can take a second. APE keeps the last dozen it built: the same skin read anew (a redraw, clothes put back) costs a few milliseconds. `Arms.ArmFewCores` sets APE's point layout parallelism from `Background.BatchWorkers`. The arms ask for your own body only while the grab keys are held over the world, a hand is in use (including on yourself), or a partner is needed for a reach or rest. An idle redraw waits until the next such request. Other bodies are prepared for the hands or when the mouse stays on someone **while the grab keys are held**. What is made for the mouse alone is stopped when the keys go up or the mouse has gone to somebody else. A finished one is kept as long as the surface it was made of (`SkinLibrary.SurfaceIdle`, `SurfacesKept`).
 
 ## 3. Placed arms and hands
 

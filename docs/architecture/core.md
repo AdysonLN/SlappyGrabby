@@ -59,9 +59,17 @@ Two nested types stay public in `Plugin`, `Plugin.LeashSkinLook` and `Plugin.RpK
 
 ### Starting up
 
-`WarmUp` (`Warm.cs`, `WarmList.cs`) compiles code on low-priority threads, reads game tables and opens short sounds. Tiny property accessors and generated record formatting, cloning and deconstruction methods are left for first use. Startup compilation and each APE point layout use `Background.BatchWorkers` independently, including the worker that starts the batch. The default build uses one third of the logical processors available to .NET, rounded up and capped at eight. The experimental `-p:CtrlBurst=true` build uses two thirds, rounded down, with a minimum of one. Startup compilation uses up to sixteen workers and each point layout uses up to eight. Pass the same property to the Background tests.
+`WarmList` reads declared methods and constructors directly. Only property accessors need an IL size check. The metadata scan resolves calls on constructed types and generic method specializations. The log separates scanning from the compilation batch. Setup runs alongside the other workers and its time is included in the batch. Sound and library timings follow separately.
 
-`WarmLibraries` prepares Aftertouch.Render and APE on one of those threads. The first local arm scene exercises a practice hold without scanning APE again. `Frames` runs nothing of ours until `WarmUp.CodeReady` is true, which is when compiling is done or has taken too long. `WarmUp.LibrariesReady` comes later and is asked by whoever starts heavy library work.
+`WarmUp` (`Warm.cs`, `WarmList.cs`) compiles code on low-priority threads, reads game tables and opens short sounds. Tiny property accessors and generated record formatting, cloning and deconstruction methods are left for first use. Each APE point layout uses `Background.BatchWorkers`, one third of the logical processors available to .NET rounded up and capped at four. Startup compilation can keep workers busy for several seconds, so `Background.WarmWorkers` caps that count at two, including the worker that reads the tables.
+
+`WarmList` keeps direct generic calls with value types. When it also scans private collection helpers, it leaves selected bulk copies, set operations and compatibility checks for first use. Lookup, insertion and resize helpers stay in the queue. Generated record comparison operators and boxed equality wait for first use. Typed equality and hashing stay ready. FirstUse checks these choices against the current runtime.
+
+Each warm-up worker pauses for 10 ms after about 10 ms of compilation, between methods. Pauses end 12 seconds after startup for the main batch and 24 seconds after startup for libraries, leaving headroom before the 20 and 30 second readiness timeouts. The frame thread and interactive APE calculations never take these pauses.
+
+The bone hook can run as soon as `WarmUp.CodeReady` opens. The main batch includes the Ape.Game adapter, selected APE poses and the private helpers listed in `WarmList.FrameHelpers` for hand previews, soft physics and props. APE skips the assembly-wide type and generic scans. Surface construction and the first local practice hold compile the remaining solver paths on demand. Other top-level plugin classes defer private instance helpers except virtual methods, special names and compiler callbacks. Windows and command classes also defer private static helpers.
+
+`WarmLibraries` prepares Aftertouch.Render on one worker. Drawing and measuring wait for `WarmUp.LibrariesReady` or its timeout. Short sounds follow on the worker without delaying either gate.
 
 The reason is hitches: a method's first call compiles it, and a few hundred first calls in one frame stop the game visibly. If a first use of yours would hold a frame up and can be done off the game's thread, add it to `WarmUp`. The suite FirstUse checks what a first use costs.
 

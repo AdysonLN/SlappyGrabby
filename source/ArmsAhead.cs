@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 internal sealed class ArmsAhead(Settings config, Holds holds, HoldPoses holdPoses, Pairs pairs, Actors ownActors, Toybox toybox, HandPreview handPreview, HandPoser handPoser, HandPoser ghostPoser,
     Arms arms, GrabMesh grabMesh, RestingHands restingHands, LineUps lineUps) {
     private HandSlots hands => holds.ActingNow.Hands;
-    private readonly List<(nint Who, bool Skin)> armBodiesWanted = new();   // (made anew every frame)
+    private readonly List<(nint Who, bool Skin)> armBodiesWanted = new(3);   // two hands and a resting partner
 
     /// <summary>(Every frame, UI) the arms' bodies.</summary>
     /// <param name="grabKeys">The grab keys are held, the mouse on the world.</param>
@@ -16,7 +16,7 @@ internal sealed class ArmsAhead(Settings config, Holds holds, HoldPoses holdPose
         var me = Client.IsGPosing ? 0 : Objects.LocalPlayer?.Address ?? 0;
         armBodiesWanted.Clear();
         if(me != 0) WantArmBodies(me);
-        arms.UpdateArmBodies(me, armBodiesWanted, grabMesh.PickedWithin(ArmPointIdle)?.Actor ?? 0, grabKeys);
+        arms.UpdateArmBodies(me, armBodiesWanted, grabMesh.PickedWithin(ArmPointIdle)?.Actor ?? 0, grabKeys, holds.AnyHand);
         for(var side = 0; side < 2; side++) arms.PrepareGrasp(side, me != 0 ? hands[side] : null, config.MeasuredSpots);
     }
 
@@ -84,18 +84,29 @@ internal sealed class ArmsAhead(Settings config, Holds holds, HoldPoses holdPose
         }
     }
 
+    // Keep the first position and merge stronger requests from a second hand or the line-up.
+    private void QueueBody(nint who, bool skin) {
+        if(who == 0) return;
+        for(var i = 0; i < armBodiesWanted.Count; i++) {
+            if(armBodiesWanted[i].Who != who) continue;
+            if(skin) armBodiesWanted[i] = (who, true);
+            return;
+        }
+        armBodiesWanted.Add((who, skin));
+    }
+
     private void WantArmBodies(nint me) {
         // (one taken before they were ready goes the plain way to its end: made all the same, the next click has them)
         foreach(var hold in hands)
-            if(hold is { Releasing: false } && (hold.Arm.NewArm != false || ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin) && hold.Actor != me) armBodiesWanted.Add((hold.Actor, false));
+            if(hold is { Releasing: false } && (hold.Arm.NewArm != false || ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin) && hold.Actor != me) QueueBody(hold.Actor, false);
         // (a hand DPS on them that may go by its grasp - HandGrasp.cs: their skin too, it's what the arm keeps out of)
         if(config.MeasuredSpots)
             foreach(var hold in hands)
-                if(hold is { Releasing: false, Arm.Grasp: not false } && (hold.Stroking || hold.Finger) && hold.Actor != me) armBodiesWanted.Add((hold.Actor, true));
+                if(hold is { Releasing: false, Arm.Grasp: not false } && (hold.Stroking || hold.Finger) && hold.Actor != me) QueueBody(hold.Actor, true);
         // (who your hands rest on in a DPS - DpsRestHands.cs: ready before it starts, from the line-up on)
         if(!restingHands.DpsRestWanted) return;
         var resting = restingHands.DpsRestPartner(me);
         if(resting == 0 && lineUps.Partner is var lining and not 0 && ObjectAlive(lining)) resting = lining;
-        if(resting != 0 && resting != me) armBodiesWanted.Add((resting, true));
+        if(resting != me) QueueBody(resting, true);
     }
 }

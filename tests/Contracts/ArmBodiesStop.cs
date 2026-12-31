@@ -26,7 +26,7 @@ internal static class ArmBodiesStop {
             Headless.Set(arms, "armPointed", ((nint)Them, Environment.TickCount64 - 1000));
             Headless.Set(arms, "armAhead", ahead ? ((nint)Them, stop) : null);
             Headless.Set(arms, "armMaking", making.Task);
-            void Frame(nint on, bool keys, bool hand) => h.Call("arms.UpdateArmBodies", (nint)0, hand ? new List<(nint, bool)> { (Them, false) } : new List<(nint, bool)>(), on, keys);
+            void Frame(nint on, bool keys, bool hand) => h.Call("arms.UpdateArmBodies", (nint)0, hand ? new List<(nint, bool)> { (Them, false) } : new List<(nint, bool)>(), on, keys, hand);
             foreach(var (on, keys, hand, wait) in steps) {
                 Frame(on, keys, hand);
                 Thread.Sleep(wait);
@@ -48,5 +48,42 @@ internal static class ArmBodiesStop {
         Case("the mouse passes over another", false, true, [(Another, true, false, 0), (Them, true, false, 0)]);
         Case("the mouse stays on another", true, true, [(Another, true, false, 300), (Another, true, false, 0)]);
         check("a body made for the mouse alone is stopped when that's no longer on them", wrong, "7 cases");
+
+        var demand = new List<string>();
+        const nint me = 4;
+        void Self(string what, bool keys, bool hand, bool resting, bool expected) {
+            h.Call("looks.Forget", me);
+            var wanted = new List<(nint, bool)>();
+            if(resting) wanted.Add((Them, true));
+            h.Call("arms.UpdateArmBodies", me, wanted, Them, keys, hand);
+            if((bool)h.Call("looks.Asked", me)! != expected) demand.Add(what);
+        }
+        Self("idle after redraw", false, false, false, false);
+        Self("grab keys", true, false, false, true);
+        Self("hand on yourself after key release", false, true, false, true);
+        Self("resting on a partner", false, false, true, true);
+        Self("idle again", false, false, false, false);
+        check("the arms ask for your own skin only while needed", demand, "5 cases");
+
+        var merged = new List<string>();
+        var queue = (List<(nint Who, bool Skin)>)h.Get("armsAhead.armBodiesWanted")!;
+        h.Call("armsAhead.QueueBody", Them, false);
+        h.Call("armsAhead.QueueBody", Another, false);
+        h.Call("armsAhead.QueueBody", Them, true);
+        h.Call("armsAhead.QueueBody", Them, false);
+        h.Call("armsAhead.QueueBody", (nint)0, true);
+        if(queue.Count != 2 || queue[0] != (Them, true) || queue[1] != (Another, false)) merged.Add("order or skin request lost");
+        check("both hands and a partner share one queue entry per person", merged, "5 requests, 2 people");
+
+        var pending = new TaskCompletionSource();
+        Headless.Set(arms, "armMaking", pending.Task);
+        h.Call("looks.Forget", Them);
+        h.Call("looks.Forget", Another);
+        h.Call("arms.UpdateArmBodies", me, queue, (nint)0, false, true);
+        var waiting = new List<string>();
+        if(!(bool)h.Call("looks.Asked", Them)! || (bool)h.Call("looks.Asked", Another)!) waiting.Add("wrong skin requests");
+        if(!ReferenceEquals(h.Get("arms.armMaking"), pending.Task)) waiting.Add("second scene started");
+        pending.SetResult();
+        check("requested skins can queue behind a busy arm worker without a second scene builder", waiting, "1 worker");
     }
 }

@@ -10,7 +10,7 @@ internal sealed partial class Arms {
     internal static bool ArmFewCores() {
         try {
             if(typeof(Ape.ArmRig).Assembly.GetType("Ape.PointLayout")?.GetField("Half", BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null) is not ParallelOptions on) return false;
-            on.MaxDegreeOfParallelism = Background.BatchWorkers(Environment.ProcessorCount, layout: true);
+            on.MaxDegreeOfParallelism = Background.BatchWorkers(Environment.ProcessorCount);
             return true;
         } catch(Exception) { return false; }   // (another version of it: as it has it)
     }

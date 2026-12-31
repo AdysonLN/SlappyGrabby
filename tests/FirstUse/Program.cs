@@ -30,8 +30,59 @@ internal static class Program {
         FirstSyncFile();
         FirstPhone();
         FirstLook();
+        WarmQueue();
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
         return failed;
+    }
+
+    // Both forms of generic metadata must survive the scan, including private collection helpers.
+    private static void WarmQueue() {
+        var warm = Headless.Dll.GetType("GrabbySlappy.WarmList")!.GetMethod("WarmMethods", Headless.Any)!;
+        var methods = (List<(MethodBase Method, RuntimeTypeHandle[]? With)>)warm.Invoke(null, new object[] { typeof(Program).Assembly })!;
+        Check("warm-up includes constructors", methods.Exists(m => m.Method is ConstructorInfo && m.Method.DeclaringType == typeof(QueueExample)));
+        Check("warm-up includes a closed generic call", methods.Exists(m => m.Method.Name == nameof(Array.Empty) &&
+            m.Method.DeclaringType == typeof(Array) && m.With is [var t] && t.Equals(typeof(decimal).TypeHandle)));
+        Check("warm-up includes collection calls and private helpers", methods.Exists(m => m.Method.DeclaringType == typeof(List<decimal>) &&
+            m.Method.Name == nameof(List<decimal>.Add)) && methods.Exists(m => m.Method.DeclaringType == typeof(List<decimal>) && !m.Method.IsPublic));
+        bool DictionaryMethod(string name) => methods.Exists(m => m.Method.DeclaringType == typeof(Dictionary<int, decimal>) && m.Method.Name == name);
+        Check("warm-up keeps dictionary lookup, insertion and growth", DictionaryMethod("FindValue") && DictionaryMethod("TryInsert") && DictionaryMethod("Resize"));
+        Check("warm-up skips unused dictionary bulk copies", !DictionaryMethod("AddRange") && !DictionaryMethod("CopyEntries"));
+        Check("warm-up keeps directly referenced collection constructors", methods.Exists(m => m.Method.DeclaringType == typeof(Dictionary<int, decimal>) &&
+            m.Method is ConstructorInfo && m.Method.GetParameters().Length == 0));
+        bool KeyMethod(string name, Type? argument = null) => methods.Exists(m => m.Method.DeclaringType == typeof(QueueKey) &&
+            m.Method.Name == name && (argument == null || m.Method.GetParameters()[0].ParameterType == argument));
+        Check("warm-up keeps typed record equality and hashing", KeyMethod("Equals", typeof(QueueKey)) && KeyMethod("GetHashCode"));
+        Check("warm-up leaves generated record wrappers for first use", !KeyMethod("Equals", typeof(object)) &&
+            !KeyMethod("op_Equality") && !KeyMethod("op_Inequality"));
+        var ape = Assembly.Load("Ape");
+        var body = (List<(MethodBase Method, RuntimeTypeHandle[]? With)>)warm.Invoke(null, [ape])!;
+        Check("warm-up keeps the pose ready", body.Exists(m => m.Method.DeclaringType == ape.GetType("Ape.BodyPose")));
+        Check("warm-up includes the first ghost wrist pose", body.Exists(m =>
+            m.Method.DeclaringType == ape.GetType("Ape.ArmPose") && m.Method.Name == "Wrist"));
+        Check("warm-up leaves surface construction and arm searches for demand", !body.Exists(m =>
+            m.Method.DeclaringType?.Name is "PointLayout" or "PointSurface" or "ArmSlide" or "ArmPath"));
+        var plugin = (List<(MethodBase Method, RuntimeTypeHandle[]? With)>)warm.Invoke(null, [Headless.Dll])!;
+        foreach(var name in new[] { "HandPreview", "HandPoser", "Shafts", "PropHands" })
+            Check($"warm-up includes private frame helpers on {name}", plugin.Exists(m => m.Method.DeclaringType?.Name == name &&
+                m.Method is MethodInfo && m.Method.IsPrivate && !m.Method.IsStatic && !m.Method.IsSpecialName && !m.Method.Name.StartsWith('<')));
+        foreach(var name in new[] { "ArmPlacer", "HandShapes", "LimpLimb", "ArmGuide", "HandShapes+RimSearch", "JumpEase" })
+            Check($"warm-up includes frame posing on {name}", body.Exists(m => m.Method.DeclaringType == ape.GetType("Ape.Posing." + name)));
+        var beforeFrame = new List<(MethodBase Method, RuntimeTypeHandle[]? With)>();
+        Headless.Start().Call("warmUp.WarmMeasuring", beforeFrame);
+        Check("frame posing is in the main batch before the bone hook starts", beforeFrame.Exists(m =>
+            m.Method.DeclaringType == ape.GetType("Ape.Posing.ArmGuide")));
+        var options = Headless.Kind("OptionsWindow")!;
+        var helpers = plugin.FindAll(m => m.Method.DeclaringType == options && m.Method.IsPrivate && m.Method is not ConstructorInfo);
+        Check("warm-up leaves private options helpers for opening the window", helpers.Count == 0,
+            string.Join(", ", helpers.ConvertAll(m => m.Method.Name)));
+    }
+
+    private readonly record struct QueueKey(int Value);
+
+    private sealed class QueueExample {
+        private readonly List<decimal> values = new(Array.Empty<decimal>());
+        public QueueExample() => values.Add(1m);
+        public Dictionary<int, decimal> Index() => new() { [0] = values[0] };
     }
 
     /// <summary>How much of it was compiled on this thread, and how long it all took.</summary>

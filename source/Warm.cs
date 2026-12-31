@@ -30,6 +30,15 @@ internal sealed class WarmUp(Settings mainConfig, SettingsStore store, SoundEngi
     /// <summary>...and the bodies' measuring: its libraries are, or couldn't be - or that's taking too long.</summary>
     internal bool LibrariesReady => librariesDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 30;
 
+    // Only the warm-up threads pause. Leave time to finish before the frame and library timeouts,
+    // even on systems whose timer rounds a short sleep up to a full tick.
+    private void Pace(ref long slice, int untilSeconds) {
+        if(slice == 0 || Stopwatch.GetElapsedTime(slice).TotalMilliseconds < 10) return;
+        if(Stopwatch.GetElapsedTime(warmFrom).TotalSeconds >= untilSeconds) { slice = 0; return; }
+        Thread.Sleep(10);
+        slice = Stopwatch.GetTimestamp();
+    }
+
     internal void Start() {
         static Thread Quiet(ThreadStart work) {
             var thread = new Thread(work) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Slappy & Grabby warm-up" };
@@ -38,30 +47,42 @@ internal sealed class WarmUp(Settings mainConfig, SettingsStore store, SoundEngi
         }
         Quiet(() => {
             try {
+                var scan = Stopwatch.GetTimestamp();
                 var methods = WarmMethods(typeof(Plugin).Assembly);
                 WarmMeasuring(methods);
+                var batch = Stopwatch.GetTimestamp();
                 int next = -1, failed = 0;
                 void Compile() {
-                    for(int i; !warmStop && (i = Interlocked.Increment(ref next)) < methods.Count;)
+                    var slice = Stopwatch.GetTimestamp();
+                    for(int i; !warmStop && (i = Interlocked.Increment(ref next)) < methods.Count;) {
                         try { RuntimeHelpers.PrepareMethod(methods[i].Method.MethodHandle, methods[i].With); } catch(Exception) { Interlocked.Increment(ref failed); }
+                        Pace(ref slice, 12);
+                    }
                 }
                 // This thread also compiles once the tables and gates are ready.
-                var others = new Thread[Background.BatchWorkers(Environment.ProcessorCount) - 1];
+                var others = new Thread[Background.WarmWorkers(Environment.ProcessorCount) - 1];
                 for(var i = 0; i < others.Length; i++) others[i] = Quiet(Compile);
                 _ = HandPlace.Guide;
                 WarmTables();
                 WarmSaving();
                 WarmGates();
+                var setup = Stopwatch.GetTimestamp();
                 Compile();
                 foreach(var other in others) other.Join();
-                warmNote = FormattableString.Invariant($"{methods.Count} methods in {Stopwatch.GetElapsedTime(warmFrom).TotalMilliseconds:0} ms, on {others.Length + 1} other threads{(failed > 0 ? $" ({failed} left for later)" : "")}");
+                var done = Stopwatch.GetTimestamp();
+                warmNote = FormattableString.Invariant($"{Math.Min(next + 1, methods.Count)} methods in {Stopwatch.GetElapsedTime(warmFrom, done).TotalMilliseconds:0} ms, on {others.Length + 1} other threads{(failed > 0 ? $" ({failed} left for later)" : "")}, scan {Stopwatch.GetElapsedTime(scan, batch).TotalMilliseconds:0} ms, batch {Stopwatch.GetElapsedTime(batch, done).TotalMilliseconds:0} ms (includes setup {Stopwatch.GetElapsedTime(batch, setup).TotalMilliseconds:0} ms)");
                 Log.Warning($"[warm] {new OurText(warmNote)}");
             } catch(Exception ex) { warmNote = $"stopped ({ex.GetType().Name})"; Log.Warning(ex, "[warm] stopped"); }
             finally { warmDone = true; }
-            try { WarmSounds(); } catch(Exception ex) { Log.Warning($"[warm] the sounds left for later: {ex}"); }
-            // (what comes with us - the drawing into the picture, the bodies' measuring: only that waits for it, on this one thread)
+            if(warmStop) { librariesDone = true; return; }
+            var libraries = Stopwatch.GetTimestamp();
+            // Drawing and measuring need these first. Audio has its own first-use path.
             try { WarmLibraries(); } catch(Exception ex) { Log.Warning($"[warm] the libraries left for later: {ex}"); }
             finally { librariesDone = true; }
+            if(warmStop) return;
+            var clips = Stopwatch.GetTimestamp();
+            try { WarmSounds(); } catch(Exception ex) { Log.Warning($"[warm] the sounds left for later: {ex}"); }
+            if(!warmStop) Log.Event("warm", $"sounds {Stopwatch.GetElapsedTime(clips).TotalMilliseconds:0} ms, libraries {Stopwatch.GetElapsedTime(libraries, clips).TotalMilliseconds:0} ms");
         });
     }
 
@@ -134,14 +155,21 @@ internal sealed class WarmUp(Settings mainConfig, SettingsStore store, SoundEngi
     /// <summary>What of the measuring is run on the game's own thread, with ours.</summary>
     private void WarmMeasuring(List<(MethodBase Method, RuntimeTypeHandle[]? With)> methods) {
         try { methods.AddRange(WarmMethods(typeof(Ape.Game.LiveBody).Assembly)); } catch(Exception ex) { Log.Warning($"[warm] the measuring left for later: {ex}"); }
+        try { methods.AddRange(WarmMethods(typeof(Ape.BodyShape).Assembly)); } catch(Exception ex) { Log.Warning($"[warm] posing left for later: {ex}"); }
     }
 
-    /// <summary>The libraries' code compiled too.</summary>
+    /// <summary>Rendering can wait for LibrariesReady. The bone hook only waits for CodeReady.</summary>
     private void WarmLibraries() {
-        foreach(var library in new[] { typeof(Aftertouch.Render.ScenePasses).Assembly, typeof(Ape.BodyShape).Assembly })
-            foreach(var (method, with) in WarmMethods(library)) {
-                if(warmStop) return;
-                try { RuntimeHelpers.PrepareMethod(method.MethodHandle, with); } catch(Exception) { }
-            }
+        var slice = Stopwatch.GetTimestamp();
+        var library = typeof(Aftertouch.Render.ScenePasses).Assembly;
+        if(warmStop) return;
+        var methods = WarmMethods(library);
+        var start = Stopwatch.GetTimestamp();
+        foreach(var (method, with) in methods) {
+            if(warmStop) return;
+            try { RuntimeHelpers.PrepareMethod(method.MethodHandle, with); } catch(Exception) { }
+            Pace(ref slice, 24);
+        }
+        if(!warmStop) Log.Event("warm", $"{library.GetName().Name} {methods.Count} methods in {Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms");
     }
 }
